@@ -13,6 +13,12 @@ export function createAuth(
     emailAndPassword: {
       enabled: true,
     },
+    socialProviders: {
+      twitter: {
+        clientId: process.env.TWITTER_CLIENT_ID ?? "",
+        clientSecret: process.env.TWITTER_CLIENT_SECRET ?? "",
+      },
+    },
     database: drizzleAdapter(database, {
       provider: "pg",
       schema,
