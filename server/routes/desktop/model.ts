@@ -23,9 +23,21 @@ export const DesktopModels = {
     ]),
     vncUrl: NullableString,
     mcpTokenPrefix: NullableString,
+    takeoverActive: t.Boolean(),
     lastActiveAt: NullableString,
     createdAt: t.String(),
     updatedAt: t.String(),
+  }),
+  AuditLog: t.Object({
+    id: t.String(),
+    actor: t.String(),
+    tool: t.String(),
+    summary: t.String(),
+    status: t.String(),
+    createdAt: t.String(),
+  }),
+  TakeoverBody: t.Object({
+    active: t.Boolean(),
   }),
   RotateTokenResponse: t.Object({
     token: t.String(),
@@ -38,18 +50,21 @@ export const DesktopModels = {
   }),
 }
 
+export type DesktopModels = UnwrapModels<typeof DesktopModels>
+export type DesktopRecordDto = DesktopModels["Record"]
+export type AuditLogDto = DesktopModels["AuditLog"]
+
 export const DesktopResponseSchema = t.Object({
   desktop: t.Union([DesktopModels.Record, t.Null()]),
+  auditLogs: t.Array(DesktopModels.AuditLog),
   runtimeConfigured: t.Boolean(),
   mcpUrl: t.String(),
   initialMcpToken: t.Optional(NullableString),
 })
 
-export type DesktopModels = UnwrapModels<typeof DesktopModels>
-export type DesktopRecordDto = DesktopModels["Record"]
-
 export type DesktopResponse = {
   desktop: DesktopRecordDto | null
+  auditLogs: AuditLogDto[]
   runtimeConfigured: boolean
   mcpUrl: string
   initialMcpToken?: string | null

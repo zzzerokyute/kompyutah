@@ -8,6 +8,7 @@
         "app/api/**",
         "app/settings/**",
         "app/(authenticated)/**",
+        "app/.well-known/**",
         "lib/**/*.server.ts"
       ],
       "rules": {

@@ -22,6 +22,7 @@ export async function getInitialDesktop(
     return {
       data: {
         desktop: null,
+        auditLogs: [],
         runtimeConfigured: false,
         mcpUrl: "/api/mcp",
       },
