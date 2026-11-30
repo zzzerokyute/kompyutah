@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation"
 import type { ReactNode } from "react"
 
 import { AuthProvider } from "@/components/auth/auth-provider"
+import { oauthProviderPlugin } from "@/lib/auth/oauth-provider-plugin"
 import { themePlugin } from "@/lib/auth/theme-plugin"
 import { authClient } from "@/lib/auth-client"
 import { getQueryClient } from "@/lib/query-client"
@@ -20,7 +21,7 @@ export function Providers({ children }: { children: ReactNode }) {
       <AuthProvider
         authClient={authClient}
         queryClient={queryClient}
-        plugins={[themePlugin({ useTheme })]}
+        plugins={[themePlugin({ useTheme }), oauthProviderPlugin()]}
         socialProviders={["twitter"]}
         redirectTo="/desktop"
         emailAndPassword={{ requireEmailVerification: false }}

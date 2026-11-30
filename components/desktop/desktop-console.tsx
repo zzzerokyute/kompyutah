@@ -4,13 +4,15 @@ import {
   Check,
   Copy,
   ExternalLink,
-  KeyRound,
+  History,
   LogOut,
   Monitor,
+  MousePointerClick,
   Pause,
   Play,
   RefreshCw,
   Settings,
+  ShieldAlert,
 } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
@@ -19,7 +21,7 @@ import { useEffect, useState } from "react"
 import { authClient } from "@/lib/auth-client"
 import { api } from "@/lib/eden"
 import type {
-  DesktopModels,
+  AuditLogDto,
   DesktopResponse,
   DesktopStatus,
 } from "@/server/routes/desktop/model"
@@ -46,7 +48,11 @@ function readErrorMessage(error: unknown, fallback: string): string {
   return fallback
 }
 
-function statusDotClass(status: DesktopStatus): string {
+function statusDotClass(
+  status: DesktopStatus,
+  takeoverActive: boolean
+): string {
+  if (takeoverActive) return "bg-[#2B6CE6]"
   switch (status) {
     case "running":
       return "bg-emerald-500"
@@ -61,6 +67,17 @@ function statusDotClass(status: DesktopStatus): string {
   }
 }
 
+function auditBadgeClass(status: string): string {
+  switch (status) {
+    case "blocked":
+      return "border-amber-500/35 bg-amber-500/10 text-amber-700 dark:text-amber-300"
+    case "error":
+      return "border-red-500/35 bg-red-500/10 text-red-700 dark:text-red-300"
+    default:
+      return "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+  }
+}
+
 export function DesktopConsole({
   initialData,
   initialError = null,
@@ -68,42 +85,34 @@ export function DesktopConsole({
 }: DesktopConsoleProps) {
   const router = useRouter()
   const [data, setData] = useState<DesktopResponse>(initialData)
-  const [plaintextToken, setPlaintextToken] = useState<string | null>(
-    initialData.initialMcpToken ?? null
-  )
   const [busyAction, setBusyAction] = useState<
-    "start" | "pause" | "refresh" | "rotate" | null
+    "start" | "pause" | "refresh" | "takeover" | null
   >(null)
   const [errorMessage, setErrorMessage] = useState<string | null>(initialError)
   const [copiedMcp, setCopiedMcp] = useState(false)
-  const [formattedLastActive, setFormattedLastActive] = useState<string>("—")
+  const [mounted, setMounted] = useState(false)
 
   const desktop = data.desktop
   const status: DesktopStatus = desktop?.status ?? "stopped"
+  const takeoverActive = desktop?.takeoverActive ?? false
   const isRunning = status === "running"
   const canPause = isRunning && Boolean(desktop?.sandboxId)
 
   useEffect(() => {
-    if (!desktop?.lastActiveAt) {
-      setFormattedLastActive("never")
-      return
-    }
-    try {
-      setFormattedLastActive(new Date(desktop.lastActiveAt).toLocaleString())
-    } catch {
-      setFormattedLastActive(desktop.lastActiveAt)
-    }
-  }, [desktop?.lastActiveAt])
+    setMounted(true)
+  }, [])
 
-  const tokenDisplay = plaintextToken ?? "<your-mcp-token>"
+  const formattedLastActive = !mounted
+    ? "—"
+    : !desktop?.lastActiveAt
+      ? "never"
+      : new Date(desktop.lastActiveAt).toLocaleString()
+
   const mcpSnippet = JSON.stringify(
     {
       mcpServers: {
         kompyutah: {
           url: data.mcpUrl,
-          headers: {
-            Authorization: `Bearer ${tokenDisplay}`,
-          },
         },
       },
     },
@@ -149,9 +158,6 @@ export function DesktopConsole({
       const payload = res.data as DesktopResponse | null
       if (payload) {
         setData(payload)
-        if (payload.initialMcpToken) {
-          setPlaintextToken(payload.initialMcpToken)
-        }
       }
     } catch (error) {
       setErrorMessage(
@@ -184,29 +190,26 @@ export function DesktopConsole({
     }
   }
 
-  async function rotateToken() {
-    setBusyAction("rotate")
+  async function toggleTakeover() {
+    setBusyAction("takeover")
     setErrorMessage(null)
     try {
-      const res = await api.desktop.token.rotate.post()
+      const res = await api.desktop.takeover.post({ active: !takeoverActive })
       if (res.error) {
-        setErrorMessage(readErrorMessage(res.error, "Failed to rotate token"))
+        setErrorMessage(
+          readErrorMessage(res.error, "Failed to update takeover lock")
+        )
         return
       }
-      const payload = res.data as DesktopModels["RotateTokenResponse"] | null
+      const payload = res.data as DesktopResponse | null
       if (payload) {
-        setPlaintextToken(payload.token)
-        setData((prev) => ({
-          ...prev,
-          mcpUrl: payload.mcpUrl,
-          desktop: prev.desktop
-            ? { ...prev.desktop, mcpTokenPrefix: payload.prefix }
-            : null,
-        }))
+        setData(payload)
       }
     } catch (error) {
       setErrorMessage(
-        error instanceof Error ? error.message : "Failed to rotate token"
+        error instanceof Error
+          ? error.message
+          : "Failed to update takeover lock"
       )
     } finally {
       setBusyAction(null)
@@ -246,9 +249,9 @@ export function DesktopConsole({
             <span className="text-black/20 dark:text-white/20">/</span>
             <span className="inline-flex items-center gap-1.5 rounded-full border border-black/10 bg-white px-2.5 py-0.5 font-mono text-[11px] dark:border-white/10 dark:bg-[#1A1F28]">
               <span
-                className={`size-1.5 rounded-full ${statusDotClass(status)}`}
+                className={`size-1.5 rounded-full ${statusDotClass(status, takeoverActive)}`}
               />
-              <span>{status}</span>
+              <span>{takeoverActive ? "human control" : status}</span>
             </span>
           </div>
 
@@ -283,8 +286,18 @@ export function DesktopConsole({
             <code className="font-mono">E2B_API_KEY</code> in{" "}
             <code className="font-mono">.env</code> (see{" "}
             <code className="font-mono">infra/e2b/README.md</code>) to launch
-            real Firecracker desktops. You can still manage your MCP token
-            below.
+            real Firecracker desktops. Your Better Auth OAuth MCP endpoint and
+            takeover controls are ready below.
+          </div>
+        ) : null}
+
+        {takeoverActive ? (
+          <div className="mb-5 flex items-center gap-2 rounded-xl border border-[#2B6CE6]/40 bg-[#2B6CE6]/10 px-4 py-3 text-xs text-[#1D4ED8] dark:text-[#93C5FD]">
+            <ShieldAlert className="size-4 shrink-0" aria-hidden />
+            <span>
+              <strong>Human takeover active</strong> — incoming MCP mutations
+              are paused until you release control.
+            </span>
           </div>
         ) : null}
 
@@ -314,6 +327,27 @@ export function DesktopConsole({
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={busyAction !== null}
+                    aria-pressed={takeoverActive}
+                    onClick={toggleTakeover}
+                    className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 font-mono text-[11px] font-medium transition-colors disabled:opacity-45 ${
+                      takeoverActive
+                        ? "border-[#2B6CE6] bg-[#2B6CE6] text-white"
+                        : "border-black/15 bg-white text-[#161B22] hover:bg-black/5 dark:border-white/15 dark:bg-[#1A1F28] dark:text-[#F2F1EC] dark:hover:bg-white/5"
+                    }`}
+                  >
+                    <MousePointerClick className="size-3" aria-hidden />
+                    <span>
+                      {busyAction === "takeover"
+                        ? "updating..."
+                        : takeoverActive
+                          ? "release control"
+                          : "take over"}
+                    </span>
+                  </button>
+
                   <button
                     type="button"
                     disabled={busyAction !== null || isRunning}
@@ -423,63 +457,32 @@ export function DesktopConsole({
             </div>
           </section>
 
-          {/* Right Sidebar: MCP Config & Machine Info */}
+          {/* Right Sidebar: MCP Config, Machine Info & Audit Trail */}
           <aside className="space-y-5 lg:col-span-4">
             <div className="overflow-hidden rounded-xl border border-black/12 bg-white shadow-sm dark:border-white/12 dark:bg-[#1A1F28]">
               <div className="flex items-center justify-between border-b border-black/10 bg-[#F3F2EC] px-3.5 py-2 dark:border-white/10 dark:bg-[#212733]">
                 <span className="font-mono text-[11px] font-medium">
                   mcp.json
                 </span>
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={rotateToken}
-                    disabled={busyAction !== null}
-                    className="inline-flex cursor-pointer items-center gap-1 rounded px-2 py-0.5 font-mono text-[11px] text-[#5C6776] transition-colors hover:bg-black/5 hover:text-[#161B22] disabled:opacity-50 dark:text-[#98A2B3] dark:hover:bg-white/5 dark:hover:text-[#F2F1EC]"
-                  >
-                    <KeyRound className="size-3" aria-hidden />
-                    <span>
-                      {busyAction === "rotate"
-                        ? "rotating..."
-                        : desktop?.mcpTokenPrefix
-                          ? "rotate token"
-                          : "generate token"}
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={copyMcpJson}
-                    className="inline-flex cursor-pointer items-center gap-1 rounded px-2 py-0.5 font-mono text-[11px] text-[#5C6776] transition-colors hover:bg-black/5 hover:text-[#161B22] dark:text-[#98A2B3] dark:hover:bg-white/5 dark:hover:text-[#F2F1EC]"
-                  >
-                    {copiedMcp ? (
-                      <Check className="size-3 text-emerald-500" aria-hidden />
-                    ) : (
-                      <Copy className="size-3" aria-hidden />
-                    )}
-                    <span>{copiedMcp ? "copied" : "copy"}</span>
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={copyMcpJson}
+                  className="inline-flex cursor-pointer items-center gap-1 rounded px-2 py-0.5 font-mono text-[11px] text-[#5C6776] transition-colors hover:bg-black/5 hover:text-[#161B22] dark:text-[#98A2B3] dark:hover:bg-white/5 dark:hover:text-[#F2F1EC]"
+                >
+                  {copiedMcp ? (
+                    <Check className="size-3 text-emerald-500" aria-hidden />
+                  ) : (
+                    <Copy className="size-3" aria-hidden />
+                  )}
+                  <span>{copiedMcp ? "copied" : "copy"}</span>
+                </button>
               </div>
 
               <div className="p-3.5">
-                {plaintextToken ? (
-                  <p className="mb-2.5 rounded-lg border border-emerald-500/30 bg-emerald-50/70 px-2.5 py-1.5 font-mono text-[11px] text-emerald-900 dark:border-emerald-400/25 dark:bg-emerald-950/30 dark:text-emerald-200">
-                    Token shown once — save this config now.
-                  </p>
-                ) : desktop?.mcpTokenPrefix ? (
-                  <p className="mb-2.5 font-mono text-[11px] text-[#5C6776] dark:text-[#98A2B3]">
-                    Active token:{" "}
-                    <span className="text-[#161B22] dark:text-[#F2F1EC]">
-                      {desktop.mcpTokenPrefix}…
-                    </span>{" "}
-                    (rotate to reveal a new token)
-                  </p>
-                ) : (
-                  <p className="mb-2.5 font-mono text-[11px] text-[#5C6776] dark:text-[#98A2B3]">
-                    Generate a personal token to authenticate your MCP client.
-                  </p>
-                )}
-
+                <p className="mb-2.5 font-mono text-[11px] text-[#5C6776] dark:text-[#98A2B3]">
+                  Authenticates via Better Auth OAuth 2.1 / CIMD in your browser
+                  — no static API key required.
+                </p>
                 <pre className="overflow-x-auto rounded-lg border border-black/10 bg-[#FAF9F5] p-3 font-mono text-[11px] leading-relaxed dark:border-white/10 dark:bg-[#12151B]">
                   <code>{mcpSnippet}</code>
                 </pre>
@@ -494,6 +497,14 @@ export function DesktopConsole({
                 <div className="flex items-center justify-between gap-3 py-2.5">
                   <dt className="text-[#5C6776] dark:text-[#98A2B3]">status</dt>
                   <dd className="font-medium">{status}</dd>
+                </div>
+                <div className="flex items-center justify-between gap-3 py-2.5">
+                  <dt className="text-[#5C6776] dark:text-[#98A2B3]">
+                    control
+                  </dt>
+                  <dd className="font-medium">
+                    {takeoverActive ? "human lock" : "agent enabled"}
+                  </dd>
                 </div>
                 <div className="flex items-center justify-between gap-3 py-2.5">
                   <dt className="text-[#5C6776] dark:text-[#98A2B3]">
@@ -517,9 +528,77 @@ export function DesktopConsole({
                 </div>
               </dl>
             </div>
+
+            <div className="overflow-hidden rounded-xl border border-black/12 bg-white shadow-sm dark:border-white/12 dark:bg-[#1A1F28]">
+              <div className="flex items-center justify-between border-b border-black/10 bg-[#F3F2EC] px-3.5 py-2 font-mono text-[11px] font-medium dark:border-white/10 dark:bg-[#212733]">
+                <span className="inline-flex items-center gap-1.5">
+                  <History className="size-3" aria-hidden />
+                  <span>session audit trail</span>
+                </span>
+                <span className="text-[#5C6776] dark:text-[#98A2B3]">
+                  {data.auditLogs.length}
+                </span>
+              </div>
+
+              {data.auditLogs.length === 0 ? (
+                <p className="p-3.5 font-mono text-[11px] text-[#5C6776] dark:text-[#98A2B3]">
+                  No recorded tool calls yet. Start your desktop or connect an
+                  MCP client.
+                </p>
+              ) : (
+                <ul className="max-h-72 divide-y divide-black/8 overflow-y-auto px-3.5 dark:divide-white/8">
+                  {data.auditLogs.map((entry) => (
+                    <AuditRowItem
+                      key={entry.id}
+                      entry={entry}
+                      mounted={mounted}
+                    />
+                  ))}
+                </ul>
+              )}
+            </div>
           </aside>
         </div>
       </main>
     </div>
+  )
+}
+
+function AuditRowItem({
+  entry,
+  mounted,
+}: {
+  entry: AuditLogDto
+  mounted: boolean
+}) {
+  const timeLabel = mounted
+    ? new Date(entry.createdAt).toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+      })
+    : "--:--:--"
+
+  return (
+    <li className="py-2.5 font-mono text-[11px]">
+      <div className="flex items-center justify-between gap-2">
+        <span className="font-medium text-[#161B22] dark:text-[#F2F1EC]">
+          {entry.actor}.{entry.tool}
+        </span>
+        <div className="flex items-center gap-1.5">
+          <span
+            className={`rounded border px-1.5 py-0.5 text-[10px] ${auditBadgeClass(entry.status)}`}
+          >
+            {entry.status}
+          </span>
+          <span className="text-[10px] text-[#5C6776] tabular-nums dark:text-[#98A2B3]">
+            {timeLabel}
+          </span>
+        </div>
+      </div>
+      <p className="mt-0.5 truncate text-[#5C6776] dark:text-[#98A2B3]">
+        {entry.summary}
+      </p>
+    </li>
   )
 }

@@ -7,6 +7,7 @@ import {
   getDesktopForUser,
   pauseDesktop,
   rotateMcpToken,
+  setTakeoverState,
   startOrResumeDesktop,
 } from "./service"
 
@@ -85,6 +86,18 @@ export const desktopRoutes = new Elysia({ prefix: "/desktop" })
       }
       return result.data
     }
+  )
+  .post(
+    "/takeover",
+    {
+      auth: true,
+      body: DesktopModels.TakeoverBody,
+      response: {
+        200: DesktopResponseSchema,
+        401: DesktopModels.ErrorResponse,
+      },
+    },
+    ({ user, body }) => setTakeoverState(user.id, body.active)
   )
   .post(
     "/token/rotate",

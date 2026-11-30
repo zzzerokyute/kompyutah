@@ -1,5 +1,7 @@
 import "server-only"
 
+import { CommandExitError, Sandbox } from "e2b"
+
 import { env } from "@/server/env"
 
 export class E2BError extends Error {
@@ -192,4 +194,82 @@ export function buildVncUrl(sandboxId: string, domain?: string): string | null {
     return `https://6080-${sandboxId}.${domain}/vnc.html?autoconnect=true&resize=scale`
   }
   return null
+}
+
+async function connectSandbox(sandboxId: string): Promise<Sandbox> {
+  const apiUrl = env.E2B_API_URL.trim().replace(/\/$/, "")
+  const sandboxUrl = env.E2B_SANDBOX_URL.trim().replace(/\/$/, "")
+  const apiKey = env.E2B_API_KEY.trim()
+
+  if (!apiKey || !apiUrl) {
+    throw new E2BError(
+      "E2B runtime is not configured",
+      503,
+      "E2B_NOT_CONFIGURED"
+    )
+  }
+
+  return Sandbox.connect(sandboxId, {
+    apiKey,
+    apiUrl,
+    ...(sandboxUrl ? { sandboxUrl } : {}),
+  })
+}
+
+export async function runSandboxCommand(
+  sandboxId: string,
+  command: string
+): Promise<{ stdout: string; stderr: string; exitCode: number }> {
+  const sandbox = await connectSandbox(sandboxId)
+  try {
+    const result = await sandbox.commands.run(command, {
+      envs: { DISPLAY: ":99" },
+      timeoutMs: 30_000,
+    })
+    return {
+      stdout: result.stdout,
+      stderr: result.stderr,
+      exitCode: result.exitCode,
+    }
+  } catch (error) {
+    if (error instanceof CommandExitError) {
+      return {
+        stdout: error.stdout,
+        stderr: error.stderr,
+        exitCode: error.exitCode,
+      }
+    }
+    throw error
+  }
+}
+
+export async function readSandboxFile(
+  sandboxId: string,
+  path: string
+): Promise<string> {
+  const sandbox = await connectSandbox(sandboxId)
+  return sandbox.files.read(path)
+}
+
+export async function writeSandboxFile(
+  sandboxId: string,
+  path: string,
+  content: string
+): Promise<void> {
+  const sandbox = await connectSandbox(sandboxId)
+  await sandbox.files.write(path, content)
+}
+
+export async function captureSandboxScreenshot(
+  sandboxId: string
+): Promise<string> {
+  const sandbox = await connectSandbox(sandboxId)
+  await sandbox.commands.run("scrot -o /tmp/kompyutah-shot.png", {
+    envs: { DISPLAY: ":99" },
+    timeoutMs: 15_000,
+  })
+  const bytes = await sandbox.files.read("/tmp/kompyutah-shot.png", {
+    format: "bytes",
+  })
+  return Buffer.from(bytes).toString("base64")
 }

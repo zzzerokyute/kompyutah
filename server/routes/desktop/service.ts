@@ -1,9 +1,9 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto"
-import { eq } from "drizzle-orm"
+import { desc, eq } from "drizzle-orm"
 
 import { env as publicEnv } from "@/env"
 import { db } from "@/server/db"
-import { desktop } from "@/server/db/schema"
+import { desktop, desktopAuditLog } from "@/server/db/schema"
 import { env } from "@/server/env"
 import {
   E2BError,
@@ -15,9 +15,15 @@ import {
   resumeSandbox,
 } from "@/server/lib/e2b"
 
-import type { DesktopRecordDto, DesktopResponse, DesktopStatus } from "./model"
+import type {
+  AuditLogDto,
+  DesktopRecordDto,
+  DesktopResponse,
+  DesktopStatus,
+} from "./model"
 
 type DesktopRow = typeof desktop.$inferSelect
+type AuditRow = typeof desktopAuditLog.$inferSelect
 
 function normalizeStatus(value: string): DesktopStatus {
   if (
@@ -40,9 +46,21 @@ function toDto(row: DesktopRow): DesktopRecordDto {
     status: normalizeStatus(row.status),
     vncUrl: row.vncUrl,
     mcpTokenPrefix: row.mcpTokenPrefix,
+    takeoverActive: row.takeoverActive,
     lastActiveAt: row.lastActiveAt ? row.lastActiveAt.toISOString() : null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
+  }
+}
+
+function toAuditDto(row: AuditRow): AuditLogDto {
+  return {
+    id: row.id,
+    actor: row.actor,
+    tool: row.tool,
+    summary: row.summary,
+    status: row.status,
+    createdAt: row.createdAt.toISOString(),
   }
 }
 
@@ -55,6 +73,35 @@ function generateToken() {
   const hash = createHash("sha256").update(token).digest("hex")
   const prefix = token.slice(0, 13)
   return { token, hash, prefix }
+}
+
+async function listRecentAuditLogs(desktopId: string): Promise<AuditLogDto[]> {
+  const rows = await db
+    .select()
+    .from(desktopAuditLog)
+    .where(eq(desktopAuditLog.desktopId, desktopId))
+    .orderBy(desc(desktopAuditLog.createdAt))
+    .limit(25)
+  return rows.map(toAuditDto)
+}
+
+export async function recordAuditEvent(input: {
+  desktopId: string
+  userId: string
+  actor: "agent" | "human" | "system"
+  tool: string
+  summary: string
+  status?: "ok" | "blocked" | "error"
+}): Promise<void> {
+  await db.insert(desktopAuditLog).values({
+    id: randomUUID(),
+    desktopId: input.desktopId,
+    userId: input.userId,
+    actor: input.actor,
+    tool: input.tool,
+    summary: input.summary,
+    status: input.status ?? "ok",
+  })
 }
 
 export async function getDesktopForUser(
@@ -70,6 +117,7 @@ export async function getDesktopForUser(
   if (!existing) {
     return {
       desktop: null,
+      auditLogs: [],
       runtimeConfigured,
       mcpUrl: mcpEndpointUrl(),
     }
@@ -103,6 +151,7 @@ export async function getDesktopForUser(
 
   return {
     desktop: toDto(current),
+    auditLogs: await listRecentAuditLogs(current.id),
     runtimeConfigured,
     mcpUrl: mcpEndpointUrl(),
   }
@@ -162,6 +211,7 @@ export async function startOrResumeDesktop(userId: string): Promise<
   try {
     let sandboxId = row.sandboxId
     let domain: string | undefined
+    let actionLabel = "attached running desktop"
 
     if (sandboxId) {
       const live = await getSandbox(sandboxId)
@@ -172,10 +222,12 @@ export async function startOrResumeDesktop(userId: string): Promise<
         })
         sandboxId = created.sandboxId
         domain = created.domain
+        actionLabel = `provisioned desktop (${sandboxId})`
       } else if (live.state === "paused") {
         const resumed = await resumeSandbox(sandboxId)
         sandboxId = resumed.sandboxId
         domain = resumed.domain
+        actionLabel = `resumed desktop (${sandboxId})`
       }
     } else {
       const created = await createSandbox({
@@ -184,6 +236,7 @@ export async function startOrResumeDesktop(userId: string): Promise<
       })
       sandboxId = created.sandboxId
       domain = created.domain
+      actionLabel = `provisioned desktop (${sandboxId})`
     }
 
     const vncUrl = buildVncUrl(sandboxId, domain) ?? row.vncUrl
@@ -199,10 +252,19 @@ export async function startOrResumeDesktop(userId: string): Promise<
       .where(eq(desktop.id, row.id))
       .returning()
 
+    await recordAuditEvent({
+      desktopId: updated.id,
+      userId,
+      actor: "system",
+      tool: "desktop.start",
+      summary: actionLabel,
+    })
+
     return {
       ok: true,
       data: {
         desktop: toDto(updated),
+        auditLogs: await listRecentAuditLogs(updated.id),
         runtimeConfigured: true,
         mcpUrl: mcpEndpointUrl(),
         initialMcpToken,
@@ -217,6 +279,15 @@ export async function startOrResumeDesktop(userId: string): Promise<
     const message =
       error instanceof Error ? error.message : "Failed to reach E2B runtime"
     const code = error instanceof E2BError ? error.code : "E2B_UNAVAILABLE"
+
+    await recordAuditEvent({
+      desktopId: row.id,
+      userId,
+      actor: "system",
+      tool: "desktop.start",
+      summary: message,
+      status: "error",
+    })
 
     return {
       ok: false,
@@ -273,10 +344,19 @@ export async function pauseDesktop(userId: string): Promise<
       .where(eq(desktop.id, row.id))
       .returning()
 
+    await recordAuditEvent({
+      desktopId: updated.id,
+      userId,
+      actor: "human",
+      tool: "desktop.pause",
+      summary: `paused desktop (${row.sandboxId})`,
+    })
+
     return {
       ok: true,
       data: {
         desktop: toDto(updated),
+        auditLogs: await listRecentAuditLogs(updated.id),
         runtimeConfigured: true,
         mcpUrl: mcpEndpointUrl(),
       },
@@ -292,6 +372,55 @@ export async function pauseDesktop(userId: string): Promise<
       code,
       message,
     }
+  }
+}
+
+export async function setTakeoverState(
+  userId: string,
+  active: boolean
+): Promise<DesktopResponse> {
+  let [row] = await db
+    .select()
+    .from(desktop)
+    .where(eq(desktop.userId, userId))
+    .limit(1)
+
+  if (!row) {
+    const [inserted] = await db
+      .insert(desktop)
+      .values({
+        id: randomUUID(),
+        userId,
+        templateId: env.E2B_DESKTOP_TEMPLATE,
+        status: "stopped",
+        takeoverActive: active,
+      })
+      .returning()
+    row = inserted
+  } else {
+    const [updated] = await db
+      .update(desktop)
+      .set({ takeoverActive: active })
+      .where(eq(desktop.id, row.id))
+      .returning()
+    if (updated) row = updated
+  }
+
+  await recordAuditEvent({
+    desktopId: row.id,
+    userId,
+    actor: "human",
+    tool: active ? "human.takeover" : "human.release",
+    summary: active
+      ? "human took control — agent mutations paused"
+      : "human released control — agent ready",
+  })
+
+  return {
+    desktop: toDto(row),
+    auditLogs: await listRecentAuditLogs(row.id),
+    runtimeConfigured: isE2BConfigured(),
+    mcpUrl: mcpEndpointUrl(),
   }
 }
 
