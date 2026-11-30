@@ -8,6 +8,8 @@ export const env = cleanEnv(process.env, {
   }),
   BETTER_AUTH_URL: url(),
   BETTER_AUTH_SECRET: str(),
+  TWITTER_CLIENT_ID: str({ default: "" }),
+  TWITTER_CLIENT_SECRET: str({ default: "" }),
   DATABASE_URL: url(),
   E2B_API_URL: str({ default: "" }),
   E2B_API_KEY: str({ default: "" }),
