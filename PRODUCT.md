@@ -41,7 +41,7 @@ Zero local daemon or fragile local browser driver. Point Claude Desktop, Cursor,
 }
 ```
 
-Through that single endpoint, the agent receives unified GUI, browser, shell, and filesystem primitives (`click`, `type`, `screenshot`, `shell`, `fs`).
+Through that single endpoint, the agent receives unified browser (`desktop_browser` via `agent-browser` CDP), native UI (`desktop_ui` via `agent-desktop` AT-SPI), coordinate GUI, shell, file, and VM snapshot tools (`desktop_screenshot`, `desktop_click`, `desktop_type`, `desktop_shell`, `desktop_file`, `desktop_snapshot`).
 
 ### 3. Live browser VNC & human takeover
 
@@ -94,9 +94,9 @@ Aligned with the current repository structure:
 - **Desktop Runtime (`infra/e2b/`)**
   - Self-hosted E2B Embed stack (`infra/e2b/compose.yaml`, `infra/e2b/README.md`) running Firecracker microVMs on a Linux host with `/dev/kvm`.
   - Supports pause/resume VM persistence, custom base templates (`base-template`), client proxy routing, and logs/metrics via Vector and ClickHouse.
-- **Agent & Browser Bridges _(planned runtime integration)_**
-  - **MCP Server**: Per-user authenticated MCP endpoint translating `click`, `type`, `screenshot`, `shell`, and `fs` calls into commands inside the user's running/resumed microVM.
-  - **VNC Browser Proxy**: Authenticated WebSocket/VNC bridge streaming `DISPLAY=:99` to the browser with a takeover lock that pauses incoming MCP GUI/shell mutations while the human holds control and records every event to the audit trail.
+- **Agent & Browser Bridges (`server/routes/mcp/`, `infra/e2b/desktop-template/`)**
+  - **MCP Server**: Per-user authenticated MCP endpoint exposing `desktop_browser` (`agent-browser` attached via CDP to persistent headed Chromium on `127.0.0.1:9222`), `desktop_ui` (`agent-desktop` over D-Bus/AT-SPI), and coordinate/shell/file/snapshot fallbacks (`desktop_screenshot`, `desktop_click`, `desktop_type`, `desktop_shell`, `desktop_file`, `desktop_snapshot`).
+  - **VNC Browser Proxy**: Authenticated WebSocket/VNC bridge streaming `DISPLAY=:99` to the browser with a takeover lock that pauses incoming MCP GUI/shell/browser/UI mutations while the human holds control and records every event to the audit trail.
 
 ---
 

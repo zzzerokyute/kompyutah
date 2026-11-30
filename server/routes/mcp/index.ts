@@ -7,6 +7,12 @@ import { auth, mcpResourceUrl } from "@/server/auth"
 import { db } from "@/server/db"
 import { desktop } from "@/server/db/schema"
 import {
+  type BuiltAgentCommand,
+  buildBrowserCommand,
+  buildUiCommand,
+  shellQuote,
+} from "@/server/lib/agent-tools"
+import {
   captureSandboxScreenshot,
   readSandboxFile,
   runSandboxCommand,
@@ -21,10 +27,6 @@ import {
   restoreDesktopSnapshot,
   startOrResumeDesktop,
 } from "@/server/routes/desktop/service"
-
-function shellQuote(value: string): string {
-  return `'${value.replace(/'/g, `'\\''`)}'`
-}
 
 async function resolveTargetDesktop(
   userId: string,
@@ -108,6 +110,97 @@ async function resolveTargetDesktop(
     ok: true,
     desktopId: started.data.desktop.id,
     sandboxId: started.data.desktop.sandboxId,
+  }
+}
+
+async function runAgentCliTool(options: {
+  userId: string
+  tool: "desktop_browser" | "desktop_ui"
+  build: () => BuiltAgentCommand
+  timeoutMs: number
+  emptyOutputMessage: string
+}) {
+  if (!options.userId) {
+    return {
+      isError: true,
+      content: [
+        { type: "text" as const, text: "Missing authenticated user ID." },
+      ],
+    }
+  }
+
+  let built: BuiltAgentCommand
+  try {
+    built = options.build()
+  } catch (error) {
+    return {
+      isError: true,
+      content: [
+        {
+          type: "text" as const,
+          text:
+            error instanceof Error ? error.message : "Invalid tool arguments",
+        },
+      ],
+    }
+  }
+
+  const target = await resolveTargetDesktop(
+    options.userId,
+    options.tool,
+    built.summary,
+    built.requireWriteControl
+  )
+  if (!target.ok) {
+    return {
+      isError: true,
+      content: [{ type: "text" as const, text: target.message }],
+    }
+  }
+
+  try {
+    const result = await runSandboxCommand(target.sandboxId, built.command, {
+      timeoutMs: options.timeoutMs,
+    })
+    const ok = result.exitCode === 0
+    await recordAuditEvent({
+      desktopId: target.desktopId,
+      userId: options.userId,
+      actor: "agent",
+      tool: options.tool,
+      summary: ok
+        ? built.summary
+        : `${built.summary} (exit ${result.exitCode})`,
+      status: ok ? "ok" : "error",
+    })
+    return {
+      isError: !ok,
+      content: [
+        {
+          type: "text" as const,
+          text: ok
+            ? result.stdout || options.emptyOutputMessage
+            : result.stderr ||
+              result.stdout ||
+              `${options.tool} exited with ${result.exitCode}`,
+        },
+      ],
+    }
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : `${options.tool} failed`
+    await recordAuditEvent({
+      desktopId: target.desktopId,
+      userId: options.userId,
+      actor: "agent",
+      tool: options.tool,
+      summary: `${built.summary}: ${message}`,
+      status: "error",
+    })
+    return {
+      isError: true,
+      content: [{ type: "text" as const, text: message }],
+    }
   }
 }
 
@@ -677,6 +770,110 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
         ],
       }
     }
+  )
+
+  server.registerTool(
+    "desktop_browser",
+    {
+      title: "Control Persistent Browser",
+      description:
+        "Drive the persistent headed Chromium on DISPLAY=:99 over CDP using agent-browser accessibility snapshots and short element refs (@e1). The human watches live over noVNC and shares the same cookies and tabs. Mutating actions are blocked during human takeover, while read actions (snapshot, tabs, get) still work.",
+      inputSchema: z.object({
+        action: z.enum([
+          "snapshot",
+          "tabs",
+          "get",
+          "open",
+          "click",
+          "fill",
+          "type",
+          "press",
+          "scroll",
+          "wait",
+          "tab_new",
+          "tab_switch",
+          "tab_close",
+          "back",
+          "forward",
+          "reload",
+        ]),
+        url: z.string().min(1).optional(),
+        ref: z.string().min(1).optional(),
+        text: z.string().optional(),
+        key: z.string().min(1).optional(),
+        kind: z
+          .enum(["url", "title", "text", "html", "value", "box"])
+          .optional(),
+        direction: z.enum(["up", "down", "left", "right"]).optional(),
+        pixels: z.number().int().positive().optional(),
+        waitMs: z.number().int().positive().optional(),
+        target: z.string().min(1).optional(),
+        tabIndex: z.number().int().min(0).optional(),
+        interactive: z.boolean().optional(),
+        compact: z.boolean().optional(),
+        json: z.boolean().optional(),
+      }),
+    },
+    (input) =>
+      runAgentCliTool({
+        userId,
+        tool: "desktop_browser",
+        build: () => buildBrowserCommand(input),
+        timeoutMs: 45_000,
+        emptyOutputMessage: `Completed browser ${input.action}.`,
+      })
+  )
+
+  server.registerTool(
+    "desktop_ui",
+    {
+      title: "Control Desktop UI (AT-SPI)",
+      description:
+        "Inspect and operate Linux GUI windows on DISPLAY=:99 via agent-desktop AT-SPI accessibility trees using snapshot-scoped refs (@s...:eN). Read actions (status, list_apps, list_windows, snapshot, find, get) work during human takeover; mutating actions are blocked during human takeover.",
+      inputSchema: z.object({
+        action: z.enum([
+          "status",
+          "list_apps",
+          "list_windows",
+          "snapshot",
+          "find",
+          "get",
+          "click",
+          "double_click",
+          "right_click",
+          "type",
+          "set_value",
+          "clear",
+          "press",
+          "focus",
+          "focus_window",
+          "launch",
+          "close_app",
+        ]),
+        app: z.string().min(1).optional(),
+        windowId: z.string().min(1).optional(),
+        root: z.string().min(1).optional(),
+        ref: z.string().min(1).optional(),
+        role: z.string().min(1).optional(),
+        name: z.string().min(1).optional(),
+        text: z.string().optional(),
+        property: z
+          .enum(["text", "value", "title", "bounds", "role", "states"])
+          .optional(),
+        keys: z.string().min(1).optional(),
+        interactive: z.boolean().optional(),
+        compact: z.boolean().optional(),
+        headed: z.boolean().optional(),
+      }),
+    },
+    (input) =>
+      runAgentCliTool({
+        userId,
+        tool: "desktop_ui",
+        build: () => buildUiCommand(input),
+        timeoutMs: 30_000,
+        emptyOutputMessage: `Completed UI ${input.action}.`,
+      })
   )
 
   return server
