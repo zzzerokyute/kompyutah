@@ -8,6 +8,13 @@
       "when": 1796054387645,
       "tag": "0000_cuddly_mimic",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796065421377,
+      "tag": "0001_demonic_wiccan",
+      "breakpoints": true
     }
   ]
 }

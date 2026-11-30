@@ -22,7 +22,7 @@ export function Providers({ children }: { children: ReactNode }) {
         queryClient={queryClient}
         plugins={[themePlugin({ useTheme })]}
         socialProviders={["twitter"]}
-        redirectTo="/settings/account"
+        redirectTo="/desktop"
         emailAndPassword={{ requireEmailVerification: false }}
         navigate={({ to, replace }) =>
           replace ? router.replace(to) : router.push(to)

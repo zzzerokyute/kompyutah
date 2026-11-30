@@ -13,4 +13,6 @@ export const env = cleanEnv(process.env, {
   DATABASE_URL: url(),
   E2B_API_URL: str({ default: "" }),
   E2B_API_KEY: str({ default: "" }),
+  E2B_SANDBOX_URL: str({ default: "" }),
+  E2B_DESKTOP_TEMPLATE: str({ default: "base" }),
 })

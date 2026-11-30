@@ -73,9 +73,41 @@ export const verification = pgTable(
   (table) => [index("verification_identifier_idx").on(table.identifier)]
 )
 
-export const userRelations = relations(user, ({ many }) => ({
+export const desktop = pgTable(
+  "desktop",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .unique()
+      .references(() => user.id, { onDelete: "cascade" }),
+    sandboxId: text("sandbox_id"),
+    templateId: text("template_id").default("base").notNull(),
+    status: text("status").default("stopped").notNull(),
+    vncUrl: text("vnc_url"),
+    mcpTokenHash: text("mcp_token_hash"),
+    mcpTokenPrefix: text("mcp_token_prefix"),
+    lastActiveAt: timestamp("last_active_at"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at")
+      .defaultNow()
+      .$onUpdate(() => /* @__PURE__ */ new Date())
+      .notNull(),
+  },
+  (table) => [index("desktop_userId_idx").on(table.userId)]
+)
+
+export const userRelations = relations(user, ({ many, one }) => ({
   sessions: many(session),
   accounts: many(account),
+  desktop: one(desktop),
+}))
+
+export const desktopRelations = relations(desktop, ({ one }) => ({
+  user: one(user, {
+    fields: [desktop.userId],
+    references: [user.id],
+  }),
 }))
 
 export const sessionRelations = relations(session, ({ one }) => ({
