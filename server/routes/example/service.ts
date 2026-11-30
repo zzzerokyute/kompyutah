@@ -1,5 +1,5 @@
-import type * as ExampleModel from './model'
+import type * as ExampleModel from "./model"
 
-export function example({ name }: ExampleModel.Example['Body']) {
-    return 'Hello ' + name
+export function example({ name }: ExampleModel.Example["Body"]) {
+  return "Hello " + name
 }
