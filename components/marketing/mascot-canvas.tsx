@@ -853,7 +853,7 @@ export function OperatorIdMascot({ compact = false }: { compact?: boolean }) {
 
   return (
     <div
-      className={`group relative inline-flex items-start gap-2 select-none ${compact ? "max-w-[168px]" : "max-w-[238px]"}`}
+      className={`group relative inline-flex items-start gap-2 select-none ${compact ? "max-w-[168px]" : "max-w-[214px]"}`}
     >
       <div className="os-window overflow-hidden transition-transform duration-200 group-hover:-translate-y-0.5">
         <div className="os-titlebar flex items-center justify-between px-2.5 py-1.5">

@@ -1,10 +1,14 @@
 "use client"
 
-import { Check, Copy, Play } from "lucide-react"
+import { Check, Copy, Play, RotateCcw } from "lucide-react"
 import Image from "next/image"
 import Link from "next/link"
-import { useState } from "react"
+import { useRef, useState } from "react"
 
+import {
+  DraggableArtifact,
+  type Offset,
+} from "@/components/marketing/draggable-artifact"
 import { OperatorIdMascot } from "@/components/marketing/mascot-canvas"
 import {
   requestSandboxTask,
@@ -19,9 +23,57 @@ const MCP_SNIPPET = `{
   }
 }`
 
+type ArtifactId = "mascot" | "folder" | "nametag" | "mcp" | "vnc" | "mug"
+
+const INITIAL_POSITIONS: Record<ArtifactId, Offset> = {
+  mascot: { x: 0, y: 0 },
+  folder: { x: 0, y: 0 },
+  nametag: { x: 0, y: 0 },
+  mcp: { x: 0, y: 0 },
+  vnc: { x: 0, y: 0 },
+  mug: { x: 0, y: 0 },
+}
+
+const INITIAL_Z_ORDER: Record<ArtifactId, number> = {
+  mascot: 20,
+  folder: 21,
+  nametag: 22,
+  mcp: 20,
+  vnc: 21,
+  mug: 22,
+}
+
 export function Hero() {
   const [copied, setCopied] = useState(false)
+  const [positions, setPositions] =
+    useState<Record<ArtifactId, Offset>>(INITIAL_POSITIONS)
+  const [zOrder, setZOrder] =
+    useState<Record<ArtifactId, number>>(INITIAL_Z_ORDER)
+  const topZRef = useRef(25)
   const toast = useSketchToast()
+
+  const hasMoved = Object.values(positions).some(
+    (offset) => offset.x !== 0 || offset.y !== 0
+  )
+
+  function handleMove(id: string, next: Offset) {
+    setPositions((prev) => ({
+      ...prev,
+      [id]: next,
+    }))
+  }
+
+  function handleBringToFront(id: string) {
+    topZRef.current += 1
+    const nextZ = topZRef.current
+    setZOrder((prev) => ({ ...prev, [id]: nextZ }))
+  }
+
+  function resetLayout() {
+    setPositions(INITIAL_POSITIONS)
+    setZOrder(INITIAL_Z_ORDER)
+    topZRef.current = 25
+  }
 
   async function copyMcpConfig() {
     try {
@@ -38,12 +90,20 @@ export function Hero() {
   }
 
   return (
-    <section className="relative overflow-hidden pt-10 pb-8 lg:pt-14 lg:pb-10">
+    <section className="relative overflow-x-clip pt-10 pb-8 lg:pt-14 lg:pb-10">
       <div className="relative mx-auto max-w-6xl px-4 sm:px-6">
-        {/* Desktop perimeter collage artifacts (Heyclicky-inspired spatial stage) */}
-        <div className="pointer-events-none relative lg:min-h-[420px]">
-          {/* Top-Left: Soyacomu-inspired interactive ID photo mascot */}
-          <div className="pointer-events-auto hidden lg:absolute lg:top-0 lg:left-2 lg:block lg:-rotate-2">
+        {/* Desktop perimeter collage artifacts (Heyclicky-inspired draggable spatial stage) */}
+        <div className="pointer-events-none relative lg:min-h-[480px]">
+          {/* 1. Top-Left: Soyacomu-inspired interactive ID photo mascot */}
+          <DraggableArtifact
+            id="mascot"
+            position={positions.mascot}
+            zIndex={zOrder.mascot}
+            restRotate={-2}
+            onMove={handleMove}
+            onBringToFront={handleBringToFront}
+            className="hidden lg:absolute lg:top-0 lg:left-0 lg:block"
+          >
             <div className="relative">
               <OperatorIdMascot />
               <div
@@ -63,31 +123,51 @@ export function Hero() {
                 </svg>
               </div>
             </div>
-          </div>
+          </DraggableArtifact>
 
-          {/* Lower-Left: Die-cut folder sticker + nametag + kaomoji */}
-          <div className="pointer-events-auto hidden lg:absolute lg:bottom-2 lg:left-12 lg:flex lg:items-end lg:gap-4">
-            <div className="flex rotate-2 flex-col items-center">
+          {/* 2. Lower-Left: Die-cut folder sticker */}
+          <DraggableArtifact
+            id="folder"
+            position={positions.folder}
+            zIndex={zOrder.folder}
+            restRotate={2}
+            onMove={handleMove}
+            onBringToFront={handleBringToFront}
+            className="hidden lg:absolute lg:bottom-0 lg:left-6 lg:block"
+          >
+            <div className="flex flex-col items-center">
               <Image
                 src="/art/folder-memory.jpg"
                 alt="Persistent agent memory folder sticker"
-                width={118}
-                height={118}
-                className="sticker-blend h-[118px] w-[118px] object-contain"
+                width={104}
+                height={104}
+                draggable={false}
+                className="sticker-blend h-[104px] w-[104px] object-contain"
               />
               <span className="font-mono mt-1 text-[11px] text-[var(--fg-muted)]">
                 agent-memory/
               </span>
             </div>
+          </DraggableArtifact>
 
-            <div className="mb-7 flex flex-col items-start gap-3">
+          {/* 3. Mid-Left: Kaomoji + HELLO nametag sticker */}
+          <DraggableArtifact
+            id="nametag"
+            position={positions.nametag}
+            zIndex={zOrder.nametag}
+            restRotate={-3}
+            onMove={handleMove}
+            onBringToFront={handleBringToFront}
+            className="hidden lg:absolute lg:bottom-10 lg:left-[162px] lg:block"
+          >
+            <div className="flex flex-col items-start gap-2.5">
               <span
                 aria-hidden="true"
                 className="font-mono text-xs text-[var(--fg-muted)]"
               >
                 ^ ω ^
               </span>
-              <div className="-rotate-3 overflow-hidden rounded-md border border-[var(--border-subtle)] bg-white shadow-sm">
+              <div className="overflow-hidden rounded-md border border-[var(--border-subtle)] bg-white shadow-sm">
                 <div className="bg-[var(--accent-crimson)] px-2.5 py-0.5 text-center text-[8px] font-bold tracking-widest text-white uppercase">
                   hello · my name is
                 </div>
@@ -96,10 +176,18 @@ export function Hero() {
                 </div>
               </div>
             </div>
-          </div>
+          </DraggableArtifact>
 
-          {/* Top-Right: Clean mini MCP config window */}
-          <div className="pointer-events-auto hidden lg:absolute lg:top-1 lg:right-4 lg:block lg:w-[272px] lg:rotate-2">
+          {/* 4. Top-Right: Clean mini MCP config window */}
+          <DraggableArtifact
+            id="mcp"
+            position={positions.mcp}
+            zIndex={zOrder.mcp}
+            restRotate={1.5}
+            onMove={handleMove}
+            onBringToFront={handleBringToFront}
+            className="hidden lg:absolute lg:top-0 lg:right-0 lg:block lg:w-[312px]"
+          >
             <div className="os-window overflow-hidden">
               <div className="os-titlebar flex items-center justify-between px-3 py-1.5">
                 <div className="flex items-center gap-1">
@@ -112,8 +200,9 @@ export function Hero() {
                 </span>
                 <button
                   type="button"
+                  data-no-drag
                   onClick={copyMcpConfig}
-                  className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-mono text-[10px] text-[var(--fg-muted)] transition-colors hover:bg-[var(--bg-surface)] hover:text-[var(--fg-ink)]"
+                  className="inline-flex cursor-pointer items-center gap-1 rounded px-1.5 py-0.5 font-mono text-[10px] text-[var(--fg-muted)] transition-colors hover:bg-[var(--bg-surface)] hover:text-[var(--fg-ink)]"
                 >
                   {copied ? (
                     <Check className="size-2.5 text-[#28c840]" aria-hidden />
@@ -123,15 +212,58 @@ export function Hero() {
                   <span>{copied ? "copied" : "copy"}</span>
                 </button>
               </div>
-              <pre className="overflow-x-auto p-3 font-mono text-[10.5px] leading-relaxed text-[var(--fg-ink)]">
+              <pre className="overflow-x-hidden p-3 font-mono text-[10px] leading-relaxed text-[var(--fg-ink)]">
                 <code>{MCP_SNIPPET}</code>
               </pre>
             </div>
-          </div>
+          </DraggableArtifact>
 
-          {/* Lower-Right: display-99.vnc vignette window + midnight mug sticker */}
-          <div className="pointer-events-auto hidden lg:absolute lg:right-2 lg:bottom-0 lg:flex lg:items-end lg:gap-3">
-            <div className="mb-10 flex flex-col items-end gap-2">
+          {/* 5. Lower-Right: display-99.vnc vignette window */}
+          <DraggableArtifact
+            id="vnc"
+            position={positions.vnc}
+            zIndex={zOrder.vnc}
+            restRotate={-2}
+            onMove={handleMove}
+            onBringToFront={handleBringToFront}
+            className="hidden lg:absolute lg:right-0 lg:bottom-1 lg:block"
+          >
+            <div className="os-window w-[220px] overflow-hidden">
+              <div className="os-titlebar flex items-center justify-between px-2.5 py-1.5">
+                <div className="flex items-center gap-1">
+                  <span className="size-2 rounded-full bg-[#ff5f57]" />
+                  <span className="size-2 rounded-full bg-[#febc2e]" />
+                  <span className="size-2 rounded-full bg-[#28c840]" />
+                </div>
+                <span className="font-mono text-[10px] text-[var(--fg-muted)]">
+                  display-99.vnc
+                </span>
+              </div>
+              <div className="bg-[#FAF9F5] p-1">
+                <Image
+                  src="/art/operator-desk.jpg"
+                  alt="Cloud desktop operator sitting at desk"
+                  width={220}
+                  height={165}
+                  priority
+                  draggable={false}
+                  className="h-auto w-full rounded-[6px] object-cover"
+                />
+              </div>
+            </div>
+          </DraggableArtifact>
+
+          {/* 6. Mid-Right: Kaomoji + midnight mug sticker */}
+          <DraggableArtifact
+            id="mug"
+            position={positions.mug}
+            zIndex={zOrder.mug}
+            restRotate={6}
+            onMove={handleMove}
+            onBringToFront={handleBringToFront}
+            className="hidden lg:absolute lg:right-[242px] lg:bottom-10 lg:block"
+          >
+            <div className="flex flex-col items-end gap-2">
               <span
                 aria-hidden="true"
                 className="font-mono text-xs text-[var(--fg-muted)]"
@@ -143,38 +275,14 @@ export function Hero() {
                 alt="Ceramic coffee mug sticker"
                 width={84}
                 height={84}
-                className="sticker-blend h-[84px] w-[84px] rotate-6 object-contain"
+                draggable={false}
+                className="sticker-blend h-[84px] w-[84px] object-contain"
               />
             </div>
-
-            <div className="-rotate-2">
-              <div className="os-window w-[216px] overflow-hidden">
-                <div className="os-titlebar flex items-center justify-between px-2.5 py-1.5">
-                  <div className="flex items-center gap-1">
-                    <span className="size-2 rounded-full bg-[#ff5f57]" />
-                    <span className="size-2 rounded-full bg-[#febc2e]" />
-                    <span className="size-2 rounded-full bg-[#28c840]" />
-                  </div>
-                  <span className="font-mono text-[10px] text-[var(--fg-muted)]">
-                    display-99.vnc
-                  </span>
-                </div>
-                <div className="bg-[#FAF9F5] p-1">
-                  <Image
-                    src="/art/operator-desk.jpg"
-                    alt="Cloud desktop operator sitting at desk"
-                    width={220}
-                    height={165}
-                    priority
-                    className="h-auto w-full rounded-[6px] object-cover"
-                  />
-                </div>
-              </div>
-            </div>
-          </div>
+          </DraggableArtifact>
 
           {/* Uncluttered Center Stage */}
-          <div className="pointer-events-auto relative z-10 mx-auto flex max-w-xl flex-col items-center pt-6 pb-8 text-center lg:pt-20 lg:pb-12">
+          <div className="pointer-events-auto relative z-10 mx-auto flex max-w-xl flex-col items-center pt-6 pb-8 text-center lg:pt-24 lg:pb-12">
             <h1 className="text-5xl font-semibold tracking-[-0.045em] text-[var(--fg-ink)] sm:text-7xl">
               kompyutah
             </h1>
@@ -203,6 +311,21 @@ export function Hero() {
             <p className="font-mono mt-4 text-[11px] text-[var(--fg-muted)]">
               one mcp endpoint · live vnc in browser · no local install
             </p>
+
+            {hasMoved ? (
+              <button
+                type="button"
+                onClick={resetLayout}
+                className="btn-paper mt-2.5 hidden items-center gap-1.5 px-3 py-1 font-mono text-[11px] lg:inline-flex"
+              >
+                <RotateCcw className="size-3" aria-hidden />
+                <span>reset layout</span>
+              </button>
+            ) : (
+              <span className="font-note mt-2 hidden text-base text-[var(--accent-pen)] lg:inline-block">
+                psst — drag the windows &amp; stickers around
+              </span>
+            )}
           </div>
         </div>
 
@@ -217,6 +340,7 @@ export function Hero() {
               alt="Persistent agent memory folder sticker"
               width={86}
               height={86}
+              draggable={false}
               className="sticker-blend h-[86px] w-[86px] rotate-3 object-contain"
             />
             <span className="font-mono text-[10px] text-[var(--fg-muted)]">
@@ -229,6 +353,7 @@ export function Hero() {
               alt="Ceramic coffee mug sticker"
               width={78}
               height={78}
+              draggable={false}
               className="sticker-blend h-[78px] w-[78px] -rotate-6 object-contain"
             />
             <span className="font-mono text-[10px] text-[var(--fg-muted)]">
