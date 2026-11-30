@@ -316,16 +316,24 @@ async function connectSandbox(sandboxId: string): Promise<Sandbox> {
   })
 }
 
+function wrapWithDesktopSessionEnv(command: string): string {
+  return `if [ -f /tmp/kompyutah-session.env ]; then . /tmp/kompyutah-session.env; fi\n${command}`
+}
+
 export async function runSandboxCommand(
   sandboxId: string,
-  command: string
+  command: string,
+  options?: { timeoutMs?: number }
 ): Promise<{ stdout: string; stderr: string; exitCode: number }> {
   const sandbox = await connectSandbox(sandboxId)
   try {
-    const result = await sandbox.commands.run(command, {
-      envs: { DISPLAY: ":99" },
-      timeoutMs: 30_000,
-    })
+    const result = await sandbox.commands.run(
+      wrapWithDesktopSessionEnv(command),
+      {
+        envs: { DISPLAY: ":99" },
+        timeoutMs: options?.timeoutMs ?? 30_000,
+      }
+    )
     return {
       stdout: result.stdout,
       stderr: result.stderr,
