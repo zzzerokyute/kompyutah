@@ -17,6 +17,8 @@
     ".agents",
     "infra",
     "server/db/migrations",
-    "components/ui"
+    "components/ui",
+    "components/auth",
+    "lib/auth"
   ]
 }
