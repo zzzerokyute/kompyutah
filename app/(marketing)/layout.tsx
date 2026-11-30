@@ -1,40 +1,20 @@
-import {
-  Architects_Daughter,
-  Caveat,
-  Courier_Prime,
-  Patrick_Hand,
-} from "next/font/google"
+import type { Metadata } from "next"
+import { Caveat } from "next/font/google"
 
 import { MarketingShell } from "@/components/marketing/shell"
 
 import "./marketing.css"
 
-export const metadata = {
-  title: "Kompyutah // Cloud Agent Desktop Environment",
+export const metadata: Metadata = {
+  title: "kompyutah — a persistent cloud desktop for your ai agent",
+  description:
+    "Give each person a persistent cloud desktop driven through one MCP endpoint, watched and controlled live in the browser over VNC.",
 }
-
-const architects = Architects_Daughter({
-  weight: "400",
-  subsets: ["latin"],
-  variable: "--font-architects",
-})
-
-const patrick = Patrick_Hand({
-  weight: "400",
-  subsets: ["latin"],
-  variable: "--font-patrick",
-})
 
 const caveat = Caveat({
   subsets: ["latin"],
+  weight: ["500", "700"],
   variable: "--font-caveat",
-})
-
-const courier = Courier_Prime({
-  weight: ["400", "700"],
-  style: ["normal", "italic"],
-  subsets: ["latin"],
-  variable: "--font-courier",
 })
 
 export default function MarketingLayout({
@@ -43,9 +23,7 @@ export default function MarketingLayout({
   children: React.ReactNode
 }) {
   return (
-    <div
-      className={`${architects.variable} ${patrick.variable} ${caveat.variable} ${courier.variable}`}
-    >
+    <div className={caveat.variable}>
       <MarketingShell>{children}</MarketingShell>
     </div>
   )

@@ -1,133 +1,150 @@
-"use client"
-
 import { Check } from "lucide-react"
+import Link from "next/link"
 
-import { useSketchToast } from "@/components/marketing/shell"
+type Plan = {
+  id: string
+  name: string
+  price: string
+  cadence: string
+  note: string
+  blurb: string
+  features: readonly string[]
+  cta: string
+  primary: boolean
+}
 
-const plans = [
+const PLANS: readonly Plan[] = [
   {
-    name: "Hobby / Sketcher",
-    price: "$0",
-    cadence: "/ month",
-    blurb: "For late-night hackathons & testing your first GUI agent.",
+    id: "personal",
+    name: "personal",
+    price: "$19",
+    cadence: "/ mo",
+    note: "7-day free trial",
+    blurb: "your own persistent cloud desktop for daily agent workflows.",
     features: [
-      "20 hours free compute / mo",
-      "2 concurrent desktop VMs",
-      "2 vCPU / 4GB RAM per box",
-      "5 saved VM snapshots",
+      "1 persistent cloud desktop (4 vCPU · 8 GB RAM)",
+      "1 dedicated MCP endpoint",
+      "Live browser VNC view & instant cursor takeover",
+      "Persistent files, logins & working memory",
+      "30-day session audit trail",
     ],
-    cta: "Get Free API Key",
-    inverted: false,
-    hatch: false,
-    toastTitle: "Hobby API Key Generated!",
-    toastMessage: "Check your clipboard: kompyutah_test_99x7a...",
+    cta: "start personal desktop",
+    primary: false,
   },
   {
-    name: "Pro Operator",
-    price: "$29",
-    cadence: "/ month + usage",
-    blurb: "For indie hackers shipping production autonomous workflows.",
+    id: "team",
+    name: "team",
+    price: "$39",
+    cadence: "/ seat / mo",
+    note: "for teams",
+    blurb: "one isolated desktop per member with shared visibility.",
     features: [
-      "150 hours included ($0.08/hr after)",
-      "25 concurrent desktop VMs",
-      "4 vCPU / 16GB RAM per box",
-      "Unlimited instant VM forks",
-      "Custom Docker / Nix images",
+      "1 persistent cloud desktop per team member",
+      "Per-user MCP endpoints & role controls",
+      "Shared browser VNC observation & handoff",
+      "Custom base images & instant snapshots",
+      "90-day audit trail & team SSO",
     ],
-    cta: "Start Shipping ->",
-    inverted: true,
-    hatch: true,
-    toastTitle: "Pro Workspace Ready!",
-    toastMessage: "Redirecting to Kompyutah Operator Console...",
-  },
-  {
-    name: "Swarm Cluster",
-    price: "$199",
-    cadence: "/ month",
-    blurb: "For multi-agent swarms scraping, testing & operating at scale.",
-    features: [
-      "1,200 compute hours included",
-      "200+ concurrent desktop VMs",
-      "Optional GPU acceleration",
-      "Private VPC & static egress IPs",
-    ],
-    cta: "Spin Up Swarm",
-    inverted: false,
-    hatch: false,
-    toastTitle: "Swarm Provisioning",
-    toastMessage: "Dedicated Firecracker pool reserved.",
+    cta: "create team workspace",
+    primary: true,
   },
 ]
 
 export function Pricing() {
-  const toast = useSketchToast()
-
   return (
-    <section id="pricing" className="py-16 lg:py-20">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="mx-auto mb-12 max-w-2xl text-center">
-          <span className="font-mono rounded-full border-2 border-current px-3 py-1 text-xs tracking-widest uppercase">
-            Simple Pricing
-          </span>
-          <h2 className="font-sketch mt-4 text-3xl font-bold sm:text-5xl">
-            Pay per active VM second.
+    <section id="pricing" className="py-20">
+      <div className="mx-auto max-w-4xl px-4 sm:px-6">
+        <div className="mb-12 text-center">
+          <h2 className="text-3xl font-semibold tracking-tight text-[var(--fg-ink)] sm:text-4xl">
+            simple, honest pricing.
           </h2>
-          <p className="font-hand mt-2 text-xl opacity-85">
-            <span className="hand-strike">complex enterprise sales calls</span>
-            &nbsp; Just spin up desktops and build.
+          <p className="mt-2.5 text-base text-[var(--fg-muted)]">
+            one persistent cloud desktop per person. cancel anytime.
           </p>
         </div>
-        <div className="grid grid-cols-1 items-stretch gap-8 md:grid-cols-3">
-          {plans.map((plan) => (
+
+        <div className="grid grid-cols-1 items-stretch gap-6 md:grid-cols-2">
+          {PLANS.map((plan) => (
             <div
-              key={plan.name}
-              className={`${plan.hatch ? "sketch-box-alt hatch-pattern" : "sketch-box"} relative flex flex-col justify-between p-6 sm:p-8`}
+              key={plan.id}
+              className={`os-window relative flex flex-col justify-between p-6 sm:p-7 ${
+                plan.primary
+                  ? "border-[var(--accent-cobalt)]/55 shadow-[var(--window-shadow-raised)]"
+                  : ""
+              }`}
             >
-              {plan.hatch ? (
-                <div className="absolute -top-4 right-5 rounded-full bg-[var(--fg-ink)] px-3 py-1 font-mono text-xs font-bold text-[var(--bg-paper)]">
-                  MOST USED FR
+              {plan.primary ? (
+                <div
+                  aria-hidden="true"
+                  className="font-note pointer-events-none absolute -top-4 right-5 flex -rotate-3 items-center gap-1 rounded-full border border-[var(--accent-crimson)]/45 bg-[var(--bg-surface)] px-3 py-0.5 text-base font-bold text-[var(--accent-crimson)] shadow-xs"
+                >
+                  <span>{plan.note}</span>
                 </div>
               ) : null}
-              <div
-                className={
-                  plan.hatch
-                    ? "rounded-xl border-2 border-current bg-[var(--bg-paper)] p-4"
-                    : ""
-                }
-              >
-                <span className="font-mono rounded border border-current px-2 py-0.5 text-xs font-bold uppercase">
-                  {plan.name}
-                </span>
-                <div className="mt-4 flex items-baseline gap-1">
-                  <span className="font-sketch text-5xl font-bold">
+
+              <div>
+                <div className="flex items-baseline justify-between border-b border-[var(--border-subtle)] pb-4">
+                  <span className="font-mono text-xs font-semibold tracking-wide uppercase text-[var(--fg-ink)]">
+                    {plan.name}
+                  </span>
+                  {!plan.primary ? (
+                    <span className="font-mono text-[11px] text-[var(--fg-muted)]">
+                      {plan.note}
+                    </span>
+                  ) : null}
+                </div>
+
+                <div className="mt-5 flex items-baseline gap-1.5">
+                  <span className="text-4xl font-semibold tracking-tight text-[var(--fg-ink)] tabular-nums sm:text-5xl">
                     {plan.price}
                   </span>
-                  <span className="font-mono text-sm opacity-75">
+                  <span className="font-mono text-xs text-[var(--fg-muted)]">
                     {plan.cadence}
                   </span>
                 </div>
-                <p className="font-hand mt-2 text-lg opacity-80">
+
+                <p className="mt-2 text-sm text-[var(--fg-muted)]">
                   {plan.blurb}
                 </p>
-                <ul className="mt-6 space-y-2.5 font-mono text-xs sm:text-sm">
+
+                <ul className="mt-6 space-y-2.5 border-t border-dashed border-[var(--border-subtle)] pt-5 text-sm text-[var(--fg-ink)]">
                   {plan.features.map((feature) => (
-                    <li key={feature} className="flex items-start gap-1.5">
-                      <Check className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+                    <li key={feature} className="flex items-start gap-2.5">
+                      <Check
+                        className={`mt-0.5 size-4 shrink-0 ${
+                          plan.primary
+                            ? "text-[var(--accent-cobalt)]"
+                            : "text-[var(--fg-muted)]"
+                        }`}
+                        aria-hidden
+                      />
                       <span>{feature}</span>
                     </li>
                   ))}
                 </ul>
               </div>
-              <button
-                type="button"
-                className={`${plan.inverted ? "sketch-btn-inverted mt-6" : "sketch-btn mt-8"} w-full py-3 font-sketch text-lg font-bold`}
-                onClick={() => toast(plan.toastTitle, plan.toastMessage)}
-              >
-                {plan.cta}
-              </button>
+
+              <div className="mt-8">
+                <Link
+                  href="/auth/sign-in"
+                  className={`${plan.primary ? "btn-aqua" : "btn-paper"} inline-flex w-full items-center justify-center py-2.5 text-sm font-medium`}
+                >
+                  {plan.cta}
+                </Link>
+              </div>
             </div>
           ))}
         </div>
+
+        <p className="mt-8 text-center font-mono text-xs text-[var(--fg-muted)]">
+          need dedicated VPC or custom specs?{" "}
+          <a
+            href="mailto:hello@kompyutah.dev"
+            className="underline decoration-[var(--border-strong)] underline-offset-4 transition-colors hover:text-[var(--fg-ink)]"
+          >
+            hello@kompyutah.dev
+          </a>
+        </p>
       </div>
     </section>
   )
