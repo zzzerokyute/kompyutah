@@ -77,16 +77,23 @@ function extractSandboxId(payload: RawSandboxPayload): string {
   return id
 }
 
+type RawSnapshotPayload = {
+  snapshotID?: string
+  snapshotId?: string
+  names?: string[]
+}
+
 export async function createSandbox(options: {
   templateId: string
   userId: string
+  timeoutSeconds?: number
 }): Promise<{ sandboxId: string; domain?: string }> {
   const response = await fetch(`${baseApiUrl()}/sandboxes`, {
     method: "POST",
     headers: apiHeaders(),
     body: JSON.stringify({
       templateID: options.templateId,
-      timeout: 3600,
+      timeout: options.timeoutSeconds ?? 3600,
       autoPause: true,
       metadata: {
         userId: options.userId,
@@ -141,14 +148,15 @@ export async function getSandbox(
 }
 
 export async function resumeSandbox(
-  sandboxId: string
+  sandboxId: string,
+  timeoutSeconds = 3600
 ): Promise<{ sandboxId: string; domain?: string }> {
   const response = await fetch(
     `${baseApiUrl()}/sandboxes/${encodeURIComponent(sandboxId)}/resume`,
     {
       method: "POST",
       headers: apiHeaders(),
-      body: JSON.stringify({ timeout: 3600 }),
+      body: JSON.stringify({ timeout: timeoutSeconds }),
     }
   )
 
@@ -185,15 +193,107 @@ export async function pauseSandbox(sandboxId: string): Promise<void> {
   }
 }
 
-export function buildVncUrl(sandboxId: string, domain?: string): string | null {
+export function buildVncUrl(
+  sandboxId: string,
+  domain?: string,
+  options?: { viewOnly?: boolean }
+): string | null {
+  const viewOnlyQuery = options?.viewOnly ? "&view_only=true" : ""
   const override = env.E2B_SANDBOX_URL.trim().replace(/\/$/, "")
   if (override) {
-    return `${override}/vnc.html?autoconnect=true&resize=scale`
+    return `${override}/vnc.html?autoconnect=true&resize=scale${viewOnlyQuery}`
   }
   if (domain) {
-    return `https://6080-${sandboxId}.${domain}/vnc.html?autoconnect=true&resize=scale`
+    return `https://6080-${sandboxId}.${domain}/vnc.html?autoconnect=true&resize=scale${viewOnlyQuery}`
   }
   return null
+}
+
+export async function createSandboxSnapshot(
+  sandboxId: string,
+  options?: { name?: string; mode?: "full" | "filesystem" }
+): Promise<{ snapshotId: string; names: string[] }> {
+  const response = await fetch(
+    `${baseApiUrl()}/sandboxes/${encodeURIComponent(sandboxId)}/snapshots`,
+    {
+      method: "POST",
+      headers: apiHeaders(),
+      body: JSON.stringify({
+        ...(options?.name ? { name: options.name } : {}),
+        memory: options?.mode !== "filesystem",
+      }),
+    }
+  )
+
+  if (!response.ok) {
+    throw new E2BError(
+      await parseErrorMessage(response),
+      response.status >= 500 ? 502 : response.status,
+      "E2B_SNAPSHOT_FAILED"
+    )
+  }
+
+  const payload = (await response.json()) as RawSnapshotPayload
+  const snapshotId = payload.snapshotID || payload.snapshotId
+  if (!snapshotId) {
+    throw new E2BError(
+      "E2B API response missing snapshotID",
+      502,
+      "E2B_INVALID_RESPONSE"
+    )
+  }
+  return {
+    snapshotId,
+    names: Array.isArray(payload.names) ? payload.names : [snapshotId],
+  }
+}
+
+export async function deleteSandboxSnapshot(
+  snapshotId: string
+): Promise<boolean> {
+  const response = await fetch(
+    `${baseApiUrl()}/templates/${encodeURIComponent(snapshotId)}`,
+    {
+      method: "DELETE",
+      headers: apiHeaders(),
+    }
+  )
+
+  if (response.status === 404) {
+    return false
+  }
+
+  if (!response.ok) {
+    throw new E2BError(
+      await parseErrorMessage(response),
+      response.status >= 500 ? 502 : response.status,
+      "E2B_SNAPSHOT_DELETE_FAILED"
+    )
+  }
+
+  return true
+}
+
+export async function killSandbox(sandboxId: string): Promise<void> {
+  const response = await fetch(
+    `${baseApiUrl()}/sandboxes/${encodeURIComponent(sandboxId)}`,
+    {
+      method: "DELETE",
+      headers: apiHeaders(),
+    }
+  )
+
+  if (response.status === 404) {
+    return
+  }
+
+  if (!response.ok) {
+    throw new E2BError(
+      await parseErrorMessage(response),
+      response.status >= 500 ? 502 : response.status,
+      "E2B_KILL_FAILED"
+    )
+  }
 }
 
 async function connectSandbox(sandboxId: string): Promise<Sandbox> {

@@ -5,6 +5,7 @@ import { AuthScreen } from "@/components/auth-screen"
 
 const authPaths = new Set<string>([
   ...Object.values(viewPaths.auth),
+  "accept-invitation",
   "oauth-consent",
   "oauth-sign-up",
   "oauth-select-account",

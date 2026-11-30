@@ -1,29 +1,51 @@
-import { createHash, randomBytes, randomUUID } from "node:crypto"
-import { desc, eq } from "drizzle-orm"
+import { randomUUID } from "node:crypto"
+import { and, asc, desc, eq, gt, gte, inArray } from "drizzle-orm"
 
 import { env as publicEnv } from "@/env"
 import { db } from "@/server/db"
-import { desktop, desktopAuditLog } from "@/server/db/schema"
+import {
+  desktop,
+  desktopAuditLog,
+  desktopSnapshot,
+  member,
+  organization,
+  user,
+} from "@/server/db/schema"
 import { env } from "@/server/env"
+import { emitDesktopEvent } from "@/server/lib/desktop-events"
 import {
   E2BError,
   buildVncUrl,
   createSandbox,
+  createSandboxSnapshot,
+  deleteSandboxSnapshot,
   getSandbox,
   isE2BConfigured,
+  killSandbox,
   pauseSandbox,
   resumeSandbox,
 } from "@/server/lib/e2b"
+import {
+  isStripeConfigured,
+  resolveOrgEntitlement,
+  resolveUserEntitlements,
+} from "@/server/lib/entitlements"
 
 import type {
   AuditLogDto,
+  DesktopOwnerDto,
   DesktopRecordDto,
   DesktopResponse,
   DesktopStatus,
+  SnapshotDto,
+  TeamDesktopsResponse,
+  TeamMemberDesktopDto,
+  ViewerRole,
 } from "./model"
 
 type DesktopRow = typeof desktop.$inferSelect
 type AuditRow = typeof desktopAuditLog.$inferSelect
+type SnapshotRow = typeof desktopSnapshot.$inferSelect
 
 function normalizeStatus(value: string): DesktopStatus {
   if (
@@ -38,15 +60,51 @@ function normalizeStatus(value: string): DesktopStatus {
   return "stopped"
 }
 
-function toDto(row: DesktopRow): DesktopRecordDto {
+function normalizeSnapshotMode(value: string): "full" | "filesystem" {
+  return value === "filesystem" ? "filesystem" : "full"
+}
+
+function parseRole(roleValue: string | null | undefined): ViewerRole {
+  if (!roleValue) return "member"
+  const roles = roleValue.split(",").map((part) => part.trim())
+  if (roles.includes("owner")) return "owner"
+  if (roles.includes("admin")) return "admin"
+  return "member"
+}
+
+function applyVncViewMode(
+  vncUrl: string | null,
+  viewOnly: boolean
+): string | null {
+  if (!vncUrl) return null
+  try {
+    const parsed = new URL(vncUrl)
+    if (viewOnly) {
+      parsed.searchParams.set("view_only", "true")
+    } else {
+      parsed.searchParams.delete("view_only")
+    }
+    return parsed.toString()
+  } catch {
+    return vncUrl
+  }
+}
+
+function toDto(
+  row: DesktopRow,
+  takeoverByName: string | null = null,
+  options?: { viewOnly?: boolean }
+): DesktopRecordDto {
   return {
     id: row.id,
     sandboxId: row.sandboxId,
     templateId: row.templateId,
     status: normalizeStatus(row.status),
-    vncUrl: row.vncUrl,
-    mcpTokenPrefix: row.mcpTokenPrefix,
+    vncUrl: applyVncViewMode(row.vncUrl, Boolean(options?.viewOnly)),
     takeoverActive: row.takeoverActive,
+    takeoverByUserId: row.takeoverByUserId,
+    takeoverByName,
+    sharedWithOrg: row.sharedWithOrg,
     lastActiveAt: row.lastActiveAt ? row.lastActiveAt.toISOString() : null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
@@ -64,25 +122,94 @@ function toAuditDto(row: AuditRow): AuditLogDto {
   }
 }
 
+function toSnapshotDto(row: SnapshotRow): SnapshotDto {
+  return {
+    id: row.id,
+    name: row.name,
+    description: row.description,
+    e2bSnapshotId: row.e2bSnapshotId,
+    sourceSandboxId: row.sourceSandboxId,
+    mode: normalizeSnapshotMode(row.mode),
+    status: row.status,
+    createdAt: row.createdAt.toISOString(),
+  }
+}
+
 function mcpEndpointUrl(): string {
   return `${publicEnv.NEXT_PUBLIC_APP_URL.replace(/\/$/, "")}/api/mcp`
 }
 
-function generateToken() {
-  const token = `kmpt_${randomBytes(24).toString("hex")}`
-  const hash = createHash("sha256").update(token).digest("hex")
-  const prefix = token.slice(0, 13)
-  return { token, hash, prefix }
+async function resolveTakeoverByName(
+  userId: string | null
+): Promise<string | null> {
+  if (!userId) return null
+  const [row] = await db
+    .select({ name: user.name, email: user.email })
+    .from(user)
+    .where(eq(user.id, userId))
+    .limit(1)
+  return row?.name || row?.email || null
 }
 
-async function listRecentAuditLogs(desktopId: string): Promise<AuditLogDto[]> {
+async function getDesktopOwner(userId: string): Promise<DesktopOwnerDto> {
+  const [row] = await db
+    .select({ id: user.id, name: user.name, email: user.email })
+    .from(user)
+    .where(eq(user.id, userId))
+    .limit(1)
+  if (!row) {
+    return { id: userId, name: "user", email: "" }
+  }
+  return row
+}
+
+export async function listRecentAuditLogs(
+  desktopId: string,
+  retentionDays = 7,
+  options?: { after?: Date; limit?: number }
+): Promise<AuditLogDto[]> {
+  const cutoff = new Date(Date.now() - retentionDays * 86_400_000)
+  const limit = options?.limit ?? 50
+
+  if (options?.after) {
+    const rows = await db
+      .select()
+      .from(desktopAuditLog)
+      .where(
+        and(
+          eq(desktopAuditLog.desktopId, desktopId),
+          gte(desktopAuditLog.createdAt, cutoff),
+          gt(desktopAuditLog.createdAt, options.after)
+        )
+      )
+      .orderBy(asc(desktopAuditLog.createdAt))
+      .limit(limit)
+    return rows.map(toAuditDto)
+  }
+
   const rows = await db
     .select()
     .from(desktopAuditLog)
-    .where(eq(desktopAuditLog.desktopId, desktopId))
+    .where(
+      and(
+        eq(desktopAuditLog.desktopId, desktopId),
+        gte(desktopAuditLog.createdAt, cutoff)
+      )
+    )
     .orderBy(desc(desktopAuditLog.createdAt))
-    .limit(25)
+    .limit(limit)
   return rows.map(toAuditDto)
+}
+
+export async function listSnapshotsForDesktop(
+  desktopId: string
+): Promise<SnapshotDto[]> {
+  const rows = await db
+    .select()
+    .from(desktopSnapshot)
+    .where(eq(desktopSnapshot.desktopId, desktopId))
+    .orderBy(desc(desktopSnapshot.createdAt))
+  return rows.map(toSnapshotDto)
 }
 
 export async function recordAuditEvent(input: {
@@ -92,22 +219,122 @@ export async function recordAuditEvent(input: {
   tool: string
   summary: string
   status?: "ok" | "blocked" | "error"
-}): Promise<void> {
-  await db.insert(desktopAuditLog).values({
-    id: randomUUID(),
+}): Promise<AuditLogDto> {
+  const [inserted] = await db
+    .insert(desktopAuditLog)
+    .values({
+      id: randomUUID(),
+      desktopId: input.desktopId,
+      userId: input.userId,
+      actor: input.actor,
+      tool: input.tool,
+      summary: input.summary,
+      status: input.status ?? "ok",
+    })
+    .returning()
+
+  const entry = toAuditDto(inserted)
+  emitDesktopEvent({
+    type: "audit",
     desktopId: input.desktopId,
-    userId: input.userId,
-    actor: input.actor,
-    tool: input.tool,
-    summary: input.summary,
-    status: input.status ?? "ok",
+    entry,
   })
+  return entry
+}
+
+async function emitDesktopState(row: DesktopRow): Promise<DesktopRecordDto> {
+  const takeoverByName = await resolveTakeoverByName(row.takeoverByUserId)
+  const dto = toDto(row, takeoverByName)
+  emitDesktopEvent({
+    type: "desktop",
+    desktopId: row.id,
+    desktop: dto,
+  })
+  return dto
+}
+
+async function syncSandboxStatus(current: DesktopRow): Promise<DesktopRow> {
+  if (!current.sandboxId || !isE2BConfigured()) {
+    return current
+  }
+  try {
+    const live = await getSandbox(current.sandboxId)
+    const nextStatus: DesktopStatus = live ? live.state : "stopped"
+    const nextVncUrl = live
+      ? (current.vncUrl ?? buildVncUrl(live.sandboxId))
+      : null
+
+    if (nextStatus !== current.status || nextVncUrl !== current.vncUrl) {
+      const [synced] = await db
+        .update(desktop)
+        .set({
+          status: nextStatus,
+          vncUrl: nextVncUrl,
+          ...(live ? { lastActiveAt: new Date() } : {}),
+        })
+        .where(eq(desktop.id, current.id))
+        .returning()
+      if (synced) return synced
+    }
+  } catch {
+    // Keep cached DB status when runtime polling fails transiently
+  }
+  return current
+}
+
+async function buildOwnerDesktopResponse(
+  row: DesktopRow | null,
+  userId: string,
+  activeOrganizationId?: string | null
+): Promise<DesktopResponse> {
+  const runtimeConfigured = isE2BConfigured()
+  const stripeConfigured = isStripeConfigured()
+  const [entitlement, owner] = await Promise.all([
+    resolveUserEntitlements(userId, activeOrganizationId),
+    getDesktopOwner(userId),
+  ])
+
+  if (!row) {
+    return {
+      desktop: null,
+      auditLogs: [],
+      snapshots: [],
+      entitlement,
+      runtimeConfigured,
+      stripeConfigured,
+      mcpUrl: mcpEndpointUrl(),
+      owner,
+      viewerRole: "owner",
+      readOnly: false,
+      canTakeover: true,
+    }
+  }
+
+  const [takeoverByName, auditLogs, snapshots] = await Promise.all([
+    resolveTakeoverByName(row.takeoverByUserId),
+    listRecentAuditLogs(row.id, entitlement.limits.auditRetentionDays),
+    listSnapshotsForDesktop(row.id),
+  ])
+
+  return {
+    desktop: toDto(row, takeoverByName),
+    auditLogs,
+    snapshots,
+    entitlement,
+    runtimeConfigured,
+    stripeConfigured,
+    mcpUrl: mcpEndpointUrl(),
+    owner,
+    viewerRole: "owner",
+    readOnly: false,
+    canTakeover: true,
+  }
 }
 
 export async function getDesktopForUser(
-  userId: string
+  userId: string,
+  activeOrganizationId?: string | null
 ): Promise<DesktopResponse> {
-  const runtimeConfigured = isE2BConfigured()
   const [existing] = await db
     .select()
     .from(desktop)
@@ -115,49 +342,17 @@ export async function getDesktopForUser(
     .limit(1)
 
   if (!existing) {
-    return {
-      desktop: null,
-      auditLogs: [],
-      runtimeConfigured,
-      mcpUrl: mcpEndpointUrl(),
-    }
+    return buildOwnerDesktopResponse(null, userId, activeOrganizationId)
   }
 
-  let current = existing
-  if (current.sandboxId && runtimeConfigured) {
-    try {
-      const live = await getSandbox(current.sandboxId)
-      const nextStatus: DesktopStatus = live ? live.state : "stopped"
-      const nextVncUrl = live
-        ? (current.vncUrl ?? buildVncUrl(live.sandboxId))
-        : null
-
-      if (nextStatus !== current.status || nextVncUrl !== current.vncUrl) {
-        const [synced] = await db
-          .update(desktop)
-          .set({
-            status: nextStatus,
-            vncUrl: nextVncUrl,
-            ...(live ? { lastActiveAt: new Date() } : {}),
-          })
-          .where(eq(desktop.id, current.id))
-          .returning()
-        if (synced) current = synced
-      }
-    } catch {
-      // Keep cached DB status when runtime polling fails transiently
-    }
-  }
-
-  return {
-    desktop: toDto(current),
-    auditLogs: await listRecentAuditLogs(current.id),
-    runtimeConfigured,
-    mcpUrl: mcpEndpointUrl(),
-  }
+  const current = await syncSandboxStatus(existing)
+  return buildOwnerDesktopResponse(current, userId, activeOrganizationId)
 }
 
-export async function startOrResumeDesktop(userId: string): Promise<
+export async function startOrResumeDesktop(
+  userId: string,
+  activeOrganizationId?: string | null
+): Promise<
   | { ok: true; data: DesktopResponse }
   | {
       ok: false
@@ -176,17 +371,19 @@ export async function startOrResumeDesktop(userId: string): Promise<
     }
   }
 
+  const entitlement = await resolveUserEntitlements(
+    userId,
+    activeOrganizationId
+  )
+  const timeoutSeconds = entitlement.limits.sandboxTimeoutSeconds
+
   let [row] = await db
     .select()
     .from(desktop)
     .where(eq(desktop.userId, userId))
     .limit(1)
 
-  let initialMcpToken: string | null = null
-
   if (!row) {
-    const generated = generateToken()
-    initialMcpToken = generated.token
     const [inserted] = await db
       .insert(desktop)
       .values({
@@ -194,8 +391,6 @@ export async function startOrResumeDesktop(userId: string): Promise<
         userId,
         templateId: env.E2B_DESKTOP_TEMPLATE,
         status: "starting",
-        mcpTokenHash: generated.hash,
-        mcpTokenPrefix: generated.prefix,
       })
       .returning()
     row = inserted
@@ -219,12 +414,13 @@ export async function startOrResumeDesktop(userId: string): Promise<
         const created = await createSandbox({
           templateId: row.templateId,
           userId,
+          timeoutSeconds,
         })
         sandboxId = created.sandboxId
         domain = created.domain
         actionLabel = `provisioned desktop (${sandboxId})`
       } else if (live.state === "paused") {
-        const resumed = await resumeSandbox(sandboxId)
+        const resumed = await resumeSandbox(sandboxId, timeoutSeconds)
         sandboxId = resumed.sandboxId
         domain = resumed.domain
         actionLabel = `resumed desktop (${sandboxId})`
@@ -233,6 +429,7 @@ export async function startOrResumeDesktop(userId: string): Promise<
       const created = await createSandbox({
         templateId: row.templateId,
         userId,
+        timeoutSeconds,
       })
       sandboxId = created.sandboxId
       domain = created.domain
@@ -259,22 +456,22 @@ export async function startOrResumeDesktop(userId: string): Promise<
       tool: "desktop.start",
       summary: actionLabel,
     })
+    await emitDesktopState(updated)
 
     return {
       ok: true,
-      data: {
-        desktop: toDto(updated),
-        auditLogs: await listRecentAuditLogs(updated.id),
-        runtimeConfigured: true,
-        mcpUrl: mcpEndpointUrl(),
-        initialMcpToken,
-      },
+      data: await buildOwnerDesktopResponse(
+        updated,
+        userId,
+        activeOrganizationId
+      ),
     }
   } catch (error) {
-    await db
+    const [errored] = await db
       .update(desktop)
       .set({ status: "error" })
       .where(eq(desktop.id, row.id))
+      .returning()
 
     const message =
       error instanceof Error ? error.message : "Failed to reach E2B runtime"
@@ -288,6 +485,9 @@ export async function startOrResumeDesktop(userId: string): Promise<
       summary: message,
       status: "error",
     })
+    if (errored) {
+      await emitDesktopState(errored)
+    }
 
     return {
       ok: false,
@@ -298,7 +498,10 @@ export async function startOrResumeDesktop(userId: string): Promise<
   }
 }
 
-export async function pauseDesktop(userId: string): Promise<
+export async function pauseDesktop(
+  userId: string,
+  activeOrganizationId?: string | null
+): Promise<
   | { ok: true; data: DesktopResponse }
   | {
       ok: false
@@ -351,15 +554,15 @@ export async function pauseDesktop(userId: string): Promise<
       tool: "desktop.pause",
       summary: `paused desktop (${row.sandboxId})`,
     })
+    await emitDesktopState(updated)
 
     return {
       ok: true,
-      data: {
-        desktop: toDto(updated),
-        auditLogs: await listRecentAuditLogs(updated.id),
-        runtimeConfigured: true,
-        mcpUrl: mcpEndpointUrl(),
-      },
+      data: await buildOwnerDesktopResponse(
+        updated,
+        userId,
+        activeOrganizationId
+      ),
     }
   } catch (error) {
     const message =
@@ -377,7 +580,8 @@ export async function pauseDesktop(userId: string): Promise<
 
 export async function setTakeoverState(
   userId: string,
-  active: boolean
+  active: boolean,
+  activeOrganizationId?: string | null
 ): Promise<DesktopResponse> {
   let [row] = await db
     .select()
@@ -394,13 +598,17 @@ export async function setTakeoverState(
         templateId: env.E2B_DESKTOP_TEMPLATE,
         status: "stopped",
         takeoverActive: active,
+        takeoverByUserId: active ? userId : null,
       })
       .returning()
     row = inserted
   } else {
     const [updated] = await db
       .update(desktop)
-      .set({ takeoverActive: active })
+      .set({
+        takeoverActive: active,
+        takeoverByUserId: active ? userId : null,
+      })
       .where(eq(desktop.id, row.id))
       .returning()
     if (updated) row = updated
@@ -415,43 +623,898 @@ export async function setTakeoverState(
       ? "human took control — agent mutations paused"
       : "human released control — agent ready",
   })
+  await emitDesktopState(row)
 
-  return {
-    desktop: toDto(row),
-    auditLogs: await listRecentAuditLogs(row.id),
-    runtimeConfigured: isE2BConfigured(),
-    mcpUrl: mcpEndpointUrl(),
+  return buildOwnerDesktopResponse(row, userId, activeOrganizationId)
+}
+
+export async function setDesktopSharing(
+  userId: string,
+  sharedWithOrg: boolean,
+  activeOrganizationId?: string | null
+): Promise<DesktopResponse> {
+  let [row] = await db
+    .select()
+    .from(desktop)
+    .where(eq(desktop.userId, userId))
+    .limit(1)
+
+  if (!row) {
+    const [inserted] = await db
+      .insert(desktop)
+      .values({
+        id: randomUUID(),
+        userId,
+        templateId: env.E2B_DESKTOP_TEMPLATE,
+        status: "stopped",
+        sharedWithOrg,
+      })
+      .returning()
+    row = inserted
+  } else {
+    const [updated] = await db
+      .update(desktop)
+      .set({ sharedWithOrg })
+      .where(eq(desktop.id, row.id))
+      .returning()
+    if (updated) row = updated
+  }
+
+  await recordAuditEvent({
+    desktopId: row.id,
+    userId,
+    actor: "human",
+    tool: "desktop.share",
+    summary: sharedWithOrg
+      ? "shared desktop view with organization"
+      : "made desktop private to owner and admins",
+  })
+  await emitDesktopState(row)
+
+  return buildOwnerDesktopResponse(row, userId, activeOrganizationId)
+}
+
+export async function createDesktopSnapshot(
+  userId: string,
+  input: {
+    name: string
+    description?: string
+    mode?: "full" | "filesystem"
+  },
+  actor: "human" | "agent" = "human",
+  activeOrganizationId?: string | null
+): Promise<
+  | { ok: true; data: DesktopResponse; snapshot: SnapshotDto }
+  | {
+      ok: false
+      status: 402 | 409 | 502 | 503
+      code: string
+      message: string
+    }
+> {
+  if (!isE2BConfigured()) {
+    return {
+      ok: false,
+      status: 503,
+      code: "E2B_NOT_CONFIGURED",
+      message:
+        "E2B runtime is not configured. Set E2B_API_URL and E2B_API_KEY (see infra/e2b/README.md).",
+    }
+  }
+
+  const [row] = await db
+    .select()
+    .from(desktop)
+    .where(eq(desktop.userId, userId))
+    .limit(1)
+
+  if (!row || !row.sandboxId || row.status !== "running") {
+    return {
+      ok: false,
+      status: 409,
+      code: "DESKTOP_NOT_RUNNING",
+      message: "Start your desktop before saving a checkpoint snapshot.",
+    }
+  }
+
+  const entitlement = await resolveUserEntitlements(
+    userId,
+    activeOrganizationId
+  )
+  if (entitlement.usage.snapshotCount >= entitlement.limits.maxSnapshots) {
+    return {
+      ok: false,
+      status: 402,
+      code: "PLAN_LIMIT_REACHED",
+      message: `Snapshot limit reached (${entitlement.usage.snapshotCount}/${entitlement.limits.maxSnapshots} on ${entitlement.planName}). Upgrade at /settings/billing or delete an older checkpoint.`,
+    }
+  }
+
+  const cleanName = input.name.trim().slice(0, 80) || "checkpoint"
+  const mode = input.mode === "filesystem" ? "filesystem" : "full"
+
+  try {
+    const created = await createSandboxSnapshot(row.sandboxId, {
+      name: `kompyutah-${row.id.slice(0, 8)}-${Date.now()}`,
+      mode,
+    })
+
+    const [inserted] = await db
+      .insert(desktopSnapshot)
+      .values({
+        id: randomUUID(),
+        desktopId: row.id,
+        userId,
+        name: cleanName,
+        description: input.description?.trim() || null,
+        e2bSnapshotId: created.snapshotId,
+        sourceSandboxId: row.sandboxId,
+        mode,
+        status: "ready",
+      })
+      .returning()
+
+    const snapshot = toSnapshotDto(inserted)
+
+    await recordAuditEvent({
+      desktopId: row.id,
+      userId,
+      actor,
+      tool: "desktop.snapshot.create",
+      summary: `saved ${mode} checkpoint "${cleanName}" (${created.snapshotId})`,
+    })
+
+    const snapshots = await listSnapshotsForDesktop(row.id)
+    emitDesktopEvent({
+      type: "snapshots",
+      desktopId: row.id,
+      snapshots,
+    })
+
+    return {
+      ok: true,
+      data: await buildOwnerDesktopResponse(row, userId, activeOrganizationId),
+      snapshot,
+    }
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Failed to create snapshot"
+    const code = error instanceof E2BError ? error.code : "E2B_SNAPSHOT_FAILED"
+
+    await recordAuditEvent({
+      desktopId: row.id,
+      userId,
+      actor,
+      tool: "desktop.snapshot.create",
+      summary: message,
+      status: "error",
+    })
+
+    return {
+      ok: false,
+      status: 502,
+      code,
+      message,
+    }
   }
 }
 
-export async function rotateMcpToken(userId: string): Promise<{
-  token: string
-  prefix: string
-  mcpUrl: string
-}> {
-  const { token, hash, prefix } = generateToken()
+export async function restoreDesktopSnapshot(
+  userId: string,
+  snapshotId: string,
+  actor: "human" | "agent" = "human",
+  activeOrganizationId?: string | null
+): Promise<
+  | { ok: true; data: DesktopResponse }
+  | {
+      ok: false
+      status: 404 | 502 | 503
+      code: string
+      message: string
+    }
+> {
+  if (!isE2BConfigured()) {
+    return {
+      ok: false,
+      status: 503,
+      code: "E2B_NOT_CONFIGURED",
+      message:
+        "E2B runtime is not configured. Set E2B_API_URL and E2B_API_KEY (see infra/e2b/README.md).",
+    }
+  }
 
-  await db
-    .insert(desktop)
-    .values({
-      id: randomUUID(),
+  const [snap] = await db
+    .select()
+    .from(desktopSnapshot)
+    .where(
+      and(
+        eq(desktopSnapshot.id, snapshotId),
+        eq(desktopSnapshot.userId, userId)
+      )
+    )
+    .limit(1)
+
+  if (!snap) {
+    return {
+      ok: false,
+      status: 404,
+      code: "SNAPSHOT_NOT_FOUND",
+      message: "Checkpoint snapshot not found.",
+    }
+  }
+
+  const [row] = await db
+    .select()
+    .from(desktop)
+    .where(eq(desktop.id, snap.desktopId))
+    .limit(1)
+
+  if (!row) {
+    return {
+      ok: false,
+      status: 404,
+      code: "DESKTOP_NOT_FOUND",
+      message: "Desktop not found for snapshot.",
+    }
+  }
+
+  const entitlement = await resolveUserEntitlements(
+    userId,
+    activeOrganizationId
+  )
+
+  try {
+    if (row.sandboxId) {
+      await killSandbox(row.sandboxId).catch(() => {})
+    }
+
+    const created = await createSandbox({
+      templateId: snap.e2bSnapshotId,
       userId,
-      templateId: env.E2B_DESKTOP_TEMPLATE,
-      status: "stopped",
-      mcpTokenHash: hash,
-      mcpTokenPrefix: prefix,
+      timeoutSeconds: entitlement.limits.sandboxTimeoutSeconds,
     })
-    .onConflictDoUpdate({
-      target: desktop.userId,
-      set: {
-        mcpTokenHash: hash,
-        mcpTokenPrefix: prefix,
-      },
+
+    const vncUrl = buildVncUrl(created.sandboxId, created.domain) ?? row.vncUrl
+
+    const [updated] = await db
+      .update(desktop)
+      .set({
+        sandboxId: created.sandboxId,
+        status: "running",
+        vncUrl,
+        lastActiveAt: new Date(),
+      })
+      .where(eq(desktop.id, row.id))
+      .returning()
+
+    await recordAuditEvent({
+      desktopId: updated.id,
+      userId,
+      actor,
+      tool: "desktop.snapshot.restore",
+      summary: `restored checkpoint "${snap.name}" -> ${created.sandboxId}`,
     })
+    await emitDesktopState(updated)
+
+    return {
+      ok: true,
+      data: await buildOwnerDesktopResponse(
+        updated,
+        userId,
+        activeOrganizationId
+      ),
+    }
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Failed to restore snapshot"
+    const code = error instanceof E2BError ? error.code : "E2B_RESTORE_FAILED"
+
+    await recordAuditEvent({
+      desktopId: row.id,
+      userId,
+      actor,
+      tool: "desktop.snapshot.restore",
+      summary: message,
+      status: "error",
+    })
+
+    return {
+      ok: false,
+      status: 502,
+      code,
+      message,
+    }
+  }
+}
+
+export async function deleteDesktopSnapshot(
+  userId: string,
+  snapshotId: string
+): Promise<
+  | { ok: true; deletedId: string; snapshots: SnapshotDto[] }
+  | { ok: false; status: 404; code: string; message: string }
+> {
+  const [snap] = await db
+    .select()
+    .from(desktopSnapshot)
+    .where(
+      and(
+        eq(desktopSnapshot.id, snapshotId),
+        eq(desktopSnapshot.userId, userId)
+      )
+    )
+    .limit(1)
+
+  if (!snap) {
+    return {
+      ok: false,
+      status: 404,
+      code: "SNAPSHOT_NOT_FOUND",
+      message: "Checkpoint snapshot not found.",
+    }
+  }
+
+  if (isE2BConfigured()) {
+    await deleteSandboxSnapshot(snap.e2bSnapshotId).catch(() => false)
+  }
+
+  await db.delete(desktopSnapshot).where(eq(desktopSnapshot.id, snap.id))
+
+  await recordAuditEvent({
+    desktopId: snap.desktopId,
+    userId,
+    actor: "human",
+    tool: "desktop.snapshot.delete",
+    summary: `deleted checkpoint "${snap.name}"`,
+  })
+
+  const snapshots = await listSnapshotsForDesktop(snap.desktopId)
+  emitDesktopEvent({
+    type: "snapshots",
+    desktopId: snap.desktopId,
+    snapshots,
+  })
 
   return {
-    token,
-    prefix,
-    mcpUrl: mcpEndpointUrl(),
+    ok: true,
+    deletedId: snap.id,
+    snapshots,
+  }
+}
+
+export async function listTeamDesktops(
+  viewerUserId: string,
+  organizationId: string
+): Promise<
+  | { ok: true; data: TeamDesktopsResponse }
+  | { ok: false; status: 403 | 404; code: string; message: string }
+> {
+  const [org] = await db
+    .select({
+      id: organization.id,
+      name: organization.name,
+      slug: organization.slug,
+    })
+    .from(organization)
+    .where(eq(organization.id, organizationId))
+    .limit(1)
+
+  if (!org) {
+    return {
+      ok: false,
+      status: 404,
+      code: "ORGANIZATION_NOT_FOUND",
+      message: "Organization not found.",
+    }
+  }
+
+  const [viewerMembership] = await db
+    .select({ role: member.role })
+    .from(member)
+    .where(
+      and(
+        eq(member.organizationId, organizationId),
+        eq(member.userId, viewerUserId)
+      )
+    )
+    .limit(1)
+
+  if (!viewerMembership) {
+    return {
+      ok: false,
+      status: 403,
+      code: "FORBIDDEN",
+      message: "You are not a member of this organization.",
+    }
+  }
+
+  const viewerRole = parseRole(viewerMembership.role)
+  const viewerIsAdmin = viewerRole === "owner" || viewerRole === "admin"
+
+  const [rows, orgEntitlement] = await Promise.all([
+    db
+      .select({
+        userId: member.userId,
+        role: member.role,
+        name: user.name,
+        email: user.email,
+        image: user.image,
+        desktopId: desktop.id,
+        status: desktop.status,
+        takeoverActive: desktop.takeoverActive,
+        takeoverByUserId: desktop.takeoverByUserId,
+        sharedWithOrg: desktop.sharedWithOrg,
+        lastActiveAt: desktop.lastActiveAt,
+      })
+      .from(member)
+      .innerJoin(user, eq(member.userId, user.id))
+      .leftJoin(desktop, eq(desktop.userId, member.userId))
+      .where(eq(member.organizationId, organizationId))
+      .orderBy(asc(member.createdAt)),
+    resolveOrgEntitlement(organizationId),
+  ])
+
+  const takeoverUserIds = [
+    ...new Set(
+      rows
+        .map((r) => r.takeoverByUserId)
+        .filter((id): id is string => Boolean(id))
+    ),
+  ]
+
+  const takeoverUsers =
+    takeoverUserIds.length > 0
+      ? await db
+          .select({ id: user.id, name: user.name, email: user.email })
+          .from(user)
+          .where(inArray(user.id, takeoverUserIds))
+      : []
+
+  const takeoverNameMap = new Map(
+    takeoverUsers.map((u) => [u.id, u.name || u.email])
+  )
+
+  const members: TeamMemberDesktopDto[] = rows.map((row) => {
+    const sharedWithOrg = row.sharedWithOrg ?? true
+    const canView =
+      row.userId === viewerUserId || sharedWithOrg || viewerIsAdmin
+
+    return {
+      userId: row.userId,
+      name: row.name,
+      email: row.email,
+      image: row.image,
+      role: row.role,
+      desktopId: row.desktopId,
+      status: normalizeStatus(row.status ?? "stopped"),
+      takeoverActive: row.takeoverActive ?? false,
+      takeoverByUserId: row.takeoverByUserId ?? null,
+      takeoverByName: row.takeoverByUserId
+        ? (takeoverNameMap.get(row.takeoverByUserId) ?? null)
+        : null,
+      sharedWithOrg,
+      canView,
+      lastActiveAt: row.lastActiveAt ? row.lastActiveAt.toISOString() : null,
+    }
+  })
+
+  return {
+    ok: true,
+    data: {
+      organization: org,
+      viewerRole,
+      orgEntitlement,
+      members,
+    },
+  }
+}
+
+export async function getTeamMemberDesktop(
+  viewerUserId: string,
+  organizationId: string,
+  targetUserId: string
+): Promise<
+  | { ok: true; data: DesktopResponse }
+  | { ok: false; status: 403 | 404; code: string; message: string }
+> {
+  if (viewerUserId === targetUserId) {
+    return {
+      ok: true,
+      data: await getDesktopForUser(viewerUserId, organizationId),
+    }
+  }
+
+  const [viewerMembership, targetMembership] = await Promise.all([
+    db
+      .select({ role: member.role })
+      .from(member)
+      .where(
+        and(
+          eq(member.organizationId, organizationId),
+          eq(member.userId, viewerUserId)
+        )
+      )
+      .limit(1),
+    db
+      .select({ role: member.role })
+      .from(member)
+      .where(
+        and(
+          eq(member.organizationId, organizationId),
+          eq(member.userId, targetUserId)
+        )
+      )
+      .limit(1),
+  ])
+
+  if (!viewerMembership[0]) {
+    return {
+      ok: false,
+      status: 403,
+      code: "FORBIDDEN",
+      message: "You are not a member of this organization.",
+    }
+  }
+
+  if (!targetMembership[0]) {
+    return {
+      ok: false,
+      status: 404,
+      code: "MEMBER_NOT_FOUND",
+      message: "Team member not found in this organization.",
+    }
+  }
+
+  const viewerRole = parseRole(viewerMembership[0].role)
+  const viewerIsAdmin = viewerRole === "owner" || viewerRole === "admin"
+
+  const [existing] = await db
+    .select()
+    .from(desktop)
+    .where(eq(desktop.userId, targetUserId))
+    .limit(1)
+
+  if (existing && !existing.sharedWithOrg && !viewerIsAdmin) {
+    return {
+      ok: false,
+      status: 403,
+      code: "DESKTOP_PRIVATE",
+      message: "This teammate has disabled organization viewing.",
+    }
+  }
+
+  const [orgEntitlement, entitlement, owner] = await Promise.all([
+    resolveOrgEntitlement(organizationId),
+    resolveUserEntitlements(targetUserId, organizationId),
+    getDesktopOwner(targetUserId),
+  ])
+
+  const canTakeover = viewerIsAdmin && orgEntitlement.sharedTakeoverEnabled
+
+  if (!existing) {
+    return {
+      ok: true,
+      data: {
+        desktop: null,
+        auditLogs: [],
+        snapshots: [],
+        entitlement,
+        runtimeConfigured: isE2BConfigured(),
+        stripeConfigured: isStripeConfigured(),
+        mcpUrl: "",
+        owner,
+        viewerRole,
+        readOnly: true,
+        canTakeover,
+      },
+    }
+  }
+
+  const current = await syncSandboxStatus(existing)
+  const isViewerHolding = Boolean(
+    current.takeoverActive && current.takeoverByUserId === viewerUserId
+  )
+  const readOnly = !isViewerHolding
+
+  const [takeoverByName, auditLogs, snapshots] = await Promise.all([
+    resolveTakeoverByName(current.takeoverByUserId),
+    listRecentAuditLogs(current.id, entitlement.limits.auditRetentionDays),
+    listSnapshotsForDesktop(current.id),
+  ])
+
+  return {
+    ok: true,
+    data: {
+      desktop: toDto(current, takeoverByName, { viewOnly: readOnly }),
+      auditLogs,
+      snapshots,
+      entitlement,
+      runtimeConfigured: isE2BConfigured(),
+      stripeConfigured: isStripeConfigured(),
+      mcpUrl: "",
+      owner,
+      viewerRole,
+      readOnly,
+      canTakeover,
+    },
+  }
+}
+
+export async function setTeamMemberTakeover(
+  viewerUserId: string,
+  organizationId: string,
+  targetUserId: string,
+  active: boolean
+): Promise<
+  | { ok: true; data: DesktopResponse }
+  | { ok: false; status: 402 | 403 | 404; code: string; message: string }
+> {
+  if (viewerUserId === targetUserId) {
+    return {
+      ok: true,
+      data: await setTakeoverState(viewerUserId, active, organizationId),
+    }
+  }
+
+  const [viewerMembership, targetMembership, orgEntitlement, viewerInfo] =
+    await Promise.all([
+      db
+        .select({ role: member.role })
+        .from(member)
+        .where(
+          and(
+            eq(member.organizationId, organizationId),
+            eq(member.userId, viewerUserId)
+          )
+        )
+        .limit(1),
+      db
+        .select({ role: member.role })
+        .from(member)
+        .where(
+          and(
+            eq(member.organizationId, organizationId),
+            eq(member.userId, targetUserId)
+          )
+        )
+        .limit(1),
+      resolveOrgEntitlement(organizationId),
+      getDesktopOwner(viewerUserId),
+    ])
+
+  if (!viewerMembership[0]) {
+    return {
+      ok: false,
+      status: 403,
+      code: "FORBIDDEN",
+      message: "You are not a member of this organization.",
+    }
+  }
+
+  const viewerRole = parseRole(viewerMembership[0].role)
+  if (viewerRole !== "owner" && viewerRole !== "admin") {
+    return {
+      ok: false,
+      status: 403,
+      code: "FORBIDDEN",
+      message:
+        "Only organization owners or admins can take over team desktops.",
+    }
+  }
+
+  if (!targetMembership[0]) {
+    return {
+      ok: false,
+      status: 404,
+      code: "MEMBER_NOT_FOUND",
+      message: "Team member not found in this organization.",
+    }
+  }
+
+  if (!orgEntitlement.sharedTakeoverEnabled) {
+    return {
+      ok: false,
+      status: 402,
+      code: "TEAM_PLAN_REQUIRED",
+      message:
+        "Shared team VNC takeover handoff requires the Team plan ($39/seat/mo). Upgrade at /organization/billing.",
+    }
+  }
+
+  let [row] = await db
+    .select()
+    .from(desktop)
+    .where(eq(desktop.userId, targetUserId))
+    .limit(1)
+
+  if (!row) {
+    const [inserted] = await db
+      .insert(desktop)
+      .values({
+        id: randomUUID(),
+        userId: targetUserId,
+        templateId: env.E2B_DESKTOP_TEMPLATE,
+        status: "stopped",
+        takeoverActive: active,
+        takeoverByUserId: active ? viewerUserId : null,
+      })
+      .returning()
+    row = inserted
+  } else {
+    const [updated] = await db
+      .update(desktop)
+      .set({
+        takeoverActive: active,
+        takeoverByUserId: active ? viewerUserId : null,
+      })
+      .where(eq(desktop.id, row.id))
+      .returning()
+    if (updated) row = updated
+  }
+
+  const actorLabel = viewerInfo.name || viewerInfo.email || "admin"
+  await recordAuditEvent({
+    desktopId: row.id,
+    userId: targetUserId,
+    actor: "human",
+    tool: active ? "human.takeover" : "human.release",
+    summary: active
+      ? `${actorLabel} took control — agent mutations paused`
+      : `${actorLabel} released control — agent ready`,
+  })
+  await emitDesktopState(row)
+
+  return getTeamMemberDesktop(viewerUserId, organizationId, targetUserId)
+}
+
+export async function authorizeDesktopStream(
+  viewerUserId: string,
+  activeOrganizationId: string | null,
+  requestedDesktopId?: string
+): Promise<
+  | {
+      ok: true
+      desktopId: string | null
+      ownerUserId: string
+      readOnly: boolean
+    }
+  | { ok: false; status: 403 | 404; code: string; message: string }
+> {
+  if (!requestedDesktopId) {
+    const [own] = await db
+      .select({ id: desktop.id })
+      .from(desktop)
+      .where(eq(desktop.userId, viewerUserId))
+      .limit(1)
+    return {
+      ok: true,
+      desktopId: own?.id ?? null,
+      ownerUserId: viewerUserId,
+      readOnly: false,
+    }
+  }
+
+  const [row] = await db
+    .select()
+    .from(desktop)
+    .where(eq(desktop.id, requestedDesktopId))
+    .limit(1)
+
+  if (!row) {
+    return {
+      ok: false,
+      status: 404,
+      code: "DESKTOP_NOT_FOUND",
+      message: "Desktop not found.",
+    }
+  }
+
+  if (row.userId === viewerUserId) {
+    return {
+      ok: true,
+      desktopId: row.id,
+      ownerUserId: viewerUserId,
+      readOnly: false,
+    }
+  }
+
+  if (!activeOrganizationId) {
+    return {
+      ok: false,
+      status: 403,
+      code: "FORBIDDEN",
+      message: "Select an organization to stream team desktops.",
+    }
+  }
+
+  const [viewerMembership, ownerMembership] = await Promise.all([
+    db
+      .select({ role: member.role })
+      .from(member)
+      .where(
+        and(
+          eq(member.organizationId, activeOrganizationId),
+          eq(member.userId, viewerUserId)
+        )
+      )
+      .limit(1),
+    db
+      .select({ role: member.role })
+      .from(member)
+      .where(
+        and(
+          eq(member.organizationId, activeOrganizationId),
+          eq(member.userId, row.userId)
+        )
+      )
+      .limit(1),
+  ])
+
+  if (!viewerMembership[0] || !ownerMembership[0]) {
+    return {
+      ok: false,
+      status: 403,
+      code: "FORBIDDEN",
+      message: "Access denied for this desktop stream.",
+    }
+  }
+
+  const viewerRole = parseRole(viewerMembership[0].role)
+  const viewerIsAdmin = viewerRole === "owner" || viewerRole === "admin"
+  if (!row.sharedWithOrg && !viewerIsAdmin) {
+    return {
+      ok: false,
+      status: 403,
+      code: "DESKTOP_PRIVATE",
+      message: "This teammate's desktop is private.",
+    }
+  }
+
+  const isViewerHolding = Boolean(
+    row.takeoverActive && row.takeoverByUserId === viewerUserId
+  )
+
+  return {
+    ok: true,
+    desktopId: row.id,
+    ownerUserId: row.userId,
+    readOnly: !isViewerHolding,
+  }
+}
+
+export async function getStreamSyncPayload(
+  desktopId: string,
+  ownerUserId: string,
+  activeOrganizationId: string | null,
+  readOnly: boolean
+): Promise<{
+  desktop: DesktopRecordDto | null
+  auditLogs: AuditLogDto[]
+  snapshots: SnapshotDto[]
+}> {
+  const [row] = await db
+    .select()
+    .from(desktop)
+    .where(eq(desktop.id, desktopId))
+    .limit(1)
+
+  if (!row) {
+    return { desktop: null, auditLogs: [], snapshots: [] }
+  }
+
+  const entitlement = await resolveUserEntitlements(
+    ownerUserId,
+    activeOrganizationId
+  )
+  const [takeoverByName, auditLogs, snapshots] = await Promise.all([
+    resolveTakeoverByName(row.takeoverByUserId),
+    listRecentAuditLogs(row.id, entitlement.limits.auditRetentionDays),
+    listSnapshotsForDesktop(row.id),
+  ])
+
+  return {
+    desktop: toDto(row, takeoverByName, { viewOnly: readOnly }),
+    auditLogs,
+    snapshots,
   }
 }
