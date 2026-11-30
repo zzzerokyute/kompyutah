@@ -1,0 +1,14 @@
+import "server-only"
+import { cleanEnv, str, url } from "envalid"
+
+export const env = cleanEnv(process.env, {
+  NODE_ENV: str({
+    choices: ["development", "production"],
+    default: "development",
+  }),
+  BETTER_AUTH_URL: url(),
+  BETTER_AUTH_SECRET: str(),
+  DATABASE_URL: url(),
+  E2B_API_URL: str({ default: "" }),
+  E2B_API_KEY: str({ default: "" }),
+})
