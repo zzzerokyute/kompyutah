@@ -1,5 +1,7 @@
 "use client"
 
+import { Check } from "lucide-react"
+
 import { useSketchToast } from "@/components/marketing/shell"
 
 const plans = [
@@ -9,10 +11,10 @@ const plans = [
     cadence: "/ month",
     blurb: "For late-night hackathons & testing your first GUI agent.",
     features: [
-      "✓ 20 hours free compute / mo",
-      "✓ 2 concurrent desktop VMs",
-      "✓ 2 vCPU / 4GB RAM per box",
-      "✓ 5 saved VM snapshots",
+      "20 hours free compute / mo",
+      "2 concurrent desktop VMs",
+      "2 vCPU / 4GB RAM per box",
+      "5 saved VM snapshots",
     ],
     cta: "Get Free API Key",
     inverted: false,
@@ -26,11 +28,11 @@ const plans = [
     cadence: "/ month + usage",
     blurb: "For indie hackers shipping production autonomous workflows.",
     features: [
-      "✓ 150 hours included ($0.08/hr after)",
-      "✓ 25 concurrent desktop VMs",
-      "✓ 4 vCPU / 16GB RAM per box",
-      "✓ Unlimited instant VM forks",
-      "✓ Custom Docker / Nix images",
+      "150 hours included ($0.08/hr after)",
+      "25 concurrent desktop VMs",
+      "4 vCPU / 16GB RAM per box",
+      "Unlimited instant VM forks",
+      "Custom Docker / Nix images",
     ],
     cta: "Start Shipping ->",
     inverted: true,
@@ -44,10 +46,10 @@ const plans = [
     cadence: "/ month",
     blurb: "For multi-agent swarms scraping, testing & operating at scale.",
     features: [
-      "✓ 1,200 compute hours included",
-      "✓ 200+ concurrent desktop VMs",
-      "✓ Optional GPU acceleration",
-      "✓ Private VPC & static egress IPs",
+      "1,200 compute hours included",
+      "200+ concurrent desktop VMs",
+      "Optional GPU acceleration",
+      "Private VPC & static egress IPs",
     ],
     cta: "Spin Up Swarm",
     inverted: false,
@@ -109,7 +111,10 @@ export function Pricing() {
                 </p>
                 <ul className="mt-6 space-y-2.5 font-mono text-xs sm:text-sm">
                   {plan.features.map((feature) => (
-                    <li key={feature}>{feature}</li>
+                    <li key={feature} className="flex items-start gap-1.5">
+                      <Check className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+                      <span>{feature}</span>
+                    </li>
                   ))}
                 </ul>
               </div>

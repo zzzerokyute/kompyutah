@@ -1,5 +1,6 @@
 "use client"
 
+import { Eraser, Moon, Pencil, Sun, SunMoon } from "lucide-react"
 import Link from "next/link"
 import {
   createContext,
@@ -121,7 +122,7 @@ export function MarketingShell({ children }: { children: React.ReactNode }) {
           className={`fixed bottom-5 right-5 z-50 max-w-sm transform transition-all duration-300 ${toast ? "" : "hidden"}`}
         >
           <div className="sketch-box flex items-center gap-3 px-5 py-3">
-            <span className="text-xl">✏️</span>
+            <Pencil className="size-5" aria-hidden />
             <div>
               <p className="font-sketch text-base leading-tight font-bold">
                 {toast?.title}
@@ -184,7 +185,11 @@ export function MarketingShell({ children }: { children: React.ReactNode }) {
                 onClick={toggleInk}
                 aria-pressed={ink}
               >
-                <span>{ink ? "☀️" : "🌑"}</span>
+                {ink ? (
+                  <Sun className="size-4" aria-hidden />
+                ) : (
+                  <Moon className="size-4" aria-hidden />
+                )}
                 <span className="hidden text-xs sm:inline">ink_mode</span>
               </button>
               <Link
@@ -227,17 +232,19 @@ export function MarketingShell({ children }: { children: React.ReactNode }) {
               <div className="flex flex-wrap gap-3 pt-2">
                 <button
                   type="button"
-                  className="sketch-btn px-4 py-2 font-mono text-xs font-bold"
+                  className="sketch-btn inline-flex items-center gap-1.5 px-4 py-2 font-mono text-xs font-bold"
                   onClick={toggleInk}
                 >
-                  🌓 Toggle Paper / Ink Mode
+                  <SunMoon className="size-3.5" aria-hidden />
+                  Toggle Paper / Ink Mode
                 </button>
                 <button
                   type="button"
-                  className="sketch-btn px-4 py-2 font-mono text-xs"
+                  className="sketch-btn inline-flex items-center gap-1.5 px-4 py-2 font-mono text-xs"
                   onClick={() => clearDoodle.current()}
                 >
-                  🧹 Clear Doodle Pad
+                  <Eraser className="size-3.5" aria-hidden />
+                  Clear Doodle Pad
                 </button>
               </div>
               <p className="font-mono pt-4 text-xs opacity-60">
@@ -366,8 +373,9 @@ function DoodlePad({ clearRef }: { clearRef: MutableRefObject<() => void> }) {
   return (
     <div className="sketch-box p-3">
       <div className="mb-2 flex items-center justify-between px-1 font-mono text-xs">
-        <span className="font-bold">
-          ✏️ margin_doodle.pad (draw anything here!)
+        <span className="inline-flex items-center gap-1 font-bold">
+          <Pencil className="size-3.5" aria-hidden />
+          margin_doodle.pad (draw anything here!)
         </span>
         <span className="opacity-70">charcoal brush: 3px</span>
       </div>

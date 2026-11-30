@@ -11,9 +11,16 @@ export type BrowserPane =
   | { kind: "verified"; title: string; detail: string }
   | { kind: "health"; status: string; detail: string }
 
-export type FileChip = { id: string; label: string; emphasis: boolean }
+export type FileIcon = "file" | "code" | "note" | "image" | "package"
 
-export type AgentStatus = "Agent: IDLE" | "Agent: RUNNING ⚡" | "Agent: DONE ✓"
+export type FileChip = {
+  id: string
+  label: string
+  icon: FileIcon
+  emphasis: boolean
+}
+
+export type AgentStatus = "Agent: IDLE" | "Agent: RUNNING" | "Agent: DONE"
 
 export type DesktopState = {
   prompt: string
@@ -62,8 +69,8 @@ export type SandboxTask = {
 const promptLead = "agent@kompyutah:~$"
 
 const baseFiles: FileChip[] = [
-  { id: "readme", label: "📄 README.md", emphasis: false },
-  { id: "loop", label: "🐍 agent_loop.py", emphasis: false },
+  { id: "readme", label: "README.md", icon: "file", emphasis: false },
+  { id: "loop", label: "agent_loop.py", icon: "code", emphasis: false },
 ]
 
 export const idleDesktop: DesktopState = {
@@ -127,7 +134,7 @@ function running(
 ): Pick<DesktopPatch, "prompt" | "status" | "cpu" | "ram" | "progress"> {
   return {
     prompt: `"${taskName}"`,
-    status: "Agent: RUNNING ⚡",
+    status: "Agent: RUNNING",
     cpu: "68%",
     ram: "4.2GB",
     progress: 10,
@@ -211,10 +218,15 @@ export const sandboxTasks: SandboxTask[] = [
         atMs: 2800,
         patch: {
           progress: 100,
-          status: "Agent: DONE ✓",
+          status: "Agent: DONE",
           cpu: "6%",
           addFiles: [
-            { id: "hn-digest", label: "📝 hn_digest.md", emphasis: true },
+            {
+              id: "hn-digest",
+              label: "hn_digest.md",
+              icon: "note",
+              emphasis: true,
+            },
           ],
           appendLines: [
             {
@@ -282,13 +294,18 @@ export const sandboxTasks: SandboxTask[] = [
         atMs: 2300,
         patch: {
           progress: 100,
-          status: "Agent: DONE ✓",
+          status: "Agent: DONE",
           cpu: "5%",
           cursorTop: 74,
           cursorLeft: 65,
           focus: "files",
           addFiles: [
-            { id: "css-png", label: "🖼️ fixed_ui.png", emphasis: true },
+            {
+              id: "css-png",
+              label: "fixed_ui.png",
+              icon: "image",
+              emphasis: true,
+            },
           ],
           appendLines: [
             {
@@ -349,7 +366,7 @@ export const sandboxTasks: SandboxTask[] = [
         atMs: 2300,
         patch: {
           progress: 100,
-          status: "Agent: DONE ✓",
+          status: "Agent: DONE",
           cpu: "8%",
           browserUrl: "https://staging.kompyutah.dev/health",
           browser: {
@@ -358,7 +375,12 @@ export const sandboxTasks: SandboxTask[] = [
             detail: "All 12 smoke tests passed ✓",
           },
           addFiles: [
-            { id: "deploy-log", label: "📦 deploy.log", emphasis: true },
+            {
+              id: "deploy-log",
+              label: "deploy.log",
+              icon: "package",
+              emphasis: true,
+            },
           ],
           appendLines: [
             {

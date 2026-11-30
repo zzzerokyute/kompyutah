@@ -1,5 +1,18 @@
 "use client"
 
+import {
+  Cat,
+  FileCode,
+  FileImage,
+  FilePen,
+  FileText,
+  Folder,
+  Globe,
+  Package,
+  Terminal,
+  Zap,
+  type LucideIcon,
+} from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 
 import {
@@ -10,6 +23,7 @@ import {
   taskByName,
   type BrowserPane,
   type DesktopState,
+  type FileIcon,
   type TermLine,
   type WindowId,
 } from "@/components/marketing/sandbox-tasks"
@@ -124,7 +138,10 @@ export function Sandbox() {
         <div className="sketch-box-alt relative flex min-h-[520px] flex-col justify-between overflow-hidden select-none">
           <div className="os-chrome flex flex-wrap items-center justify-between gap-2 border-b-2 border-current px-4 py-2 font-mono text-xs">
             <div className="flex items-center gap-3">
-              <span className="font-bold">🐾 Kompyutah</span>
+              <span className="inline-flex items-center gap-1 font-bold">
+                <Cat className="size-3.5" aria-hidden />
+                Kompyutah
+              </span>
               <span className="hidden sm:inline">|</span>
               <span>
                 CPU: <strong>{desktop.cpu}</strong> (4 vCPU)
@@ -137,8 +154,11 @@ export function Sandbox() {
               </span>
             </div>
             <div className="flex items-center gap-3">
-              <span className="rounded border border-current px-2 py-0.5 font-bold">
+              <span className="inline-flex items-center gap-1 rounded border border-current px-2 py-0.5 font-bold">
                 {desktop.status}
+                {desktop.status === "Agent: RUNNING" ? (
+                  <Zap className="size-3" aria-hidden />
+                ) : null}
               </span>
               <span>{clock}</span>
             </div>
@@ -167,19 +187,19 @@ export function Sandbox() {
             <div className="flex flex-wrap gap-3 lg:col-span-2 lg:flex-col">
               <WindowButton
                 label="terminal.sh"
-                icon="💻"
+                icon={Terminal}
                 windowId="terminal"
                 onFocus={focusWindow}
               />
               <WindowButton
                 label="chromium"
-                icon="🌐"
+                icon={Globe}
                 windowId="browser"
                 onFocus={focusWindow}
               />
               <WindowButton
                 label="workspace/"
-                icon="📁"
+                icon={Folder}
                 windowId="files"
                 onFocus={focusWindow}
               />
@@ -231,7 +251,10 @@ export function Sandbox() {
                 className="sketch-box p-3.5"
               >
                 <div className="mb-2 flex items-center justify-between font-mono text-xs">
-                  <span className="font-bold">📁 /home/agent/workspace/</span>
+                  <span className="inline-flex items-center gap-1 font-bold">
+                    <Folder className="size-3.5" aria-hidden />
+                    /home/agent/workspace/
+                  </span>
                   <span className="font-bold">{desktop.progress}%</span>
                 </div>
                 <div className="mb-2.5 h-4 w-full rounded-full border-2 border-current p-0.5">
@@ -244,8 +267,9 @@ export function Sandbox() {
                   {desktop.files.map((file) => (
                     <span
                       key={file.id}
-                      className={`rounded border px-2 py-0.5 ${file.emphasis ? "border-2 border-current font-bold" : "border-current"}`}
+                      className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 ${file.emphasis ? "border-2 border-current font-bold" : "border-current"}`}
                     >
+                      <FileGlyph icon={file.icon} />
                       {file.label}
                     </span>
                   ))}
@@ -270,13 +294,26 @@ export function Sandbox() {
   )
 }
 
+const fileGlyphs: Record<FileIcon, LucideIcon> = {
+  file: FileText,
+  code: FileCode,
+  note: FilePen,
+  image: FileImage,
+  package: Package,
+}
+
+function FileGlyph({ icon }: { icon: FileIcon }) {
+  const Glyph = fileGlyphs[icon]
+  return <Glyph className="size-3" aria-hidden />
+}
+
 function WindowButton({
-  icon,
+  icon: Icon,
   label,
   windowId,
   onFocus,
 }: {
-  icon: string
+  icon: LucideIcon
   label: string
   windowId: WindowId
   onFocus: (id: WindowId) => void
@@ -287,7 +324,7 @@ function WindowButton({
       className="sketch-btn flex w-24 flex-col items-center justify-center p-2.5 text-center"
       onClick={() => onFocus(windowId)}
     >
-      <span className="text-2xl">{icon}</span>
+      <Icon className="size-6" aria-hidden />
       <span className="mt-1 font-mono text-[11px] font-bold">{label}</span>
     </button>
   )
