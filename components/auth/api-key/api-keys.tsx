@@ -166,6 +166,7 @@ export function ApiKeys({
       <Select
         value={sort}
         onValueChange={(value) => {
+          if (!value) return
           const [id = "createdAt", direction = "desc"] = value.split(":")
           table.setSorting([{ id, desc: direction === "desc" }])
         }}

@@ -412,7 +412,7 @@ function TeamDialog({
                       <Select
                         disabled={canAddMember.isPending || memberLimitReached}
                         onValueChange={(value) => {
-                          setUserId(value)
+                          if (value !== null) setUserId(value)
                         }}
                         value={userId}
                       >

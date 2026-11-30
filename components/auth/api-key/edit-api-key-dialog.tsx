@@ -1,6 +1,6 @@
 "use client"
 
-import { getAuthErrorBodyMessage } from "@better-auth-ui/core"
+import { getAuthErrorMessage } from "@better-auth-ui/core"
 import type {
   ApiKeyAuthClient,
   ListedApiKey
@@ -85,7 +85,7 @@ export function EditApiKeyDialog({
               </form.AppField>
               {updateApiKey.error && (
                 <FieldError>
-                  {getAuthErrorBodyMessage(updateApiKey.error)}
+                  {getAuthErrorMessage(updateApiKey.error, localization)}
                 </FieldError>
               )}
             </FieldGroup>
