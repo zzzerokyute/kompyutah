@@ -1,12 +1,5 @@
-import { Elysia, t } from 'elysia'
+import { Elysia } from 'elysia'
+import { example } from './routes/example/index'
 
 export const app = new Elysia({ prefix: '/api' })
-  .get('/', 'Hello Nextjs')
-  .post(
-    '/user',
-    {
-      body: t.Object({
-        name: t.String()
-      })
-    }, ({ body }) => body
-  )
+  .use(example)
