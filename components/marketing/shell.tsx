@@ -1,6 +1,6 @@
 "use client"
 
-import { Eraser, Moon, Pencil, Sun, SunMoon } from "lucide-react"
+import { Eraser, Moon, Pencil, Sun } from "lucide-react"
 import Link from "next/link"
 import {
   createContext,
@@ -12,6 +12,7 @@ import {
 } from "react"
 
 type Toast = { title: string; message: string } | null
+type PenTone = "sumi" | "crimson" | "pen"
 
 const ToastContext = createContext<(title: string, message: string) => void>(
   () => {}
@@ -27,6 +28,7 @@ export function requestSandboxTask(name: string) {
 
 export function MarketingShell({ children }: { children: React.ReactNode }) {
   const [ink, setInk] = useState(false)
+  const [clock, setClock] = useState("")
   const [toast, setToast] = useState<Toast>(null)
   const hideTimer = useRef<number | null>(null)
   const clearDoodle = useRef<() => void>(() => {})
@@ -34,21 +36,24 @@ export function MarketingShell({ children }: { children: React.ReactNode }) {
   function showToast(title: string, message: string) {
     setToast({ title, message })
     if (hideTimer.current) window.clearTimeout(hideTimer.current)
-    hideTimer.current = window.setTimeout(() => setToast(null), 3400)
+    hideTimer.current = window.setTimeout(() => setToast(null), 3200)
   }
 
   function toggleInk() {
-    setInk((value) => {
-      const next = !value
-      showToast(
-        next ? "Ink on Dark Mode" : "Crisp Paper Mode",
-        next
-          ? "Switched to midnight charcoal canvas."
-          : "Switched to pure white sketchbook paper."
-      )
-      return next
-    })
+    setInk((value) => !value)
   }
+
+  useEffect(() => {
+    const formatClock = () =>
+      new Intl.DateTimeFormat("en-US", {
+        hour: "numeric",
+        minute: "2-digit",
+      }).format(new Date())
+
+    setClock(formatClock())
+    const interval = window.setInterval(() => setClock(formatClock()), 15_000)
+    return () => window.clearInterval(interval)
+  }, [])
 
   useEffect(() => {
     function onSpawn(event: Event) {
@@ -56,7 +61,7 @@ export function MarketingShell({ children }: { children: React.ReactNode }) {
       document.getElementById("sandbox")?.scrollIntoView({ behavior: "smooth" })
       window.setTimeout(() => {
         window.dispatchEvent(new CustomEvent("kompyutah-run", { detail: name }))
-      }, 450)
+      }, 420)
     }
     window.addEventListener("kompyutah-spawn", onSpawn)
     return () => window.removeEventListener("kompyutah-spawn", onSpawn)
@@ -69,142 +74,104 @@ export function MarketingShell({ children }: { children: React.ReactNode }) {
         data-ink={ink ? "ink" : "paper"}
         className="antialiased"
       >
-        <svg className="hidden" width="0" height="0" aria-hidden="true">
-          <defs>
-            <filter
-              id="charcoal-filter"
-              x="-10%"
-              y="-10%"
-              width="120%"
-              height="120%"
-            >
-              <feTurbulence
-                type="fractalNoise"
-                baseFrequency="0.06"
-                numOctaves="3"
-                result="noise"
-                seed="7"
-              />
-              <feDisplacementMap
-                in="SourceGraphic"
-                in2="noise"
-                scale="3.2"
-                xChannelSelector="R"
-                yChannelSelector="G"
-              />
-            </filter>
-            <filter
-              id="sketch-line-filter"
-              x="-5%"
-              y="-5%"
-              width="110%"
-              height="110%"
-            >
-              <feTurbulence
-                type="turbulence"
-                baseFrequency="0.03"
-                numOctaves="2"
-                result="turb"
-                seed="3"
-              />
-              <feDisplacementMap
-                in="SourceGraphic"
-                in2="turb"
-                scale="2"
-                xChannelSelector="R"
-                yChannelSelector="G"
-              />
-            </filter>
-          </defs>
-        </svg>
-
         <div
-          className={`fixed bottom-5 right-5 z-50 max-w-sm transform transition-all duration-300 ${toast ? "" : "hidden"}`}
+          role="status"
+          aria-live="polite"
+          className={`fixed right-5 bottom-5 z-50 max-w-xs transition-all duration-200 ${
+            toast
+              ? "translate-y-0 opacity-100"
+              : "pointer-events-none translate-y-2 opacity-0"
+          }`}
         >
-          <div className="sketch-box flex items-center gap-3 px-5 py-3">
-            <Pencil className="size-5" aria-hidden />
-            <div>
-              <p className="font-sketch text-base leading-tight font-bold">
-                {toast?.title}
-              </p>
-              <p className="font-mono mt-0.5 text-xs opacity-80">
-                {toast?.message}
-              </p>
+          {toast ? (
+            <div className="os-window flex items-start gap-2.5 px-4 py-3">
+              <Pencil
+                className="mt-0.5 size-3.5 shrink-0 text-[var(--accent-cobalt)]"
+                aria-hidden
+              />
+              <div>
+                <p className="text-xs font-semibold tracking-tight">
+                  {toast.title}
+                </p>
+                <p className="font-mono mt-0.5 text-[11px] text-[var(--fg-muted)]">
+                  {toast.message}
+                </p>
+              </div>
             </div>
-          </div>
+          ) : null}
         </div>
 
-        <header className="nav-bar sticky top-0 z-40 border-b-2 border-current backdrop-blur-sm">
-          <div className="mx-auto flex h-20 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
-            <Link href="/" className="group flex items-center gap-3">
-              <div className="sketch-box flex h-11 w-11 items-center justify-center transition-transform group-hover:-rotate-3">
-                <LogoMark />
-              </div>
-              <div>
-                <span className="font-sketch block text-2xl leading-none font-bold tracking-tight">
-                  Kompyutah
-                </span>
-                <span className="font-mono text-[11px] opacity-75">
-                  v0.9.4 // cloud-gui-vm
-                </span>
-              </div>
+        <header className="sticky top-0 z-40 h-9 border-b border-[var(--border-subtle)] bg-[var(--bg-paper)]/85 backdrop-blur-md">
+          <div className="relative mx-auto flex h-full max-w-7xl items-center justify-between px-4 text-xs sm:px-6">
+            <div className="flex items-center gap-5">
+              <Link
+                href="/"
+                className="font-semibold tracking-tight text-[var(--fg-ink)] transition-opacity hover:opacity-75"
+              >
+                kompyutah
+              </Link>
+              <nav className="hidden items-center gap-4 text-[var(--fg-muted)] md:flex">
+                <a
+                  href="#sandbox"
+                  className="transition-colors hover:text-[var(--fg-ink)]"
+                >
+                  sandbox
+                </a>
+                <a
+                  href="#how-it-works"
+                  className="transition-colors hover:text-[var(--fg-ink)]"
+                >
+                  how it works
+                </a>
+                <a
+                  href="#pricing"
+                  className="transition-colors hover:text-[var(--fg-ink)]"
+                >
+                  pricing
+                </a>
+              </nav>
+            </div>
+
+            <Link
+              href="/"
+              aria-label="kompyutah home"
+              className="absolute left-1/2 -translate-x-1/2 text-[var(--fg-ink)] transition-transform hover:scale-105"
+            >
+              <LogoMark />
             </Link>
 
-            <nav className="hidden items-center gap-6 font-mono text-sm md:flex">
-              <a
-                href="#sandbox"
-                className="px-2 py-1 underline decoration-wavy underline-offset-4 hover:underline"
-              >
-                [live_sandbox]
-              </a>
-              <a
-                href="#architecture"
-                className="px-2 py-1 underline decoration-wavy underline-offset-4 hover:underline"
-              >
-                [architecture]
-              </a>
-              <a
-                href="#pricing"
-                className="px-2 py-1 underline decoration-wavy underline-offset-4 hover:underline"
-              >
-                [pricing]
-              </a>
-              <a
-                href="#doodle-footer"
-                className="px-2 py-1 underline decoration-wavy underline-offset-4 hover:underline"
-              >
-                [sketchpad]
-              </a>
-            </nav>
-
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-3 sm:gap-4">
+              {clock ? (
+                <span className="hidden font-mono text-[11px] text-[var(--fg-muted)] tabular-nums sm:inline">
+                  {clock}
+                </span>
+              ) : null}
               <button
                 type="button"
-                title="Invert Paper Mode"
-                className="sketch-btn flex items-center gap-1.5 p-2.5 font-mono text-sm"
-                onClick={toggleInk}
+                title={ink ? "Switch to paper mode" : "Switch to ink mode"}
+                aria-label={ink ? "Switch to paper mode" : "Switch to ink mode"}
                 aria-pressed={ink}
+                onClick={toggleInk}
+                className="flex size-6 items-center justify-center rounded-md text-[var(--fg-muted)] transition-colors hover:bg-[var(--bg-chrome)] hover:text-[var(--fg-ink)]"
               >
                 {ink ? (
-                  <Sun className="size-4" aria-hidden />
+                  <Sun className="size-3.5" aria-hidden />
                 ) : (
-                  <Moon className="size-4" aria-hidden />
+                  <Moon className="size-3.5" aria-hidden />
                 )}
-                <span className="hidden text-xs sm:inline">ink_mode</span>
               </button>
               <Link
                 href="/auth/sign-in"
-                className="sketch-btn px-3 py-2 font-mono text-xs font-bold"
+                className="hidden text-[var(--fg-muted)] transition-colors hover:text-[var(--fg-ink)] sm:inline"
               >
-                sign_in()
+                sign in
               </Link>
-              <button
-                type="button"
-                className="sketch-btn-inverted px-4 py-2 font-mono text-xs font-bold sm:text-sm"
-                onClick={() => requestSandboxTask("Deploy staging container")}
+              <Link
+                href="/auth/sign-in"
+                className="font-medium text-[var(--accent-cobalt)] transition-opacity hover:opacity-80"
               >
-                spawn_desktop()
-              </button>
+                get kompyutah
+              </Link>
             </div>
           </div>
         </header>
@@ -212,47 +179,65 @@ export function MarketingShell({ children }: { children: React.ReactNode }) {
         <main>{children}</main>
 
         <footer
-          id="doodle-footer"
-          className="mt-12 border-t-2 border-current pt-12 pb-16"
+          id="footer"
+          className="mt-10 border-t border-[var(--border-subtle)] py-14"
         >
-          <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-10 px-4 sm:px-6 lg:grid-cols-12 lg:px-8">
+          <div className="mx-auto grid max-w-5xl grid-cols-1 items-center gap-10 px-4 sm:px-6 lg:grid-cols-12">
             <div className="space-y-4 lg:col-span-5">
-              <div className="flex items-center gap-2">
-                <span className="font-sketch text-3xl font-bold">
-                  Kompyutah
-                </span>
-                <span className="font-mono rounded border border-current px-2 py-0.5 text-xs">
-                  2026 // EOF
+              <div className="flex items-center gap-2.5">
+                <LogoMark />
+                <span className="text-lg font-semibold tracking-tight">
+                  kompyutah
                 </span>
               </div>
-              <p className="font-hand text-xl opacity-85">
-                Hand-drawn in spirit, hardware-isolated in production. Give your
-                AI agents a real desktop so you can finally log off.
+              <p className="max-w-sm text-sm leading-relaxed text-[var(--fg-muted)]">
+                a persistent cloud desktop for your ai agent. driven over mcp,
+                watched live in your browser.
               </p>
-              <div className="flex flex-wrap gap-3 pt-2">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-[var(--fg-muted)]">
+                <a
+                  href="#sandbox"
+                  className="transition-colors hover:text-[var(--fg-ink)]"
+                >
+                  sandbox
+                </a>
+                <a
+                  href="#how-it-works"
+                  className="transition-colors hover:text-[var(--fg-ink)]"
+                >
+                  how it works
+                </a>
+                <a
+                  href="#pricing"
+                  className="transition-colors hover:text-[var(--fg-ink)]"
+                >
+                  pricing
+                </a>
+                <Link
+                  href="/auth/sign-in"
+                  className="transition-colors hover:text-[var(--fg-ink)]"
+                >
+                  sign in
+                </Link>
+              </div>
+              <div className="pt-1">
                 <button
                   type="button"
-                  className="sketch-btn inline-flex items-center gap-1.5 px-4 py-2 font-mono text-xs font-bold"
                   onClick={toggleInk}
+                  className="btn-paper inline-flex items-center gap-1.5 px-3 py-1.5 font-mono text-[11px]"
                 >
-                  <SunMoon className="size-3.5" aria-hidden />
-                  Toggle Paper / Ink Mode
-                </button>
-                <button
-                  type="button"
-                  className="sketch-btn inline-flex items-center gap-1.5 px-4 py-2 font-mono text-xs"
-                  onClick={() => clearDoodle.current()}
-                >
-                  <Eraser className="size-3.5" aria-hidden />
-                  Clear Doodle Pad
+                  {ink ? (
+                    <Sun className="size-3" aria-hidden />
+                  ) : (
+                    <Moon className="size-3" aria-hidden />
+                  )}
+                  <span>{ink ? "paper mode" : "ink mode"}</span>
                 </button>
               </div>
-              <p className="font-mono pt-4 text-xs opacity-60">
-                $ exit 0 // Process finished with zero local casualties.
-              </p>
             </div>
+
             <div className="lg:col-span-7">
-              <DoodlePad clearRef={clearDoodle} />
+              <DoodlePad clearRef={clearDoodle} inkMode={ink} />
             </div>
           </div>
         </footer>
@@ -264,129 +249,234 @@ export function MarketingShell({ children }: { children: React.ReactNode }) {
 function LogoMark() {
   return (
     <svg
-      viewBox="0 0 64 64"
-      className="charcoal-stroke h-8 w-8 fill-none stroke-current"
-      strokeWidth="3.2"
+      viewBox="0 0 32 32"
+      className="size-4.5 fill-none stroke-current"
+      strokeWidth="2.1"
       strokeLinecap="round"
       strokeLinejoin="round"
     >
-      <path d="M16 44 C10 44, 7 38, 10 33 C11 28, 16 26, 20 27 L22 17 L29 24 C32 23, 35 23, 38 24 L45 17 L47 27 C52 27, 56 32, 55 37 C54 42, 49 44, 44 44 Z" />
-      <path d="M24 34 L29 34" />
-      <path d="M36 34 L41 34" />
-      <path d="M30 38 Q32.5 41 35 38" />
+      <path d="M5 10 L7 5 L12 9 H20 L25 5 L27 10 V22 C27 24.2 25.2 26 23 26 H9 C6.8 26 5 24.2 5 22 Z" />
+      <path d="M11 16.5 V17.5" />
+      <path d="M21 16.5 V17.5" />
+      <path d="M14.5 20 Q16 21.5 17.5 20" />
     </svg>
   )
 }
 
-function DoodlePad({ clearRef }: { clearRef: MutableRefObject<() => void> }) {
+const PEN_SWATCHES: {
+  id: PenTone
+  label: string
+  swatchClass: string
+  lightHex: string
+  darkHex: string
+}[] = [
+  {
+    id: "sumi",
+    label: "sumi ink",
+    swatchClass: "bg-[#18202B] dark:bg-[#F2F1EC]",
+    lightHex: "#18202B",
+    darkHex: "#F2F1EC",
+  },
+  {
+    id: "crimson",
+    label: "crimson marker",
+    swatchClass: "bg-[#D92B2B]",
+    lightHex: "#D92B2B",
+    darkHex: "#F25C5C",
+  },
+  {
+    id: "pen",
+    label: "ballpoint blue",
+    swatchClass: "bg-[#2442D8]",
+    lightHex: "#2442D8",
+    darkHex: "#7BA4FF",
+  },
+]
+
+function DoodlePad({
+  clearRef,
+  inkMode,
+}: {
+  clearRef: MutableRefObject<() => void>
+  inkMode: boolean
+}) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const drawing = useRef(false)
+  const hasDrawn = useRef(false)
   const last = useRef({ x: 0, y: 0 })
+  const [pen, setPen] = useState<PenTone>("sumi")
+  const [empty, setEmpty] = useState(true)
 
-  function inkColor() {
-    const canvas = canvasRef.current
-    if (!canvas) return "#111111"
-    return (
-      getComputedStyle(canvas).getPropertyValue("--fg-ink").trim() || "#111111"
-    )
+  const penRef = useRef<PenTone>(pen)
+  const inkRef = useRef(inkMode)
+  penRef.current = pen
+  inkRef.current = inkMode
+
+  function activeColor(): string {
+    const swatch =
+      PEN_SWATCHES.find((item) => item.id === penRef.current) ?? PEN_SWATCHES[0]
+    return inkRef.current ? swatch.darkHex : swatch.lightHex
   }
 
-  function hint() {
+  function clearCanvas() {
     const canvas = canvasRef.current
-    const context = canvas?.getContext("2d")
-    if (!canvas || !context) return
-    const muted =
-      getComputedStyle(canvas).getPropertyValue("--fg-muted").trim() || "#666"
-    context.font = '18px "Architects Daughter", cursive'
-    context.fillStyle = muted
-    context.fillText("~ sketch a mini anime cat or diagram here ~", 18, 32)
-  }
-
-  function resize() {
-    const canvas = canvasRef.current
-    if (!canvas) return
-    const rect = canvas.getBoundingClientRect()
-    canvas.width = rect.width
-    canvas.height = rect.height
-    hint()
+    const ctx = canvas?.getContext("2d")
+    if (!canvas || !ctx) return
+    ctx.clearRect(0, 0, canvas.width, canvas.height)
+    hasDrawn.current = false
+    setEmpty(true)
   }
 
   useEffect(() => {
-    resize()
-    window.addEventListener("resize", resize)
-    return () => window.removeEventListener("resize", resize)
+    const canvas = canvasRef.current
+    if (!canvas) return
+
+    function setupSize() {
+      if (!canvas) return
+      const rect = canvas.getBoundingClientRect()
+      const dpr = Math.min(window.devicePixelRatio || 1, 2)
+      const ctx = canvas.getContext("2d")
+      canvas.width = Math.max(1, Math.floor(rect.width * dpr))
+      canvas.height = Math.max(1, Math.floor(rect.height * dpr))
+      ctx?.setTransform(dpr, 0, 0, dpr, 0, 0)
+      hasDrawn.current = false
+      setEmpty(true)
+    }
+
+    setupSize()
+    window.addEventListener("resize", setupSize)
+    return () => window.removeEventListener("resize", setupSize)
   }, [])
 
   useEffect(() => {
-    clearRef.current = () => {
-      const canvas = canvasRef.current
-      const context = canvas?.getContext("2d")
-      if (!canvas || !context) return
-      context.clearRect(0, 0, canvas.width, canvas.height)
-      hint()
-    }
+    clearRef.current = clearCanvas
   }, [clearRef])
 
-  function point(event: React.PointerEvent<HTMLCanvasElement>) {
+  function getPoint(event: React.PointerEvent<HTMLCanvasElement>) {
     const rect = event.currentTarget.getBoundingClientRect()
     return { x: event.clientX - rect.left, y: event.clientY - rect.top }
   }
 
-  function start(event: React.PointerEvent<HTMLCanvasElement>) {
+  function handlePointerDown(event: React.PointerEvent<HTMLCanvasElement>) {
     event.currentTarget.setPointerCapture(event.pointerId)
     drawing.current = true
-    last.current = point(event)
+    last.current = getPoint(event)
+    if (!hasDrawn.current) {
+      hasDrawn.current = true
+      setEmpty(false)
+    }
   }
 
-  function move(event: React.PointerEvent<HTMLCanvasElement>) {
+  function handlePointerMove(event: React.PointerEvent<HTMLCanvasElement>) {
     if (!drawing.current) return
-    const canvas = canvasRef.current
-    const context = canvas?.getContext("2d")
-    if (!context) return
-    const next = point(event)
-    context.strokeStyle = inkColor()
-    context.lineCap = "round"
-    context.lineJoin = "round"
-    context.lineWidth = 2.6
-    context.beginPath()
-    context.moveTo(last.current.x, last.current.y)
-    context.lineTo(next.x, next.y)
-    context.stroke()
-    context.lineWidth = 1.1
-    context.beginPath()
-    context.moveTo(
-      last.current.x + (Math.random() - 0.5) * 2.5,
-      last.current.y + (Math.random() - 0.5) * 2.5
+    const ctx = canvasRef.current?.getContext("2d")
+    if (!ctx) return
+
+    const next = getPoint(event)
+    const color = activeColor()
+    ctx.strokeStyle = color
+    ctx.lineCap = "round"
+    ctx.lineJoin = "round"
+
+    ctx.globalAlpha = 0.92
+    ctx.lineWidth = penRef.current === "crimson" ? 2.8 : 2.1
+    ctx.beginPath()
+    ctx.moveTo(last.current.x, last.current.y)
+    ctx.lineTo(next.x, next.y)
+    ctx.stroke()
+
+    ctx.globalAlpha = 0.35
+    ctx.lineWidth = 1
+    ctx.beginPath()
+    ctx.moveTo(
+      last.current.x + (Math.random() - 0.5) * 1.6,
+      last.current.y + (Math.random() - 0.5) * 1.6
     )
-    context.lineTo(
-      next.x + (Math.random() - 0.5) * 2.5,
-      next.y + (Math.random() - 0.5) * 2.5
+    ctx.lineTo(
+      next.x + (Math.random() - 0.5) * 1.6,
+      next.y + (Math.random() - 0.5) * 1.6
     )
-    context.stroke()
+    ctx.stroke()
+    ctx.globalAlpha = 1
+
     last.current = next
   }
 
-  function end() {
+  function handlePointerUp() {
     drawing.current = false
   }
 
   return (
-    <div className="sketch-box p-3">
-      <div className="mb-2 flex items-center justify-between px-1 font-mono text-xs">
-        <span className="inline-flex items-center gap-1 font-bold">
-          <Pencil className="size-3.5" aria-hidden />
-          margin_doodle.pad (draw anything here!)
-        </span>
-        <span className="opacity-70">charcoal brush: 3px</span>
+    <div className="os-window overflow-hidden">
+      <div className="os-titlebar flex items-center justify-between px-3 py-2">
+        <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
+            <span className="size-2.5 rounded-full bg-[#ff5f57]" />
+            <span className="size-2.5 rounded-full bg-[#febc2e]" />
+            <span className="size-2.5 rounded-full bg-[#28c840]" />
+          </div>
+          <span className="font-mono text-[11px] text-[var(--fg-muted)]">
+            sketchpad.app — margin doodle
+          </span>
+        </div>
+
+        <div className="flex items-center gap-2.5">
+          <div
+            className="flex items-center gap-1.5"
+            role="group"
+            aria-label="Pen color"
+          >
+            {PEN_SWATCHES.map((swatch) => {
+              const selected = pen === swatch.id
+              return (
+                <button
+                  key={swatch.id}
+                  type="button"
+                  title={swatch.label}
+                  aria-label={swatch.label}
+                  aria-pressed={selected}
+                  onClick={() => setPen(swatch.id)}
+                  className={`size-4 rounded-full border transition-transform ${
+                    selected
+                      ? "scale-110 border-[var(--fg-ink)] ring-2 ring-[var(--accent-cobalt)]/40"
+                      : "border-[var(--border-strong)] opacity-70 hover:opacity-100"
+                  }`}
+                  style={{
+                    backgroundColor: inkMode ? swatch.darkHex : swatch.lightHex,
+                  }}
+                />
+              )
+            })}
+          </div>
+          <button
+            type="button"
+            onClick={clearCanvas}
+            className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-mono text-[11px] text-[var(--fg-muted)] transition-colors hover:bg-[var(--bg-surface)] hover:text-[var(--fg-ink)]"
+          >
+            <Eraser className="size-3" aria-hidden />
+            <span>clear</span>
+          </button>
+        </div>
       </div>
-      <canvas
-        ref={canvasRef}
-        className="h-44 w-full cursor-crosshair touch-none rounded-lg border-2 border-dashed border-current"
-        onPointerDown={start}
-        onPointerMove={move}
-        onPointerUp={end}
-        onPointerCancel={end}
-      />
+
+      <div className="relative bg-[var(--bg-surface)]">
+        {empty ? (
+          <span
+            aria-hidden="true"
+            className="font-note pointer-events-none absolute top-3.5 left-4 text-lg text-[var(--fg-muted)] opacity-65 select-none"
+          >
+            ~ doodle here ~
+          </span>
+        ) : null}
+        <canvas
+          ref={canvasRef}
+          className="block h-36 w-full cursor-crosshair touch-none"
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+          onPointerCancel={handlePointerUp}
+        />
+      </div>
     </div>
   )
 }

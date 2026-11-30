@@ -20,13 +20,11 @@ export type FileChip = {
   emphasis: boolean
 }
 
-export type AgentStatus = "Agent: IDLE" | "Agent: RUNNING" | "Agent: DONE"
+export type AgentStatus = "idle" | "running" | "done"
 
 export type DesktopState = {
   prompt: string
   status: AgentStatus
-  cpu: string
-  ram: string
   progress: number
   cursorTop: number
   cursorLeft: number
@@ -35,13 +33,13 @@ export type DesktopState = {
   browser: BrowserPane
   files: FileChip[]
   lines: TermLine[]
+  lastTool: string
+  auditLog: string[]
 }
 
 export type DesktopPatch = {
   prompt?: string
   status?: AgentStatus
-  cpu?: string
-  ram?: string
   progress?: number
   cursorTop?: number
   cursorLeft?: number
@@ -52,6 +50,8 @@ export type DesktopPatch = {
   appendLines?: TermLine[]
   files?: FileChip[]
   addFiles?: FileChip[]
+  lastTool?: string
+  appendAudit?: string[]
 }
 
 export type SandboxStep = {
@@ -63,41 +63,47 @@ export type SandboxStep = {
 export type SandboxTask = {
   id: string
   name: string
+  label: string
   steps: SandboxStep[]
 }
 
-const promptLead = "agent@kompyutah:~$"
+const promptLead = "you@kompyutah:~$"
 
 const baseFiles: FileChip[] = [
-  { id: "readme", label: "README.md", icon: "file", emphasis: false },
-  { id: "loop", label: "agent_loop.py", icon: "code", emphasis: false },
+  { id: "memory", label: "memory.md", icon: "note", emphasis: false },
+  { id: "cookies", label: "cookies.db", icon: "package", emphasis: false },
+  { id: "notes-dir", label: "notes/", icon: "file", emphasis: false },
 ]
 
 export const idleDesktop: DesktopState = {
-  prompt: "Select a task to watch the agent operate...",
-  status: "Agent: IDLE",
-  cpu: "4%",
-  ram: "1.8GB",
+  prompt: "ready for mcp instructions",
+  status: "idle",
   progress: 0,
-  cursorTop: 45,
-  cursorLeft: 48,
+  cursorTop: 46,
+  cursorLeft: 50,
   focus: null,
   browserUrl: "about:blank",
   browser: { kind: "ready" },
   files: baseFiles,
+  lastTool: "mcp.session.attach(display=:99)",
+  auditLog: ["09:12:04 mcp.session.attach(display=:99)"],
   lines: [
     {
       id: "boot-note",
       kind: "dim",
-      text: "# Kompyutah Sandbox initialized (Ubuntu 24.04 X11)",
+      text: "# persistent desktop resumed · logins & workspace intact",
     },
-    { id: "whoami", kind: "user", lead: promptLead, text: "whoami" },
-    { id: "whoami-out", kind: "plain", text: "autonomous_operator" },
+    { id: "whoami", kind: "user", lead: promptLead, text: "ls ~/notes" },
+    {
+      id: "whoami-out",
+      kind: "plain",
+      text: "sprint-links.md  bookmarks.json",
+    },
     {
       id: "wait",
       kind: "user",
       lead: promptLead,
-      text: "waiting for instructions...",
+      text: "waiting for mcp call...",
       blink: true,
     },
   ],
@@ -105,17 +111,19 @@ export const idleDesktop: DesktopState = {
 
 export const restoredDesktop: DesktopState = {
   ...idleDesktop,
+  lastTool: "vnc.snapshot.restore(checkpoint=clean)",
+  auditLog: ["09:12:00 vnc.snapshot.restore(checkpoint=clean)"],
   lines: [
     {
       id: "restored",
       kind: "dim",
-      text: "# Snapshot restored to clean state (140ms)",
+      text: "# snapshot restored · working memory kept",
     },
     {
       id: "wait",
       kind: "user",
       lead: promptLead,
-      text: "waiting for instructions...",
+      text: "waiting for mcp call...",
       blink: true,
     },
   ],
@@ -125,114 +133,96 @@ function received(taskName: string): TermLine {
   return {
     id: `${taskName}-received`,
     kind: "dim",
-    text: `# Task received: "${taskName}"`,
-  }
-}
-
-function running(
-  taskName: string
-): Pick<DesktopPatch, "prompt" | "status" | "cpu" | "ram" | "progress"> {
-  return {
-    prompt: `"${taskName}"`,
-    status: "Agent: RUNNING",
-    cpu: "68%",
-    ram: "4.2GB",
-    progress: 10,
+    text: `# mcp request: "${taskName}"`,
   }
 }
 
 export const sandboxTasks: SandboxTask[] = [
   {
-    id: "hn",
-    name: "Scrape & summarize HN",
+    id: "research",
+    name: "Research & save notes",
+    label: "1. research & save notes",
     steps: [
       {
-        id: "hn-start",
+        id: "research-start",
         atMs: 0,
         patch: {
-          ...running("Scrape & summarize HN"),
-          cursorTop: 30,
+          prompt: "research & save notes",
+          status: "running",
+          progress: 18,
+          cursorTop: 32,
           cursorLeft: 62,
           focus: "browser",
+          lastTool: 'mcp.browser.open("https://news.ycombinator.com")',
+          appendAudit: ['mcp.browser.open("https://news.ycombinator.com")'],
           lines: [
-            received("Scrape & summarize HN"),
+            received("Research & save notes"),
             {
-              id: "hn-chrome",
+              id: "res-open",
               kind: "shell",
-              text: "chromium --display=:99 https://news.ycombinator.com &",
+              text: 'mcp.browser.open("https://news.ycombinator.com")',
             },
           ],
         },
       },
       {
-        id: "hn-read",
-        atMs: 900,
+        id: "research-read",
+        atMs: 850,
         patch: {
           browserUrl: "https://news.ycombinator.com",
           browser: {
             kind: "stories",
-            heading: "Hacker News (Live GUI Render)",
+            heading: "Hacker News — signed-in session",
             rows: [
-              "1. Firecracker microVMs for AI Desktops (412 pts)",
-              "2. Why Sketchbook UI is taking over dev tools (289 pts)",
-              "3. Show HN: Kompyutah X11 Sandbox (198 pts)",
+              "1. Why persistent desktops beat stateless sandboxes (412 pts)",
+              "2. One MCP endpoint for GUI + shell workflows (289 pts)",
+              "3. Watching agents work live over browser VNC (198 pts)",
             ],
           },
-          progress: 45,
-          cursorTop: 55,
+          progress: 55,
+          cursorTop: 52,
           cursorLeft: 32,
           focus: "terminal",
+          lastTool: 'mcp.fs.write("/home/you/notes/morning-digest.md")',
+          appendAudit: ['mcp.fs.write("/home/you/notes/morning-digest.md")'],
           appendLines: [
             {
-              id: "hn-vision",
+              id: "res-scan",
               kind: "plain",
-              text: "> Vision model detected 30 stories on screen.",
+              text: "> captured top 3 threads from active chromium tab",
             },
             {
-              id: "hn-sum",
+              id: "res-write",
               kind: "shell",
-              text: "python3 summarize.py --top 3 > hn_digest.md",
+              text: "cat > /home/you/notes/morning-digest.md",
             },
           ],
         },
       },
       {
-        id: "hn-files",
-        atMs: 1900,
-        patch: {
-          progress: 85,
-          cursorTop: 72,
-          cursorLeft: 68,
-          focus: "files",
-          appendLines: [
-            {
-              id: "hn-extracted",
-              kind: "plain",
-              text: "✓ Extracted & summarized top threads in 1.4s",
-            },
-          ],
-        },
-      },
-      {
-        id: "hn-done",
-        atMs: 2800,
+        id: "research-done",
+        atMs: 1850,
         patch: {
           progress: 100,
-          status: "Agent: DONE",
-          cpu: "6%",
+          status: "done",
+          cursorTop: 74,
+          cursorLeft: 68,
+          focus: "files",
+          lastTool: "mcp.screenshot() · saved morning-digest.md",
+          appendAudit: ["mcp.screenshot() · ok"],
           addFiles: [
             {
-              id: "hn-digest",
-              label: "hn_digest.md",
+              id: "morning-digest",
+              label: "morning-digest.md",
               icon: "note",
               emphasis: true,
             },
           ],
           appendLines: [
             {
-              id: "hn-complete",
+              id: "res-complete",
               kind: "strong",
-              text: "✓ Task completed. Snapshot saved.",
+              text: "✓ saved /home/you/notes/morning-digest.md (persists on disk)",
             },
           ],
         },
@@ -240,78 +230,86 @@ export const sandboxTasks: SandboxTask[] = [
     ],
   },
   {
-    id: "css",
-    name: "Fix broken CSS & screenshot",
+    id: "layout",
+    name: "Fix layout & capture diff",
+    label: "2. fix layout & capture diff",
     steps: [
       {
-        id: "css-start",
+        id: "layout-start",
         atMs: 0,
         patch: {
-          ...running("Fix broken CSS & screenshot"),
+          prompt: "fix layout & capture diff",
+          status: "running",
+          progress: 20,
           cursorTop: 48,
           cursorLeft: 28,
           focus: "terminal",
+          lastTool: 'mcp.shell.exec("git status && pnpm dev")',
+          appendAudit: ['mcp.shell.exec("git status && pnpm dev")'],
           lines: [
-            received("Fix broken CSS & screenshot"),
+            received("Fix layout & capture diff"),
             {
-              id: "css-branch",
+              id: "lay-git",
               kind: "shell",
-              text: "git checkout -b fix/navbar-overflow",
+              text: "git checkout -b fix/header-wrap",
             },
           ],
         },
       },
       {
-        id: "css-patch",
-        atMs: 1000,
+        id: "layout-browser",
+        atMs: 900,
         patch: {
-          progress: 40,
-          cursorTop: 28,
-          cursorLeft: 65,
+          progress: 60,
+          cursorTop: 30,
+          cursorLeft: 66,
           focus: "browser",
           browserUrl: "http://localhost:3000",
           browser: {
             kind: "verified",
-            title: "✓ Layout Verified (0 Overflow)",
-            detail: "Captured 1920x1080 PNG screenshot",
+            title: "✓ 0px horizontal overflow",
+            detail: "verified across 1440px and 390px viewports",
           },
+          lastTool: "mcp.browser.click(412, 184)",
+          appendAudit: ["mcp.browser.click(412, 184)"],
           appendLines: [
             {
-              id: "css-inspect",
+              id: "lay-check",
               kind: "plain",
-              text: "> Inspecting computed styles in Chromium :99...",
+              text: "> patched flex-wrap on nav container",
             },
             {
-              id: "css-flex",
-              kind: "plain",
-              text: "> Patched flex-wrap on .hero-container",
+              id: "lay-shot",
+              kind: "shell",
+              text: "mcp.screenshot --out ~/workspace/after-fix.png",
             },
           ],
         },
       },
       {
-        id: "css-done",
-        atMs: 2300,
+        id: "layout-done",
+        atMs: 1950,
         patch: {
           progress: 100,
-          status: "Agent: DONE",
-          cpu: "5%",
+          status: "done",
           cursorTop: 74,
-          cursorLeft: 65,
+          cursorLeft: 66,
           focus: "files",
+          lastTool: "mcp.fs.save(after-fix.png)",
+          appendAudit: ["mcp.fs.save(after-fix.png)"],
           addFiles: [
             {
-              id: "css-png",
-              label: "fixed_ui.png",
+              id: "after-fix",
+              label: "after-fix.png",
               icon: "image",
               emphasis: true,
             },
           ],
           appendLines: [
             {
-              id: "css-pr",
+              id: "lay-done",
               kind: "strong",
-              text: "✓ PR #42 opened with visual diff attached.",
+              text: "✓ visual diff saved to /home/you/workspace/after-fix.png",
             },
           ],
         },
@@ -319,74 +317,81 @@ export const sandboxTasks: SandboxTask[] = [
     ],
   },
   {
-    id: "deploy",
-    name: "Deploy staging container",
+    id: "staging",
+    name: "Check staging deploy",
+    label: "3. check staging deploy",
     steps: [
       {
-        id: "deploy-start",
+        id: "stg-start",
         atMs: 0,
         patch: {
-          ...running("Deploy staging container"),
-          cursorTop: 52,
+          prompt: "check staging deploy",
+          status: "running",
+          progress: 22,
+          cursorTop: 50,
           cursorLeft: 30,
           focus: "terminal",
+          lastTool: 'mcp.shell.exec("curl -s https://staging.app/health")',
+          appendAudit: ['mcp.shell.exec("curl -s https://staging.app/health")'],
           lines: [
-            received("Deploy staging container"),
+            received("Check staging deploy"),
             {
-              id: "deploy-build",
+              id: "stg-curl",
               kind: "shell",
-              text: "docker build -t kompyutah-worker:staging .",
+              text: "curl -s https://staging.app/health | jq",
             },
           ],
         },
       },
       {
-        id: "deploy-layers",
-        atMs: 950,
+        id: "stg-verify",
+        atMs: 900,
         patch: {
-          progress: 50,
-          cursorTop: 30,
-          cursorLeft: 66,
-          appendLines: [
-            {
-              id: "deploy-l1",
-              kind: "plain",
-              text: "[1/3] Layer cached: ubuntu-x11-base",
-            },
-            {
-              id: "deploy-l2",
-              kind: "plain",
-              text: "[2/3] Installing playwright + chromium binaries...",
-            },
-          ],
-        },
-      },
-      {
-        id: "deploy-done",
-        atMs: 2300,
-        patch: {
-          progress: 100,
-          status: "Agent: DONE",
-          cpu: "8%",
-          browserUrl: "https://staging.kompyutah.dev/health",
+          progress: 65,
+          cursorTop: 31,
+          cursorLeft: 64,
+          focus: "browser",
+          browserUrl: "https://staging.app/health",
           browser: {
             kind: "health",
-            status: '{"status": "healthy", "vm_boot_ms": 342}',
-            detail: "All 12 smoke tests passed ✓",
+            status: '{"status":"ok","session":"persistent","vnc":"ready"}',
+            detail: "signed-in session intact · 4/4 checks passed",
           },
+          lastTool: "mcp.browser.verify(status=200)",
+          appendAudit: ["mcp.browser.verify(status=200)"],
+          appendLines: [
+            {
+              id: "stg-ok",
+              kind: "plain",
+              text: "> staging responds 200 OK · auth cookies valid",
+            },
+          ],
+        },
+      },
+      {
+        id: "stg-done",
+        atMs: 1900,
+        patch: {
+          progress: 100,
+          status: "done",
+          cursorTop: 74,
+          cursorLeft: 64,
+          focus: "files",
+          lastTool: "mcp.audit.flush(deploy-report.log)",
+          appendAudit: ["mcp.audit.flush(deploy-report.log)"],
           addFiles: [
             {
               id: "deploy-log",
-              label: "deploy.log",
+              label: "deploy-report.log",
               icon: "package",
               emphasis: true,
             },
           ],
           appendLines: [
             {
-              id: "deploy-live",
+              id: "stg-complete",
               kind: "strong",
-              text: "✓ Staging container live at :8080",
+              text: "✓ audit trail appended to deploy-report.log",
             },
           ],
         },
@@ -396,7 +401,7 @@ export const sandboxTasks: SandboxTask[] = [
 ]
 
 export function taskByName(name: string): SandboxTask {
-  return sandboxTasks.find((task) => task.name === name) ?? sandboxTasks[2]
+  return sandboxTasks.find((task) => task.name === name) ?? sandboxTasks[0]
 }
 
 export function applyPatch(
@@ -409,16 +414,19 @@ export function applyPatch(
   const files =
     patch.files ??
     (patch.addFiles ? [...state.files, ...patch.addFiles] : state.files)
-  const next: DesktopState = { ...state, lines, files }
+  const auditLog = patch.appendAudit
+    ? [...state.auditLog, ...patch.appendAudit].slice(-6)
+    : state.auditLog
+
+  const next: DesktopState = { ...state, lines, files, auditLog }
   if (patch.prompt !== undefined) next.prompt = patch.prompt
   if (patch.status !== undefined) next.status = patch.status
-  if (patch.cpu !== undefined) next.cpu = patch.cpu
-  if (patch.ram !== undefined) next.ram = patch.ram
   if (patch.progress !== undefined) next.progress = patch.progress
   if (patch.cursorTop !== undefined) next.cursorTop = patch.cursorTop
   if (patch.cursorLeft !== undefined) next.cursorLeft = patch.cursorLeft
   if (patch.focus !== undefined) next.focus = patch.focus
   if (patch.browserUrl !== undefined) next.browserUrl = patch.browserUrl
   if (patch.browser !== undefined) next.browser = patch.browser
+  if (patch.lastTool !== undefined) next.lastTool = patch.lastTool
   return next
 }
