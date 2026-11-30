@@ -1,5 +1,11 @@
-import { Elysia } from 'elysia'
-import { example } from './routes/example/index'
+import "@/env.server"
+import { Elysia } from "elysia"
+import { auth } from "./auth"
+import { example } from "./routes/example/index"
 
-export const app = new Elysia({ prefix: '/api' })
+const forwardAuth = ({ request }: { request: Request }) => auth.handler(request)
+
+export const app = new Elysia({ prefix: "/api" })
+  .all("/auth", { parse: "none" }, forwardAuth)
+  .all("/auth/*", { parse: "none" }, forwardAuth)
   .use(example)
