@@ -1,0 +1,237 @@
+[data-marketing] {
+  --bg-paper: #ffffff;
+  --fg-ink: #111111;
+  --fg-muted: #4b5563;
+  --border-ink: #111111;
+  --grid-dot: rgba(17, 17, 17, 0.12);
+  --font-sketch: var(--font-architects), "Architects Daughter", cursive;
+  --font-hand: var(--font-patrick), "Patrick Hand", cursive;
+  --font-scribble: var(--font-caveat), "Caveat", cursive;
+  --font-code: var(--font-courier), "Courier Prime", monospace;
+  min-height: 100svh;
+  background-color: var(--bg-paper);
+  color: var(--fg-ink);
+  font-family: var(--font-hand);
+  background-image: radial-gradient(var(--grid-dot) 1px, transparent 1px);
+  background-size: 22px 22px;
+  transition:
+    background-color 0.25s ease,
+    color 0.25s ease;
+  overflow-x: hidden;
+}
+
+[data-marketing][data-ink="ink"] {
+  --bg-paper: #111111;
+  --fg-ink: #f5f5f5;
+  --fg-muted: #a3a3a3;
+  --border-ink: #f5f5f5;
+  --grid-dot: rgba(255, 255, 255, 0.12);
+}
+
+[data-marketing] ::selection {
+  background: #262626;
+  color: #ffffff;
+}
+
+[data-marketing][data-ink="ink"] ::selection {
+  background: #ffffff;
+  color: #000000;
+}
+
+[data-marketing] .font-sketch {
+  font-family: var(--font-sketch);
+}
+
+[data-marketing] .font-hand {
+  font-family: var(--font-hand);
+}
+
+[data-marketing] .font-scribble {
+  font-family: var(--font-scribble);
+}
+
+[data-marketing] .font-mono {
+  font-family: var(--font-code);
+}
+
+[data-marketing] .sketch-box {
+  background-color: var(--bg-paper);
+  border: 2.5px solid var(--border-ink);
+  border-radius: 255px 15px 225px 15px / 15px 225px 15px 255px;
+  box-shadow: 4px 4px 0px var(--border-ink);
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.15s ease,
+    background-color 0.25s ease;
+}
+
+[data-marketing] .sketch-box-alt {
+  background-color: var(--bg-paper);
+  border: 2.5px solid var(--border-ink);
+  border-radius: 18px 240px 14px 230px / 235px 14px 245px 18px;
+  box-shadow: 5px 5px 0px var(--border-ink);
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+[data-marketing] .sketch-btn {
+  background-color: var(--bg-paper);
+  color: var(--fg-ink);
+  border: 2.5px solid var(--border-ink);
+  border-radius: 255px 20px 225px 20px / 20px 225px 20px 255px;
+  box-shadow: 3px 3px 0px var(--border-ink);
+  transition: all 0.15s ease;
+  cursor: pointer;
+}
+
+[data-marketing] .sketch-btn:hover {
+  transform: translate(-2px, -2px) rotate(-0.6deg);
+  box-shadow: 5px 5px 0px var(--border-ink);
+}
+
+[data-marketing] .sketch-btn:active {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0px var(--border-ink);
+}
+
+[data-marketing] .sketch-btn-inverted {
+  background-color: var(--fg-ink);
+  color: var(--bg-paper);
+  border: 2.5px solid var(--border-ink);
+  border-radius: 20px 255px 20px 225px / 225px 20px 255px 20px;
+  box-shadow: 4px 4px 0px var(--fg-muted);
+  transition: all 0.15s ease;
+  cursor: pointer;
+}
+
+[data-marketing] .sketch-btn-inverted:hover {
+  transform: translate(-2px, -2px) rotate(0.6deg);
+  box-shadow: 6px 6px 0px var(--fg-muted);
+}
+
+[data-marketing] .charcoal-stroke {
+  filter: url(#charcoal-filter);
+}
+
+[data-marketing] .hand-strike {
+  position: relative;
+  display: inline-block;
+}
+
+[data-marketing] .hand-strike::after {
+  content: "";
+  position: absolute;
+  left: -4%;
+  top: 52%;
+  width: 108%;
+  height: 3px;
+  background-color: var(--fg-ink);
+  transform: rotate(-1.5deg);
+  border-radius: 50%;
+}
+
+[data-marketing] .hand-strike-alt {
+  position: relative;
+  display: inline-block;
+}
+
+[data-marketing] .hand-strike-alt::after {
+  content: "";
+  position: absolute;
+  left: -3%;
+  top: 48%;
+  width: 106%;
+  height: 2.8px;
+  background-color: var(--fg-ink);
+  transform: rotate(1.1deg);
+  border-radius: 40%;
+}
+
+@keyframes sketchWobble {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  25% {
+    transform: rotate(-0.8deg) scale(1.01);
+  }
+  75% {
+    transform: rotate(0.8deg) scale(1.01);
+  }
+}
+
+[data-marketing] .hover-wobble:hover {
+  animation: sketchWobble 0.35s ease-in-out;
+}
+
+@keyframes blinkCursor {
+  0%,
+  49% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+
+[data-marketing] .cursor-blink {
+  animation: blinkCursor 1s infinite;
+}
+
+[data-marketing]::-webkit-scrollbar,
+[data-marketing] *::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+[data-marketing]::-webkit-scrollbar-track,
+[data-marketing] *::-webkit-scrollbar-track {
+  background: var(--bg-paper);
+  border-left: 2px solid var(--border-ink);
+}
+
+[data-marketing]::-webkit-scrollbar-thumb,
+[data-marketing] *::-webkit-scrollbar-thumb {
+  background: var(--fg-ink);
+  border-radius: 6px;
+}
+
+[data-marketing] .hatch-pattern {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    transparent,
+    transparent 6px,
+    var(--grid-dot) 6px,
+    var(--grid-dot) 8px
+  );
+}
+
+[data-marketing] .nav-bar {
+  background: rgb(255 255 255 / 0.9);
+}
+
+[data-marketing][data-ink="ink"] .nav-bar {
+  background: rgb(17 17 17 / 0.9);
+}
+
+[data-marketing] .os-chrome {
+  background: rgb(245 245 245 / 0.8);
+}
+
+[data-marketing][data-ink="ink"] .os-chrome {
+  background: rgb(23 23 23 / 0.8);
+}
+
+[data-marketing] .paper-fill {
+  fill: var(--bg-paper);
+}
+
+[data-marketing] [data-window] {
+  transition: transform 0.2s ease;
+}
+
+[data-marketing] [data-window][data-raised="true"] {
+  transform: scale(1.015);
+}
