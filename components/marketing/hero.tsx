@@ -1,5 +1,6 @@
 "use client"
 
+import { Check, Play } from "lucide-react"
 import {
   useEffect,
   useRef,
@@ -106,14 +107,21 @@ export function Hero() {
                 className="sketch-btn inline-flex items-center gap-2 px-6 py-3.5 font-sketch text-lg font-bold"
                 onClick={() => requestSandboxTask("Scrape & summarize HN")}
               >
-                <span>▶ Watch Agent Cook</span>
+                <Play className="size-4" aria-hidden />
+                <span>Watch Agent Cook</span>
               </button>
             </div>
 
             <div className="flex flex-wrap items-center gap-4 pt-2 font-mono text-xs opacity-80">
-              <span>✓ Firecracker Isolation</span>
-              <span>✓ WebRTC Live View</span>
-              <span>✓ Python / TS SDK</span>
+              <span className="inline-flex items-center gap-1">
+                <Check className="size-3" aria-hidden /> Firecracker Isolation
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <Check className="size-3" aria-hidden /> WebRTC Live View
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <Check className="size-3" aria-hidden /> Python / TS SDK
+              </span>
             </div>
           </div>
 
@@ -162,8 +170,9 @@ export function Hero() {
                     <span className="opacity-60">$</span> kompyutah spawn
                     --image ubuntu-gui-24.04
                   </p>
-                  <p className="font-bold">
-                    ✓ microVM booted in 342ms (4 vCPU, 16GB RAM)
+                  <p className="inline-flex items-center gap-1 font-bold">
+                    <Check className="size-3.5" aria-hidden />
+                    microVM booted in 342ms (4 vCPU, 16GB RAM)
                   </p>
                   <p className="opacity-80">
                     &gt; agent_cursor attached to X11 display...
