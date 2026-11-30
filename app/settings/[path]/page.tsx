@@ -8,7 +8,11 @@ import { SettingsScreen } from "@/components/auth-screen"
 import { getQueryClient } from "@/lib/query-client"
 import { auth } from "@/server/auth"
 
-const settingsPaths = new Set<string>(Object.values(viewPaths.settings))
+const settingsPaths = new Set<string>([
+  ...Object.values(viewPaths.settings),
+  "organizations",
+  "billing",
+])
 
 export default async function SettingsPage({
   params,

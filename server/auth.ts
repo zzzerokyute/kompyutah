@@ -14,7 +14,14 @@ const mcpResourceUrl = `${appOrigin}/api/mcp`
 export const auth = createAuth(
   db,
   [...new Set([appOrigin, origin(env.BETTER_AUTH_URL)])],
-  mcpResourceUrl
+  {
+    mcpResourceUrl,
+    appOrigin,
+    stripeSecretKey: env.STRIPE_SECRET_KEY,
+    stripeWebhookSecret: env.STRIPE_WEBHOOK_SECRET,
+    stripePricePersonalMonthly: env.STRIPE_PRICE_PERSONAL_MONTHLY,
+    stripePriceTeamSeatMonthly: env.STRIPE_PRICE_TEAM_SEAT_MONTHLY,
+  }
 )
 
 export { authBasePath, mcpResourceUrl }

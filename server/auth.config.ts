@@ -1,19 +1,51 @@
 import { cimd } from "@better-auth/cimd"
 import { fetchClientMetadataResource } from "@better-auth/cimd/node"
 import { mcp } from "@better-auth/mcp"
+import { stripe } from "@better-auth/stripe"
 import { betterAuth } from "better-auth"
 import { drizzleAdapter } from "better-auth/adapters/drizzle"
-import { jwt } from "better-auth/plugins"
+import { and, eq, inArray } from "drizzle-orm"
+import type { NodePgDatabase } from "drizzle-orm/node-postgres"
+import { jwt, organization } from "better-auth/plugins"
+import Stripe from "stripe"
 
 import { authBasePath } from "@/lib/auth-path"
+import { PLAN_CATALOG } from "@/lib/plans"
 
 import * as schema from "./db/schema"
 
+export type CreateAuthOptions = {
+  mcpResourceUrl?: string
+  appOrigin?: string
+  stripeSecretKey?: string
+  stripeWebhookSecret?: string
+  stripePricePersonalMonthly?: string
+  stripePriceTeamSeatMonthly?: string
+}
+
 export function createAuth(
-  database: Parameters<typeof drizzleAdapter>[0],
+  database: NodePgDatabase<typeof schema>,
   trustedOrigins: string[],
-  mcpResourceUrl = "http://localhost:3000/api/mcp"
+  options: CreateAuthOptions | string = {}
 ) {
+  const opts: CreateAuthOptions =
+    typeof options === "string" ? { mcpResourceUrl: options } : options
+  const mcpResourceUrl = opts.mcpResourceUrl ?? "http://localhost:3000/api/mcp"
+  const appOrigin = (
+    opts.appOrigin ??
+    trustedOrigins[0] ??
+    "http://localhost:3000"
+  ).replace(/\/$/, "")
+  const stripeKey = opts.stripeSecretKey?.trim() ?? ""
+  const stripeWebhookSecret =
+    opts.stripeWebhookSecret?.trim() || "whsec_kompyutah_unconfigured"
+  const personalPriceId =
+    opts.stripePricePersonalMonthly?.trim() || "price_personal_monthly"
+  const teamPriceId =
+    opts.stripePriceTeamSeatMonthly?.trim() || "price_team_seat_monthly"
+
+  const stripeClient = new Stripe(stripeKey || "sk_test_kompyutah_unconfigured")
+
   return betterAuth({
     basePath: authBasePath,
     trustedOrigins,
@@ -28,6 +60,86 @@ export function createAuth(
     },
     plugins: [
       jwt(),
+      organization({
+        allowUserToCreateOrganization: true,
+        organizationLimit: 5,
+        teams: {
+          enabled: true,
+        },
+        invitationExpiresIn: 60 * 60 * 24 * 7,
+        cancelPendingInvitationsOnReInvite: true,
+        async membershipLimit(_user, org) {
+          const [teamSub] = await database
+            .select({ id: schema.subscription.id })
+            .from(schema.subscription)
+            .where(
+              and(
+                eq(schema.subscription.referenceId, org.id),
+                eq(schema.subscription.plan, "team"),
+                inArray(schema.subscription.status, ["active", "trialing"])
+              )
+            )
+            .limit(1)
+          return teamSub ? 100 : PLAN_CATALOG.free.maxOrgSeatsDefault
+        },
+        async sendInvitationEmail(data) {
+          const inviteUrl = `${appOrigin}/auth/accept-invitation?invitationId=${encodeURIComponent(data.id)}`
+          console.info(
+            `[kompyutah:invite] ${data.inviter.user.email} invited ${data.email} (${data.role}) to "${data.organization.name}": ${inviteUrl}`
+          )
+        },
+      }),
+      stripe({
+        stripeClient,
+        stripeWebhookSecret,
+        createCustomerOnSignUp: Boolean(stripeKey),
+        organization: {
+          enabled: true,
+        },
+        subscription: {
+          enabled: true,
+          plans: [
+            {
+              name: "personal",
+              priceId: personalPriceId,
+              freeTrial: {
+                days: 7,
+              },
+              limits: {
+                desktops: 1,
+                snapshots: 10,
+                auditRetentionDays: 30,
+              },
+            },
+            {
+              name: "team",
+              priceId: teamPriceId,
+              seatPriceId: teamPriceId,
+              limits: {
+                desktopsPerSeat: 1,
+                snapshots: 25,
+                auditRetentionDays: 90,
+              },
+            },
+          ],
+          async authorizeReference({ user, referenceId, action }, ctx) {
+            if (referenceId === user.id) return true
+            const membership = await ctx.context.adapter.findOne<{
+              role: string
+            }>({
+              model: "member",
+              where: [
+                { field: "organizationId", value: referenceId },
+                { field: "userId", value: user.id },
+              ],
+            })
+            if (!membership) return false
+            if (action === "list-subscription") return true
+            const roles = membership.role.split(",").map((r) => r.trim())
+            return roles.includes("owner") || roles.includes("admin")
+          },
+        },
+      }),
       mcp({
         loginPage: "/auth/sign-in",
         consentPage: "/auth/oauth-consent",

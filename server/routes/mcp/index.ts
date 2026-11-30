@@ -12,9 +12,13 @@ import {
   runSandboxCommand,
   writeSandboxFile,
 } from "@/server/lib/e2b"
+import { resolveUserEntitlements } from "@/server/lib/entitlements"
 import {
+  createDesktopSnapshot,
   getDesktopForUser,
+  listSnapshotsForDesktop,
   recordAuditEvent,
+  restoreDesktopSnapshot,
   startOrResumeDesktop,
 } from "@/server/routes/desktop/service"
 
@@ -50,6 +54,27 @@ async function resolveTargetDesktop(
       ok: false,
       message:
         "Human takeover is active on this desktop. Wait until the user releases control in /desktop.",
+    }
+  }
+
+  const entitlement = await resolveUserEntitlements(userId)
+  if (
+    entitlement.limits.dailyMcpCallsLimit !== null &&
+    entitlement.usage.mcpCallsToday >= entitlement.limits.dailyMcpCallsLimit
+  ) {
+    if (existing) {
+      await recordAuditEvent({
+        desktopId: existing.id,
+        userId,
+        actor: "agent",
+        tool,
+        summary: `blocked (${summary}): daily free-tier limit (${entitlement.usage.mcpCallsToday}/${entitlement.limits.dailyMcpCallsLimit}) reached`,
+        status: "blocked",
+      })
+    }
+    return {
+      ok: false,
+      message: `Daily free-tier limit reached (${entitlement.usage.mcpCallsToday}/${entitlement.limits.dailyMcpCallsLimit} MCP tool calls today). Upgrade to Personal ($19/mo, 7-day free trial) or Team ($39/seat/mo) at /settings/billing.`,
     }
   }
 
@@ -102,7 +127,7 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
     {
       title: "Desktop Status",
       description:
-        "Inspect the status, sandbox ID, VNC URL, and human takeover lock of the user's persistent cloud desktop.",
+        "Inspect the status, sandbox ID, VNC URL, plan quota, and human takeover lock of the user's persistent cloud desktop.",
       inputSchema: z.object({}),
     },
     async () => {
@@ -121,6 +146,7 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
               {
                 runtimeConfigured: state.runtimeConfigured,
                 desktop: state.desktop,
+                entitlement: state.entitlement,
               },
               null,
               2
@@ -511,6 +537,144 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
           isError: true,
           content: [{ type: "text", text: message }],
         }
+      }
+    }
+  )
+
+  server.registerTool(
+    "desktop_snapshot",
+    {
+      title: "Checkpoint or Restore Snapshot",
+      description:
+        "List, create, or restore persistent VM snapshots of the user's cloud desktop before or after risky runs. Create and restore are blocked while human takeover is active.",
+      inputSchema: z.object({
+        action: z.enum(["list", "create", "restore"]),
+        name: z.string().min(1).max(80).optional(),
+        description: z.string().max(240).optional(),
+        snapshotId: z.string().min(1).optional(),
+      }),
+    },
+    async ({ action, name, description, snapshotId }) => {
+      if (!userId) {
+        return {
+          isError: true,
+          content: [{ type: "text", text: "Missing authenticated user ID." }],
+        }
+      }
+
+      if (action === "list") {
+        const state = await getDesktopForUser(userId)
+        const snapshots = state.desktop
+          ? await listSnapshotsForDesktop(state.desktop.id)
+          : []
+        return {
+          content: [
+            {
+              type: "text",
+              text: JSON.stringify(
+                {
+                  snapshots,
+                  maxSnapshots: state.entitlement.limits.maxSnapshots,
+                  remainingSlots: Math.max(
+                    0,
+                    state.entitlement.limits.maxSnapshots - snapshots.length
+                  ),
+                },
+                null,
+                2
+              ),
+            },
+          ],
+        }
+      }
+
+      if (action === "create") {
+        const summary = `snapshot "${name ?? "agent-checkpoint"}"`
+        const target = await resolveTargetDesktop(
+          userId,
+          "desktop_snapshot",
+          summary,
+          true
+        )
+        if (!target.ok) {
+          return {
+            isError: true,
+            content: [{ type: "text", text: target.message }],
+          }
+        }
+
+        const result = await createDesktopSnapshot(
+          userId,
+          {
+            name: name ?? "agent-checkpoint",
+            description,
+          },
+          "agent"
+        )
+        if (!result.ok) {
+          return {
+            isError: true,
+            content: [{ type: "text", text: result.message }],
+          }
+        }
+
+        return {
+          content: [
+            {
+              type: "text",
+              text: JSON.stringify(result.snapshot, null, 2),
+            },
+          ],
+        }
+      }
+
+      if (!snapshotId) {
+        return {
+          isError: true,
+          content: [
+            {
+              type: "text",
+              text: "snapshotId is required when action is 'restore'.",
+            },
+          ],
+        }
+      }
+
+      const target = await resolveTargetDesktop(
+        userId,
+        "desktop_snapshot",
+        `restore ${snapshotId}`,
+        true
+      )
+      if (!target.ok) {
+        return {
+          isError: true,
+          content: [{ type: "text", text: target.message }],
+        }
+      }
+
+      const result = await restoreDesktopSnapshot(userId, snapshotId, "agent")
+      if (!result.ok) {
+        return {
+          isError: true,
+          content: [{ type: "text", text: result.message }],
+        }
+      }
+
+      return {
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify(
+              {
+                restored: true,
+                desktop: result.data.desktop,
+              },
+              null,
+              2
+            ),
+          },
+        ],
       }
     }
   )
