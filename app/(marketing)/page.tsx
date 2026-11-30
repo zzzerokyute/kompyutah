@@ -4,9 +4,9 @@ import { Sandbox } from "@/components/marketing/sandbox"
 
 const cards = [
   {
-    title: "1. Full GUI + X11/Wayland Display",
-    body: "Agents see and click real pixels—not just fragile DOM selectors. Run full Chrome, VS Code, Figma, or legacy desktop apps inside an isolated virtual display.",
-    note: "resolution: 1920x1080x24 // xdotool + vision ready",
+    title: "1. One desktop, one user",
+    body: "Each person gets a persistent cloud desktop. Files, logins, and the agent's working memory stay on that machine instead of scattering across laptops.",
+    note: "scope: per-user // lifetime: persistent",
     alt: false,
     icon: (
       <svg
@@ -23,9 +23,9 @@ const cards = [
     ),
   },
   {
-    title: "2. Sub-Second VM Snapshots",
-    body: "Fork, rewind, and branch entire desktop states like git commits. Let 20 parallel agents explore different UI paths from the exact same logged-in browser state.",
-    note: 'kompyutah.snapshot.fork("auth-state-v2") // 140ms',
+    title: "2. One MCP endpoint",
+    body: "The agent drives that desktop through a single MCP endpoint: open apps, click, type, and run commands without a local install on the user's machine.",
+    note: "transport: mcp // tools: desktop",
     alt: true,
     icon: (
       <svg
@@ -42,9 +42,9 @@ const cards = [
     ),
   },
   {
-    title: "3. Zero-Config Firecracker Sandboxes",
-    body: "Hardware-level microVM isolation for every agent session. No more praying your LLM doesn't wipe your SSH keys or leak local environment variables.",
-    note: "kernel: dedicated-guest // egress-firewall: true",
+    title: "3. Watch it in the browser",
+    body: "The same session is on a VNC stream in the browser. You can see what the agent is doing, step in when it stalls, and leave an audit trail behind.",
+    note: "view: vnc-browser // audit: on",
     alt: true,
     icon: (
       <svg
@@ -59,9 +59,9 @@ const cards = [
     ),
   },
   {
-    title: "4. Multiplayer Human-in-the-Loop",
-    body: "Agent stuck on a 2FA prompt or weird CAPTCHA? Jump into the low-latency WebRTC stream anytime, take the wheel with your mouse, and hand control right back.",
-    note: "webrtc://stream.kompyutah.dev/session-live",
+    title: "4. Off the personal computer",
+    body: "Running the agent on someone's own machine is risky, hard to audit, and splits memory between sessions. The work stays on the cloud desktop instead.",
+    note: "host: cloud-desktop // local-agent: false",
     alt: false,
     icon: (
       <svg
@@ -99,7 +99,7 @@ export default function Page() {
               Architecture
             </span>
             <h2 className="font-sketch mt-4 text-3xl font-bold sm:text-5xl">
-              Built for agents that click, type & break things.
+              A cloud desktop the agent can keep, drive, and show.
             </h2>
           </div>
           <div className="grid grid-cols-1 gap-8 md:grid-cols-2">
