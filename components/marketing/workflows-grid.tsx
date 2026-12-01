@@ -148,7 +148,7 @@ export function WorkflowsGrid() {
       </div>
 
       <div className="relative mx-auto max-w-5xl px-4 sm:px-6">
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
           {WORKFLOWS.map((item) => (
             <article
               key={item.id}

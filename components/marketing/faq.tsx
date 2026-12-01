@@ -52,7 +52,7 @@ const FAQ_ITEMS: readonly FaqItem[] = [
 ] as const
 
 export function Faq() {
-  const [openIndex, setOpenIndex] = useState<number | null>(0)
+  const [openIndex, setOpenIndex] = useState<number | null>(null)
 
   return (
     <section id="faq" className="py-20">

@@ -137,7 +137,7 @@ export function Sandbox() {
   }, [desktop.lines])
 
   return (
-    <section id="sandbox" className="pt-2 pb-16 lg:pb-20">
+    <section id="sandbox" className="pt-6 pb-16 lg:pb-20">
       <div className="mx-auto max-w-5xl px-4 sm:px-6">
         <div className="os-window overflow-hidden select-none">
           {/* VNC Browser Frame Chrome */}
