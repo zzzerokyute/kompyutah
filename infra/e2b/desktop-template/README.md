@@ -12,6 +12,7 @@ Persistent Linux GUI desktop image (`kompyutah-desktop`) for Kompyutah microVMs,
 - **Browser VNC**: `x11vnc` (`5900`) + `websockify` / `noVNC` served on port `6080` (`/vnc.html?autoconnect=true&resize=scale`)
 - **Persistent Browser**: Headed Google Chrome Stable (`chromium` on `arm64`, `/usr/local/bin/kompyutah-chrome`) with CDP on `127.0.0.1:9222`, `--force-renderer-accessibility`, and profile stored at `/home/agent/.config/chromium`
 - **Agent Automation CLIs**: `agent-browser` (CDP browser control) and `agent-desktop` (Linux AT-SPI desktop UI control), plus `xdotool`, `scrot`, `imagemagick`, `xfce4-terminal`, `pcmanfm`, `git`, `python3`, `jq`
+- **Dev Environment (`mise`)**: `/usr/local/bin/mise` enforced for runtime and CLI tool installation, with `/home/agent/.config/mise/config.toml` pre-installing `node@24`, `pnpm`, `bun`, `glow`, `uv`, and `ripgrep`
 - **Persistent Home**: `/home/agent/workspace` and `/home/agent/notes`
 
 ## Build & Register Template

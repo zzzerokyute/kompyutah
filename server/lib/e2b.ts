@@ -378,7 +378,12 @@ async function connectSandbox(sandboxId: string): Promise<Sandbox> {
 }
 
 function wrapWithDesktopSessionEnv(command: string): string {
-  return `if [ -f /tmp/kompyutah-session.env ]; then . /tmp/kompyutah-session.env; fi\n${command}`
+  return [
+    "if [ -f /tmp/kompyutah-session.env ]; then . /tmp/kompyutah-session.env; fi",
+    "export MISE_YES=1",
+    'export PATH="$HOME/.local/share/mise/shims:$HOME/.local/bin:$PATH"',
+    command,
+  ].join("\n")
 }
 
 export async function runSandboxCommand(
