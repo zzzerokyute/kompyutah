@@ -1,6 +1,6 @@
 "use client"
 
-import { Eraser, Moon, Pencil, Sun } from "lucide-react"
+import { Eraser, Moon, Pencil, Sun, Terminal, Wifi } from "lucide-react"
 import Link from "next/link"
 import {
   createContext,
@@ -10,6 +10,8 @@ import {
   useState,
   type MutableRefObject,
 } from "react"
+
+import { FolderWordmark } from "@/components/marketing/folder-wordmark"
 
 type Toast = { title: string; message: string } | null
 type PenTone = "sumi" | "crimson" | "pen"
@@ -111,24 +113,30 @@ export function MarketingShell({ children }: { children: React.ReactNode }) {
                 kompyutah
               </Link>
               <nav className="hidden items-center gap-4 text-[var(--fg-muted)] md:flex">
-                <a
-                  href="#sandbox"
+                <Link
+                  href="/#sandbox"
                   className="transition-colors hover:text-[var(--fg-ink)]"
                 >
                   sandbox
-                </a>
-                <a
-                  href="#how-it-works"
+                </Link>
+                <Link
+                  href="/#how-it-works"
                   className="transition-colors hover:text-[var(--fg-ink)]"
                 >
                   how it works
-                </a>
-                <a
-                  href="#pricing"
+                </Link>
+                <Link
+                  href="/#pricing"
                   className="transition-colors hover:text-[var(--fg-ink)]"
                 >
                   pricing
-                </a>
+                </Link>
+                <Link
+                  href="/#faq"
+                  className="transition-colors hover:text-[var(--fg-ink)]"
+                >
+                  faq
+                </Link>
               </nav>
             </div>
 
@@ -141,6 +149,13 @@ export function MarketingShell({ children }: { children: React.ReactNode }) {
             </Link>
 
             <div className="flex items-center gap-3 sm:gap-4">
+              <div
+                aria-hidden="true"
+                className="hidden items-center gap-2.5 text-[var(--fg-muted)]/80 md:flex"
+              >
+                <Wifi className="size-3.5" />
+                <Terminal className="size-3.5" />
+              </div>
               {clock ? (
                 <span className="hidden font-mono text-[11px] text-[var(--fg-muted)] tabular-nums sm:inline">
                   {clock}
@@ -180,64 +195,184 @@ export function MarketingShell({ children }: { children: React.ReactNode }) {
 
         <footer
           id="footer"
-          className="mt-10 border-t border-[var(--border-subtle)] py-14"
+          className="mt-10 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] pt-14 pb-10"
         >
-          <div className="mx-auto grid max-w-5xl grid-cols-1 items-center gap-10 px-4 sm:px-6 lg:grid-cols-12">
-            <div className="space-y-4 lg:col-span-5">
-              <div className="flex items-center gap-2.5">
-                <LogoMark />
-                <span className="text-lg font-semibold tracking-tight">
-                  kompyutah
-                </span>
+          <div className="mx-auto max-w-5xl px-4 sm:px-6">
+            {/* Upper Band: Brand summary + interactive sketchpad.app */}
+            <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12">
+              <div className="space-y-4 lg:col-span-5">
+                <div className="flex items-center gap-2.5">
+                  <LogoMark />
+                  <span className="text-lg font-semibold tracking-tight">
+                    kompyutah
+                  </span>
+                </div>
+                <p className="max-w-sm text-sm leading-relaxed text-[var(--fg-muted)]">
+                  a persistent cloud desktop for your ai agent. driven over mcp,
+                  watched live in your browser.
+                </p>
+                <div className="pt-1">
+                  <button
+                    type="button"
+                    onClick={toggleInk}
+                    className="btn-paper inline-flex items-center gap-1.5 px-3 py-1.5 font-mono text-[11px]"
+                  >
+                    {ink ? (
+                      <Sun className="size-3" aria-hidden />
+                    ) : (
+                      <Moon className="size-3" aria-hidden />
+                    )}
+                    <span>{ink ? "paper mode" : "ink mode"}</span>
+                  </button>
+                </div>
               </div>
-              <p className="max-w-sm text-sm leading-relaxed text-[var(--fg-muted)]">
-                a persistent cloud desktop for your ai agent. driven over mcp,
-                watched live in your browser.
-              </p>
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-[var(--fg-muted)]">
-                <a
-                  href="#sandbox"
-                  className="transition-colors hover:text-[var(--fg-ink)]"
-                >
-                  sandbox
-                </a>
-                <a
-                  href="#how-it-works"
-                  className="transition-colors hover:text-[var(--fg-ink)]"
-                >
-                  how it works
-                </a>
-                <a
-                  href="#pricing"
-                  className="transition-colors hover:text-[var(--fg-ink)]"
-                >
-                  pricing
-                </a>
-                <Link
-                  href="/auth/sign-in"
-                  className="transition-colors hover:text-[var(--fg-ink)]"
-                >
-                  sign in
-                </Link>
-              </div>
-              <div className="pt-1">
-                <button
-                  type="button"
-                  onClick={toggleInk}
-                  className="btn-paper inline-flex items-center gap-1.5 px-3 py-1.5 font-mono text-[11px]"
-                >
-                  {ink ? (
-                    <Sun className="size-3" aria-hidden />
-                  ) : (
-                    <Moon className="size-3" aria-hidden />
-                  )}
-                  <span>{ink ? "paper mode" : "ink mode"}</span>
-                </button>
+
+              <div className="lg:col-span-7">
+                <DoodlePad clearRef={clearDoodle} inkMode={ink} />
               </div>
             </div>
 
-            <div className="lg:col-span-7">
-              <DoodlePad clearRef={clearDoodle} inkMode={ink} />
+            {/* 4-Column Heyclicky-style Footer Links */}
+            <div className="mt-14 grid grid-cols-2 gap-8 border-t border-[var(--border-subtle)] pt-12 text-xs sm:grid-cols-4">
+              <div className="space-y-2.5">
+                <h3 className="font-semibold tracking-tight text-[var(--fg-ink)]">
+                  product
+                </h3>
+                <ul className="space-y-2 text-[var(--fg-muted)]">
+                  <li>
+                    <Link
+                      href="/#sandbox"
+                      className="transition-colors hover:text-[var(--fg-ink)]"
+                    >
+                      sandbox
+                    </Link>
+                  </li>
+                  <li>
+                    <Link
+                      href="/#how-it-works"
+                      className="transition-colors hover:text-[var(--fg-ink)]"
+                    >
+                      how it works
+                    </Link>
+                  </li>
+                  <li>
+                    <Link
+                      href="/#pricing"
+                      className="transition-colors hover:text-[var(--fg-ink)]"
+                    >
+                      pricing
+                    </Link>
+                  </li>
+                  <li>
+                    <Link
+                      href="/#faq"
+                      className="transition-colors hover:text-[var(--fg-ink)]"
+                    >
+                      faq
+                    </Link>
+                  </li>
+                </ul>
+              </div>
+
+              <div className="space-y-2.5">
+                <h3 className="font-semibold tracking-tight text-[var(--fg-ink)]">
+                  resources
+                </h3>
+                <ul className="space-y-2 text-[var(--fg-muted)]">
+                  <li>
+                    <Link
+                      href="/legal/privacy"
+                      className="transition-colors hover:text-[var(--fg-ink)]"
+                    >
+                      privacy
+                    </Link>
+                  </li>
+                  <li>
+                    <Link
+                      href="/legal/terms"
+                      className="transition-colors hover:text-[var(--fg-ink)]"
+                    >
+                      terms
+                    </Link>
+                  </li>
+                  <li>
+                    <Link
+                      href="/legal/disclaimer"
+                      className="transition-colors hover:text-[var(--fg-ink)]"
+                    >
+                      disclaimer
+                    </Link>
+                  </li>
+                  <li>
+                    <a
+                      href="mailto:hello@kompyutah.dev"
+                      className="transition-colors hover:text-[var(--fg-ink)]"
+                    >
+                      support
+                    </a>
+                  </li>
+                </ul>
+              </div>
+
+              <div className="space-y-2.5">
+                <h3 className="font-semibold tracking-tight text-[var(--fg-ink)]">
+                  connect
+                </h3>
+                <ul className="space-y-2 text-[var(--fg-muted)]">
+                  <li>
+                    <a
+                      href="https://x.com/kompyutah"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="transition-colors hover:text-[var(--fg-ink)]"
+                    >
+                      x (twitter)
+                    </a>
+                  </li>
+                  <li>
+                    <a
+                      href="https://github.com/zzzerokyute/kompyutah"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="transition-colors hover:text-[var(--fg-ink)]"
+                    >
+                      github
+                    </a>
+                  </li>
+                  <li>
+                    <a
+                      href="mailto:hello@kompyutah.dev"
+                      className="transition-colors hover:text-[var(--fg-ink)]"
+                    >
+                      email
+                    </a>
+                  </li>
+                </ul>
+              </div>
+
+              <div className="space-y-2.5">
+                <h3 className="font-semibold tracking-tight text-[var(--fg-ink)]">
+                  disclaimer
+                </h3>
+                <p className="leading-relaxed text-[var(--fg-muted)] italic">
+                  *kompyutah desktops run in hardware-isolated microVMs — watch,
+                  pause, or wipe your machine anytime*
+                </p>
+                <Link
+                  href="/legal/disclaimer"
+                  className="inline-block font-mono text-[11px] text-[var(--accent-cobalt)] underline decoration-[var(--border-strong)] underline-offset-4 hover:opacity-80"
+                >
+                  read full disclaimer →
+                </Link>
+              </div>
+            </div>
+
+            {/* Giant Folder-Art Wordmark + Copyright */}
+            <div className="mt-14 space-y-6">
+              <FolderWordmark />
+              <p className="text-center font-mono text-[11px] text-[var(--fg-muted)]">
+                © 2026 Kompyutah
+              </p>
             </div>
           </div>
         </footer>
