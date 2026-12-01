@@ -85,7 +85,7 @@
       "oxfmt --no-error-on-unmatched-pattern"
     ],
     "*.{json,css,md}": [
-      "oxfmt"
+      "oxfmt --no-error-on-unmatched-pattern"
     ]
   }
 }

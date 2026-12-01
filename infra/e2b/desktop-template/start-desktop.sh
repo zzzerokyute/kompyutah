@@ -9,6 +9,9 @@ export GTK_MODULES=gail:atk-bridge
 export QT_ACCESSIBILITY=1
 export NO_AT_BRIDGE=0
 export AGENT_BROWSER_NO_XVFB=1
+export QT_QUICK_BACKEND=software
+export QT_QPA_PLATFORM=xcb
+export LIBGL_ALWAYS_SOFTWARE=1
 
 mkdir -p "$HOME/workspace" "$HOME/notes" "$HOME/.config/chromium" "$XDG_RUNTIME_DIR"
 chmod 700 "$XDG_RUNTIME_DIR"
@@ -81,10 +84,25 @@ done
   printf 'export QT_ACCESSIBILITY=%q\n' "$QT_ACCESSIBILITY"
   printf 'export NO_AT_BRIDGE=%q\n' "$NO_AT_BRIDGE"
   printf 'export AGENT_BROWSER_NO_XVFB=%q\n' "$AGENT_BROWSER_NO_XVFB"
+  printf 'export QT_QUICK_BACKEND=%q\n' "$QT_QUICK_BACKEND"
+  printf 'export QT_QPA_PLATFORM=%q\n' "$QT_QPA_PLATFORM"
+  printf 'export LIBGL_ALWAYS_SOFTWARE=%q\n' "$LIBGL_ALWAYS_SOFTWARE"
 } >/tmp/kompyutah-session.env.tmp
 mv /tmp/kompyutah-session.env.tmp /tmp/kompyutah-session.env
 
 openbox-session >/tmp/openbox.log 2>&1 &
+
+for _ in $(seq 1 30); do
+  if xprop -root _NET_SUPPORTING_WM_CHECK >/dev/null 2>&1; then
+    break
+  fi
+  sleep 0.1
+done
+
+/usr/local/bin/kompyutah-theme apply || true
+
+quickshell -p /etc/kompyutah/quickshell >/tmp/quickshell.log 2>&1 &
+QUICKSHELL_PID=$!
 
 /usr/local/bin/kompyutah-ensure-browser || true
 
@@ -98,6 +116,6 @@ x11vnc \
   -bg \
   -o /tmp/x11vnc.log
 
-trap 'kill "$XVFB_PID" "$DBUS_PID" 2>/dev/null || true' EXIT
+trap 'kill "$QUICKSHELL_PID" "$XVFB_PID" "$DBUS_PID" 2>/dev/null || true' EXIT
 
 exec websockify --web=/usr/share/novnc 6080 localhost:5900

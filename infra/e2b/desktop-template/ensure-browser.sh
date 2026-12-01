@@ -29,8 +29,8 @@ nohup /usr/local/bin/kompyutah-chrome \
   --remote-debugging-address=127.0.0.1 \
   --remote-debugging-port=9222 \
   --user-data-dir="$HOME/.config/chromium" \
-  --window-position=0,0 \
-  --window-size=1440,900 \
+  --window-position=52,56 \
+  --window-size=1336,760 \
   about:blank >/tmp/chromium.log 2>&1 </dev/null &
 
 for _ in $(seq 1 50); do
