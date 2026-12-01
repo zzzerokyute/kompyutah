@@ -15,6 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Settings jadi meja, bukan brosur**: Grid marketing dilepas dari `/settings`. Nav vertikal (you / workspace), kolom form `max-w-2xl`, judul seksi kembali tinta 14px, kartu tanpa bayangan jendela.
+  - **Alasan**: Tab horizontal yang wrap, judul 11px mono, dan form meregang di `max-w-7xl` di atas grid bikin settings kelihatan aneh. Jendela milik desktop, bukan form akun.
+  - **Progress**: Kulit `/settings` saja. Form, plugin, dan `/organization` tidak dirombak.
+
 - **README ikut kode sekarang**: Halaman, plan, API desktop/billing, SSE, dan syarat Postgres hidup. `docker-compose` disebut kalau plugin Compose tidak ada.
   - **Alasan**: README berhenti di gambaran awal. Setup gagal diam-diam kalau database mati (`Failed to get session`).
   - **Progress**: `README.md` saja. Infra E2B tetap di README-nya sendiri.
