@@ -83,6 +83,34 @@ type RawSnapshotPayload = {
   names?: string[]
 }
 
+function buildAgentHostname(userId: string): string {
+  const sanitized = userId
+    .toLowerCase()
+    .replace(/[^a-z0-9-]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+  const suffix = sanitized || "default"
+  return `agent-user-${suffix}`.slice(0, 63).replace(/-+$/, "")
+}
+
+async function setSandboxHostname(
+  sandboxId: string,
+  userId: string
+): Promise<void> {
+  const nextHost = buildAgentHostname(userId)
+  try {
+    const sandbox = await connectSandbox(sandboxId)
+    await sandbox.commands.run(
+      `hostname ${nextHost} && printf '%s\\n' ${nextHost} > /etc/hostname && (grep -q '^127\\.0\\.1\\.1' /etc/hosts && sed -i 's/^127\\.0\\.1\\.1.*/127.0.1.1\\t${nextHost}/' /etc/hosts || printf '127.0.1.1\\t%s\\n' ${nextHost} >> /etc/hosts)`,
+      { user: "root", timeoutMs: 10_000 }
+    )
+  } catch (error) {
+    console.warn(
+      `Failed to set hostname ${nextHost} for sandbox ${sandboxId}:`,
+      error
+    )
+  }
+}
+
 export async function createSandbox(options: {
   templateId: string
   userId: string
@@ -111,8 +139,10 @@ export async function createSandbox(options: {
   }
 
   const payload = (await response.json()) as RawSandboxPayload
+  const sandboxId = extractSandboxId(payload)
+  await setSandboxHostname(sandboxId, options.userId)
   return {
-    sandboxId: extractSandboxId(payload),
+    sandboxId,
     domain: payload.domain,
   }
 }
@@ -201,7 +231,22 @@ export function buildVncUrl(
   const viewOnlyQuery = options?.viewOnly ? "&view_only=true" : ""
   const override = env.E2B_SANDBOX_URL.trim().replace(/\/$/, "")
   if (override) {
-    return `${override}/vnc.html?autoconnect=true&resize=scale${viewOnlyQuery}`
+    try {
+      const url = new URL(override)
+      const host =
+        url.hostname === "127.0.0.1"
+          ? "localhost"
+          : /^\d{1,3}(\.\d{1,3}){3}$/.test(url.hostname)
+            ? `${url.hostname}.sslip.io`
+            : url.hostname
+      url.hostname = host.startsWith(`6080-${sandboxId}.`)
+        ? host
+        : `6080-${sandboxId}.${host}`
+      const base = url.toString().replace(/\/$/, "")
+      return `${base}/vnc.html?autoconnect=true&resize=scale${viewOnlyQuery}`
+    } catch {
+      return `${override}/vnc.html?autoconnect=true&resize=scale${viewOnlyQuery}`
+    }
   }
   if (domain) {
     return `https://6080-${sandboxId}.${domain}/vnc.html?autoconnect=true&resize=scale${viewOnlyQuery}`

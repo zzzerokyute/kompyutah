@@ -261,7 +261,7 @@ async function syncSandboxStatus(current: DesktopRow): Promise<DesktopRow> {
     const live = await getSandbox(current.sandboxId)
     const nextStatus: DesktopStatus = live ? live.state : "stopped"
     const nextVncUrl = live
-      ? (current.vncUrl ?? buildVncUrl(live.sandboxId))
+      ? (buildVncUrl(live.sandboxId) ?? current.vncUrl)
       : null
 
     if (nextStatus !== current.status || nextVncUrl !== current.vncUrl) {
