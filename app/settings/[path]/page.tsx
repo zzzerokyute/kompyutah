@@ -16,10 +16,14 @@ const settingsPaths = new Set<string>([
 
 export default async function SettingsPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ path: string }>
+  searchParams: Promise<{ menu?: string | string[] }>
 }) {
   const { path } = await params
+  const { menu } = await searchParams
+  const openMenu = menu === "1"
 
   if (!settingsPaths.has(path)) {
     notFound()
@@ -31,9 +35,17 @@ export default async function SettingsPage({
   })
 
   if (!session) {
-    const redirectTo = encodeURIComponent(`/settings/${path}`)
+    const redirectTo = encodeURIComponent(
+      openMenu ? `/settings/${path}?menu=1` : `/settings/${path}`
+    )
     redirect(`/auth/sign-in?redirectTo=${redirectTo}`)
   }
 
-  return <SettingsScreen path={path} state={dehydrate(queryClient)} />
+  return (
+    <SettingsScreen
+      path={path}
+      state={dehydrate(queryClient)}
+      openMenu={openMenu}
+    />
+  )
 }

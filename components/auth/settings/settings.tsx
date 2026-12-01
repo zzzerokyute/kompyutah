@@ -3,7 +3,7 @@
 import type { SettingsView } from "@better-auth-ui/core"
 import { useAuth, useAuthenticate } from "@better-auth-ui/react"
 import { ChevronLeft, Shield, User } from "lucide-react"
-import { useEffect, useMemo, useState, type ReactNode } from "react"
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { cn } from "cn"
@@ -24,6 +24,8 @@ export type SettingsProps = {
   /** @remarks `SettingsView` */
   view?: SettingsView
   hideNav?: boolean
+  /** Mobile entry: show the section list first. Desktop layout ignores this. */
+  openMenu?: boolean
 }
 
 type SettingsTab = {
@@ -42,7 +44,13 @@ type SettingsTab = {
  * @param hideNav - When `true`, hides the settings navigation tabs
  * @returns A JSX element rendering the settings layout and the selected settings panel
  */
-export function Settings({ className, view, path, hideNav }: SettingsProps) {
+export function Settings({
+  className,
+  view,
+  path,
+  hideNav,
+  openMenu = false,
+}: SettingsProps) {
   const { authClient, basePaths, localization, viewPaths, plugins, navigate } =
     useAuth()
   useAuthenticate(authClient)
@@ -66,10 +74,12 @@ export function Settings({ className, view, path, hideNav }: SettingsProps) {
     return match?.[0] as SettingsView | undefined
   }, [view, path, viewPaths.settings, plugins])
 
-  const [picking, setPicking] = useState(false)
+  const [picking, setPicking] = useState(openMenu)
+  const initialView = useRef(currentView)
   useEffect(() => {
+    if (openMenu && currentView === initialView.current) return
     setPicking(false)
-  }, [currentView])
+  }, [currentView, openMenu])
 
   const pluginTabs = plugins.flatMap(
     (plugin) =>
@@ -154,13 +164,17 @@ export function Settings({ className, view, path, hideNav }: SettingsProps) {
         <TabsList
           variant="line"
           aria-label={localization.settings.settings}
-          className="h-auto w-full flex-col items-stretch justify-start gap-0.5 rounded-none bg-transparent p-0"
+          className="h-auto w-full flex-col items-stretch justify-start gap-0.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1.5"
         >
           <div role="presentation" className={groupLabel} aria-hidden>
             you
           </div>
           {youTabs.map((tab) => (
-            <SettingsTabButton key={tab.key} tab={tab} />
+            <SettingsTabButton
+              key={tab.key}
+              tab={tab}
+              onPick={() => setPicking(false)}
+            />
           ))}
           {workspaceTabs.length > 0 && (
             <>
@@ -168,7 +182,11 @@ export function Settings({ className, view, path, hideNav }: SettingsProps) {
                 workspace
               </div>
               {workspaceTabs.map((tab) => (
-                <SettingsTabButton key={tab.key} tab={tab} />
+                <SettingsTabButton
+                  key={tab.key}
+                  tab={tab}
+                  onPick={() => setPicking(false)}
+                />
               ))}
             </>
           )}
@@ -213,12 +231,21 @@ export function Settings({ className, view, path, hideNav }: SettingsProps) {
   )
 }
 
-function SettingsTabButton({ tab }: { tab: SettingsTab }) {
+function SettingsTabButton({
+  tab,
+  onPick,
+}: {
+  tab: SettingsTab
+  onPick: () => void
+}) {
   return (
     <TabsTrigger
       value={tab.view}
       className={settingsItem}
-      onClick={tab.onClick}
+      onClick={() => {
+        onPick()
+        tab.onClick()
+      }}
     >
       <span className="flex min-w-0 items-center gap-2 overflow-hidden [&_span]:truncate">
         {tab.label}

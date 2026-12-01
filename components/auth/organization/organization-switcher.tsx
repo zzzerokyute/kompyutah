@@ -34,6 +34,10 @@ export type OrganizationSwitcherProps = {
   hideCreate?: boolean
   hidePersonal?: boolean
   hideSettings?: boolean
+  /** Account settings row. `mobile` shows it only below `md`, so a header link can own the desktop door. */
+  menuSettings?: "mobile"
+  /** Last row. Caller owns the auth call. */
+  onSignOut?: () => void | Promise<void>
   hideSlug?: boolean
   /** Fits a 36px product bar: smaller logo, truncated name. */
   compact?: boolean
@@ -52,6 +56,8 @@ export function OrganizationSwitcher({
   hideCreate,
   hidePersonal,
   hideSettings,
+  menuSettings,
+  onSignOut,
   hideSlug: hideSlugProp,
   compact = false,
   setActive,
@@ -242,6 +248,34 @@ export function OrganizationSwitcher({
               </DropdownMenuItem>
             ) : null}
           </div>
+          {session && (menuSettings === "mobile" || onSignOut) ? (
+            <div className="border-t border-[var(--border-subtle)] p-1.5">
+              {menuSettings === "mobile" ? (
+                <DropdownMenuItem
+                  className="min-h-11 rounded-lg px-2 text-[13px] text-[var(--fg-ink)] focus:bg-[var(--bg-chrome)] focus:text-[var(--fg-ink)] md:hidden"
+                  onClick={() => {
+                    setDropdownOpen(false)
+                    navigate({
+                      to: `${basePaths.settings}/${viewPaths.settings.account}?menu=1`,
+                    })
+                  }}
+                >
+                  settings
+                </DropdownMenuItem>
+              ) : null}
+              {onSignOut ? (
+                <DropdownMenuItem
+                  className="min-h-11 rounded-lg px-2 text-[13px] text-[var(--fg-ink)] focus:bg-[var(--bg-chrome)] focus:text-[var(--fg-ink)]"
+                  onClick={() => {
+                    setDropdownOpen(false)
+                    void onSignOut()
+                  }}
+                >
+                  sign out
+                </DropdownMenuItem>
+              ) : null}
+            </div>
+          ) : null}
         </DropdownMenuContent>
       </DropdownMenu>
 
