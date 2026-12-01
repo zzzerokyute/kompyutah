@@ -3,7 +3,7 @@
 import { Check, Copy, Play, RotateCcw } from "lucide-react"
 import Image from "next/image"
 import Link from "next/link"
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 
 import { AgentMarks } from "@/components/marketing/agent-marks"
 import {
@@ -35,6 +35,40 @@ const INITIAL_Z_ORDER: Record<ArtifactId, number> = {
   mcp: 20,
   vnc: 21,
   mug: 22,
+}
+
+const HERO_VIDEO_ID = "NjOtI-vY_6k"
+
+function HeroBackdrop() {
+  const [play, setPlay] = useState(false)
+
+  useEffect(() => {
+    const media = window.matchMedia("(prefers-reduced-motion: reduce)")
+    const update = () => setPlay(!media.matches)
+    update()
+    media.addEventListener("change", update)
+    return () => media.removeEventListener("change", update)
+  }, [])
+
+  if (!play) return null
+
+  const src = `https://www.youtube-nocookie.com/embed/${HERO_VIDEO_ID}?autoplay=1&mute=1&controls=0&loop=1&playlist=${HERO_VIDEO_ID}&playsinline=1&rel=0&modestbranding=1&disablekb=1&fs=0&iv_load_policy=3`
+
+  return (
+    <div
+      className="pointer-events-none absolute inset-0 overflow-hidden"
+      aria-hidden
+    >
+      <iframe
+        title="Hero background"
+        src={src}
+        tabIndex={-1}
+        allow="autoplay; encrypted-media"
+        className="absolute top-1/2 left-1/2 h-[56.25vw] min-h-full w-[177.78vh] min-w-full -translate-x-1/2 -translate-y-1/2"
+      />
+      <div className="absolute inset-0 bg-[var(--bg-paper)]/45" />
+    </div>
+  )
 }
 
 export function Hero({
@@ -92,7 +126,8 @@ export function Hero({
 
   return (
     <section className="relative overflow-x-clip pt-10 pb-8 lg:pt-14 lg:pb-10">
-      <div className="relative mx-auto max-w-6xl px-4 sm:px-6">
+      <HeroBackdrop />
+      <div className="relative z-10 mx-auto max-w-6xl px-4 sm:px-6">
         {/* Desktop perimeter collage artifacts (Heyclicky-inspired draggable spatial stage) */}
         <div className="pointer-events-none relative lg:min-h-[480px]">
           {/* 1. Top-Left: Soyacomu-inspired interactive ID photo mascot */}
