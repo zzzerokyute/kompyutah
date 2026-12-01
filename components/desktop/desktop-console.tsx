@@ -113,7 +113,7 @@ const focusRing =
 const AUDIT_PREVIEW = 3
 const SNAPSHOT_PREVIEW = 1
 // shortcut: opening "earlier" dumps the rest of the tape on the page, cap it if tapes regularly pass ~20
-const paperPill = `btn-paper inline-flex items-center gap-1.5 px-2.5 py-1 font-mono text-[11px] font-medium disabled:cursor-not-allowed disabled:opacity-45 ${focusRing}`
+const paperPill = `btn-paper inline-flex min-h-9 items-center gap-1.5 px-2.5 py-1 font-mono text-[11px] font-medium disabled:cursor-not-allowed disabled:opacity-45 ${focusRing}`
 
 export function DesktopConsole({
   initialData,
@@ -747,7 +747,7 @@ export function DesktopConsole({
           </span>
         }
       >
-        <OrganizationSwitcher compact />
+        <OrganizationSwitcher compact hideSettings />
         <Link
           href={billingHref}
           className={`${productNavLink} hidden font-mono text-[11px] lg:inline`}
@@ -796,7 +796,7 @@ export function DesktopConsole({
         {/* Team Desktops Strip */}
         {teamDesktops ? (
           <section className="os-window mb-5 overflow-hidden">
-            <div className="os-titlebar flex items-center justify-between gap-3 px-3.5 py-2">
+            <div className="os-titlebar flex flex-wrap items-center justify-between gap-2 px-3.5 py-2">
               <div className="flex min-w-0 items-center gap-2 font-mono text-[11px]">
                 <span className="truncate font-medium text-[var(--fg-ink)]">
                   {teamDesktops.organization.name}
@@ -808,7 +808,7 @@ export function DesktopConsole({
                 </span>
               </div>
 
-              <div className="flex shrink-0 items-center gap-2 font-mono text-[11px]">
+              <div className="flex w-full shrink-0 items-center justify-end gap-2 font-mono text-[11px] sm:w-auto">
                 {isOwnDesktop ? (
                   <button
                     type="button"
@@ -855,7 +855,7 @@ export function DesktopConsole({
                     type="button"
                     disabled={!memberItem.canView || busyAction !== null}
                     onClick={() => loadMemberDesktop(memberItem.userId)}
-                    className={`inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-full border px-3 py-1 font-mono text-[11px] transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${focusRing} ${
+                    className={`inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded-full border px-3 py-1 font-mono text-[11px] transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${focusRing} ${
                       selected
                         ? "border-[var(--accent-cobalt)] bg-[var(--accent-cobalt)]/10 text-[var(--fg-ink)]"
                         : "border-[var(--border-subtle)] bg-[var(--bg-paper)] text-[var(--fg-ink)] hover:border-[var(--fg-muted)]"
@@ -903,7 +903,7 @@ export function DesktopConsole({
                 takeoverActive ? "border-[var(--accent-cobalt)]" : ""
               }`}
             >
-              <div className="os-titlebar flex items-center justify-between gap-3 px-3.5 py-2.5">
+              <div className="os-titlebar flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5">
                 <div className="flex min-w-0 items-center gap-3">
                   <div
                     className="flex shrink-0 items-center gap-1.5"
@@ -930,7 +930,7 @@ export function DesktopConsole({
                   </span>
                 </div>
 
-                <div className="flex shrink-0 items-center gap-2">
+                <div className="flex w-full shrink-0 items-center justify-end gap-2 sm:w-auto">
                   <span className="hidden items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-0.5 font-mono text-[11px] text-[var(--fg-ink)] md:inline-flex">
                     <span
                       className={`size-1.5 rounded-full ${statusDotClass(status, takeoverActive)}`}
@@ -945,7 +945,7 @@ export function DesktopConsole({
                         isOwnDesktop ? takeoverActive : isViewerHoldingTakeover
                       }
                       onClick={toggleTakeover}
-                      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[11px] font-medium transition-colors disabled:opacity-45 ${focusRing} ${
+                      className={`inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[11px] font-medium transition-colors disabled:opacity-45 sm:min-h-9 sm:flex-none ${focusRing} ${
                         (
                           isOwnDesktop
                             ? takeoverActive
@@ -1037,7 +1037,7 @@ export function DesktopConsole({
                       setTerminateConfirmText("")
                       setTerminateDialogOpen(true)
                     }}
-                    className={`${paperPill} text-[var(--accent-crimson)] sm:ml-auto`}
+                    className={`${paperPill} justify-center text-[var(--accent-crimson)] max-sm:basis-full sm:ml-auto`}
                   >
                     <Trash2 className="size-3" aria-hidden />
                     <span>
@@ -1054,10 +1054,10 @@ export function DesktopConsole({
                   src={desktop.vncUrl}
                   title="Kompyutah Cloud Desktop"
                   allow="clipboard-read; clipboard-write"
-                  className="h-[min(68vh,720px)] min-h-[480px] w-full border-0 bg-black"
+                  className="h-[min(46svh,720px)] min-h-[220px] w-full border-0 bg-black sm:h-[min(68vh,720px)] sm:min-h-[480px]"
                 />
               ) : (
-                <div className="halftone-bg flex h-[min(68vh,720px)] min-h-[480px] flex-col items-center justify-center bg-[var(--bg-paper)]/65 px-6 text-center">
+                <div className="halftone-bg flex h-[min(46svh,720px)] min-h-[220px] flex-col items-center justify-center bg-[var(--bg-paper)]/65 px-6 text-center sm:h-[min(68vh,720px)] sm:min-h-[480px]">
                   <h1 className="max-w-md text-balance text-xl font-semibold tracking-tight text-[var(--fg-ink)]">
                     {status === "paused"
                       ? `${isOwnDesktop ? "your" : `${data.owner.name}'s`} desktop is paused`
@@ -1452,7 +1452,7 @@ function RailFold({
     <div className="mt-2 flex items-start gap-3 border-t border-[var(--border-subtle)] pt-1">
       <details className="group min-w-0 flex-1">
         <summary
-          className={`flex cursor-pointer list-none items-baseline gap-1.5 rounded-sm py-1.5 marker:content-none [&::-webkit-details-marker]:hidden ${focusRing}`}
+          className={`flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-sm py-1.5 marker:content-none [&::-webkit-details-marker]:hidden ${focusRing}`}
         >
           <ChevronRight
             className="size-3 shrink-0 translate-y-px text-[var(--fg-muted)] transition-transform group-open:rotate-90"

@@ -15,6 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **One settings door per screen width**: On `/desktop`, desktop width keeps the `settings` link in the header. Phones have no gear. `settings` is in the profile menu. `teams` is gone from the header (the org is already in settings). Sign out sits at the bottom of the profile menu, on desktop and on phones.
+  - **Reason**: The same label in the header and the menu made two doors. A gear plus a profile on a phone doubled that again. Teams was only another path to settings.
+  - **Progress**: The `/desktop` header and the menu rows in the switcher. The settings and org pages were not changed.
+
 - **One settings door**: The header stays the settings door. The profile and workspace menu no longer has a second settings link. On a phone, the section list replaces the form. It does not stack under the header.
   - **Reason**: Two settings buttons in the header pointed two ways. A section menu stuck above the form stacked the phone layout.
   - **Progress**: The `/desktop` and `/settings` headers, plus the settings nav at a narrow width. The form was not rebuilt.

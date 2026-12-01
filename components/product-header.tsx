@@ -7,7 +7,7 @@ export const productNavLink =
   "text-[var(--fg-muted)] transition-colors hover:text-[var(--fg-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-cobalt)]"
 
 export const productIconButton =
-  "flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-[var(--fg-muted)] transition-colors hover:bg-[var(--bg-chrome)] hover:text-[var(--fg-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-cobalt)]"
+  "relative flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-[var(--fg-muted)] transition-colors before:absolute before:-inset-2.5 before:content-[''] hover:bg-[var(--bg-chrome)] hover:text-[var(--fg-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-cobalt)] sm:before:hidden"
 
 export function ProductHeader({
   meta,
@@ -35,7 +35,7 @@ export function ProductHeader({
           </Link>
           {meta}
         </div>
-        <div className="flex shrink-0 items-center gap-3 sm:gap-4">
+        <div className="flex shrink-0 items-center gap-2 sm:gap-4">
           {children}
         </div>
       </div>
