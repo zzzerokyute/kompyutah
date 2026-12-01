@@ -223,6 +223,23 @@ export async function pauseSandbox(sandboxId: string): Promise<void> {
   }
 }
 
+function buildSandboxPortUrl(
+  sandboxId: string,
+  port: number,
+  override: string
+): string {
+  const url = new URL(override)
+  const host =
+    url.hostname === "127.0.0.1"
+      ? "localhost"
+      : /^\d{1,3}(\.\d{1,3}){3}$/.test(url.hostname)
+        ? `${url.hostname}.sslip.io`
+        : url.hostname
+  const prefix = `${port}-${sandboxId}.`
+  url.hostname = host.startsWith(prefix) ? host : `${prefix}${host}`
+  return url.toString().replace(/\/$/, "")
+}
+
 export function buildVncUrl(
   sandboxId: string,
   domain?: string,
@@ -232,17 +249,7 @@ export function buildVncUrl(
   const override = env.E2B_SANDBOX_URL.trim().replace(/\/$/, "")
   if (override) {
     try {
-      const url = new URL(override)
-      const host =
-        url.hostname === "127.0.0.1"
-          ? "localhost"
-          : /^\d{1,3}(\.\d{1,3}){3}$/.test(url.hostname)
-            ? `${url.hostname}.sslip.io`
-            : url.hostname
-      url.hostname = host.startsWith(`6080-${sandboxId}.`)
-        ? host
-        : `6080-${sandboxId}.${host}`
-      const base = url.toString().replace(/\/$/, "")
+      const base = buildSandboxPortUrl(sandboxId, 6080, override)
       return `${base}/vnc.html?autoconnect=true&resize=scale${viewOnlyQuery}`
     } catch {
       return `${override}/vnc.html?autoconnect=true&resize=scale${viewOnlyQuery}`
@@ -354,15 +361,29 @@ async function connectSandbox(sandboxId: string): Promise<Sandbox> {
     )
   }
 
+  let resolvedSandboxUrl = sandboxUrl
+  if (sandboxUrl) {
+    try {
+      resolvedSandboxUrl = buildSandboxPortUrl(sandboxId, 49983, sandboxUrl)
+    } catch {
+      resolvedSandboxUrl = sandboxUrl
+    }
+  }
+
   return Sandbox.connect(sandboxId, {
     apiKey,
     apiUrl,
-    ...(sandboxUrl ? { sandboxUrl } : {}),
+    ...(resolvedSandboxUrl ? { sandboxUrl: resolvedSandboxUrl } : {}),
   })
 }
 
 function wrapWithDesktopSessionEnv(command: string): string {
-  return `if [ -f /tmp/kompyutah-session.env ]; then . /tmp/kompyutah-session.env; fi\n${command}`
+  return [
+    "if [ -f /tmp/kompyutah-session.env ]; then . /tmp/kompyutah-session.env; fi",
+    "export MISE_YES=1",
+    'export PATH="$HOME/.local/share/mise/shims:$HOME/.local/bin:$PATH"',
+    command,
+  ].join("\n")
 }
 
 export async function runSandboxCommand(

@@ -68,10 +68,10 @@ export default function DisclaimerPage() {
           If you spot an issue or have questions about desktop isolation or
           safety controls, reach us at{" "}
           <a
-            href="mailto:hello@kompyutah.dev"
+            href="mailto:contact@kompyutah.com"
             className="text-[var(--accent-cobalt)] underline underline-offset-4"
           >
-            hello@kompyutah.dev
+            contact@kompyutah.com
           </a>
           .
         </p>

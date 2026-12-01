@@ -35,10 +35,10 @@ export default function TermsPage() {
           token or session can drive your cloud desktop and access websites
           signed in inside that desktop. Notify us immediately at{" "}
           <a
-            href="mailto:hello@kompyutah.dev"
+            href="mailto:contact@kompyutah.com"
             className="text-[var(--accent-cobalt)] underline underline-offset-4"
           >
-            hello@kompyutah.dev
+            contact@kompyutah.com
           </a>{" "}
           if you suspect unauthorized access.
         </p>
@@ -96,10 +96,10 @@ export default function TermsPage() {
           third-party account disruptions caused by automated agent actions.
           Questions regarding these terms can be sent to{" "}
           <a
-            href="mailto:hello@kompyutah.dev"
+            href="mailto:contact@kompyutah.com"
             className="text-[var(--accent-cobalt)] underline underline-offset-4"
           >
-            hello@kompyutah.dev
+            contact@kompyutah.com
           </a>
           .
         </p>

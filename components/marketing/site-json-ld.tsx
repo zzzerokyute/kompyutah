@@ -9,7 +9,7 @@ export function SiteJsonLd() {
         "@type": "Organization",
         name: "Kompyutah",
         url: origin,
-        email: "hello@kompyutah.dev",
+        email: "contact@kompyutah.com",
         logo: absoluteUrl("/apple-icon"),
       },
       {
