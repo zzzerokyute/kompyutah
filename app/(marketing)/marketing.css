@@ -411,6 +411,12 @@ html[data-ink="ink"],
   box-shadow: none;
 }
 
+/* shadcn footer is muted/50, which mixes back into --bg-paper */
+[data-marketing] [data-settings] [data-slot="card-footer"] {
+  background-color: var(--bg-chrome);
+  border-top-color: var(--border-subtle);
+}
+
 /* shadcn inside the paper canvas, and anything portaled under html[data-ink] */
 html[data-ink],
 [data-marketing] {

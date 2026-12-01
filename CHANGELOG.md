@@ -15,6 +15,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Tombol settings tidak nyatu ke kertas**: Daftar seksi duduk di permukaan putih. Bar yang pegang tombol simpan pakai chrome, bukan wash yang sama dengan halaman.
+  - **Alasan**: Footer shadcn `bg-muted/50` dan nav transparan jatuh ke `--bg-paper`. Tombolnya kelihatan tidak ada.
+  - **Progress**: Kulit `/settings` saja. Form tidak diubah.
+
+- **Notice runtime bisa ditutup**: Banner "Desktop runtime is not configured" punya tombol tutup. Tutupnya ingat sampai tab ditutup.
+  - **Alasan**: Notice itu menghalangi desktop kalau runtime memang belum dipasang.
+  - **Progress**: Banner `/desktop` saja. Isi pesannya tidak berubah.
+
+- **HP masuk settings lewat daftar**: Item settings di menu profil membuka daftar seksi dulu, bukan form akun. Link settings di header PC tetap ke akun.
+  - **Alasan**: Di HP form akun menyembunyikan seksi lain. Orang perlu lihat you dan workspace sebelum masuk.
+  - **Progress**: Query `menu=1` dari menu HP. Layout PC tidak berubah.
+
+- **Settings satu pintu per lebar layar**: Di `/desktop`, PC tetap link `settings` di header. HP tidak punya gear; `settings` ada di menu profil. `teams` hilang dari header (org sudah di settings). Sign out pindah ke bawah menu profil, di PC dan HP.
+  - **Alasan**: Label yang sama di header dan menu bikin dua pintu. Gear plus profil di HP dobel lagi. Teams cuma jalan lain ke settings.
+  - **Progress**: Header `/desktop` dan baris menu di switcher. Halaman settings dan org tidak diubah.
+
 - **Satu pintu settings**: Header tetap pintu settings. Menu profil/workspace tidak lagi punya link settings kedua. Di telepon, daftar seksi menggantikan form, bukan menumpuk di bawah header.
   - **Alasan**: Dua tombol settings di header bikin arah dobel. Menu seksi yang nempel di atas form bikin HP bertumpuk.
   - **Progress**: Header `/desktop` dan `/settings`, plus nav settings di lebar kecil. Form tidak dirombak.
