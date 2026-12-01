@@ -64,11 +64,32 @@ function postPlayer(frame: Window | null, payload: object) {
   frame?.postMessage(JSON.stringify(payload), PLAYER_ORIGIN)
 }
 
+const HERO_VOLUME = 30
+
+function playerState(data: { event?: string; info?: unknown }) {
+  if (data.event === "onStateChange" && typeof data.info === "number") {
+    return data.info
+  }
+  if (
+    data.info &&
+    typeof data.info === "object" &&
+    "playerState" in data.info &&
+    typeof data.info.playerState === "number"
+  ) {
+    return data.info.playerState
+  }
+  return undefined
+}
+
 function HeroBackdrop() {
-  const { muted } = useHeroSound()
+  const { muted, setMuted } = useHeroSound()
   const mutedRef = useRef(muted)
+  const wantSound = useRef(true)
+  const restarting = useRef(false)
+  const wasPlaying = useRef(false)
   const frameRef = useRef<HTMLIFrameElement>(null)
   const [play, setPlay] = useState(false)
+  const [shown, setShown] = useState(false)
   mutedRef.current = muted
 
   useEffect(() => {
@@ -79,22 +100,121 @@ function HeroBackdrop() {
     return () => media.removeEventListener("change", update)
   }, [])
 
-  function applySound(frame: Window | null) {
-    postPlayer(frame, {
-      event: "command",
-      func: mutedRef.current ? "mute" : "unMute",
-      args: [],
-    })
+  function frame() {
+    return frameRef.current?.contentWindow ?? null
+  }
+
+  function applySound() {
+    const target = frame()
+    if (wantSound.current) {
+      postPlayer(target, {
+        event: "command",
+        func: "setVolume",
+        args: [HERO_VOLUME],
+      })
+      postPlayer(target, { event: "command", func: "unMute", args: [] })
+      return
+    }
+    postPlayer(target, { event: "command", func: "mute", args: [] })
+  }
+
+  function replay(hide: boolean) {
+    const target = frame()
+    if (hide) setShown(false)
+    postPlayer(target, { event: "command", func: "seekTo", args: [0, true] })
+    postPlayer(target, { event: "command", func: "playVideo", args: [] })
+    applySound()
   }
 
   useEffect(() => {
-    applySound(frameRef.current?.contentWindow ?? null)
+    function onMessage(event: MessageEvent) {
+      if (event.source !== frameRef.current?.contentWindow) return
+      if (event.origin !== PLAYER_ORIGIN) return
+      let data: { event?: string; info?: unknown } | null = null
+      if (typeof event.data === "string") {
+        try {
+          data = JSON.parse(event.data) as { event?: string; info?: unknown }
+        } catch {
+          return
+        }
+      } else if (event.data && typeof event.data === "object") {
+        data = event.data as { event?: string; info?: unknown }
+      }
+      if (!data) return
+
+      const reported =
+        data.info &&
+        typeof data.info === "object" &&
+        "muted" in data.info &&
+        typeof data.info.muted === "boolean"
+          ? data.info.muted
+          : undefined
+      if (reported === false && wantSound.current) setMuted(false)
+      if (reported === true && !wantSound.current) setMuted(true)
+
+      const info = data.info
+      const currentTime =
+        info &&
+        typeof info === "object" &&
+        "currentTime" in info &&
+        typeof info.currentTime === "number"
+          ? info.currentTime
+          : undefined
+      const duration =
+        info &&
+        typeof info === "object" &&
+        "duration" in info &&
+        typeof info.duration === "number"
+          ? info.duration
+          : undefined
+      if (
+        currentTime !== undefined &&
+        duration !== undefined &&
+        duration > 1 &&
+        currentTime > duration - 0.4
+      ) {
+        if (!restarting.current) {
+          restarting.current = true
+          replay(false)
+        }
+      }
+
+      const state = playerState(data)
+      if (state === 0) {
+        wasPlaying.current = false
+        replay(true)
+      }
+      if (state === 1) {
+        if (currentTime === undefined || currentTime < 1)
+          restarting.current = false
+        setShown(true)
+        if (!wasPlaying.current) {
+          wasPlaying.current = true
+          applySound()
+        }
+      }
+    }
+
+    window.addEventListener("message", onMessage)
+    return () => window.removeEventListener("message", onMessage)
+  }, [setMuted])
+
+  const previousMuted = useRef(muted)
+  useEffect(() => {
+    if (previousMuted.current === muted) return
+    previousMuted.current = muted
+    wantSound.current = !muted
+    applySound()
   }, [muted])
 
   function onLoad() {
-    const frame = frameRef.current?.contentWindow ?? null
-    postPlayer(frame, { event: "listening", id: "kompyutah-hero" })
-    applySound(frame)
+    const target = frame()
+    postPlayer(target, { event: "listening", id: "kompyutah-hero" })
+    postPlayer(target, {
+      event: "command",
+      func: "addEventListener",
+      args: ["onStateChange"],
+    })
   }
 
   if (!play) return null
@@ -112,10 +232,12 @@ function HeroBackdrop() {
         tabIndex={-1}
         allow="autoplay; encrypted-media"
         onLoad={onLoad}
-        className="pointer-events-none absolute border-0"
+        className={`pointer-events-none absolute border-0 ${shown ? "opacity-100" : "opacity-0"}`}
         style={{ width: "160%", height: "160%", left: "-30%", top: "-30%" }}
       />
-      <div className="absolute inset-0 bg-[var(--bg-paper)]/45" />
+      {shown ? (
+        <div className="absolute inset-0 bg-[var(--bg-paper)]/45" />
+      ) : null}
     </div>
   )
 }
