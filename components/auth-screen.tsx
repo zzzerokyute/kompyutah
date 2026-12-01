@@ -10,11 +10,22 @@ import { OrganizationSwitcher } from "@/components/auth/organization/organizatio
 import { ProductHeader } from "@/components/product-header"
 import { Settings } from "@/components/auth/settings/settings"
 
-function PaperCanvas({ children }: { children: React.ReactNode }) {
+function PaperCanvas({
+  children,
+  sheet,
+}: {
+  children: React.ReactNode
+  sheet?: boolean
+}) {
   const { dataInk } = usePaperInk()
 
   return (
-    <div data-marketing data-ink={dataInk} className="min-h-svh">
+    <div
+      data-marketing
+      data-ink={dataInk}
+      data-sheet={sheet ? "" : undefined}
+      className="min-h-svh"
+    >
       {children}
     </div>
   )
@@ -67,9 +78,9 @@ export function SettingsScreen({
 }) {
   return (
     <HydrationBoundary state={state}>
-      <PaperCanvas>
+      <PaperCanvas sheet>
         <WorkspaceNavHeader section="settings" width="max-w-7xl" />
-        <main className="mx-auto w-full max-w-7xl px-4 py-5 sm:px-6">
+        <main className="mx-auto w-full max-w-4xl px-4 py-6 sm:px-6">
           <Settings path={path} />
         </main>
       </PaperCanvas>
