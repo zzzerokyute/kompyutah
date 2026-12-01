@@ -2,5 +2,5 @@
 template_name = "kompyutah-desktop"
 dockerfile = "e2b.Dockerfile"
 start_cmd = "/usr/local/bin/start-desktop.sh"
-cpu_count = 4
-memory_mb = 8192
+cpu_count = 2
+memory_mb = 2048
