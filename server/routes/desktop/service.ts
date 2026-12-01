@@ -578,6 +578,92 @@ export async function pauseDesktop(
   }
 }
 
+export async function terminateDesktop(
+  userId: string,
+  activeOrganizationId?: string | null
+): Promise<
+  | { ok: true; data: DesktopResponse }
+  | {
+      ok: false
+      status: 404 | 502 | 503
+      code: string
+      message: string
+    }
+> {
+  if (!isE2BConfigured()) {
+    return {
+      ok: false,
+      status: 503,
+      code: "E2B_NOT_CONFIGURED",
+      message:
+        "E2B runtime is not configured. Set E2B_API_URL and E2B_API_KEY (see infra/e2b/README.md).",
+    }
+  }
+
+  const [row] = await db
+    .select()
+    .from(desktop)
+    .where(eq(desktop.userId, userId))
+    .limit(1)
+
+  if (!row || !row.sandboxId) {
+    return {
+      ok: false,
+      status: 404,
+      code: "DESKTOP_NOT_FOUND",
+      message: "No active desktop sandbox to terminate.",
+    }
+  }
+
+  const previousSandboxId = row.sandboxId
+
+  try {
+    await killSandbox(previousSandboxId)
+
+    const [updated] = await db
+      .update(desktop)
+      .set({
+        sandboxId: null,
+        vncUrl: null,
+        status: "stopped",
+        takeoverActive: false,
+        takeoverByUserId: null,
+        lastActiveAt: new Date(),
+      })
+      .where(eq(desktop.id, row.id))
+      .returning()
+
+    await recordAuditEvent({
+      desktopId: updated.id,
+      userId,
+      actor: "human",
+      tool: "desktop.terminate",
+      summary: `terminated desktop (${previousSandboxId})`,
+    })
+    await emitDesktopState(updated)
+
+    return {
+      ok: true,
+      data: await buildOwnerDesktopResponse(
+        updated,
+        userId,
+        activeOrganizationId
+      ),
+    }
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Failed to terminate desktop"
+    const code = error instanceof E2BError ? error.code : "E2B_UNAVAILABLE"
+
+    return {
+      ok: false,
+      status: 502,
+      code,
+      message,
+    }
+  }
+}
+
 export async function setTakeoverState(
   userId: string,
   active: boolean,

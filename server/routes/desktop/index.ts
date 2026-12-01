@@ -20,6 +20,7 @@ import {
   setTakeoverState,
   setTeamMemberTakeover,
   startOrResumeDesktop,
+  terminateDesktop,
 } from "./service"
 
 function formatSseEvent(event: string, data: unknown): Uint8Array {
@@ -81,6 +82,32 @@ export const desktopRoutes = new Elysia({ prefix: "/desktop" })
     },
     async ({ user, session, status }) => {
       const result = await pauseDesktop(user.id, session.activeOrganizationId)
+      if (!result.ok) {
+        return status(result.status, {
+          code: result.code,
+          message: result.message,
+        })
+      }
+      return result.data
+    }
+  )
+  .post(
+    "/terminate",
+    {
+      auth: true,
+      response: {
+        200: DesktopResponseSchema,
+        401: DesktopModels.ErrorResponse,
+        404: DesktopModels.ErrorResponse,
+        502: DesktopModels.ErrorResponse,
+        503: DesktopModels.ErrorResponse,
+      },
+    },
+    async ({ user, session, status }) => {
+      const result = await terminateDesktop(
+        user.id,
+        session.activeOrganizationId
+      )
       if (!result.ok) {
         return status(result.status, {
           code: result.code,
