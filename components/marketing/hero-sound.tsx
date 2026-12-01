@@ -6,11 +6,13 @@ import { createContext, useContext, useState } from "react"
 type HeroSound = {
   muted: boolean
   toggle: () => void
+  setMuted: (muted: boolean) => void
 }
 
 const HeroSoundContext = createContext<HeroSound>({
   muted: true,
   toggle: () => {},
+  setMuted: () => {},
 })
 
 export function HeroSoundProvider({ children }: { children: React.ReactNode }) {
@@ -18,7 +20,11 @@ export function HeroSoundProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <HeroSoundContext.Provider
-      value={{ muted, toggle: () => setMuted((value) => !value) }}
+      value={{
+        muted,
+        setMuted,
+        toggle: () => setMuted((value) => !value),
+      }}
     >
       {children}
     </HeroSoundContext.Provider>
