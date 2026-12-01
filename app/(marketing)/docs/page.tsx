@@ -8,7 +8,7 @@ import { mcpUrl, pageMetadata } from "@/lib/site"
 export const metadata = pageMetadata({
   title: "docs",
   description:
-    "Connect Claude, Codex, ChatGPT, Gemini, Cursor, Grok, VS Code, or Windsurf to your Kompyutah desktop over OAuth.",
+    "Connect Claude, Codex, ChatGPT, Gemini, Cursor, Grok, Hermes, VS Code, or Windsurf to your Kompyutah desktop over OAuth.",
   path: "/docs",
 })
 
@@ -38,6 +38,12 @@ export default function DocsPage() {
             Point a client at this deployment&apos;s MCP endpoint. When it asks
             you to sign in, approve the request in the browser. Do not paste an
             API key.
+          </p>
+          <p className="mt-3 text-base leading-relaxed text-[var(--fg-muted)]">
+            Claude is the Anthropic section: Claude Code runs on your machine,
+            and Claude Desktop plus claude.ai connectors call the server from
+            Anthropic&apos;s cloud. The later sections are OpenAI, Gemini,
+            Cursor, Grok, Hermes Agent, VS Code, and Windsurf.
           </p>
         </header>
 

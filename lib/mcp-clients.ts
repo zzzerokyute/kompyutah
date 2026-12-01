@@ -199,6 +199,28 @@ export function mcpClientGuides(endpoint: string): McpClientGuide[] {
       ],
     },
     {
+      id: "hermes",
+      lab: "Nous Research",
+      name: "Hermes Agent",
+      summary:
+        "Hermes Agent stores a remote server in ~/.hermes/config.yaml. Set auth to oauth so it runs OAuth with PKCE and opens a browser. Do not put a bearer token in the file. When the server publishes a client identity document, Hermes uses that and does not ask for a client id.",
+      docsUrl:
+        "https://hermes-agent.nousresearch.com/docs/user-guide/features/mcp",
+      steps: [
+        "Add the server, then run hermes mcp login kompyutah and approve the browser prompt. Hermes Desktop reads the same config.",
+      ],
+      snippets: [
+        {
+          filename: "terminal",
+          code: `hermes mcp add --url ${endpoint} --auth oauth kompyutah\nhermes mcp login kompyutah`,
+        },
+        {
+          filename: "~/.hermes/config.yaml",
+          code: `mcp_servers:\n  kompyutah:\n    url: "${endpoint}"\n    auth: oauth\n`,
+        },
+      ],
+    },
+    {
       id: "vscode",
       lab: "GitHub",
       name: "VS Code and Copilot",
@@ -282,7 +304,7 @@ Base URL: ${base}
 
 ## Docs
 
-- [Connect an MCP client](docs.md): Install steps for Claude Code, Claude Desktop, Codex, ChatGPT, Gemini CLI, Cursor, Grok, VS Code, and Windsurf.
+- [Connect an MCP client](docs.md): Install steps for Claude Code, Claude Desktop, Codex, ChatGPT, Gemini CLI, Cursor, Grok, Hermes Agent, VS Code, and Windsurf.
 
 ## Policies
 
