@@ -4,7 +4,6 @@ import type { OrganizationAuthClient } from "@better-auth-ui/core/plugins/organi
 import { useAuth } from "@better-auth-ui/react"
 import { useActiveOrganization } from "@better-auth-ui/react/plugins/organization"
 import {
-  AlertTriangle,
   Check,
   Copy,
   Eye,
@@ -31,17 +30,7 @@ import {
   productIconButton,
   productNavLink,
 } from "@/components/product-header"
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogMedia,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
+
 import { authClient } from "@/lib/auth-client"
 import { api } from "@/lib/eden"
 import type {
@@ -1349,72 +1338,101 @@ export function DesktopConsole({
         </div>
       </main>
 
-      <AlertDialog
-        open={terminateDialogOpen}
-        onOpenChange={(open) => {
-          if (busyAction === "terminate") return
-          setTerminateDialogOpen(open)
-          if (!open) setTerminateConfirmText("")
-        }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogMedia className="bg-red-500/12 text-red-600 dark:bg-red-500/15 dark:text-red-400">
-              <AlertTriangle aria-hidden />
-            </AlertDialogMedia>
-            <AlertDialogTitle>Terminate cloud desktop VM?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This permanently destroys sandbox{" "}
-              <span className="font-mono font-medium text-foreground">
-                {desktop?.sandboxId ?? "active"}
-              </span>{" "}
-              and wipes all unsaved files, running apps, and browser state on
-              this VM. Saved checkpoints remain intact; clicking{" "}
-              <strong>start desktop</strong> afterward boots a fresh VM from the
-              latest template.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-
-          <div className="space-y-1.5">
-            <label
-              htmlFor="terminate-confirm-input"
-              className="block font-mono text-[11px] text-muted-foreground"
-            >
-              Type <strong className="text-foreground">TERMINATE</strong> to
-              confirm
-            </label>
-            <input
-              id="terminate-confirm-input"
-              type="text"
-              autoComplete="off"
-              spellCheck={false}
-              value={terminateConfirmText}
-              onChange={(event) => setTerminateConfirmText(event.target.value)}
-              placeholder="Type TERMINATE to confirm"
-              disabled={busyAction === "terminate"}
-              className="w-full rounded-md border border-[var(--accent-crimson)]/40 bg-[var(--bg-paper)] px-2.5 py-1.5 font-mono text-xs text-[var(--fg-ink)] outline-none focus:border-[var(--accent-crimson)] disabled:opacity-50"
-            />
+      {terminateDialogOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              setTerminateDialogOpen(false)
+              setTerminateConfirmText("")
+            }
+          }}
+        >
+          <div
+            className="fixed inset-0 z-40 bg-black/20 backdrop-blur-sm"
+            aria-hidden
+          />
+          <div className="relative z-50 w-full max-w-md os-window">
+            <div className="os-titlebar flex items-center justify-between gap-3 px-3.5 py-2.5">
+              <h3 className="font-mono text-[11px] font-medium text-[var(--fg-ink)]">
+                Terminate cloud desktop VM?
+              </h3>
+              <button
+                type="button"
+                onClick={() => {
+                  setTerminateDialogOpen(false)
+                  setTerminateConfirmText("")
+                }}
+                className={`flex size-6 shrink-0 items-center justify-center rounded-md text-[var(--fg-muted)] hover:text-[var(--fg-ink)] ${focusRing}`}
+                aria-label="Close"
+              >
+                <span className="size-3.5">✕</span>
+              </button>
+            </div>
+            <div className="px-3.5 py-3">
+              <p className="font-mono text-[11px] text-[var(--fg-ink)] leading-relaxed">
+                This permanently destroys sandbox{" "}
+                <span className="font-medium">
+                  {desktop?.sandboxId ?? "active"}
+                </span>{" "}
+                and wipes all unsaved files, running apps, and browser state on
+                this VM. Saved checkpoints remain intact; clicking{" "}
+                <strong>start desktop</strong> afterward boots a fresh VM from
+                the latest template.
+              </p>
+              <div className="mt-4 space-y-1.5">
+                <label
+                  htmlFor="terminate-confirm-input"
+                  className="block font-mono text-[11px] text-[var(--fg-muted)]"
+                >
+                  Type{" "}
+                  <strong className="text-[var(--fg-ink)]">TERMINATE</strong> to
+                  confirm
+                </label>
+                <input
+                  id="terminate-confirm-input"
+                  type="text"
+                  autoComplete="off"
+                  spellCheck={false}
+                  value={terminateConfirmText}
+                  onChange={(event) =>
+                    setTerminateConfirmText(event.target.value)
+                  }
+                  placeholder="Type TERMINATE to confirm"
+                  disabled={busyAction === "terminate"}
+                  className="w-full rounded-md border border-[var(--accent-crimson)]/40 bg-[var(--bg-paper)] px-2.5 py-1.5 font-mono text-xs text-[var(--fg-ink)] outline-none focus:border-[var(--accent-crimson)] disabled:opacity-50"
+                />
+              </div>
+            </div>
+            <div className="border-t border-[var(--border-subtle)] px-3.5 py-2.5 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setTerminateDialogOpen(false)
+                  setTerminateConfirmText("")
+                }}
+                disabled={busyAction === "terminate"}
+                className={paperPill}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={terminateDesktop}
+                disabled={
+                  terminateConfirmText.trim() !== "TERMINATE" ||
+                  busyAction !== null
+                }
+                className={`${paperPill} text-[var(--accent-crimson)] border-[var(--accent-crimson)]/50 hover:bg-[var(--accent-crimson)]/10`}
+              >
+                {busyAction === "terminate"
+                  ? "Terminating..."
+                  : "Terminate desktop"}
+              </button>
+            </div>
           </div>
-
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={busyAction === "terminate"}>
-              Cancel
-            </AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              disabled={
-                terminateConfirmText.trim() !== "TERMINATE" ||
-                busyAction !== null
-              }
-              onClick={terminateDesktop}
-            >
-              {busyAction === "terminate"
-                ? "Terminating..."
-                : "Terminate desktop"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        </div>
+      )}
     </div>
   )
 }

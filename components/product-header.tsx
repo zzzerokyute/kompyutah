@@ -19,7 +19,7 @@ export function ProductHeader({
   className?: string
 }) {
   return (
-    <header className="sticky top-0 z-40 h-9 border-b border-[var(--border-subtle)] bg-[var(--bg-paper)]/85 backdrop-blur-md">
+    <header className="sticky top-0 z-40 h-11 border-b border-[var(--border-subtle)] bg-[var(--bg-paper)]/95 shadow-sm">
       <div
         className={cn(
           "mx-auto flex h-full max-w-7xl items-center justify-between gap-3 px-4 text-xs sm:px-6",
@@ -29,7 +29,7 @@ export function ProductHeader({
         <div className="flex min-w-0 items-center gap-4">
           <Link
             href="/"
-            className="shrink-0 font-semibold tracking-tight text-[var(--fg-ink)] transition-opacity hover:opacity-75"
+            className="shrink-0 font-semibold tracking-tighter text-[var(--fg-ink)] transition-opacity hover:opacity-75"
           >
             kompyutah
           </Link>
