@@ -388,3 +388,41 @@
     animation: none;
   }
 }
+
+/* settings sits on the same sheet as desktop: windows, not shadcn pills */
+[data-marketing] [data-settings] [data-slot="card"] {
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  background-color: var(--bg-surface);
+  box-shadow: var(--window-shadow);
+}
+
+[data-marketing] [data-settings] h2 {
+  margin-bottom: 0.5rem;
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--fg-muted);
+  text-transform: lowercase;
+}
+
+/* shadcn inside the paper canvas follows the same tokens as the landing page */
+[data-marketing] {
+  --background: var(--bg-paper);
+  --foreground: var(--fg-ink);
+  --card: var(--bg-surface);
+  --card-foreground: var(--fg-ink);
+  --popover: var(--bg-surface);
+  --popover-foreground: var(--fg-ink);
+  --primary: var(--accent-cobalt);
+  --primary-foreground: #ffffff;
+  --secondary: var(--bg-chrome);
+  --secondary-foreground: var(--fg-ink);
+  --muted: var(--bg-chrome);
+  --muted-foreground: var(--fg-muted);
+  --accent: var(--bg-chrome);
+  --accent-foreground: var(--fg-ink);
+  --border: var(--border-subtle);
+  --input: var(--border-strong);
+  --ring: var(--accent-cobalt);
+}

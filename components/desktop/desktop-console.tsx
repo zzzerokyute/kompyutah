@@ -5,31 +5,32 @@ import { useAuth } from "@better-auth-ui/react"
 import { useActiveOrganization } from "@better-auth-ui/react/plugins/organization"
 import {
   AlertTriangle,
-  Camera,
   Check,
   Copy,
-  CreditCard,
   Eye,
+  ChevronRight,
   ExternalLink,
-  History,
   Lock,
   LogOut,
-  Monitor,
   MousePointerClick,
   Pause,
   Play,
   RefreshCw,
   RotateCcw,
   Settings,
-  ShieldAlert,
   Trash2,
-  Users,
 } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
 
 import { OrganizationSwitcher } from "@/components/auth/organization/organization-switcher"
+import { InkToggle, usePaperInk } from "@/components/ink-toggle"
+import {
+  ProductHeader,
+  productIconButton,
+  productNavLink,
+} from "@/components/product-header"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -83,42 +84,47 @@ function statusDotClass(
   status: DesktopStatus,
   takeoverActive: boolean
 ): string {
-  if (takeoverActive) return "bg-[#2B6CE6]"
+  if (takeoverActive) return "bg-[var(--accent-cobalt)]"
   switch (status) {
     case "running":
-      return "bg-emerald-500"
+      return "bg-[#28c840]"
     case "starting":
-      return "bg-amber-500 animate-pulse"
-    case "paused":
-      return "bg-sky-500"
+      return "bg-[var(--accent-sky)]"
     case "error":
-      return "bg-red-500"
+      return "bg-[var(--accent-crimson)]"
     default:
-      return "bg-zinc-400"
+      return "bg-[var(--fg-muted)]"
   }
 }
 
-function auditBadgeClass(status: string): string {
+function auditStatusClass(status: string): string {
   switch (status) {
     case "blocked":
-      return "border-amber-500/35 bg-amber-500/10 text-amber-700 dark:text-amber-300"
+      return "text-[var(--accent-pen)]"
     case "error":
-      return "border-red-500/35 bg-red-500/10 text-red-700 dark:text-red-300"
+      return "text-[var(--accent-crimson)]"
     default:
-      return "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+      return "text-[var(--fg-muted)]"
   }
 }
 
 function streamDotClass(streamState: StreamState): string {
   switch (streamState) {
     case "live":
-      return "bg-emerald-500 animate-pulse"
+      return "bg-[#28c840] motion-safe:animate-pulse"
     case "connecting":
-      return "bg-amber-500"
+      return "bg-[var(--accent-sky)]"
     default:
-      return "bg-zinc-400"
+      return "bg-[var(--fg-muted)]"
   }
 }
+
+const focusRing =
+  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-cobalt)]"
+const AUDIT_PREVIEW = 3
+const SNAPSHOT_PREVIEW = 1
+// shortcut: opening "earlier" dumps the rest of the tape on the page, cap it if tapes regularly pass ~20
+const paperPill = `btn-paper inline-flex items-center gap-1.5 px-2.5 py-1 font-mono text-[11px] font-medium disabled:cursor-not-allowed disabled:opacity-45 ${focusRing}`
 
 export function DesktopConsole({
   initialData,
@@ -128,6 +134,7 @@ export function DesktopConsole({
   user,
 }: DesktopConsoleProps) {
   const router = useRouter()
+  const { dataInk } = usePaperInk()
   const { authClient: orgAuthClient } = useAuth<OrganizationAuthClient>()
   const { data: activeOrg } = useActiveOrganization(orgAuthClient)
   const resolvedOrgId =
@@ -733,68 +740,61 @@ export function DesktopConsole({
       : "unlimited calls"
 
   return (
-    <div className="min-h-svh bg-[#FAF9F5] text-[#161B22] dark:bg-[#12151B] dark:text-[#F2F1EC]">
-      {/* Top Bar */}
-      <header className="sticky top-0 z-30 h-12 border-b border-black/10 bg-[#FAF9F5]/90 backdrop-blur-md dark:border-white/10 dark:bg-[#12151B]/90">
-        <div className="mx-auto flex h-full max-w-7xl items-center justify-between gap-3 px-4 text-xs sm:px-6">
-          <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
-            <Link
-              href="/"
-              className="font-semibold tracking-tight transition-opacity hover:opacity-75"
-            >
-              kompyutah
-            </Link>
-            <span className="text-black/20 dark:text-white/20">/</span>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-black/10 bg-white px-2.5 py-0.5 font-mono text-[11px] dark:border-white/10 dark:bg-[#1A1F28]">
-              <span
-                className={`size-1.5 rounded-full ${statusDotClass(status, takeoverActive)}`}
-              />
-              <span className="max-w-44 truncate">{takeoverLabel}</span>
-            </span>
-            <div className="hidden sm:block">
-              <OrganizationSwitcher className="h-8 py-1" />
-            </div>
-          </div>
+    <div data-marketing data-ink={dataInk} className="min-h-svh">
+      <ProductHeader
+        meta={
+          <span
+            className={`hidden min-w-0 items-center gap-1.5 font-mono text-[11px] sm:inline-flex ${
+              takeoverActive
+                ? "text-[var(--accent-cobalt)]"
+                : "text-[var(--fg-muted)]"
+            }`}
+          >
+            <span
+              className={`size-1.5 shrink-0 rounded-full ${statusDotClass(status, takeoverActive)}`}
+              aria-hidden
+            />
+            <span className="truncate">{takeoverLabel}</span>
+          </span>
+        }
+      >
+        <OrganizationSwitcher compact />
+        <Link
+          href={billingHref}
+          className={`${productNavLink} hidden font-mono text-[11px] lg:inline`}
+        >
+          {data.entitlement.planId} · {callsUsageText}
+        </Link>
+        <nav className="hidden items-center gap-4 md:flex">
+          <Link href="/settings/organizations" className={productNavLink}>
+            teams
+          </Link>
+          <Link href="/settings/account" className={productNavLink}>
+            settings
+          </Link>
+        </nav>
+        <Link
+          href="/settings/account"
+          aria-label="settings"
+          className={`${productIconButton} md:hidden`}
+        >
+          <Settings className="size-3.5" aria-hidden />
+        </Link>
+        <InkToggle />
+        <button
+          type="button"
+          onClick={handleSignOut}
+          aria-label="sign out"
+          className={`${productIconButton} sm:size-auto sm:rounded-none sm:bg-transparent sm:hover:bg-transparent`}
+        >
+          <LogOut className="size-3.5 sm:hidden" aria-hidden />
+          <span className="hidden sm:inline">sign out</span>
+        </button>
+      </ProductHeader>
 
-          <div className="flex items-center gap-2.5 sm:gap-3.5">
-            <Link
-              href={billingHref}
-              className="inline-flex items-center gap-1.5 rounded-full border border-black/10 bg-white px-2.5 py-0.5 font-mono text-[11px] text-[#5C6776] transition-colors hover:border-black/25 hover:text-[#161B22] dark:border-white/10 dark:bg-[#1A1F28] dark:text-[#98A2B3] dark:hover:text-[#F2F1EC]"
-            >
-              <CreditCard className="size-3" aria-hidden />
-              <span>
-                {data.entitlement.planId} · {callsUsageText}
-              </span>
-            </Link>
-            <Link
-              href="/settings/organizations"
-              className="inline-flex items-center gap-1 text-[#5C6776] transition-colors hover:text-[#161B22] dark:text-[#98A2B3] dark:hover:text-[#F2F1EC]"
-            >
-              <Users className="size-3.5" aria-hidden />
-              <span className="hidden md:inline">teams</span>
-            </Link>
-            <Link
-              href="/settings/account"
-              className="inline-flex items-center gap-1 text-[#5C6776] transition-colors hover:text-[#161B22] dark:text-[#98A2B3] dark:hover:text-[#F2F1EC]"
-            >
-              <Settings className="size-3.5" aria-hidden />
-              <span className="hidden sm:inline">settings</span>
-            </Link>
-            <button
-              type="button"
-              onClick={handleSignOut}
-              className="inline-flex cursor-pointer items-center gap-1 text-[#5C6776] transition-colors hover:text-[#161B22] dark:text-[#98A2B3] dark:hover:text-[#F2F1EC]"
-            >
-              <LogOut className="size-3.5" aria-hidden />
-              <span className="hidden sm:inline">sign out</span>
-            </button>
-          </div>
-        </div>
-      </header>
-
-      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+      <main className="mx-auto max-w-7xl px-4 py-5 sm:px-6">
         {!data.runtimeConfigured ? (
-          <div className="mb-5 rounded-xl border border-amber-500/35 bg-amber-50/80 px-4 py-3 text-xs text-amber-950 dark:border-amber-400/30 dark:bg-amber-950/30 dark:text-amber-200">
+          <div className="os-window mb-5 px-4 py-3 text-xs text-[var(--fg-ink)]">
             <span className="font-semibold">
               Desktop runtime is not configured.
             </span>{" "}
@@ -806,44 +806,50 @@ export function DesktopConsole({
 
         {/* Team Desktops Strip */}
         {teamDesktops ? (
-          <section className="mb-5 overflow-hidden rounded-xl border border-black/12 bg-white shadow-sm dark:border-white/12 dark:bg-[#1A1F28]">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-black/10 bg-[#F3F2EC] px-3.5 py-2 dark:border-white/10 dark:bg-[#212733]">
-              <div className="flex items-center gap-2 font-mono text-[11px]">
-                <Users className="size-3.5 text-[#2B6CE6]" aria-hidden />
-                <span className="font-semibold">
+          <section className="os-window mb-5 overflow-hidden">
+            <div className="os-titlebar flex items-center justify-between gap-3 px-3.5 py-2">
+              <div className="flex min-w-0 items-center gap-2 font-mono text-[11px]">
+                <span className="truncate font-medium text-[var(--fg-ink)]">
                   {teamDesktops.organization.name}
                 </span>
-                <span className="rounded border border-black/10 bg-white px-1.5 py-0.5 text-[10px] text-[#5C6776] dark:border-white/10 dark:bg-[#1A1F28] dark:text-[#98A2B3]">
+                <span className="hidden text-[var(--fg-muted)] sm:inline">
                   {teamDesktops.orgEntitlement.planId === "team"
                     ? `team · ${teamDesktops.orgEntitlement.memberCount} seats`
                     : `free preview · ${teamDesktops.orgEntitlement.memberCount}/${teamDesktops.orgEntitlement.seatsLimit} seats`}
                 </span>
               </div>
 
-              <div className="flex items-center gap-2 font-mono text-[11px]">
+              <div className="flex shrink-0 items-center gap-2 font-mono text-[11px]">
                 {isOwnDesktop ? (
                   <button
                     type="button"
                     disabled={busyAction !== null}
                     onClick={toggleSharing}
-                    className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-black/12 bg-white px-2.5 py-0.5 text-[11px] transition-colors hover:bg-black/5 disabled:opacity-50 dark:border-white/12 dark:bg-[#1A1F28] dark:hover:bg-white/5"
+                    aria-label={
+                      (desktop?.sharedWithOrg ?? true)
+                        ? "shared with team"
+                        : "private"
+                    }
+                    className={paperPill}
                   >
                     {(desktop?.sharedWithOrg ?? true) ? (
                       <>
-                        <Eye className="size-3 text-emerald-500" aria-hidden />
-                        <span>shared with team</span>
+                        <Eye className="size-3 text-[#28c840]" aria-hidden />
+                        <span className="hidden sm:inline">
+                          shared with team
+                        </span>
                       </>
                     ) : (
                       <>
-                        <Lock className="size-3 text-amber-500" aria-hidden />
-                        <span>private</span>
+                        <Lock className="size-3" aria-hidden />
+                        <span className="hidden sm:inline">private</span>
                       </>
                     )}
                   </button>
                 ) : null}
                 <Link
                   href="/organization/people"
-                  className="text-[#5C6776] underline decoration-black/20 underline-offset-2 hover:text-[#161B22] dark:text-[#98A2B3] dark:hover:text-[#F2F1EC]"
+                  className={`shrink-0 font-mono text-[11px] text-[var(--accent-cobalt)] underline-offset-4 hover:underline ${focusRing}`}
                 >
                   manage team
                 </Link>
@@ -860,10 +866,10 @@ export function DesktopConsole({
                     type="button"
                     disabled={!memberItem.canView || busyAction !== null}
                     onClick={() => loadMemberDesktop(memberItem.userId)}
-                    className={`inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-full border px-3 py-1 font-mono text-[11px] transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
+                    className={`inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-full border px-3 py-1 font-mono text-[11px] transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${focusRing} ${
                       selected
-                        ? "border-[#2B6CE6] bg-[#2B6CE6]/10 text-[#1D4ED8] dark:text-[#93C5FD]"
-                        : "border-black/10 bg-[#FAF9F5] hover:border-black/25 dark:border-white/10 dark:bg-[#12151B] dark:hover:border-white/25"
+                        ? "border-[var(--accent-cobalt)] bg-[var(--accent-cobalt)]/10 text-[var(--fg-ink)]"
+                        : "border-[var(--border-subtle)] bg-[var(--bg-paper)] text-[var(--fg-ink)] hover:border-[var(--fg-muted)]"
                     }`}
                   >
                     <span
@@ -873,9 +879,15 @@ export function DesktopConsole({
                       {memberItem.name}
                       {isSelf ? " (you)" : ""}
                     </span>
-                    <span className="text-[10px] text-[#5C6776] dark:text-[#98A2B3]">
+                    <span className="text-[10px] text-[var(--fg-muted)]">
                       {memberItem.role}
                     </span>
+                    {memberItem.takeoverActive ? (
+                      <Lock
+                        className="size-2.5 text-[var(--accent-cobalt)]"
+                        aria-hidden
+                      />
+                    ) : null}
                     {!memberItem.canView ? (
                       <Lock className="size-2.5" aria-hidden />
                     ) : null}
@@ -886,79 +898,56 @@ export function DesktopConsole({
           </section>
         ) : null}
 
-        {/* Teammate Watch Banner */}
-        {!isOwnDesktop ? (
-          <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-sky-500/35 bg-sky-50/80 px-4 py-3 text-xs text-sky-950 dark:border-sky-400/30 dark:bg-sky-950/30 dark:text-sky-100">
-            <div className="flex items-center gap-2">
-              <Eye className="size-4 shrink-0 text-sky-600" aria-hidden />
-              <span>
-                <strong>Watching {data.owner.name}&apos;s desktop</strong> —{" "}
-                {data.readOnly
-                  ? "read-only VNC observation."
-                  : "you hold active takeover control."}
-              </span>
-            </div>
-            <div className="flex items-center gap-2">
-              {(data.viewerRole === "owner" || data.viewerRole === "admin") &&
-              !data.canTakeover ? (
-                <Link
-                  href="/organization/billing"
-                  className="font-mono text-[11px] underline underline-offset-2"
-                >
-                  upgrade to Team ($39/seat/mo) for shared handoff →
-                </Link>
-              ) : null}
-              <button
-                type="button"
-                onClick={() => loadMemberDesktop(user.id)}
-                className="cursor-pointer rounded-full border border-sky-600/30 bg-white px-3 py-1 font-mono text-[11px] font-medium text-sky-900 hover:bg-sky-100 dark:bg-[#1A1F28] dark:text-sky-100"
-              >
-                back to my desktop
-              </button>
-            </div>
-          </div>
-        ) : null}
-
-        {takeoverActive ? (
-          <div className="mb-5 flex items-center gap-2 rounded-xl border border-[#2B6CE6]/40 bg-[#2B6CE6]/10 px-4 py-3 text-xs text-[#1D4ED8] dark:text-[#93C5FD]">
-            <ShieldAlert className="size-4 shrink-0" aria-hidden />
-            <span>
-              <strong>
-                Human takeover active
-                {desktop?.takeoverByName ? ` (${desktop.takeoverByName})` : ""}
-              </strong>{" "}
-              — incoming MCP mutations are paused until control is released.
-            </span>
-          </div>
-        ) : null}
-
         {errorMessage ? (
           <div
             role="alert"
-            className="mb-5 rounded-xl border border-red-500/35 bg-red-50/80 px-4 py-3 text-xs text-red-900 dark:border-red-400/30 dark:bg-red-950/30 dark:text-red-200"
+            className="os-window mb-5 border-[var(--accent-crimson)]/40 px-4 py-3 text-xs text-[var(--accent-crimson)]"
           >
             {errorMessage}
           </div>
         ) : null}
 
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          {/* Primary VNC Desktop Frame */}
-          <section className="lg:col-span-8">
-            <div className="overflow-hidden rounded-xl border border-black/12 bg-white shadow-sm dark:border-white/12 dark:bg-[#1A1F28]">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-black/10 bg-[#F3F2EC] px-3.5 py-2.5 dark:border-white/10 dark:bg-[#212733]">
-                <div className="flex items-center gap-3">
-                  <div className="flex items-center gap-1.5">
+        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
+          <section>
+            <div
+              className={`os-window overflow-hidden ${
+                takeoverActive ? "border-[var(--accent-cobalt)]" : ""
+              }`}
+            >
+              <div className="os-titlebar flex items-center justify-between gap-3 px-3.5 py-2.5">
+                <div className="flex min-w-0 items-center gap-3">
+                  <div
+                    className="flex shrink-0 items-center gap-1.5"
+                    aria-hidden
+                  >
                     <span className="size-2.5 rounded-full bg-[#ff5f57]" />
                     <span className="size-2.5 rounded-full bg-[#febc2e]" />
                     <span className="size-2.5 rounded-full bg-[#28c840]" />
                   </div>
-                  <span className="font-mono text-[11px] text-[#5C6776] dark:text-[#98A2B3]">
-                    vnc://{data.owner.name.toLowerCase().replace(/\s+/g, "-")} ·
-                    display :99{data.readOnly ? " · view-only" : ""}
+                  <div className="hidden min-w-0 items-center gap-1.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 font-mono text-[11px] text-[var(--fg-muted)] sm:inline-flex">
+                    <span
+                      className={`size-1.5 shrink-0 rounded-full ${statusDotClass(status, takeoverActive)}`}
+                    />
+                    <span className="truncate">
+                      vnc://
+                      {data.owner.name.toLowerCase().replace(/\s+/g, "-")} ·
+                      display :99
+                      {data.readOnly ? " · view-only" : ""}
+                      {!isOwnDesktop ? " · watching" : ""}
+                    </span>
+                  </div>
+                  <span className="truncate font-mono text-[11px] text-[var(--fg-muted)] sm:hidden">
+                    display :99
                   </span>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex shrink-0 items-center gap-2">
+                  <span className="hidden items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-0.5 font-mono text-[11px] text-[var(--fg-ink)] md:inline-flex">
+                    <span
+                      className={`size-1.5 rounded-full ${statusDotClass(status, takeoverActive)}`}
+                    />
+                    {takeoverLabel}
+                  </span>
                   {isOwnDesktop || data.canTakeover ? (
                     <button
                       type="button"
@@ -967,14 +956,14 @@ export function DesktopConsole({
                         isOwnDesktop ? takeoverActive : isViewerHoldingTakeover
                       }
                       onClick={toggleTakeover}
-                      className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 font-mono text-[11px] font-medium transition-colors disabled:opacity-45 ${
+                      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[11px] font-medium transition-colors disabled:opacity-45 ${focusRing} ${
                         (
                           isOwnDesktop
                             ? takeoverActive
                             : isViewerHoldingTakeover
                         )
-                          ? "border-[#2B6CE6] bg-[#2B6CE6] text-white"
-                          : "border-black/15 bg-white text-[#161B22] hover:bg-black/5 dark:border-white/15 dark:bg-[#1A1F28] dark:text-[#F2F1EC] dark:hover:bg-white/5"
+                          ? "border-[var(--accent-cobalt)] bg-[var(--accent-cobalt)] text-white"
+                          : "btn-paper"
                       }`}
                     >
                       <MousePointerClick className="size-3" aria-hidden />
@@ -991,82 +980,84 @@ export function DesktopConsole({
                       </span>
                     </button>
                   ) : null}
+                </div>
+              </div>
 
-                  {isOwnDesktop ? (
-                    <>
-                      <button
-                        type="button"
-                        disabled={busyAction !== null || isRunning}
-                        onClick={startDesktop}
-                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#2B6CE6] px-3 py-1 font-mono text-[11px] font-medium text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
-                      >
-                        <Play className="size-3" aria-hidden />
-                        <span>
-                          {busyAction === "start"
-                            ? "starting..."
-                            : status === "paused"
-                              ? "resume"
-                              : "start desktop"}
-                        </span>
-                      </button>
-
-                      <button
-                        type="button"
-                        disabled={busyAction !== null || !canPause}
-                        onClick={pauseDesktop}
-                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-black/15 bg-white px-3 py-1 font-mono text-[11px] font-medium transition-colors hover:bg-black/5 disabled:cursor-not-allowed disabled:opacity-45 dark:border-white/15 dark:bg-[#1A1F28] dark:hover:bg-white/5"
-                      >
-                        <Pause className="size-3" aria-hidden />
-                        <span>
-                          {busyAction === "pause" ? "pausing..." : "pause"}
-                        </span>
-                      </button>
-
-                      <button
-                        type="button"
-                        disabled={busyAction !== null || !canTerminate}
-                        onClick={() => {
-                          setTerminateConfirmText("")
-                          setTerminateDialogOpen(true)
-                        }}
-                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-red-500/35 bg-white px-3 py-1 font-mono text-[11px] font-medium text-red-600 transition-colors hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-45 dark:border-red-400/35 dark:bg-[#1A1F28] dark:text-red-400 dark:hover:bg-red-950/40"
-                      >
-                        <Trash2 className="size-3" aria-hidden />
-                        <span>
-                          {busyAction === "terminate"
-                            ? "terminating..."
-                            : "terminate"}
-                        </span>
-                      </button>
-                    </>
-                  ) : null}
-
+              <div className="flex flex-wrap items-center gap-1.5 border-b border-[var(--border-subtle)] px-3.5 py-2">
+                {!isOwnDesktop ? (
                   <button
                     type="button"
-                    disabled={busyAction !== null}
-                    onClick={refreshDesktop}
-                    title="Refresh desktop status"
-                    aria-label="Refresh desktop status"
-                    className="inline-flex cursor-pointer items-center justify-center rounded-full border border-black/15 bg-white p-1.5 transition-colors hover:bg-black/5 disabled:opacity-45 dark:border-white/15 dark:bg-[#1A1F28] dark:hover:bg-white/5"
+                    onClick={() => loadMemberDesktop(user.id)}
+                    className={paperPill}
                   >
-                    <RefreshCw
-                      className={`size-3 ${busyAction === "refresh" ? "animate-spin" : ""}`}
-                      aria-hidden
-                    />
+                    my desktop
                   </button>
-
-                  {isRunning && desktop?.vncUrl ? (
-                    <a
-                      href={desktop.vncUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1 rounded-full border border-black/15 bg-white px-2.5 py-1 font-mono text-[11px] transition-colors hover:bg-black/5 dark:border-white/15 dark:bg-[#1A1F28] dark:hover:bg-white/5"
-                    >
-                      <span>pop out</span>
-                      <ExternalLink className="size-3" aria-hidden />
-                    </a>
-                  ) : null}
-                </div>
+                ) : null}
+                {(data.viewerRole === "owner" || data.viewerRole === "admin") &&
+                !isOwnDesktop &&
+                !data.canTakeover ? (
+                  <Link
+                    href="/organization/billing"
+                    className={`font-mono text-[11px] text-[var(--accent-cobalt)] underline-offset-4 hover:underline ${focusRing}`}
+                  >
+                    upgrade for handoff
+                  </Link>
+                ) : null}
+                {isOwnDesktop && isRunning ? (
+                  <button
+                    type="button"
+                    disabled={busyAction !== null || !canPause}
+                    onClick={pauseDesktop}
+                    className={paperPill}
+                  >
+                    <Pause className="size-3" aria-hidden />
+                    <span>
+                      {busyAction === "pause" ? "pausing..." : "pause"}
+                    </span>
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  disabled={busyAction !== null}
+                  onClick={refreshDesktop}
+                  title="Refresh desktop status"
+                  aria-label="Refresh desktop status"
+                  className={paperPill}
+                >
+                  <RefreshCw
+                    className={`size-3 ${busyAction === "refresh" ? "motion-safe:animate-spin" : ""}`}
+                    aria-hidden
+                  />
+                </button>
+                {isRunning && desktop?.vncUrl ? (
+                  <a
+                    href={desktop.vncUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className={paperPill}
+                  >
+                    <span>pop out</span>
+                    <ExternalLink className="size-3" aria-hidden />
+                  </a>
+                ) : null}
+                {isOwnDesktop ? (
+                  <button
+                    type="button"
+                    disabled={busyAction !== null || !canTerminate}
+                    onClick={() => {
+                      setTerminateConfirmText("")
+                      setTerminateDialogOpen(true)
+                    }}
+                    className={`${paperPill} text-[var(--accent-crimson)] sm:ml-auto`}
+                  >
+                    <Trash2 className="size-3" aria-hidden />
+                    <span>
+                      {busyAction === "terminate"
+                        ? "terminating..."
+                        : "terminate"}
+                    </span>
+                  </button>
+                ) : null}
               </div>
 
               {isRunning && desktop?.vncUrl ? (
@@ -1074,27 +1065,22 @@ export function DesktopConsole({
                   src={desktop.vncUrl}
                   title="Kompyutah Cloud Desktop"
                   allow="clipboard-read; clipboard-write"
-                  className="h-[560px] w-full border-0 bg-black"
+                  className="h-[min(68vh,720px)] min-h-[480px] w-full border-0 bg-black"
                 />
               ) : (
-                <div className="flex h-[460px] flex-col items-center justify-center px-6 text-center">
-                  <div className="mb-4 flex size-12 items-center justify-center rounded-xl border border-black/10 bg-[#F3F2EC] dark:border-white/10 dark:bg-[#212733]">
-                    <Monitor className="size-6 text-[#2B6CE6]" aria-hidden />
-                  </div>
-
-                  <h1 className="text-lg font-semibold tracking-tight">
+                <div className="halftone-bg flex h-[min(68vh,720px)] min-h-[480px] flex-col items-center justify-center bg-[var(--bg-paper)]/65 px-6 text-center">
+                  <h1 className="max-w-md text-balance text-xl font-semibold tracking-tight text-[var(--fg-ink)]">
                     {status === "paused"
                       ? `${isOwnDesktop ? "your" : `${data.owner.name}'s`} desktop is paused`
                       : status === "error"
                         ? "desktop encountered an error"
                         : isRunning
-                          ? "desktop running (vnc url unavailable)"
+                          ? "desktop running, stream unavailable"
                           : isOwnDesktop
                             ? "your persistent desktop is ready"
                             : `${data.owner.name}'s desktop is stopped`}
                   </h1>
-
-                  <p className="mt-1.5 max-w-md text-sm text-[#5C6776] dark:text-[#98A2B3]">
+                  <p className="mt-2 max-w-md text-pretty text-sm leading-relaxed text-[var(--fg-muted)]">
                     {status === "paused"
                       ? "files, browser cookies, and working memory are preserved on disk."
                       : isRunning
@@ -1109,7 +1095,7 @@ export function DesktopConsole({
                       type="button"
                       disabled={busyAction !== null}
                       onClick={startDesktop}
-                      className="mt-5 inline-flex cursor-pointer items-center gap-2 rounded-full bg-[#2B6CE6] px-5 py-2 text-sm font-medium text-white shadow-sm transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+                      className={`btn-aqua mt-6 inline-flex items-center gap-2 px-4 py-2 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50 ${focusRing}`}
                     >
                       <Play className="size-3.5" aria-hidden />
                       <span>
@@ -1126,245 +1112,238 @@ export function DesktopConsole({
             </div>
           </section>
 
-          {/* Right Sidebar: MCP Config, Plan & Machine Details, Checkpoints & Live Audit Trail */}
-          <aside className="space-y-5 lg:col-span-4">
-            {isOwnDesktop ? (
-              <div className="overflow-hidden rounded-xl border border-black/12 bg-white shadow-sm dark:border-white/12 dark:bg-[#1A1F28]">
-                <div className="flex items-center justify-between border-b border-black/10 bg-[#F3F2EC] px-3.5 py-2 dark:border-white/10 dark:bg-[#212733]">
-                  <span className="font-mono text-[11px] font-medium">
-                    mcp.json
+          <aside className="lg:sticky lg:top-12">
+            <div className="os-window p-3.5">
+              <section>
+                <div className="mb-1 flex items-baseline justify-between gap-3">
+                  <h2 className="font-mono text-[11px] text-[var(--fg-muted)]">
+                    audit tape
+                  </h2>
+                  <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-[var(--fg-muted)] tabular-nums">
+                    <span
+                      className={`size-1.5 rounded-full ${streamDotClass(streamState)}`}
+                      aria-hidden
+                    />
+                    {streamState} · {data.auditLogs.length}
                   </span>
-                  <button
-                    type="button"
-                    onClick={copyMcpJson}
-                    className="inline-flex cursor-pointer items-center gap-1 rounded px-2 py-0.5 font-mono text-[11px] text-[#5C6776] transition-colors hover:bg-black/5 hover:text-[#161B22] dark:text-[#98A2B3] dark:hover:bg-white/5 dark:hover:text-[#F2F1EC]"
-                  >
-                    {copiedMcp ? (
-                      <Check className="size-3 text-emerald-500" aria-hidden />
-                    ) : (
-                      <Copy className="size-3" aria-hidden />
-                    )}
-                    <span>{copiedMcp ? "copied" : "copy"}</span>
-                  </button>
                 </div>
-
-                <div className="p-3.5">
-                  <p className="mb-2.5 font-mono text-[11px] text-[#5C6776] dark:text-[#98A2B3]">
-                    Authenticates in your browser via OAuth — no static API key
-                    required.
+                {data.auditLogs.length === 0 ? (
+                  <p className="text-pretty text-[13px] leading-relaxed text-[var(--fg-muted)]">
+                    No recorded tool calls yet. Start the desktop or connect an
+                    MCP client.
                   </p>
-                  <pre className="overflow-x-auto rounded-lg border border-black/10 bg-[#FAF9F5] p-3 font-mono text-[11px] leading-relaxed dark:border-white/10 dark:bg-[#12151B]">
-                    <code>{mcpSnippet}</code>
-                  </pre>
-                </div>
-              </div>
-            ) : null}
+                ) : (
+                  <>
+                    <ul>
+                      {data.auditLogs.slice(0, AUDIT_PREVIEW).map((entry) => (
+                        <AuditRowItem
+                          key={entry.id}
+                          entry={entry}
+                          mounted={mounted}
+                        />
+                      ))}
+                    </ul>
+                    {data.auditLogs.length > AUDIT_PREVIEW ? (
+                      <RailFold
+                        label="earlier"
+                        meta={String(data.auditLogs.length - AUDIT_PREVIEW)}
+                      >
+                        <ul>
+                          {data.auditLogs.slice(AUDIT_PREVIEW).map((entry) => (
+                            <AuditRowItem
+                              key={entry.id}
+                              entry={entry}
+                              mounted={mounted}
+                            />
+                          ))}
+                        </ul>
+                      </RailFold>
+                    ) : null}
+                  </>
+                )}
+              </section>
 
-            <div className="overflow-hidden rounded-xl border border-black/12 bg-white shadow-sm dark:border-white/12 dark:bg-[#1A1F28]">
-              <div className="flex items-center justify-between border-b border-black/10 bg-[#F3F2EC] px-3.5 py-2 font-mono text-[11px] font-medium dark:border-white/10 dark:bg-[#212733]">
-                <span>machine &amp; plan</span>
-                <Link
-                  href={billingHref}
-                  className="text-[#2B6CE6] hover:underline"
-                >
-                  {data.entitlement.planId === "free" ? "upgrade" : "billing"}
-                </Link>
-              </div>
-              <dl className="divide-y divide-black/8 px-3.5 font-mono text-xs dark:divide-white/8">
-                <div className="flex items-center justify-between gap-3 py-2.5">
-                  <dt className="text-[#5C6776] dark:text-[#98A2B3]">plan</dt>
-                  <dd className="font-medium">
+              <section className="mt-3 border-t border-[var(--border-subtle)] pt-3">
+                <div className="mb-2 flex items-baseline justify-between gap-3">
+                  <h2 className="font-mono text-[11px] text-[var(--fg-muted)]">
+                    checkpoints
+                  </h2>
+                  <span className="font-mono text-[11px] text-[var(--fg-muted)] tabular-nums">
+                    {data.snapshots.length}/
+                    {data.entitlement.limits.maxSnapshots}
+                  </span>
+                </div>
+                {isOwnDesktop ? (
+                  <form
+                    onSubmit={createCheckpoint}
+                    className="mb-2 flex items-center gap-2"
+                  >
+                    <input
+                      type="text"
+                      value={snapshotName}
+                      onChange={(event) => setSnapshotName(event.target.value)}
+                      placeholder="before risky run"
+                      maxLength={80}
+                      disabled={
+                        !isRunning || atSnapshotLimit || busyAction !== null
+                      }
+                      className={`min-h-8 min-w-0 flex-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 font-mono text-[11px] text-[var(--fg-ink)] outline-none focus-visible:border-[var(--accent-cobalt)] disabled:opacity-50 ${focusRing}`}
+                    />
+                    <button
+                      type="submit"
+                      disabled={
+                        !isRunning ||
+                        atSnapshotLimit ||
+                        !snapshotName.trim() ||
+                        busyAction !== null
+                      }
+                      className={`btn-aqua px-2.5 py-1 font-mono text-[11px] font-medium disabled:cursor-not-allowed disabled:opacity-45 ${focusRing}`}
+                    >
+                      {busyAction === "snapshot-create" ? "saving..." : "save"}
+                    </button>
+                  </form>
+                ) : null}
+                {isOwnDesktop && atSnapshotLimit ? (
+                  <p className="mb-2 text-pretty font-mono text-[11px] text-[var(--accent-crimson)]">
+                    Limit reached on {data.entitlement.planName}.{" "}
+                    <Link
+                      href={billingHref}
+                      className={`underline ${focusRing}`}
+                    >
+                      Upgrade for more checkpoints
+                    </Link>
+                  </p>
+                ) : null}
+                {data.snapshots.length === 0 ? (
+                  <p className="text-pretty text-[13px] leading-relaxed text-[var(--fg-muted)]">
+                    {isRunning
+                      ? "Save a checkpoint before a risky run. Restore brings the VM disk and memory back."
+                      : "Start the desktop to capture a checkpoint."}
+                  </p>
+                ) : (
+                  <ul>
+                    {data.snapshots.slice(0, SNAPSHOT_PREVIEW).map((snap) => (
+                      <SnapshotRow
+                        key={snap.id}
+                        snap={snap}
+                        mounted={mounted}
+                        own={isOwnDesktop}
+                        busy={busyAction !== null}
+                        restoring={busyAction === `snapshot-restore:${snap.id}`}
+                        onRestore={() => restoreCheckpoint(snap.id)}
+                        onDelete={() => deleteCheckpoint(snap.id)}
+                      />
+                    ))}
+                  </ul>
+                )}
+                {data.snapshots.length > SNAPSHOT_PREVIEW ? (
+                  <RailFold
+                    label="older"
+                    meta={String(data.snapshots.length - SNAPSHOT_PREVIEW)}
+                  >
+                    <ul>
+                      {data.snapshots.slice(SNAPSHOT_PREVIEW).map((snap) => (
+                        <SnapshotRow
+                          key={snap.id}
+                          snap={snap}
+                          mounted={mounted}
+                          own={isOwnDesktop}
+                          busy={busyAction !== null}
+                          restoring={
+                            busyAction === `snapshot-restore:${snap.id}`
+                          }
+                          onRestore={() => restoreCheckpoint(snap.id)}
+                          onDelete={() => deleteCheckpoint(snap.id)}
+                        />
+                      ))}
+                    </ul>
+                  </RailFold>
+                ) : null}
+              </section>
+
+              <RailFold
+                label="machine"
+                meta={`${data.entitlement.planName.toLowerCase()} · ${
+                  takeoverActive ? "human" : "agent"
+                }`}
+                aside={
+                  <Link
+                    href={billingHref}
+                    className={`font-mono text-[11px] text-[var(--accent-cobalt)] hover:underline ${focusRing}`}
+                  >
+                    {data.entitlement.planId === "free" ? "upgrade" : "billing"}
+                  </Link>
+                }
+              >
+                <dl className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-x-3 gap-y-1.5 font-mono text-[11px]">
+                  <dt className="text-[var(--fg-muted)]">plan</dt>
+                  <dd className="text-right text-[var(--fg-ink)]">
                     {data.entitlement.planName.toLowerCase()}
                     {data.entitlement.subscriptionStatus === "trialing"
                       ? " (trial)"
                       : ""}
                   </dd>
-                </div>
-                <div className="flex items-center justify-between gap-3 py-2.5">
-                  <dt className="text-[#5C6776] dark:text-[#98A2B3]">
-                    mcp today
-                  </dt>
-                  <dd className="tabular-nums">
+                  <dt className="text-[var(--fg-muted)]">mcp today</dt>
+                  <dd className="text-right text-[var(--fg-ink)] tabular-nums">
                     {data.entitlement.limits.dailyMcpCallsLimit !== null
                       ? `${data.entitlement.usage.mcpCallsToday} / ${data.entitlement.limits.dailyMcpCallsLimit}`
                       : `${data.entitlement.usage.mcpCallsToday} · unlimited`}
                   </dd>
-                </div>
-                <div className="flex items-center justify-between gap-3 py-2.5">
-                  <dt className="text-[#5C6776] dark:text-[#98A2B3]">status</dt>
-                  <dd className="font-medium">{status}</dd>
-                </div>
-                <div className="flex items-center justify-between gap-3 py-2.5">
-                  <dt className="text-[#5C6776] dark:text-[#98A2B3]">
-                    control
-                  </dt>
-                  <dd className="font-medium">
+                  <dt className="text-[var(--fg-muted)]">control</dt>
+                  <dd
+                    className={`text-right ${
+                      takeoverActive
+                        ? "text-[var(--accent-cobalt)]"
+                        : "text-[var(--fg-ink)]"
+                    }`}
+                  >
                     {takeoverActive
-                      ? `human (${desktop?.takeoverByName ?? "owner"})`
+                      ? `human · ${desktop?.takeoverByName ?? "owner"}`
                       : "agent enabled"}
                   </dd>
-                </div>
-                <div className="flex items-center justify-between gap-3 py-2.5">
-                  <dt className="text-[#5C6776] dark:text-[#98A2B3]">
-                    sandbox id
-                  </dt>
-                  <dd className="max-w-[180px] truncate">
+                  <dt className="text-[var(--fg-muted)]">sandbox</dt>
+                  <dd className="truncate text-right text-[var(--fg-ink)]">
                     {desktop?.sandboxId ?? "not provisioned"}
                   </dd>
-                </div>
-                <div className="flex items-center justify-between gap-3 py-2.5">
-                  <dt className="text-[#5C6776] dark:text-[#98A2B3]">
-                    last active
-                  </dt>
-                  <dd className="text-right">{formattedLastActive}</dd>
-                </div>
-              </dl>
-            </div>
-
-            {/* Checkpoints / Snapshots */}
-            <div className="overflow-hidden rounded-xl border border-black/12 bg-white shadow-sm dark:border-white/12 dark:bg-[#1A1F28]">
-              <div className="flex items-center justify-between border-b border-black/10 bg-[#F3F2EC] px-3.5 py-2 font-mono text-[11px] font-medium dark:border-white/10 dark:bg-[#212733]">
-                <span className="inline-flex items-center gap-1.5">
-                  <Camera className="size-3" aria-hidden />
-                  <span>checkpoints</span>
-                </span>
-                <span className="text-[#5C6776] tabular-nums dark:text-[#98A2B3]">
-                  {data.snapshots.length} /{" "}
-                  {data.entitlement.limits.maxSnapshots}
-                </span>
-              </div>
+                  <dt className="text-[var(--fg-muted)]">last active</dt>
+                  <dd className="text-right text-[var(--fg-ink)]">
+                    {formattedLastActive}
+                  </dd>
+                </dl>
+              </RailFold>
 
               {isOwnDesktop ? (
-                <form
-                  onSubmit={createCheckpoint}
-                  className="flex items-center gap-2 border-b border-black/8 px-3.5 py-2.5 dark:border-white/8"
-                >
-                  <input
-                    type="text"
-                    value={snapshotName}
-                    onChange={(event) => setSnapshotName(event.target.value)}
-                    placeholder="before risky run"
-                    maxLength={80}
-                    disabled={
-                      !isRunning || atSnapshotLimit || busyAction !== null
-                    }
-                    className="min-w-0 flex-1 rounded-md border border-black/12 bg-[#FAF9F5] px-2.5 py-1 font-mono text-[11px] outline-none focus:border-[#2B6CE6] disabled:opacity-50 dark:border-white/12 dark:bg-[#12151B]"
-                  />
-                  <button
-                    type="submit"
-                    disabled={
-                      !isRunning ||
-                      atSnapshotLimit ||
-                      !snapshotName.trim() ||
-                      busyAction !== null
-                    }
-                    className="cursor-pointer rounded-md bg-[#2B6CE6] px-2.5 py-1 font-mono text-[11px] font-medium text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
-                  >
-                    {busyAction === "snapshot-create" ? "saving..." : "save"}
-                  </button>
-                </form>
+                <RailFold label="mcp.json" meta="browser sign-in">
+                  <p className="mb-2 text-[13px] leading-relaxed text-[var(--fg-muted)]">
+                    Signs in through the browser. No API key.
+                  </p>
+                  <div className="overflow-hidden rounded-md border border-[var(--border-subtle)] bg-[var(--bg-chrome)]">
+                    <div className="flex items-center justify-between gap-3 border-b border-[var(--border-subtle)] px-3 py-2">
+                      <span className="truncate font-mono text-[11px] text-[var(--fg-muted)]">
+                        mcp.json
+                      </span>
+                      <button
+                        type="button"
+                        onClick={copyMcpJson}
+                        className={`inline-flex shrink-0 cursor-pointer items-center gap-1 rounded px-1.5 py-0.5 font-mono text-[11px] text-[var(--fg-muted)] transition-colors hover:bg-[var(--bg-surface)] hover:text-[var(--fg-ink)] ${focusRing}`}
+                      >
+                        {copiedMcp ? (
+                          <Check
+                            className="size-3 text-[#28c840]"
+                            aria-hidden
+                          />
+                        ) : (
+                          <Copy className="size-3" aria-hidden />
+                        )}
+                        <span>{copiedMcp ? "copied" : "copy"}</span>
+                      </button>
+                    </div>
+                    <pre className="overflow-x-auto bg-[var(--bg-paper)] p-3 font-mono text-[12px] leading-relaxed text-[var(--fg-ink)]">
+                      <code>{mcpSnippet}</code>
+                    </pre>
+                  </div>
+                </RailFold>
               ) : null}
-
-              {isOwnDesktop && atSnapshotLimit ? (
-                <div className="border-b border-black/8 bg-amber-50/70 px-3.5 py-2 font-mono text-[10px] text-amber-900 dark:border-white/8 dark:bg-amber-950/30 dark:text-amber-200">
-                  Limit reached on {data.entitlement.planName}.{" "}
-                  <Link href={billingHref} className="underline">
-                    Upgrade for more checkpoints →
-                  </Link>
-                </div>
-              ) : null}
-
-              {data.snapshots.length === 0 ? (
-                <p className="p-3.5 font-mono text-[11px] text-[#5C6776] dark:text-[#98A2B3]">
-                  {isRunning
-                    ? "Save a checkpoint before risky runs to restore VM memory and disk anytime."
-                    : "Start the desktop to capture a checkpoint snapshot."}
-                </p>
-              ) : (
-                <ul className="max-h-56 divide-y divide-black/8 overflow-y-auto px-3.5 dark:divide-white/8">
-                  {data.snapshots.map((snap) => (
-                    <li key={snap.id} className="py-2.5 font-mono text-[11px]">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="truncate font-medium text-[#161B22] dark:text-[#F2F1EC]">
-                          {snap.name}
-                        </span>
-                        <span className="rounded border border-black/10 bg-[#FAF9F5] px-1.5 py-0.5 text-[10px] text-[#5C6776] dark:border-white/10 dark:bg-[#12151B] dark:text-[#98A2B3]">
-                          {snap.mode}
-                        </span>
-                      </div>
-                      <div className="mt-1 flex items-center justify-between gap-2 text-[10px] text-[#5C6776] dark:text-[#98A2B3]">
-                        <span>
-                          {mounted
-                            ? new Date(snap.createdAt).toLocaleString()
-                            : "—"}
-                        </span>
-                        {isOwnDesktop ? (
-                          <div className="flex items-center gap-2">
-                            <button
-                              type="button"
-                              disabled={busyAction !== null}
-                              onClick={() => restoreCheckpoint(snap.id)}
-                              className="inline-flex cursor-pointer items-center gap-1 text-[#2B6CE6] hover:underline disabled:opacity-45"
-                            >
-                              <RotateCcw className="size-2.5" aria-hidden />
-                              <span>
-                                {busyAction === `snapshot-restore:${snap.id}`
-                                  ? "restoring..."
-                                  : "restore"}
-                              </span>
-                            </button>
-                            <button
-                              type="button"
-                              disabled={busyAction !== null}
-                              onClick={() => deleteCheckpoint(snap.id)}
-                              aria-label={`Delete snapshot ${snap.name}`}
-                              className="inline-flex cursor-pointer items-center text-red-600 hover:opacity-75 disabled:opacity-45 dark:text-red-400"
-                            >
-                              <Trash2 className="size-3" aria-hidden />
-                            </button>
-                          </div>
-                        ) : null}
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-
-            {/* Real-time Audit Trail */}
-            <div className="overflow-hidden rounded-xl border border-black/12 bg-white shadow-sm dark:border-white/12 dark:bg-[#1A1F28]">
-              <div className="flex items-center justify-between border-b border-black/10 bg-[#F3F2EC] px-3.5 py-2 font-mono text-[11px] font-medium dark:border-white/10 dark:bg-[#212733]">
-                <span className="inline-flex items-center gap-1.5">
-                  <History className="size-3" aria-hidden />
-                  <span>session audit trail</span>
-                </span>
-                <div className="flex items-center gap-2 text-[#5C6776] dark:text-[#98A2B3]">
-                  <span className="inline-flex items-center gap-1 text-[10px]">
-                    <span
-                      className={`size-1.5 rounded-full ${streamDotClass(streamState)}`}
-                    />
-                    <span>{streamState}</span>
-                  </span>
-                  <span className="tabular-nums">{data.auditLogs.length}</span>
-                </div>
-              </div>
-
-              {data.auditLogs.length === 0 ? (
-                <p className="p-3.5 font-mono text-[11px] text-[#5C6776] dark:text-[#98A2B3]">
-                  No recorded tool calls yet. Start your desktop or connect an
-                  MCP client.
-                </p>
-              ) : (
-                <ul className="max-h-72 divide-y divide-black/8 overflow-y-auto px-3.5 dark:divide-white/8">
-                  {data.auditLogs.map((entry) => (
-                    <AuditRowItem
-                      key={entry.id}
-                      entry={entry}
-                      mounted={mounted}
-                    />
-                  ))}
-                </ul>
-              )}
             </div>
           </aside>
         </div>
@@ -1413,7 +1392,7 @@ export function DesktopConsole({
               onChange={(event) => setTerminateConfirmText(event.target.value)}
               placeholder="Type TERMINATE to confirm"
               disabled={busyAction === "terminate"}
-              className="w-full rounded-md border border-red-500/35 bg-[#FAF9F5] px-2.5 py-1.5 font-mono text-xs outline-none focus:border-red-600 disabled:opacity-50 dark:border-red-400/35 dark:bg-[#12151B]"
+              className="w-full rounded-md border border-[var(--accent-crimson)]/40 bg-[var(--bg-paper)] px-2.5 py-1.5 font-mono text-xs text-[var(--fg-ink)] outline-none focus:border-[var(--accent-crimson)] disabled:opacity-50"
             />
           </div>
 
@@ -1440,6 +1419,97 @@ export function DesktopConsole({
   )
 }
 
+function RailFold({
+  label,
+  meta,
+  aside,
+  children,
+}: {
+  label: string
+  meta?: string
+  aside?: ReactNode
+  children: ReactNode
+}) {
+  return (
+    <div className="mt-2 flex items-start gap-3 border-t border-[var(--border-subtle)] pt-1">
+      <details className="group min-w-0 flex-1">
+        <summary
+          className={`flex cursor-pointer list-none items-baseline gap-1.5 rounded-sm py-1.5 marker:content-none [&::-webkit-details-marker]:hidden ${focusRing}`}
+        >
+          <ChevronRight
+            className="size-3 shrink-0 translate-y-px text-[var(--fg-muted)] transition-transform group-open:rotate-90"
+            aria-hidden
+          />
+          <span className="shrink-0 font-mono text-[11px] text-[var(--fg-muted)]">
+            {label}
+          </span>
+          {meta ? (
+            <span className="min-w-0 flex-1 truncate text-right font-mono text-[11px] text-[var(--fg-ink)]">
+              {meta}
+            </span>
+          ) : null}
+        </summary>
+        <div className="pb-1">{children}</div>
+      </details>
+      {aside ? <div className="shrink-0 py-1.5">{aside}</div> : null}
+    </div>
+  )
+}
+
+function SnapshotRow({
+  snap,
+  mounted,
+  own,
+  busy,
+  restoring,
+  onRestore,
+  onDelete,
+}: {
+  snap: SnapshotDto
+  mounted: boolean
+  own: boolean
+  busy: boolean
+  restoring: boolean
+  onRestore: () => void
+  onDelete: () => void
+}) {
+  return (
+    <li className="border-t border-[var(--border-subtle)] py-1.5 font-mono text-[11px] first:border-t-0">
+      <div className="flex items-center justify-between gap-2">
+        <span className="truncate font-medium text-[var(--fg-ink)]">
+          {snap.name}
+        </span>
+        <span className="text-[10px] text-[var(--fg-muted)]">{snap.mode}</span>
+      </div>
+      <div className="mt-0.5 flex items-center justify-between gap-2 text-[10px] text-[var(--fg-muted)]">
+        <span>{mounted ? new Date(snap.createdAt).toLocaleString() : "—"}</span>
+        {own ? (
+          <div className="flex items-center">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={onRestore}
+              className={`inline-flex min-h-8 cursor-pointer items-center gap-1 text-[var(--accent-cobalt)] hover:underline disabled:opacity-45 ${focusRing}`}
+            >
+              <RotateCcw className="size-2.5" aria-hidden />
+              <span>{restoring ? "restoring..." : "restore"}</span>
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={onDelete}
+              aria-label={`Delete snapshot ${snap.name}`}
+              className={`inline-flex size-8 cursor-pointer items-center justify-center text-[var(--accent-crimson)] hover:opacity-75 disabled:opacity-45 ${focusRing}`}
+            >
+              <Trash2 className="size-3" aria-hidden />
+            </button>
+          </div>
+        ) : null}
+      </div>
+    </li>
+  )
+}
+
 function AuditRowItem({
   entry,
   mounted,
@@ -1452,29 +1522,33 @@ function AuditRowItem({
         hour: "2-digit",
         minute: "2-digit",
         second: "2-digit",
+        hour12: false,
       })
     : "--:--:--"
+  const action = entry.tool.startsWith(`${entry.actor}.`)
+    ? entry.tool
+    : `${entry.actor}.${entry.tool}`
 
   return (
-    <li className="py-2.5 font-mono text-[11px]">
-      <div className="flex items-center justify-between gap-2">
-        <span className="font-medium text-[#161B22] dark:text-[#F2F1EC]">
-          {entry.actor}.{entry.tool}
-        </span>
-        <div className="flex items-center gap-1.5">
+    <li className="grid grid-cols-[4.25rem_minmax(0,1fr)] gap-3">
+      <time className="py-1.5 text-right font-mono text-[10px] text-[var(--fg-muted)] tabular-nums">
+        {timeLabel}
+      </time>
+      <div className="min-w-0 border-l border-[var(--border-subtle)] py-1.5 pl-3">
+        <div className="flex items-baseline justify-between gap-2 font-mono text-[11px]">
+          <span className="truncate font-medium text-[var(--fg-ink)]">
+            {action}
+          </span>
           <span
-            className={`rounded border px-1.5 py-0.5 text-[10px] ${auditBadgeClass(entry.status)}`}
+            className={`shrink-0 text-[10px] ${auditStatusClass(entry.status)}`}
           >
             {entry.status}
           </span>
-          <span className="text-[10px] text-[#5C6776] tabular-nums dark:text-[#98A2B3]">
-            {timeLabel}
-          </span>
         </div>
+        <p className="mt-0.5 truncate font-mono text-[11px] text-[var(--fg-muted)]">
+          {entry.summary}
+        </p>
       </div>
-      <p className="mt-0.5 truncate text-[#5C6776] dark:text-[#98A2B3]">
-        {entry.summary}
-      </p>
     </li>
   )
 }
