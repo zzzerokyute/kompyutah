@@ -6,14 +6,6 @@ import { useState } from "react"
 
 import { useSketchToast } from "@/components/marketing/shell"
 
-const ENDPOINT_JSON = `{
-  "mcpServers": {
-    "kompyutah": {
-      "url": "https://mcp.kompyutah.dev/u/you"
-    }
-  }
-}`
-
 const MCP_TOOLS = [
   "desktop_browser",
   "desktop_ui",
@@ -69,13 +61,19 @@ function ActivityDots({ align = "start" }: { align?: "start" | "end" }) {
   )
 }
 
-export function Storyboard() {
+export function Storyboard({
+  snippet,
+  endpoint,
+}: {
+  snippet: string
+  endpoint: string
+}) {
   const [copied, setCopied] = useState(false)
   const toast = useSketchToast()
 
   async function copyEndpoint() {
     try {
-      await navigator.clipboard.writeText(ENDPOINT_JSON)
+      await navigator.clipboard.writeText(snippet)
       setCopied(true)
       toast(
         "MCP endpoint copied",
@@ -83,7 +81,7 @@ export function Storyboard() {
       )
       window.setTimeout(() => setCopied(false), 2000)
     } catch {
-      toast("Copy manually", "https://mcp.kompyutah.dev/u/you")
+      toast("Copy manually", endpoint)
     }
   }
 
@@ -224,7 +222,7 @@ export function Storyboard() {
                     </button>
                   </div>
                   <pre className="overflow-x-auto p-4 font-mono text-xs leading-relaxed text-[var(--fg-ink)]">
-                    <code>{ENDPOINT_JSON}</code>
+                    <code>{snippet}</code>
                   </pre>
                 </div>
 

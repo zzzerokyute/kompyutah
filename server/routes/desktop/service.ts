@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto"
 import { and, asc, desc, eq, gt, gte, inArray } from "drizzle-orm"
 
 import { env as publicEnv } from "@/env"
+import { mcpEndpoint } from "@/lib/mcp-path"
 import { db } from "@/server/db"
 import {
   desktop,
@@ -136,7 +137,7 @@ function toSnapshotDto(row: SnapshotRow): SnapshotDto {
 }
 
 function mcpEndpointUrl(): string {
-  return `${publicEnv.NEXT_PUBLIC_APP_URL.replace(/\/$/, "")}/api/mcp`
+  return mcpEndpoint(publicEnv.NEXT_PUBLIC_APP_URL)
 }
 
 async function resolveTakeoverByName(

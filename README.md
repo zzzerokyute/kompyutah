@@ -34,7 +34,7 @@
 Running computer-use agents on a personal laptop exposes local files and fights over the cursor; running them in stateless sandboxes forces re-authentication on every task. Kompyutah gives each user a dedicated, persistent Linux GUI desktop that stays signed in across pauses and connects to any MCP client without a local daemon.
 
 - **Persistent Linux GUI Desktop**: Dedicated Ubuntu 24.04 microVM (`Xvfb` `DISPLAY=:99`, `openbox`, headed Chrome for Testing on CDP `127.0.0.1:9222`, persistent `/home/agent`) that pauses when idle and resumes with sessions and files intact.
-- **Single Authenticated MCP Endpoint (`/api/mcp`)**: OAuth-protected via `@better-auth/mcp`, exposing browser (CDP), native UI (AT-SPI), coordinate GUI, shell, file, and VM snapshot tools.
+- **Single Authenticated MCP Endpoint (`/mcp`)**: OAuth-protected via `@better-auth/mcp`, exposing browser (CDP), native UI (AT-SPI), coordinate GUI, shell, file, and VM snapshot tools. `/api/mcp` still answers as an alias.
 - **Live Browser VNC & Human Takeover (`/desktop`)**: Real-time `noVNC` stream with an active takeover lock that pauses incoming MCP mutations while a human steps in for 2FA, SSO, or CAPTCHAs, while recording an audit trail.
 - **Auth, Organizations & Billing**: Better Auth (email/password and X/Twitter OAuth, organizations, account settings) backed by PostgreSQL 17 + Drizzle ORM, plus Stripe billing (`Personal` and `Team` plans).
 
@@ -42,7 +42,7 @@ Running computer-use agents on a personal laptop exposes local files and fights 
 
 ```mermaid
 flowchart LR
-  Client["Browser / MCP Client"] --> Web["Next.js 16 + Elysia v2 (/api/auth, /api/mcp, /api/desktop, /api/billing)"]
+  Client["Browser / MCP Client"] --> Web["Next.js 16 + Elysia v2 (/api/auth, /mcp, /api/desktop, /api/billing)"]
   Web --> DB["PostgreSQL 17 (Drizzle ORM)"]
   Web --> E2B["E2B Embed (infra/e2b)"]
   E2B --> VM["Firecracker Desktop MicroVM (Xvfb, noVNC :6080, Chrome CDP :9222, AT-SPI)"]
@@ -62,7 +62,7 @@ PRODUCT.md      Product thesis, user flows, plans, and architecture notes
 
 ## MCP Tools
 
-All tools are served from `/api/mcp` via [server/routes/mcp/index.ts](server/routes/mcp/index.ts) and respect the active human-takeover lock.
+All tools are served from `/mcp` via [server/routes/mcp/index.ts](server/routes/mcp/index.ts) and respect the active human-takeover lock. `/api/mcp` still answers as an alias.
 
 | Tool                 | Purpose                                                                  |
 | -------------------- | ------------------------------------------------------------------------ |
@@ -76,13 +76,13 @@ All tools are served from `/api/mcp` via [server/routes/mcp/index.ts](server/rou
 | `desktop_file`       | Read and write files inside `/home/agent`                                |
 | `desktop_snapshot`   | List, create, and restore VM snapshots                                   |
 
-Connect any MCP-compatible client to your deployment's `/api/mcp` endpoint:
+Connect any MCP-compatible client to your deployment's `/mcp` endpoint:
 
 ```json
 {
   "mcpServers": {
     "kompyutah": {
-      "url": "http://localhost:3000/api/mcp"
+      "url": "http://localhost:3000/mcp"
     }
   }
 }
