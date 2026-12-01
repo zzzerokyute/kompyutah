@@ -10,7 +10,7 @@ export { PRIVATE_PATH_PREFIXES }
 export const SITE_NAME = "kompyutah"
 
 export const SITE_TITLE =
-  "kompyutah — a persistent cloud desktop for your ai agent"
+  "kompyutah public preview — a persistent cloud desktop for your ai agent"
 
 export const SITE_DESCRIPTION =
   "Give each person a persistent cloud desktop driven through one MCP endpoint, watched and controlled live in the browser over VNC."

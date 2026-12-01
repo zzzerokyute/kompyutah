@@ -1,6 +1,6 @@
 {
   "name": "kompyutah",
-  "version": "0.0.1",
+  "version": "0.5.0-preview.1",
   "private": true,
   "type": "module",
   "scripts": {

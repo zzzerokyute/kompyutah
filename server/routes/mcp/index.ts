@@ -11,6 +11,7 @@ import {
   buildBrowserCommand,
   buildUiCommand,
   shellQuote,
+  validateShellCommandForMise,
 } from "@/server/lib/agent-tools"
 import {
   captureSandboxScreenshot,
@@ -210,10 +211,16 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
       ? ctx.authInfo.extra.userId
       : ""
 
-  const server = new McpServer({
-    name: "kompyutah",
-    version: "1.0.0",
-  })
+  const server = new McpServer(
+    {
+      name: "kompyutah",
+      version: "1.0.0",
+    },
+    {
+      instructions:
+        "This persistent cloud desktop enforces mise for development environments and CLI tools. Default tools (node@24, pnpm, bun, glow, uv, ripgrep) are pre-installed via /home/agent/.config/mise/config.toml. Always install or switch runtimes and tools with mise (e.g. `mise use -g glow` or `mise install`) rather than apt, apt-get, dpkg, brew, nvm, fnm, or volta.",
+    }
+  )
 
   server.registerTool(
     "desktop_status",
@@ -478,7 +485,7 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
     {
       title: "Run Shell Command",
       description:
-        "Execute a shell command inside the user's persistent cloud desktop with DISPLAY=:99. Blocked while human takeover is active.",
+        "Execute a shell command inside the user's persistent cloud desktop with DISPLAY=:99. mise is active and enforced for installing dev runtimes/tools (node@24, pnpm, bun, glow, uv, ripgrep pre-installed in ~/.config/mise/config.toml; use `mise use -g <tool>`). Blocked while human takeover is active.",
       inputSchema: z.object({
         command: z.string().min(1),
       }),
@@ -492,6 +499,29 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
       }
 
       const preview = command.length > 64 ? `${command.slice(0, 64)}…` : command
+      const miseCheck = validateShellCommandForMise(command)
+      if (!miseCheck.ok) {
+        const [existing] = await db
+          .select({ id: desktop.id })
+          .from(desktop)
+          .where(eq(desktop.userId, userId))
+          .limit(1)
+        if (existing) {
+          await recordAuditEvent({
+            desktopId: existing.id,
+            userId,
+            actor: "agent",
+            tool: "desktop_shell",
+            summary: `blocked (${preview}): ${miseCheck.message}`,
+            status: "blocked",
+          })
+        }
+        return {
+          isError: true,
+          content: [{ type: "text", text: miseCheck.message }],
+        }
+      }
+
       const target = await resolveTargetDesktop(
         userId,
         "desktop_shell",
