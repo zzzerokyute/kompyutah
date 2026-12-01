@@ -20,11 +20,12 @@ rm -f \
   "$HOME/.config/chromium/SingletonSocket"
 
 nohup /usr/local/bin/kompyutah-chrome \
-  --no-sandbox \
   --disable-dev-shm-usage \
   --no-first-run \
   --no-default-browser-check \
   --disable-background-networking \
+  --disable-sync \
+  --password-store=basic \
   --force-renderer-accessibility \
   --remote-debugging-address=127.0.0.1 \
   --remote-debugging-port=9222 \

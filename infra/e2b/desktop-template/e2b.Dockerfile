@@ -109,9 +109,27 @@ RUN useradd -m -s /bin/bash agent \
   && chown -R agent:agent /home/agent
 
 RUN set -eux; \
-  su - agent -c "/usr/local/bin/agent-browser install"; \
-  chrome_bin="$(find /home/agent/.agent-browser/browsers -type f -name chrome ! -path '*headless*' | head -n 1)"; \
-  test -n "$chrome_bin"; \
+  arch="$(dpkg --print-architecture)"; \
+  case "$arch" in \
+    amd64) \
+      curl -fsSL "https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb" -o /tmp/google-chrome.deb; \
+      apt-get update; \
+      apt-get install -y --no-install-recommends /tmp/google-chrome.deb; \
+      rm -f /tmp/google-chrome.deb; \
+      rm -rf /var/lib/apt/lists/*; \
+      chrome_bin="/usr/bin/google-chrome-stable"; \
+      ;; \
+    arm64) \
+      apt-get update; \
+      apt-get install -y --no-install-recommends chromium; \
+      rm -rf /var/lib/apt/lists/*; \
+      chrome_bin="/usr/bin/chromium"; \
+      ;; \
+    *) \
+      echo "Unsupported architecture: $arch" >&2; \
+      exit 1; \
+      ;; \
+  esac; \
   test -x "$chrome_bin"; \
   ln -sf "$chrome_bin" /usr/local/bin/kompyutah-chrome; \
   /usr/local/bin/agent-browser --version; \
