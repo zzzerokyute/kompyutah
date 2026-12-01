@@ -10,6 +10,7 @@ import {
   DraggableArtifact,
   type Offset,
 } from "@/components/marketing/draggable-artifact"
+import { useHeroSound } from "@/components/marketing/hero-sound"
 import { OperatorIdMascot } from "@/components/marketing/mascot-canvas"
 import {
   requestSandboxTask,
@@ -38,9 +39,37 @@ const INITIAL_Z_ORDER: Record<ArtifactId, number> = {
 }
 
 const HERO_VIDEO_ID = "NjOtI-vY_6k"
+const PLAYER_ORIGIN = "https://www.youtube-nocookie.com"
+
+function heroSrc() {
+  const params = new URLSearchParams({
+    autoplay: "1",
+    mute: "1",
+    controls: "0",
+    loop: "1",
+    playlist: HERO_VIDEO_ID,
+    playsinline: "1",
+    rel: "0",
+    modestbranding: "1",
+    disablekb: "1",
+    fs: "0",
+    iv_load_policy: "3",
+    enablejsapi: "1",
+    origin: window.location.origin,
+  })
+  return `${PLAYER_ORIGIN}/embed/${HERO_VIDEO_ID}?${params.toString()}`
+}
+
+function postPlayer(frame: Window | null, payload: object) {
+  frame?.postMessage(JSON.stringify(payload), PLAYER_ORIGIN)
+}
 
 function HeroBackdrop() {
+  const { muted } = useHeroSound()
+  const mutedRef = useRef(muted)
+  const frameRef = useRef<HTMLIFrameElement>(null)
   const [play, setPlay] = useState(false)
+  mutedRef.current = muted
 
   useEffect(() => {
     const media = window.matchMedia("(prefers-reduced-motion: reduce)")
@@ -50,21 +79,41 @@ function HeroBackdrop() {
     return () => media.removeEventListener("change", update)
   }, [])
 
-  if (!play) return null
+  function applySound(frame: Window | null) {
+    postPlayer(frame, {
+      event: "command",
+      func: mutedRef.current ? "mute" : "unMute",
+      args: [],
+    })
+  }
 
-  const src = `https://www.youtube-nocookie.com/embed/${HERO_VIDEO_ID}?autoplay=1&mute=1&controls=0&loop=1&playlist=${HERO_VIDEO_ID}&playsinline=1&rel=0&modestbranding=1&disablekb=1&fs=0&iv_load_policy=3`
+  useEffect(() => {
+    applySound(frameRef.current?.contentWindow ?? null)
+  }, [muted])
+
+  function onLoad() {
+    const frame = frameRef.current?.contentWindow ?? null
+    postPlayer(frame, { event: "listening", id: "kompyutah-hero" })
+    applySound(frame)
+  }
+
+  if (!play) return null
 
   return (
     <div
-      className="pointer-events-none absolute inset-0 overflow-hidden"
+      className="pointer-events-none absolute inset-0 overflow-hidden [clip-path:inset(0)]"
       aria-hidden
     >
       <iframe
+        id="kompyutah-hero"
+        ref={frameRef}
         title="Hero background"
-        src={src}
+        src={heroSrc()}
         tabIndex={-1}
         allow="autoplay; encrypted-media"
-        className="absolute top-1/2 left-1/2 h-[56.25vw] min-h-full w-[177.78vh] min-w-full -translate-x-1/2 -translate-y-1/2"
+        onLoad={onLoad}
+        className="pointer-events-none absolute border-0"
+        style={{ width: "160%", height: "160%", left: "-30%", top: "-30%" }}
       />
       <div className="absolute inset-0 bg-[var(--bg-paper)]/45" />
     </div>
