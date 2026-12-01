@@ -15,6 +15,42 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **README matches the current code**: Pages, plans, the desktop and billing API, SSE, and the requirement that Postgres is up. `docker-compose` is named when the Compose plugin is missing.
+  - **Reason**: The README had stopped at the first sketch. Setup fails quietly when the database is down (`Failed to get session`).
+  - **Progress**: `README.md` only. The E2B infra keeps its own README.
+
+- **Settings menu follows the desktop**: Pill tabs are replaced with text, the same as the desktop nav. The header and page width follow `max-w-7xl`. Settings cards become paper windows, and section titles are small mono.
+  - **Reason**: Settings still looked like shadcn components on a grid, while the desktop was already text and windows.
+  - **Progress**: Nav and skin of `/settings`. The form inside was not rebuilt piece by piece. The organization menu was not touched yet.
+
+- **The rail fits one screen**: Audit shows only the last 3 lines. Checkpoints show only the latest, plus the save form. Machine and `mcp.json` are folded, and their summaries stay readable. There is no scrollbar inside the sheet.
+  - **Reason**: A slider in the rail made the desktop feel narrow. NN/g and Carbon say not to hide what is being watched, and to fold what is secondary. Tabs hid the titles instead.
+  - **Progress**: Visual rail on `/desktop`. The data did not change. Opening "earlier" still lengthens the page. It is not an inner slider.
+
+- **The rail sits on one sheet**: The right-hand notes are wrapped in one `os-window`, so the paper grid does not cut through the text. `mcp.json` is a well inside the sheet, not a second window.
+  - **Reason**: The page background is a grid. Plain text on the lines looked wrong. Four windows also looked wrong. One surface that covers the grid is enough.
+  - **Progress**: Visual rail on `/desktop`.
+
+- **The rail follows the docs pattern, not the landing hero**: Notes (audit, checkpoint, machine) are one column with a thin rule. The only framed piece is `mcp.json`, the same as a snippet on the landing page. The tape line is continuous, not broken per row.
+  - **Reason**: Docs references (Ollama, DigitalOcean, CircleCI) put copy on the code object, and their rail is only text. Four equal headings still looked wrong after the boxes were removed. Granola and a docs card grid were rejected.
+  - **Progress**: Visual rail on `/desktop`. The data did not change.
+
+- **The desktop rail is not a stack of windows**: Audit, checkpoint, machine, and mcp sit on the paper. The only framed piece is the screen. The tape shows the time on the left and the action on the right. `human.human.takeover` becomes `human.takeover`.
+  - **Reason**: Four `os-window` frames weighed the same as the desktop, so simple information looked like four applications.
+  - **Progress**: Visual rail on `/desktop` only. The data did not change.
+
+- **Desktop dashboard cleaned up**: The screen titlebar has only the lights, the address, the status, and take over. Pause, refresh, pop out, and terminate move to the bar under it. Terminate sits on the right. The machine rail is a row, not a loose list.
+  - **Reason**: The window chrome stacked six buttons, so the screen was not the first thing read. The lock status duplicated the header.
+  - **Progress**: Visual `/desktop` only. Logic and the API did not change. Not checked in a browser yet.
+
+- **next-themes script warning**: On the client, the `next-themes` anti-flash tag is given `type="application/json"` so React 19 does not treat it as a script that must run. On the server it stays a normal script.
+  - **Reason**: Next 16 and React 19 always log an error in `ThemeProvider` because `next-themes` 0.4.6 renders a `<script>` inside a component. The theme still works. The log is noise.
+  - **Progress**: `components/theme-provider.tsx`. The dev overlay after refresh was not checked yet.
+
+- **Ink toggle in the product**: The same sun and moon button as the landing page is placed in the desktop and settings headers. `data-ink` is set only after mount, so SSR does not mismatch.
+  - **Reason**: Hydration error on `/desktop` (`data-ink` was `paper` on the server and `ink` on the client), and the light and dark toggle was missing from the product chrome.
+  - **Progress**: Done on desktop, settings, and org. The landing page still uses its own local toggle.
+
 - **Desktop and settings follow the landing system**: `/desktop`, settings, and org use the `data-marketing` canvas (paper, `os-window`, titlebar, `btn-aqua` / `btn-paper`, the same tokens). They do not use a separate dark machine palette.
   - **Reason**: The product UI had drifted from the landing page. It had its own hex values, a black window, and pills that were not the system.
   - **Progress**: Desktop chrome and the settings, org, and auth shells are aligned. The contents of the Better Auth components were not rebuilt one by one. shadcn tokens inside the canvas follow paper and cobalt. The landing page was not changed.
