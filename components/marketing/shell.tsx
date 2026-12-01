@@ -12,6 +12,7 @@ import {
 } from "react"
 
 import { FolderWordmark } from "@/components/marketing/folder-wordmark"
+import { HeaderMusicButton } from "@/components/marketing/header-music"
 import { authClient } from "@/lib/auth-client"
 
 type Toast = { title: string; message: string } | null
@@ -215,6 +216,7 @@ export function MarketingShell({ children }: { children: React.ReactNode }) {
                     {clock}
                   </span>
                 ) : null}
+                <HeaderMusicButton />
                 <button
                   type="button"
                   title={ink ? "Switch to paper mode" : "Switch to ink mode"}
