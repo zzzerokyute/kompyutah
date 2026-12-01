@@ -97,10 +97,10 @@ export default function PrivacyPage() {
           from your account controls. To request full account deletion or a copy
           of your personal data, email{" "}
           <a
-            href="mailto:hello@kompyutah.dev"
+            href="mailto:contact@kompyutah.com"
             className="text-[var(--accent-cobalt)] underline underline-offset-4"
           >
-            hello@kompyutah.dev
+            contact@kompyutah.com
           </a>
           .
         </p>

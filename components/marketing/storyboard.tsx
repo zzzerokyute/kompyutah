@@ -1,6 +1,15 @@
 "use client"
 
-import { Check, Copy, FileText, Folder, Lock } from "lucide-react"
+import {
+  Check,
+  Copy,
+  FileText,
+  Folder,
+  HardDrive,
+  Lock,
+  MonitorPlay,
+  Plug,
+} from "lucide-react"
 import Image from "next/image"
 import { useState } from "react"
 
@@ -111,8 +120,9 @@ export function Storyboard({
               </div>
 
               <div className="mt-7">
-                <span className="font-mono text-[11px] text-[var(--accent-crimson)]">
-                  01 · persistent home &amp; browser profile
+                <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-[var(--accent-crimson)]">
+                  <HardDrive className="size-3" aria-hidden />
+                  persistent home &amp; browser profile
                 </span>
                 <h3 className="mt-1.5 text-xl font-semibold tracking-tight text-[var(--fg-ink)]">
                   still here tomorrow
@@ -249,8 +259,9 @@ export function Storyboard({
               </div>
 
               <div className="mt-7 lg:text-right">
-                <span className="font-mono text-[11px] text-[var(--accent-pen)]">
-                  02 · one mcp endpoint
+                <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-[var(--accent-pen)] lg:justify-end">
+                  <Plug className="size-3" aria-hidden />
+                  one mcp endpoint
                 </span>
                 <h3 className="mt-1.5 text-xl font-semibold tracking-tight text-[var(--fg-ink)]">
                   wire any agent with one url
@@ -276,8 +287,9 @@ export function Storyboard({
               </div>
 
               <div className="mt-7">
-                <span className="font-mono text-[11px] text-[var(--accent-cobalt)]">
-                  03 · live browser vnc &amp; audit trail
+                <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-[var(--accent-cobalt)]">
+                  <MonitorPlay className="size-3" aria-hidden />
+                  live browser vnc &amp; audit trail
                 </span>
                 <h3 className="mt-1.5 text-xl font-semibold tracking-tight text-[var(--fg-ink)]">
                   take the wheel whenever it hesitates

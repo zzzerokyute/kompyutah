@@ -12,9 +12,18 @@ export AGENT_BROWSER_NO_XVFB=1
 export QT_QUICK_BACKEND=software
 export QT_QPA_PLATFORM=xcb
 export LIBGL_ALWAYS_SOFTWARE=1
+export MISE_DATA_DIR="${MISE_DATA_DIR:-$HOME/.local/share/mise}"
+export MISE_CONFIG_DIR="${MISE_CONFIG_DIR:-$HOME/.config/mise}"
+export MISE_CACHE_DIR="${MISE_CACHE_DIR:-$HOME/.cache/mise}"
+export MISE_YES=1
+export PATH="$MISE_DATA_DIR/shims:$HOME/.local/bin:$PATH"
 
-mkdir -p "$HOME/workspace" "$HOME/notes" "$HOME/.config/chromium" "$XDG_RUNTIME_DIR"
+mkdir -p "$HOME/workspace" "$HOME/notes" "$HOME/.config/chromium" "$MISE_CONFIG_DIR" "$MISE_DATA_DIR" "$HOME/.local/bin" "$MISE_CACHE_DIR" "$XDG_RUNTIME_DIR"
 chmod 700 "$XDG_RUNTIME_DIR"
+
+if [ ! -f "$MISE_CONFIG_DIR/config.toml" ] && [ -f /usr/share/kompyutah/mise/config.toml ]; then
+  cp /usr/share/kompyutah/mise/config.toml "$MISE_CONFIG_DIR/config.toml"
+fi
 
 # Clean stale X11, D-Bus, and Chromium locks after sandbox resume/restart
 rm -f \
@@ -87,6 +96,11 @@ done
   printf 'export QT_QUICK_BACKEND=%q\n' "$QT_QUICK_BACKEND"
   printf 'export QT_QPA_PLATFORM=%q\n' "$QT_QPA_PLATFORM"
   printf 'export LIBGL_ALWAYS_SOFTWARE=%q\n' "$LIBGL_ALWAYS_SOFTWARE"
+  printf 'export MISE_DATA_DIR=%q\n' "$MISE_DATA_DIR"
+  printf 'export MISE_CONFIG_DIR=%q\n' "$MISE_CONFIG_DIR"
+  printf 'export MISE_CACHE_DIR=%q\n' "$MISE_CACHE_DIR"
+  printf 'export MISE_YES=%q\n' "$MISE_YES"
+  printf 'export PATH=%q\n' "$PATH"
 } >/tmp/kompyutah-session.env.tmp
 mv /tmp/kompyutah-session.env.tmp /tmp/kompyutah-session.env
 

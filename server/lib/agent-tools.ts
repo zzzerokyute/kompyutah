@@ -6,6 +6,24 @@ export function shellQuote(value: string): string {
   return `'${value.replace(/'/g, `'\\''`)}'`
 }
 
+const DISALLOWED_PKG_MANAGER_PATTERN =
+  /(?:^|[;&|\n]\s*)(?:sudo\s+)?(apt(?:-get)?|dpkg|brew|nvm|fnm|volta)(?=$|[\s;&|])/i
+
+/** Enforce `mise` instead of system or legacy version/package managers in desktop_shell. */
+export function validateShellCommandForMise(
+  command: string
+): { ok: true } | { ok: false; message: string } {
+  const match = DISALLOWED_PKG_MANAGER_PATTERN.exec(command)
+  if (!match) {
+    return { ok: true }
+  }
+  const blockedTool = match[1].toLowerCase()
+  return {
+    ok: false,
+    message: `Blocked '${blockedTool}': mise is enforced for dev environments and CLI tools on this desktop. Use 'mise use -g <tool>' (for example: 'mise use -g glow') or edit ~/.config/mise/config.toml and run 'mise install'. Pre-installed tools include node@24, pnpm, bun, glow, uv, and ripgrep.`,
+  }
+}
+
 export type BuiltAgentCommand = {
   command: string
   summary: string

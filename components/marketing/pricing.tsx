@@ -19,6 +19,7 @@ type Plan = {
   signedInCta: string
   signedInHref: string
   primary: boolean
+  locked: boolean
 }
 
 const PLANS: readonly Plan[] = [
@@ -42,6 +43,7 @@ const PLANS: readonly Plan[] = [
     signedInCta: "open desktop",
     signedInHref: "/desktop",
     primary: false,
+    locked: false,
   },
   {
     id: "personal",
@@ -63,6 +65,7 @@ const PLANS: readonly Plan[] = [
     signedInCta: "manage personal plan",
     signedInHref: "/settings/billing",
     primary: true,
+    locked: true,
   },
   {
     id: "team",
@@ -84,6 +87,7 @@ const PLANS: readonly Plan[] = [
     signedInCta: "manage team plan",
     signedInHref: "/organization/billing",
     primary: false,
+    locked: true,
   },
 ]
 
@@ -101,7 +105,7 @@ export function Pricing() {
               kompyutah, your way
             </h2>
             <p className="mt-2.5 text-base text-white/90">
-              three simple plans, cancel anytime.
+              free is open now. paid plans are still in the works.
             </p>
           </div>
 
@@ -115,9 +119,14 @@ export function Pricing() {
                     : ""
                 }`}
               >
-                {plan.primary ? (
+                {plan.primary && !plan.locked ? (
                   <div className="pointer-events-none absolute -top-3 left-1/2 z-20 -translate-x-1/2 rounded-full border border-[#1a4eb8] bg-gradient-to-b from-[#6ca3ff] to-[#2b6ce6] px-3 py-0.5 font-mono text-[10.5px] font-medium text-white shadow-sm">
                     popular
+                  </div>
+                ) : null}
+                {plan.locked ? (
+                  <div className="pointer-events-none absolute -top-3 left-1/2 z-20 -translate-x-1/2 rounded-full border border-white/40 bg-white/95 px-3 py-0.5 font-mono text-[10.5px] font-medium text-[#374151] shadow-sm">
+                    later
                   </div>
                 ) : null}
 
@@ -133,7 +142,10 @@ export function Pricing() {
                     </span>
                   </div>
 
-                  <div className="px-6 pt-6 pb-5 text-center">
+                  <div
+                    className={`px-6 pt-6 pb-5 text-center ${plan.locked ? "pointer-events-none blur-[6px] select-none" : ""}`}
+                    aria-hidden={plan.locked || undefined}
+                  >
                     <h3 className="text-2xl font-semibold tracking-tight text-[var(--fg-ink)]">
                       {plan.name}
                     </h3>
@@ -144,13 +156,25 @@ export function Pricing() {
                       {plan.note}
                     </p>
 
-                    <div className="mt-6">
-                      <div className="text-5xl font-semibold tracking-tight text-[var(--fg-ink)] tabular-nums">
-                        {plan.price}
+                    <div className="relative mt-6">
+                      <div
+                        className={
+                          plan.locked ? "blur-2xl select-none" : undefined
+                        }
+                      >
+                        <div className="text-5xl font-semibold tracking-tight text-[var(--fg-ink)] tabular-nums">
+                          {plan.price}
+                        </div>
+                        <div className="mt-1.5 font-mono text-[11px] text-[var(--fg-muted)]">
+                          {plan.cadence}
+                        </div>
                       </div>
-                      <div className="mt-1.5 font-mono text-[11px] text-[var(--fg-muted)]">
-                        {plan.cadence}
-                      </div>
+                      {plan.locked ? (
+                        <div
+                          className="absolute inset-0 bg-[var(--bg-paper)]/70"
+                          aria-hidden
+                        />
+                      ) : null}
                     </div>
 
                     <div className="mt-6">
@@ -164,7 +188,10 @@ export function Pricing() {
                   </div>
                 </div>
 
-                <div className="border-t border-[var(--border-subtle)] px-6 pt-4 pb-6">
+                <div
+                  className={`border-t border-[var(--border-subtle)] px-6 pt-4 pb-6 ${plan.locked ? "pointer-events-none blur-[6px] select-none" : ""}`}
+                  aria-hidden={plan.locked || undefined}
+                >
                   <p className="mb-3 font-mono text-[11px] text-[var(--fg-muted)]">
                     {plan.featuresPrefix}
                   </p>
@@ -199,18 +226,18 @@ export function Pricing() {
             <div className="flex flex-col items-start justify-between gap-6 p-6 sm:flex-row sm:items-center sm:px-8 sm:py-7">
               <div className="max-w-lg space-y-2">
                 <h3 className="font-mono text-base font-medium tracking-tight text-white sm:text-lg">
-                  &lt; dedicated vpc or self-hosted? &gt;
+                  &lt; need something custom? &gt;
                 </h3>
                 <p className="font-mono text-xs leading-relaxed text-[#a1a1aa]">
-                  need custom specs, isolated vpc hosting, or help running the
-                  self-hosted e2b stack? reach out and we&apos;ll get you set
-                  up.
+                  need a bigger desktop, a private network, or help running
+                  kompyutah on your own machines? reach out and we&apos;ll get
+                  you set up.
                 </p>
               </div>
 
               <div className="flex shrink-0 flex-wrap items-center gap-3">
                 <a
-                  href="https://github.com/ayasena/kompyutah"
+                  href="https://github.com/ayasena"
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label="Kompyutah on GitHub"
@@ -225,7 +252,7 @@ export function Pricing() {
                   </svg>
                 </a>
                 <a
-                  href="mailto:hello@kompyutah.dev"
+                  href="mailto:contact@kompyutah.com"
                   className="inline-flex items-center rounded-full bg-white px-5 py-2 font-mono text-xs font-medium text-[#14161a] shadow-sm transition-transform hover:-translate-y-0.5"
                 >
                   reach out to us
