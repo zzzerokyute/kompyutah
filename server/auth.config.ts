@@ -10,6 +10,7 @@ import { jwt, organization } from "better-auth/plugins"
 import Stripe from "stripe"
 
 import { authBasePath } from "@/lib/auth-path"
+import { mcpEndpoint } from "@/lib/mcp-path"
 import { PLAN_CATALOG } from "@/lib/plans"
 
 import * as schema from "./db/schema"
@@ -30,7 +31,7 @@ export function createAuth(
 ) {
   const opts: CreateAuthOptions =
     typeof options === "string" ? { mcpResourceUrl: options } : options
-  const mcpResourceUrl = opts.mcpResourceUrl ?? "http://localhost:3000/api/mcp"
+  const mcpResourceUrl = opts.mcpResourceUrl ?? mcpEndpoint("http://localhost:3000")
   const appOrigin = (
     opts.appOrigin ??
     trustedOrigins[0] ??

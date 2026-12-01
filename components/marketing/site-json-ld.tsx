@@ -1,4 +1,4 @@
-import { SITE_DESCRIPTION, absoluteUrl, siteOrigin } from "@/lib/site"
+import { SITE_DESCRIPTION, absoluteUrl, mcpUrl, siteOrigin } from "@/lib/site"
 
 export function SiteJsonLd() {
   const origin = siteOrigin()
@@ -36,6 +36,13 @@ export function SiteJsonLd() {
               "One persistent cloud desktop per seat, billed monthly.",
           },
         ],
+      },
+      {
+        "@type": "WebAPI",
+        name: "Kompyutah MCP",
+        url: mcpUrl(),
+        documentation: absoluteUrl("/docs"),
+        description: "OAuth-protected MCP endpoint for a Kompyutah desktop.",
       },
     ],
   }

@@ -2,6 +2,7 @@ import "server-only"
 
 import { headers } from "next/headers"
 
+import { MCP_PATH } from "@/lib/mcp-path"
 import { PLAN_CATALOG } from "@/lib/plans"
 import { auth } from "@/server/auth"
 import type {
@@ -43,7 +44,7 @@ function buildFallbackDesktop(
     },
     runtimeConfigured: false,
     stripeConfigured: false,
-    mcpUrl: "/api/mcp",
+    mcpUrl: MCP_PATH,
     owner: {
       id: userId,
       name: fallbackUser?.name ?? "user",

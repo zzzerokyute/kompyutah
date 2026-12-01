@@ -9,6 +9,7 @@ export const PRIVATE_PATH_PREFIXES = [
   "/organization",
   "/auth",
   "/api",
+  "/mcp",
 ] as const
 
 type EnvSource = {

@@ -1,6 +1,7 @@
 import type { Metadata } from "next"
 
 import { env } from "@/env"
+import { mcpEndpoint } from "@/lib/mcp-path"
 import { ogSize } from "@/lib/og-card"
 import { PRIVATE_PATH_PREFIXES, readSiteOrigin } from "@/lib/security-headers"
 
@@ -30,7 +31,7 @@ export function siteOrigin(): string {
 }
 
 export function mcpUrl(): string {
-  return `${siteOrigin()}/api/mcp`
+  return mcpEndpoint(siteOrigin())
 }
 
 export function marketingMcpSnippet(endpoint: string): string {

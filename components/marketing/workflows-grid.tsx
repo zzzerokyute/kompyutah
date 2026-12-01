@@ -12,7 +12,7 @@ const WORKFLOWS: readonly WorkflowCard[] = [
   {
     id: "triage",
     client: "claude desktop",
-    handle: "via /api/mcp",
+    handle: "via /mcp",
     title: "daily pr & linear triage",
     description:
       "reviews overnight pull requests and updates linear issues inside browser tabs that stayed signed in from yesterday.",
@@ -23,7 +23,7 @@ const WORKFLOWS: readonly WorkflowCard[] = [
   {
     id: "metrics",
     client: "cursor",
-    handle: "via /api/mcp",
+    handle: "via /mcp",
     title: "analytics & stripe check-ins",
     description:
       "opens billing and product dashboards on schedule, exports csvs to /home/you/exports/, and summarizes changes.",

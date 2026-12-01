@@ -37,7 +37,7 @@ Zero local daemon or fragile local browser driver. Point Claude Desktop, Cursor,
 {
   "mcpServers": {
     "kompyutah": {
-      "url": "{APP_URL}/api/mcp"
+      "url": "{APP_URL}/mcp"
     }
   }
 }
