@@ -40,6 +40,8 @@ export type OrganizationSwitcherProps = {
   hidePersonal?: boolean
   hideSettings?: boolean
   hideSlug?: boolean
+  /** Fits a 36px product bar: smaller logo, truncated name. */
+  compact?: boolean
   setActive?: (organization: Organization | null) => void
 }
 
@@ -56,6 +58,7 @@ export function OrganizationSwitcher({
   hidePersonal,
   hideSettings,
   hideSlug: hideSlugProp,
+  compact = false,
   setActive,
   trigger
 }: OrganizationSwitcherProps) {
@@ -116,27 +119,50 @@ export function OrganizationSwitcher({
         {trigger ?? (
           <DropdownMenuTrigger
             className={cn(
-              buttonVariants({ variant: "ghost" }),
-              "h-auto p-2 text-left",
+              buttonVariants({
+                variant: "ghost",
+                size: compact ? "xs" : undefined,
+              }),
+              compact
+                ? "max-w-28 min-w-0 shrink gap-1 overflow-hidden px-1.5 font-normal sm:max-w-44"
+                : "h-auto p-2 text-left",
               className
             )}
             disabled={!session || isPending}
           >
             {isPending ? (
-              <OrganizationView isPending hideRole hideSlug={hideSlug} />
+              <OrganizationView
+                isPending
+                hideRole
+                hideSlug={hideSlug}
+                size={compact ? "sm" : "md"}
+              />
             ) : activeOrganization ? (
-              <OrganizationView hideRole hideSlug={hideSlug} />
+              <OrganizationView
+                hideRole
+                hideSlug={hideSlug}
+                size={compact ? "sm" : "md"}
+              />
             ) : session && !hidePersonal ? (
-              <UserView hideSubtitle={hideSlug} />
+              <UserView
+                hideSubtitle={hideSlug}
+                className={compact ? "gap-1.5 [&_.size-8]:size-5" : undefined}
+              />
             ) : (
               <OrganizationView
                 hideRole
                 hideSlug={hideSlug}
+                size={compact ? "sm" : "md"}
                 organization={{ name: organizationLocalization.organization }}
               />
             )}
 
-            <ChevronsUpDown className="size-4 shrink-0 text-muted-foreground" />
+            <ChevronsUpDown
+              className={cn(
+                "shrink-0 text-muted-foreground",
+                compact ? "size-3" : "size-4"
+              )}
+            />
           </DropdownMenuTrigger>
         )}
 

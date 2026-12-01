@@ -2,13 +2,17 @@
 
 import type { SettingsView } from "@better-auth-ui/core"
 import { useAuth, useAuthenticate } from "@better-auth-ui/react"
-import { Shield, User2 } from "lucide-react"
 import { useMemo } from "react"
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { cn } from "cn"
 import { AccountSettings } from "./account/account-settings"
 import { SecuritySettings } from "./security/security-settings"
+
+const settingsMenu =
+  "flex h-auto w-full flex-wrap items-end justify-start gap-x-4 gap-y-1 rounded-none border-b border-[var(--border-subtle)] bg-transparent p-0"
+const settingsItem =
+  "h-8 w-auto flex-none cursor-pointer rounded-none border-0 bg-transparent px-0 text-xs font-normal lowercase text-[var(--fg-muted)] shadow-none hover:bg-transparent hover:text-[var(--fg-ink)] data-active:bg-transparent data-active:text-[var(--fg-ink)] data-active:shadow-none dark:bg-transparent dark:text-[var(--fg-muted)] dark:hover:bg-transparent dark:hover:text-[var(--fg-ink)] dark:data-active:border-transparent dark:data-active:bg-transparent dark:data-active:text-[var(--fg-ink)] focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-cobalt)] [&_svg]:hidden after:bg-[var(--accent-cobalt)]"
 
 export type SettingsProps = {
   className?: string
@@ -66,35 +70,36 @@ export function Settings({ className, view, path, hideNav }: SettingsProps) {
   return (
     <Tabs
       value={currentView}
-      className={cn("w-full gap-4 md:gap-6", className)}
+      data-settings
+      className={cn("w-full gap-5", className)}
     >
       <div className={cn(hideNav && "hidden")}>
-        <TabsList aria-label={localization.settings.settings}>
+        <TabsList
+          variant="line"
+          aria-label={localization.settings.settings}
+          className={settingsMenu}
+        >
           <TabsTrigger
             value="account"
-            className="gap-1"
+            className={settingsItem}
             onClick={() => {
               navigate({
                 to: `${basePaths.settings}/${viewPaths.settings.account}`
               })
             }}
           >
-            <User2 className="text-muted-foreground" />
-
             {localization.settings.account}
           </TabsTrigger>
 
           <TabsTrigger
             value="security"
-            className="gap-1"
+            className={settingsItem}
             onClick={() => {
               navigate({
                 to: `${basePaths.settings}/${viewPaths.settings.security}`
               })
             }}
           >
-            <Shield className="text-muted-foreground" />
-
             {localization.settings.security}
           </TabsTrigger>
 
@@ -104,7 +109,7 @@ export function Settings({ className, view, path, hideNav }: SettingsProps) {
                 <TabsTrigger
                   key={`${plugin.id}-${settingsTab.view}`}
                   value={settingsTab.view}
-                  className="gap-1"
+                  className={settingsItem}
                   onClick={() => {
                     navigate({
                       to: `${basePaths.settings}/${plugin.viewPaths?.settings?.[settingsTab.view]}`
