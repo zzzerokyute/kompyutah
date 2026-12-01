@@ -1,12 +1,12 @@
-import type { Metadata } from "next"
-
 import { LegalDoc } from "@/components/marketing/legal-doc"
+import { pageMetadata } from "@/lib/site"
 
-export const metadata: Metadata = {
-  title: "Terms of Service — kompyutah",
+export const metadata = pageMetadata({
+  title: "terms",
   description:
     "Terms governing access to Kompyutah persistent cloud desktops, MCP endpoints, acceptable use, and billing.",
-}
+  path: "/legal/terms",
+})
 
 export default function TermsPage() {
   return (

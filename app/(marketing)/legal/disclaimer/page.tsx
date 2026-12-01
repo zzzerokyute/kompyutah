@@ -1,12 +1,12 @@
-import type { Metadata } from "next"
-
 import { LegalDoc } from "@/components/marketing/legal-doc"
+import { pageMetadata } from "@/lib/site"
 
-export const metadata: Metadata = {
-  title: "Disclaimer — kompyutah",
+export const metadata = pageMetadata({
+  title: "disclaimer",
   description:
     "Important disclaimers regarding AI agent autonomy, third-party websites, snapshot durability, and service availability.",
-}
+  path: "/legal/disclaimer",
+})
 
 export default function DisclaimerPage() {
   return (

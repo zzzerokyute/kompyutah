@@ -128,7 +128,19 @@ export function MarketingShell({ children }: { children: React.ReactNode }) {
                 >
                   kompyutah
                 </Link>
+                <Link
+                  href="/docs"
+                  className="text-[var(--fg-muted)] transition-colors hover:text-[var(--fg-ink)] md:hidden"
+                >
+                  docs
+                </Link>
                 <nav className="hidden items-center gap-4 text-[var(--fg-muted)] md:flex">
+                  <Link
+                    href="/docs"
+                    className="transition-colors hover:text-[var(--fg-ink)]"
+                  >
+                    docs
+                  </Link>
                   <Link
                     href="/#sandbox"
                     className="transition-colors hover:text-[var(--fg-ink)]"
@@ -270,6 +282,14 @@ export function MarketingShell({ children }: { children: React.ReactNode }) {
                     product
                   </h3>
                   <ul className="space-y-2 text-[var(--fg-muted)]">
+                    <li>
+                      <Link
+                        href="/docs"
+                        className="transition-colors hover:text-[var(--fg-ink)]"
+                      >
+                        docs
+                      </Link>
+                    </li>
                     <li>
                       <Link
                         href="/#sandbox"

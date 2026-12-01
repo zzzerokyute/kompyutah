@@ -3,7 +3,10 @@ import { Geist_Mono, Inter } from "next/font/google"
 import "./globals.css"
 import { Providers } from "@/components/providers"
 import { ThemeProvider } from "@/components/theme-provider"
+import { rootMetadata } from "@/lib/site"
 import { cn } from "@/lib/utils"
+
+export const metadata = rootMetadata()
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-sans" })
 

@@ -1,15 +1,9 @@
-import type { Metadata } from "next"
 import { Caveat } from "next/font/google"
 
+import { SiteJsonLd } from "@/components/marketing/site-json-ld"
 import { MarketingShell } from "@/components/marketing/shell"
 
 import "./marketing.css"
-
-export const metadata: Metadata = {
-  title: "kompyutah — a persistent cloud desktop for your ai agent",
-  description:
-    "Give each person a persistent cloud desktop driven through one MCP endpoint, watched and controlled live in the browser over VNC.",
-}
 
 const caveat = Caveat({
   subsets: ["latin"],
@@ -24,6 +18,7 @@ export default function MarketingLayout({
 }) {
   return (
     <div className={caveat.variable}>
+      <SiteJsonLd />
       <MarketingShell>{children}</MarketingShell>
     </div>
   )

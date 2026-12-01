@@ -6,6 +6,7 @@
       "files": ["app/**", "components/**", "lib/**"],
       "excludeFiles": [
         "app/api/**",
+        "app/mcp/**",
         "app/settings/**",
         "app/organization/**",
         "app/(authenticated)/**",
