@@ -15,6 +15,7 @@ export const PRIVATE_PATH_PREFIXES = [
 type EnvSource = {
   NEXT_PUBLIC_APP_URL?: string
   BETTER_AUTH_URL?: string
+  E2B_SANDBOX_URL?: string
 }
 
 export function readSiteOrigin(env: EnvSource): string {
@@ -37,10 +38,31 @@ export function readSiteOrigin(env: EnvSource): string {
   return url.origin
 }
 
+export function sandboxFrameSources(raw?: string): string[] {
+  const trimmed = raw?.trim()
+  if (!trimmed) return []
+
+  try {
+    const url = new URL(trimmed)
+    if (url.protocol !== "http:" && url.protocol !== "https:") return []
+    const host =
+      url.hostname === "127.0.0.1"
+        ? "localhost"
+        : /^\d{1,3}(\.\d{1,3}){3}$/.test(url.hostname)
+          ? `${url.hostname}.sslip.io`
+          : url.hostname
+    const port = url.port ? `:${url.port}` : ""
+    return [...new Set([`${url.protocol}//*.${host}${port}`, url.origin])]
+  } catch {
+    return []
+  }
+}
+
 export function contentSecurityPolicy(options: {
   dev: boolean
   httpsSite: boolean
   origin: string
+  extraFrameSrc?: string[]
 }): string {
   const scriptSrc = options.dev
     ? "'self' 'unsafe-inline' 'unsafe-eval'"
@@ -48,9 +70,10 @@ export function contentSecurityPolicy(options: {
   const connectSrc = options.dev
     ? `'self' ${options.origin} ws: wss: http://localhost:* http://127.0.0.1:*`
     : `'self' ${options.origin}`
-  const frameSrc = options.dev
+  const baseFrameSrc = options.dev
     ? "'self' https: http://localhost:* http://127.0.0.1:*"
     : "'self' https:"
+  const frameSrc = [baseFrameSrc, ...(options.extraFrameSrc ?? [])].join(" ")
 
   const directives = [
     "default-src 'self'",
@@ -77,10 +100,11 @@ export function securityHeaders(
   const origin = readSiteOrigin(env)
   const httpsSite = origin.startsWith("https://")
   const dev = nodeEnv !== "production"
+  const extraFrameSrc = sandboxFrameSources(env.E2B_SANDBOX_URL)
   const headers: ResponseHeader[] = [
     {
       key: "Content-Security-Policy",
-      value: contentSecurityPolicy({ dev, httpsSite, origin }),
+      value: contentSecurityPolicy({ dev, httpsSite, origin, extraFrameSrc }),
     },
     { key: "X-Content-Type-Options", value: "nosniff" },
     { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },

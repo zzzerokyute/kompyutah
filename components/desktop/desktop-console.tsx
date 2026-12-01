@@ -5,9 +5,8 @@ import { useAuth } from "@better-auth-ui/react"
 import { useActiveOrganization } from "@better-auth-ui/react/plugins/organization"
 import {
   AlertTriangle,
+  ArrowRight,
   Camera,
-  Check,
-  Copy,
   CreditCard,
   Eye,
   ExternalLink,
@@ -150,7 +149,6 @@ export function DesktopConsole({
     | null
   >(null)
   const [errorMessage, setErrorMessage] = useState<string | null>(initialError)
-  const [copiedMcp, setCopiedMcp] = useState(false)
   const [snapshotName, setSnapshotName] = useState("")
   const [terminateDialogOpen, setTerminateDialogOpen] = useState(false)
   const [terminateConfirmText, setTerminateConfirmText] = useState("")
@@ -362,18 +360,6 @@ export function DesktopConsole({
     : !desktop?.lastActiveAt
       ? "never"
       : new Date(desktop.lastActiveAt).toLocaleString()
-
-  const mcpSnippet = JSON.stringify(
-    {
-      mcpServers: {
-        kompyutah: {
-          url: data.mcpUrl,
-        },
-      },
-    },
-    null,
-    2
-  )
 
   async function refreshTeamDesktops(orgId = resolvedOrgId) {
     if (!orgId) return
@@ -700,18 +686,6 @@ export function DesktopConsole({
     }
   }
 
-  async function copyMcpJson() {
-    try {
-      await navigator.clipboard.writeText(mcpSnippet)
-      setCopiedMcp(true)
-      window.setTimeout(() => setCopiedMcp(false), 2000)
-    } catch {
-      setErrorMessage(
-        "Could not write to clipboard. Copy the snippet manually."
-      )
-    }
-  }
-
   async function handleSignOut() {
     await authClient.signOut()
     router.push("/")
@@ -796,11 +770,10 @@ export function DesktopConsole({
         {!data.runtimeConfigured ? (
           <div className="mb-5 rounded-xl border border-amber-500/35 bg-amber-50/80 px-4 py-3 text-xs text-amber-950 dark:border-amber-400/30 dark:bg-amber-950/30 dark:text-amber-200">
             <span className="font-semibold">
-              Desktop runtime is not configured.
+              Cloud desktops are not set up yet.
             </span>{" "}
-            Connect a VM runtime in your environment to launch cloud desktops.
-            Your MCP endpoint, live audit stream, and team controls are ready
-            below.
+            Finish configuring your desktop service to launch your workspace.
+            Your setup guide, activity log, and team controls are ready below.
           </div>
         ) : null}
 
@@ -894,7 +867,7 @@ export function DesktopConsole({
               <span>
                 <strong>Watching {data.owner.name}&apos;s desktop</strong> —{" "}
                 {data.readOnly
-                  ? "read-only VNC observation."
+                  ? "watching in view-only mode."
                   : "you hold active takeover control."}
               </span>
             </div>
@@ -927,7 +900,8 @@ export function DesktopConsole({
                 Human takeover active
                 {desktop?.takeoverByName ? ` (${desktop.takeoverByName})` : ""}
               </strong>{" "}
-              — incoming MCP mutations are paused until control is released.
+              — your assistant is paused from making changes until you hand
+              control back.
             </span>
           </div>
         ) : null}
@@ -942,7 +916,7 @@ export function DesktopConsole({
         ) : null}
 
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          {/* Primary VNC Desktop Frame */}
+          {/* Primary Desktop Frame */}
           <section className="lg:col-span-8">
             <div className="overflow-hidden rounded-xl border border-black/12 bg-white shadow-sm dark:border-white/12 dark:bg-[#1A1F28]">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-black/10 bg-[#F3F2EC] px-3.5 py-2.5 dark:border-white/10 dark:bg-[#212733]">
@@ -953,8 +927,8 @@ export function DesktopConsole({
                     <span className="size-2.5 rounded-full bg-[#28c840]" />
                   </div>
                   <span className="font-mono text-[11px] text-[#5C6776] dark:text-[#98A2B3]">
-                    vnc://{data.owner.name.toLowerCase().replace(/\s+/g, "-")} ·
-                    display :99{data.readOnly ? " · view-only" : ""}
+                    {data.owner.name.toLowerCase().replace(/\s+/g, "-")}&apos;s
+                    desktop{data.readOnly ? " · view-only" : ""}
                   </span>
                 </div>
 
@@ -1088,7 +1062,7 @@ export function DesktopConsole({
                       : status === "error"
                         ? "desktop encountered an error"
                         : isRunning
-                          ? "desktop running (vnc url unavailable)"
+                          ? "desktop is running"
                           : isOwnDesktop
                             ? "your persistent desktop is ready"
                             : `${data.owner.name}'s desktop is stopped`}
@@ -1096,12 +1070,12 @@ export function DesktopConsole({
 
                   <p className="mt-1.5 max-w-md text-sm text-[#5C6776] dark:text-[#98A2B3]">
                     {status === "paused"
-                      ? "files, browser cookies, and working memory are preserved on disk."
+                      ? "Your files, open tabs, and saved logins are kept right where you left them."
                       : isRunning
-                        ? "the desktop is running, but its display stream URL is unavailable right now."
+                        ? "Your desktop is running, but the live screen isn't ready yet. Try refreshing in a moment."
                         : isOwnDesktop
-                          ? "boot a dedicated cloud desktop for your ai agent. connect it via mcp and inspect every action live here."
-                          : "wait for this teammate to start their desktop to watch their VNC stream."}
+                          ? "Launch a dedicated cloud desktop for your AI assistant and watch every step live."
+                          : "Wait for this teammate to start their desktop to watch their screen live."}
                   </p>
 
                   {isOwnDesktop && !isRunning ? (
@@ -1126,43 +1100,36 @@ export function DesktopConsole({
             </div>
           </section>
 
-          {/* Right Sidebar: MCP Config, Plan & Machine Details, Checkpoints & Live Audit Trail */}
+          {/* Right Sidebar: Assistant Guide, Desktop & Plan Details, Checkpoints & Activity Log */}
           <aside className="space-y-5 lg:col-span-4">
             {isOwnDesktop ? (
               <div className="overflow-hidden rounded-xl border border-black/12 bg-white shadow-sm dark:border-white/12 dark:bg-[#1A1F28]">
                 <div className="flex items-center justify-between border-b border-black/10 bg-[#F3F2EC] px-3.5 py-2 dark:border-white/10 dark:bg-[#212733]">
                   <span className="font-mono text-[11px] font-medium">
-                    mcp.json
+                    connect your assistant
                   </span>
-                  <button
-                    type="button"
-                    onClick={copyMcpJson}
-                    className="inline-flex cursor-pointer items-center gap-1 rounded px-2 py-0.5 font-mono text-[11px] text-[#5C6776] transition-colors hover:bg-black/5 hover:text-[#161B22] dark:text-[#98A2B3] dark:hover:bg-white/5 dark:hover:text-[#F2F1EC]"
-                  >
-                    {copiedMcp ? (
-                      <Check className="size-3 text-emerald-500" aria-hidden />
-                    ) : (
-                      <Copy className="size-3" aria-hidden />
-                    )}
-                    <span>{copiedMcp ? "copied" : "copy"}</span>
-                  </button>
                 </div>
 
-                <div className="p-3.5">
-                  <p className="mb-2.5 font-mono text-[11px] text-[#5C6776] dark:text-[#98A2B3]">
-                    Authenticates in your browser via OAuth — no static API key
-                    required.
+                <div className="space-y-3 p-3.5">
+                  <p className="text-xs leading-relaxed text-[#5C6776] dark:text-[#98A2B3]">
+                    Use this desktop with Claude, ChatGPT, Cursor, Gemini, Grok,
+                    and other AI tools. Follow our quick setup guide to connect
+                    — no API keys needed.
                   </p>
-                  <pre className="overflow-x-auto rounded-lg border border-black/10 bg-[#FAF9F5] p-3 font-mono text-[11px] leading-relaxed dark:border-white/10 dark:bg-[#12151B]">
-                    <code>{mcpSnippet}</code>
-                  </pre>
+                  <Link
+                    href="/docs"
+                    className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-[#2B6CE6] px-3.5 py-2 font-mono text-[11px] font-medium text-white transition-opacity hover:opacity-90"
+                  >
+                    <span>Read setup guide</span>
+                    <ArrowRight className="size-3.5" aria-hidden />
+                  </Link>
                 </div>
               </div>
             ) : null}
 
             <div className="overflow-hidden rounded-xl border border-black/12 bg-white shadow-sm dark:border-white/12 dark:bg-[#1A1F28]">
               <div className="flex items-center justify-between border-b border-black/10 bg-[#F3F2EC] px-3.5 py-2 font-mono text-[11px] font-medium dark:border-white/10 dark:bg-[#212733]">
-                <span>machine &amp; plan</span>
+                <span>desktop &amp; plan</span>
                 <Link
                   href={billingHref}
                   className="text-[#2B6CE6] hover:underline"
@@ -1182,7 +1149,7 @@ export function DesktopConsole({
                 </div>
                 <div className="flex items-center justify-between gap-3 py-2.5">
                   <dt className="text-[#5C6776] dark:text-[#98A2B3]">
-                    mcp today
+                    actions today
                   </dt>
                   <dd className="tabular-nums">
                     {data.entitlement.limits.dailyMcpCallsLimit !== null
@@ -1201,15 +1168,7 @@ export function DesktopConsole({
                   <dd className="font-medium">
                     {takeoverActive
                       ? `human (${desktop?.takeoverByName ?? "owner"})`
-                      : "agent enabled"}
-                  </dd>
-                </div>
-                <div className="flex items-center justify-between gap-3 py-2.5">
-                  <dt className="text-[#5C6776] dark:text-[#98A2B3]">
-                    sandbox id
-                  </dt>
-                  <dd className="max-w-[180px] truncate">
-                    {desktop?.sandboxId ?? "not provisioned"}
+                      : "assistant active"}
                   </dd>
                 </div>
                 <div className="flex items-center justify-between gap-3 py-2.5">
@@ -1277,8 +1236,8 @@ export function DesktopConsole({
               {data.snapshots.length === 0 ? (
                 <p className="p-3.5 font-mono text-[11px] text-[#5C6776] dark:text-[#98A2B3]">
                   {isRunning
-                    ? "Save a checkpoint before risky runs to restore VM memory and disk anytime."
-                    : "Start the desktop to capture a checkpoint snapshot."}
+                    ? "Save a checkpoint before big tasks so you can roll back your desktop anytime."
+                    : "Start your desktop to save a checkpoint."}
                 </p>
               ) : (
                 <ul className="max-h-56 divide-y divide-black/8 overflow-y-auto px-3.5 dark:divide-white/8">
@@ -1331,12 +1290,12 @@ export function DesktopConsole({
               )}
             </div>
 
-            {/* Real-time Audit Trail */}
+            {/* Real-time Activity Log */}
             <div className="overflow-hidden rounded-xl border border-black/12 bg-white shadow-sm dark:border-white/12 dark:bg-[#1A1F28]">
               <div className="flex items-center justify-between border-b border-black/10 bg-[#F3F2EC] px-3.5 py-2 font-mono text-[11px] font-medium dark:border-white/10 dark:bg-[#212733]">
                 <span className="inline-flex items-center gap-1.5">
                   <History className="size-3" aria-hidden />
-                  <span>session audit trail</span>
+                  <span>activity log</span>
                 </span>
                 <div className="flex items-center gap-2 text-[#5C6776] dark:text-[#98A2B3]">
                   <span className="inline-flex items-center gap-1 text-[10px]">
@@ -1351,8 +1310,8 @@ export function DesktopConsole({
 
               {data.auditLogs.length === 0 ? (
                 <p className="p-3.5 font-mono text-[11px] text-[#5C6776] dark:text-[#98A2B3]">
-                  No recorded tool calls yet. Start your desktop or connect an
-                  MCP client.
+                  No activity yet. Start your desktop or connect an AI assistant
+                  to see actions here.
                 </p>
               ) : (
                 <ul className="max-h-72 divide-y divide-black/8 overflow-y-auto px-3.5 dark:divide-white/8">
@@ -1383,16 +1342,12 @@ export function DesktopConsole({
             <AlertDialogMedia className="bg-red-500/12 text-red-600 dark:bg-red-500/15 dark:text-red-400">
               <AlertTriangle aria-hidden />
             </AlertDialogMedia>
-            <AlertDialogTitle>Terminate cloud desktop VM?</AlertDialogTitle>
+            <AlertDialogTitle>Terminate cloud desktop?</AlertDialogTitle>
             <AlertDialogDescription>
-              This permanently destroys sandbox{" "}
-              <span className="font-mono font-medium text-foreground">
-                {desktop?.sandboxId ?? "active"}
-              </span>{" "}
-              and wipes all unsaved files, running apps, and browser state on
-              this VM. Saved checkpoints remain intact; clicking{" "}
-              <strong>start desktop</strong> afterward boots a fresh VM from the
-              latest template.
+              This permanently deletes your current desktop and clears all
+              unsaved files, open apps, and browser sessions. Saved checkpoints
+              remain intact; clicking <strong>start desktop</strong> afterward
+              creates a fresh desktop.
             </AlertDialogDescription>
           </AlertDialogHeader>
 
