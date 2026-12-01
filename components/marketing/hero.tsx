@@ -185,13 +185,11 @@ function HeroBackdrop() {
   }, [muted])
 
   function onLoad() {
-    const target = frame()
-    postPlayer(target, { event: "listening", id: "kompyutah-hero" })
-    postPlayer(target, {
-      event: "command",
-      func: "addEventListener",
-      args: ["onStateChange"],
+    postPlayer(frameRef.current?.contentWindow ?? null, {
+      event: "listening",
+      id: "kompyutah-hero",
     })
+    command("addEventListener", ["onStateChange"])
   }
 
   if (!play) return null
