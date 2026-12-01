@@ -15,6 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **One settings door**: The header stays the settings door. The profile and workspace menu no longer has a second settings link. On a phone, the section list replaces the form. It does not stack under the header.
+  - **Reason**: Two settings buttons in the header pointed two ways. A section menu stuck above the form stacked the phone layout.
+  - **Progress**: The `/desktop` and `/settings` headers, plus the settings nav at a narrow width. The form was not rebuilt.
+
 - **Settings is a desk, not a brochure**: The marketing grid is removed from `/settings`. Vertical nav (you / workspace), a form column at `max-w-2xl`, section titles back to 14px ink, cards without a window shadow.
   - **Reason**: Wrapping horizontal tabs, 11px mono titles, and a form stretched to `max-w-7xl` over the grid made settings look wrong. The window belongs to the desktop, not to the account form.
   - **Progress**: `/settings` skin only. The form, plugins, and `/organization` were not rebuilt.

@@ -2,17 +2,21 @@
 
 import type { SettingsView } from "@better-auth-ui/core"
 import { useAuth, useAuthenticate } from "@better-auth-ui/react"
-import { useMemo } from "react"
+import { Shield, User } from "lucide-react"
+import { useMemo, type ReactNode } from "react"
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { cn } from "cn"
 import { AccountSettings } from "./account/account-settings"
 import { SecuritySettings } from "./security/security-settings"
 
-const settingsMenu =
-  "flex h-auto w-full flex-wrap items-end justify-start gap-x-4 gap-y-1 rounded-none border-b border-[var(--border-subtle)] bg-transparent p-0"
+const workspaceViews = new Set(["organizations", "billing"])
+
 const settingsItem =
-  "h-8 w-auto flex-none cursor-pointer rounded-none border-0 bg-transparent px-0 text-xs font-normal lowercase text-[var(--fg-muted)] shadow-none hover:bg-transparent hover:text-[var(--fg-ink)] data-active:bg-transparent data-active:text-[var(--fg-ink)] data-active:shadow-none dark:bg-transparent dark:text-[var(--fg-muted)] dark:hover:bg-transparent dark:hover:text-[var(--fg-ink)] dark:data-active:border-transparent dark:data-active:bg-transparent dark:data-active:text-[var(--fg-ink)] focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-cobalt)] [&_svg]:hidden after:bg-[var(--accent-cobalt)]"
+  "h-10! w-full flex-none! cursor-pointer justify-start gap-2 rounded-none border-l-2! border-transparent bg-transparent px-2.5 text-sm font-normal text-[var(--fg-muted)] shadow-none hover:bg-transparent hover:text-[var(--fg-ink)] data-active:border-l-[var(--accent-cobalt)]! data-active:bg-transparent data-active:text-[var(--fg-ink)] data-active:shadow-none focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-cobalt)] after:hidden! [&_svg]:text-[var(--fg-muted)]"
+
+const groupLabel =
+  "px-2.5 pt-4 pb-1 font-mono text-[11px] text-[var(--fg-muted)] first:pt-0"
 
 export type SettingsProps = {
   className?: string
@@ -20,6 +24,13 @@ export type SettingsProps = {
   /** @remarks `SettingsView` */
   view?: SettingsView
   hideNav?: boolean
+}
+
+type SettingsTab = {
+  key: string
+  view: string
+  label: ReactNode
+  onClick: () => void
 }
 
 /**
@@ -55,6 +66,20 @@ export function Settings({ className, view, path, hideNav }: SettingsProps) {
     return match?.[0] as SettingsView | undefined
   }, [view, path, viewPaths.settings, plugins])
 
+  const pluginTabs = plugins.flatMap(
+    (plugin) =>
+      plugin.settingsTabs?.map((settingsTab) => ({
+        key: `${plugin.id}-${settingsTab.view}`,
+        view: settingsTab.view,
+        label: settingsTab.label,
+        onClick: () => {
+          navigate({
+            to: `${basePaths.settings}/${plugin.viewPaths?.settings?.[settingsTab.view]}`
+          })
+        }
+      })) ?? []
+  )
+
   if (!currentView) {
     const validPaths = [
       viewPaths.settings,
@@ -67,81 +92,118 @@ export function Settings({ className, view, path, hideNav }: SettingsProps) {
     )
   }
 
+  const youTabs: SettingsTab[] = [
+    {
+      key: "account",
+      view: "account",
+      label: (
+        <>
+          <User aria-hidden />
+          <span className="truncate">{localization.settings.account}</span>
+        </>
+      ),
+      onClick: () => {
+        navigate({
+          to: `${basePaths.settings}/${viewPaths.settings.account}`
+        })
+      }
+    },
+    {
+      key: "security",
+      view: "security",
+      label: (
+        <>
+          <Shield aria-hidden />
+          <span className="truncate">{localization.settings.security}</span>
+        </>
+      ),
+      onClick: () => {
+        navigate({
+          to: `${basePaths.settings}/${viewPaths.settings.security}`
+        })
+      }
+    },
+    ...pluginTabs.filter((tab) => !workspaceViews.has(tab.view))
+  ]
+  const workspaceTabs = pluginTabs.filter((tab) =>
+    workspaceViews.has(tab.view)
+  )
+
   return (
     <Tabs
       value={currentView}
+      orientation="vertical"
       data-settings
-      className={cn("w-full gap-5", className)}
+      className={cn(
+        "w-full items-start gap-6 max-md:flex-col md:gap-10",
+        className
+      )}
     >
-      <div className={cn(hideNav && "hidden")}>
+      <div
+        className={cn(
+          "w-full shrink-0 md:sticky md:top-12 md:w-[11.5rem]",
+          hideNav && "hidden"
+        )}
+      >
         <TabsList
           variant="line"
           aria-label={localization.settings.settings}
-          className={settingsMenu}
+          className="h-auto w-full flex-col items-stretch justify-start gap-0.5 rounded-none bg-transparent p-0"
         >
-          <TabsTrigger
-            value="account"
-            className={settingsItem}
-            onClick={() => {
-              navigate({
-                to: `${basePaths.settings}/${viewPaths.settings.account}`
-              })
-            }}
-          >
-            {localization.settings.account}
-          </TabsTrigger>
-
-          <TabsTrigger
-            value="security"
-            className={settingsItem}
-            onClick={() => {
-              navigate({
-                to: `${basePaths.settings}/${viewPaths.settings.security}`
-              })
-            }}
-          >
-            {localization.settings.security}
-          </TabsTrigger>
-
-          {plugins.flatMap(
-            (plugin) =>
-              plugin.settingsTabs?.map((settingsTab) => (
-                <TabsTrigger
-                  key={`${plugin.id}-${settingsTab.view}`}
-                  value={settingsTab.view}
-                  className={settingsItem}
-                  onClick={() => {
-                    navigate({
-                      to: `${basePaths.settings}/${plugin.viewPaths?.settings?.[settingsTab.view]}`
-                    })
-                  }}
-                >
-                  {settingsTab.label}
-                </TabsTrigger>
-              )) ?? []
+          <div role="presentation" className={groupLabel} aria-hidden>
+            you
+          </div>
+          {youTabs.map((tab) => (
+            <SettingsTabButton key={tab.key} tab={tab} />
+          ))}
+          {workspaceTabs.length > 0 && (
+            <>
+              <div role="presentation" className={groupLabel} aria-hidden>
+                workspace
+              </div>
+              {workspaceTabs.map((tab) => (
+                <SettingsTabButton key={tab.key} tab={tab} />
+              ))}
+            </>
           )}
         </TabsList>
       </div>
 
-      <TabsContent value="account" tabIndex={-1}>
-        <AccountSettings />
-      </TabsContent>
+      <div className="w-full min-w-0 max-w-2xl flex-1">
+        <TabsContent value="account" tabIndex={-1}>
+          <AccountSettings />
+        </TabsContent>
 
-      <TabsContent value="security" tabIndex={-1}>
-        <SecuritySettings />
-      </TabsContent>
+        <TabsContent value="security" tabIndex={-1}>
+          <SecuritySettings />
+        </TabsContent>
 
-      {plugins.flatMap((plugin) =>
-        plugin.settingsTabs?.map((settingsTab) => (
-          <TabsContent
-            key={`${plugin.id}-${settingsTab.view}`}
-            value={settingsTab.view}
-            tabIndex={-1}
-          >
-            <settingsTab.component />
-          </TabsContent>
-        ))
-      )}
+        {plugins.flatMap((plugin) =>
+          plugin.settingsTabs?.map((settingsTab) => (
+            <TabsContent
+              key={`${plugin.id}-${settingsTab.view}`}
+              value={settingsTab.view}
+              tabIndex={-1}
+            >
+              <settingsTab.component />
+            </TabsContent>
+          ))
+        )}
+      </div>
     </Tabs>
+  )
+}
+
+function SettingsTabButton({ tab }: { tab: SettingsTab }) {
+  return (
+    <TabsTrigger
+      value={tab.view}
+      className={settingsItem}
+      onClick={tab.onClick}
+    >
+      <span className="flex min-w-0 items-center gap-2 overflow-hidden [&_span]:truncate">
+        {tab.label}
+      </span>
+    </TabsTrigger>
   )
 }
