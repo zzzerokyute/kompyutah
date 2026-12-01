@@ -12,6 +12,7 @@ import {
 import { OperatorIdMascot } from "@/components/marketing/mascot-canvas"
 import {
   requestSandboxTask,
+  useMarketingSession,
   useSketchToast,
 } from "@/components/marketing/shell"
 
@@ -51,6 +52,7 @@ export function Hero() {
     useState<Record<ArtifactId, number>>(INITIAL_Z_ORDER)
   const topZRef = useRef(25)
   const toast = useSketchToast()
+  const { isSignedIn } = useMarketingSession()
 
   const hasMoved = Object.values(positions).some(
     (offset) => offset.x !== 0 || offset.y !== 0
@@ -294,7 +296,11 @@ export function Hero() {
             <div className="mt-7 flex flex-wrap items-start justify-center gap-4 sm:gap-5">
               <div className="flex flex-col items-center gap-1.5">
                 <Link
-                  href="/auth/sign-in"
+                  href={
+                    isSignedIn
+                      ? "/desktop"
+                      : "/auth/sign-in?redirectTo=%2Fdesktop"
+                  }
                   className="btn-aqua inline-flex items-center gap-2 px-6 py-2.5 text-sm font-medium"
                 >
                   <span>open your desktop</span>
