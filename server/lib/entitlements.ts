@@ -5,6 +5,7 @@ import { and, count, eq, gte, inArray, ne } from "drizzle-orm"
 import {
   PLAN_CATALOG,
   PLAN_RANK,
+  entitlementsForRuntime,
   getPlanEntitlements,
   normalizePlanId,
   type EntitlementSummary,
@@ -113,7 +114,10 @@ export async function resolveUserEntitlements(
     }
   }
 
-  const limits = getPlanEntitlements(bestPlanId)
+  const limits = entitlementsForRuntime(
+    getPlanEntitlements(bestPlanId),
+    env.NODE_ENV
+  )
 
   return {
     planId: bestPlanId,
