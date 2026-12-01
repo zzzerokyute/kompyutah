@@ -34,24 +34,26 @@ function PaperCanvas({
 function WorkspaceNavHeader({
   section,
   width,
+  hideSettings = false,
 }: {
   section: string
   width: string
+  hideSettings?: boolean
 }) {
   return (
     <ProductHeader
       className={width}
       meta={
-        <span className="truncate font-mono text-[11px] text-[var(--fg-muted)]">
+        <span className="hidden truncate font-mono text-[11px] text-[var(--fg-muted)] sm:inline">
           {section}
         </span>
       }
     >
-      <OrganizationSwitcher compact />
+      <OrganizationSwitcher compact hideSettings={hideSettings} />
       <InkToggle />
       <Link
         href="/desktop"
-        className="font-medium text-[var(--accent-cobalt)] transition-opacity hover:opacity-80"
+        className="inline-flex min-h-11 shrink-0 items-center font-medium text-[var(--accent-cobalt)] transition-opacity hover:opacity-80"
       >
         desktop
       </Link>
@@ -79,7 +81,7 @@ export function SettingsScreen({
   return (
     <HydrationBoundary state={state}>
       <PaperCanvas sheet>
-        <WorkspaceNavHeader section="settings" width="max-w-7xl" />
+        <WorkspaceNavHeader section="settings" width="max-w-7xl" hideSettings />
         <main className="mx-auto w-full max-w-4xl px-4 py-6 sm:px-6">
           <Settings path={path} />
         </main>

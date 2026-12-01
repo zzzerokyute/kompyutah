@@ -116,7 +116,7 @@ export function OrganizationSwitcher({
                 size: compact ? "xs" : undefined,
               }),
               compact
-                ? "max-w-28 min-w-0 shrink gap-1 overflow-hidden px-1.5 font-normal sm:max-w-44"
+                ? "max-w-20 min-w-0 shrink gap-1 overflow-hidden px-1 font-normal sm:max-w-44"
                 : "h-auto p-2 text-left",
               className
             )}

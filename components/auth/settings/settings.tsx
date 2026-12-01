@@ -2,8 +2,8 @@
 
 import type { SettingsView } from "@better-auth-ui/core"
 import { useAuth, useAuthenticate } from "@better-auth-ui/react"
-import { Shield, User } from "lucide-react"
-import { useMemo, type ReactNode } from "react"
+import { ChevronLeft, Shield, User } from "lucide-react"
+import { useEffect, useMemo, useState, type ReactNode } from "react"
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { cn } from "cn"
@@ -13,7 +13,7 @@ import { SecuritySettings } from "./security/security-settings"
 const workspaceViews = new Set(["organizations", "billing"])
 
 const settingsItem =
-  "h-10! w-full flex-none! cursor-pointer justify-start gap-2 rounded-none border-l-2! border-transparent bg-transparent px-2.5 text-sm font-normal text-[var(--fg-muted)] shadow-none hover:bg-transparent hover:text-[var(--fg-ink)] data-active:border-l-[var(--accent-cobalt)]! data-active:bg-transparent data-active:text-[var(--fg-ink)] data-active:shadow-none focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-cobalt)] after:hidden! [&_svg]:text-[var(--fg-muted)]"
+  "h-11! w-full flex-none! cursor-pointer justify-start gap-2 rounded-md bg-transparent px-2.5 text-sm font-normal text-[var(--fg-muted)] shadow-none hover:bg-[var(--bg-chrome)] hover:text-[var(--fg-ink)] data-active:bg-[var(--bg-chrome)] data-active:text-[var(--fg-ink)] data-active:shadow-none focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-cobalt)] after:hidden! [&_svg]:text-[var(--fg-muted)]"
 
 const groupLabel =
   "px-2.5 pt-4 pb-1 font-mono text-[11px] text-[var(--fg-muted)] first:pt-0"
@@ -65,6 +65,11 @@ export function Settings({ className, view, path, hideNav }: SettingsProps) {
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the keys come from SettingsViewPaths objects; Object.entries widens them to string
     return match?.[0] as SettingsView | undefined
   }, [view, path, viewPaths.settings, plugins])
+
+  const [picking, setPicking] = useState(false)
+  useEffect(() => {
+    setPicking(false)
+  }, [currentView])
 
   const pluginTabs = plugins.flatMap(
     (plugin) =>
@@ -142,7 +147,8 @@ export function Settings({ className, view, path, hideNav }: SettingsProps) {
       <div
         className={cn(
           "w-full shrink-0 md:sticky md:top-12 md:w-[11.5rem]",
-          hideNav && "hidden"
+          hideNav && "hidden",
+          !picking && "max-md:hidden"
         )}
       >
         <TabsList
@@ -169,7 +175,20 @@ export function Settings({ className, view, path, hideNav }: SettingsProps) {
         </TabsList>
       </div>
 
-      <div className="w-full min-w-0 max-w-2xl flex-1">
+      <div
+        className={cn(
+          "w-full min-w-0 max-w-2xl flex-1",
+          picking && "max-md:hidden"
+        )}
+      >
+        <button
+          type="button"
+          onClick={() => setPicking(true)}
+          className="mb-5 inline-flex min-h-11 items-center gap-1 text-sm text-[var(--fg-muted)] md:hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-cobalt)]"
+        >
+          <ChevronLeft className="size-4" aria-hidden />
+          {localization.settings.settings}
+        </button>
         <TabsContent value="account" tabIndex={-1}>
           <AccountSettings />
         </TabsContent>
