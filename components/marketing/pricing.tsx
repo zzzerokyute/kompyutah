@@ -210,7 +210,7 @@ export function Pricing() {
 
               <div className="flex shrink-0 flex-wrap items-center gap-3">
                 <a
-                  href="https://github.com/zzzerokyute/kompyutah"
+                  href="https://github.com/zzzerokyute"
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label="Kompyutah on GitHub"
@@ -225,7 +225,7 @@ export function Pricing() {
                   </svg>
                 </a>
                 <a
-                  href="mailto:hello@kompyutah.dev"
+                  href="mailto:contact@kompyutah.com"
                   className="inline-flex items-center rounded-full bg-white px-5 py-2 font-mono text-xs font-medium text-[#14161a] shadow-sm transition-transform hover:-translate-y-0.5"
                 >
                   reach out to us

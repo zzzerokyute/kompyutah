@@ -356,7 +356,7 @@ export function MarketingShell({ children }: { children: React.ReactNode }) {
                     </li>
                     <li>
                       <a
-                        href="mailto:hello@kompyutah.dev"
+                        href="mailto:contact@kompyutah.com"
                         className="transition-colors hover:text-[var(--fg-ink)]"
                       >
                         support
@@ -382,7 +382,7 @@ export function MarketingShell({ children }: { children: React.ReactNode }) {
                     </li>
                     <li>
                       <a
-                        href="https://github.com/zzzerokyute/kompyutah"
+                        href="https://github.com/zzzerokyute"
                         target="_blank"
                         rel="noopener noreferrer"
                         className="transition-colors hover:text-[var(--fg-ink)]"
@@ -392,7 +392,7 @@ export function MarketingShell({ children }: { children: React.ReactNode }) {
                     </li>
                     <li>
                       <a
-                        href="mailto:hello@kompyutah.dev"
+                        href="mailto:contact@kompyutah.com"
                         className="transition-colors hover:text-[var(--fg-ink)]"
                       >
                         email
