@@ -1,4 +1,4 @@
-FROM ubuntu:24.04
+FROM debian:trixie
 
 ARG AGENT_BROWSER_VERSION=latest
 ARG AGENT_DESKTOP_VERSION=v1.3.1
@@ -13,7 +13,13 @@ ENV DEBIAN_FRONTEND=noninteractive \
     GTK_MODULES=gail:atk-bridge \
     QT_ACCESSIBILITY=1 \
     NO_AT_BRIDGE=0 \
-    AGENT_BROWSER_NO_XVFB=1
+    AGENT_BROWSER_NO_XVFB=1 \
+    QT_QUICK_BACKEND=software \
+    QT_QPA_PLATFORM=xcb \
+    LIBGL_ALWAYS_SOFTWARE=1
+
+RUN printf 'Types: deb\nURIs: http://deb.debian.org/debian\nSuites: trixie-backports\nComponents: main\nSigned-By: /usr/share/keyrings/debian-archive-keyring.gpg\n' \
+    > /etc/apt/sources.list.d/trixie-backports.sources
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     at-spi2-core \
@@ -21,7 +27,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
     dbus \
     dbus-x11 \
+    feh \
     fonts-dejavu-core \
+    fonts-inter \
+    fonts-jetbrains-mono \
     fonts-liberation \
     fonts-noto-color-emoji \
     git \
@@ -39,6 +48,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libnspr4 \
     libnss3 \
     libpango-1.0-0 \
+    libqt6svg6 \
     libxcomposite1 \
     libxdamage1 \
     libxfixes3 \
@@ -47,17 +57,27 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libxshmfence1 \
     novnc \
     openbox \
+    papirus-icon-theme \
+    pcmanfm \
     procps \
     python3 \
+    python3-pil \
+    qml6-module-qtquick \
+    qml6-module-qtquick-layouts \
+    qml6-module-qtquick-window \
+    qt6-svg-plugins \
     scrot \
     tar \
     unzip \
     websockify \
+    x11-xserver-utils \
     x11vnc \
     xdotool \
+    xfce4-terminal \
     xterm \
     xvfb \
     xz-utils \
+  && apt-get install -y --no-install-recommends -t trixie-backports quickshell \
   && rm -rf /var/lib/apt/lists/*
 
 RUN set -eux; \
@@ -96,11 +116,27 @@ RUN set -eux; \
   ln -sf "$chrome_bin" /usr/local/bin/kompyutah-chrome; \
   /usr/local/bin/agent-browser --version; \
   /usr/local/bin/agent-desktop --version; \
-  /usr/local/bin/kompyutah-chrome --version
+  /usr/local/bin/kompyutah-chrome --version; \
+  quickshell --version || true
 
+COPY theme/generate-wallpapers.py /usr/share/kompyutah/generate-wallpapers.py
+COPY theme/gtk /usr/share/kompyutah/gtk
+COPY theme/terminal /usr/share/kompyutah/terminal
+COPY theme/openbox/rc.xml /usr/share/kompyutah/openbox/rc.xml
+COPY theme/openbox/menu.xml /usr/share/kompyutah/openbox/menu.xml
+COPY theme/openbox/kompyutah-paper /usr/share/themes/kompyutah-paper
+COPY theme/openbox/kompyutah-ink /usr/share/themes/kompyutah-ink
+COPY theme/quickshell /etc/kompyutah/quickshell
+COPY theme/kompyutah-theme.sh /usr/local/bin/kompyutah-theme
 COPY ensure-browser.sh /usr/local/bin/kompyutah-ensure-browser
 COPY start-desktop.sh /usr/local/bin/start-desktop.sh
-RUN chmod +x /usr/local/bin/kompyutah-ensure-browser /usr/local/bin/start-desktop.sh
+
+RUN chmod +x /usr/local/bin/kompyutah-theme /usr/local/bin/kompyutah-ensure-browser /usr/local/bin/start-desktop.sh \
+  && python3 /usr/share/kompyutah/generate-wallpapers.py /usr/share/kompyutah/wallpapers \
+  && cp /usr/share/kompyutah/openbox/rc.xml /home/agent/.config/openbox/rc.xml \
+  && cp /usr/share/kompyutah/openbox/menu.xml /home/agent/.config/openbox/menu.xml \
+  && chown -R agent:agent /home/agent \
+  && su - agent -c "/usr/local/bin/kompyutah-theme paper"
 
 USER agent
 WORKDIR /home/agent/workspace
