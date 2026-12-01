@@ -128,6 +128,9 @@ export function MarketingShell({ children }: { children: React.ReactNode }) {
                 >
                   kompyutah
                 </Link>
+                <span className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-paper)] px-2 py-0.5 font-mono text-[10px] text-[var(--fg-muted)]">
+                  public preview
+                </span>
                 <Link
                   href="/docs"
                   className="text-[var(--fg-muted)] transition-colors hover:text-[var(--fg-ink)] md:hidden"
