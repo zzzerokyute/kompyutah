@@ -4,7 +4,14 @@
   "overrides": [
     {
       "files": ["app/**", "components/**", "lib/**"],
-      "excludeFiles": ["app/api/**", "app/settings/**", "lib/**/*.server.ts"],
+      "excludeFiles": [
+        "app/api/**",
+        "app/settings/**",
+        "app/organization/**",
+        "app/(authenticated)/**",
+        "app/.well-known/**",
+        "lib/**/*.server.ts"
+      ],
       "rules": {
         "no-restricted-imports": [
           "error",

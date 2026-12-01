@@ -177,7 +177,7 @@ export function CreateApiKeyDialog({
                           name={field.name}
                           value={field.state.value}
                           onValueChange={(value) => {
-                            field.handleChange(value)
+                            if (value !== null) field.handleChange(value)
                           }}
                           disabled={isCreating}
                         >
@@ -217,7 +217,7 @@ export function CreateApiKeyDialog({
                           name={field.name}
                           value={field.state.value}
                           onValueChange={(value) => {
-                            field.handleChange(value)
+                            if (value !== null) field.handleChange(value)
                           }}
                           disabled={isCreating}
                         >

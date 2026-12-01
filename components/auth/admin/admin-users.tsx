@@ -1094,7 +1094,11 @@ function UserInspector({
     revokeAdminUserSessionsOptions(auth.authClient, actor?.user.id, userId)
   )
   const configuredUserFields = useMemo(
-    () => fieldsWithModelValues(auth.additionalFields ?? [], user ?? {}),
+    () =>
+      fieldsWithModelValues(
+        auth.additionalFields ?? [],
+        (user as Record<string, unknown> | undefined) ?? {}
+      ),
     [auth.additionalFields, user]
   )
   const profileForm = useAuthForm({

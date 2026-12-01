@@ -1,7 +1,7 @@
 "use client"
 
 import {
-  getAuthErrorBodyMessage,
+  getAuthErrorMessage,
   isReauthenticationRequiredError
 } from "@better-auth-ui/core"
 import type {
@@ -126,7 +126,7 @@ export function AddPasskeyDialog({
                     />
                     {addPasskey.error && (
                       <FieldError>
-                        {getAuthErrorBodyMessage(addPasskey.error)}
+                        {getAuthErrorMessage(addPasskey.error, localization)}
                       </FieldError>
                     )}
                   </Field>
