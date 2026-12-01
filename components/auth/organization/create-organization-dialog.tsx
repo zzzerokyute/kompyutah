@@ -9,18 +9,13 @@ import type { OrganizationAuthClient } from "@better-auth-ui/core/plugins/organi
 import { useAuth, useAuthPlugin } from "@better-auth-ui/react"
 import { useCreateOrganization } from "@better-auth-ui/react/plugins/organization"
 import { Briefcase } from "lucide-react"
+import { Spinner } from "@/components/ui/spinner"
 import { useEffect, useRef, useState } from "react"
-import { buttonVariants } from "@/components/ui/button"
+
 import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle
-} from "@/components/ui/dialog"
-import { Field, FieldLabel } from "@/components/ui/field"
+  Field,
+  FieldLabel,
+} from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { organizationPlugin } from "@better-auth-ui/core/plugins/organization"
 import {
@@ -30,6 +25,10 @@ import {
 } from "../auth-form"
 import { sanitizeSlug } from "./sanitize-slug"
 import { SlugField } from "./slug-field"
+
+const focusRing =
+  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-cobalt)]"
+const paperPill = `btn-paper inline-flex items-center gap-1.5 px-2.5 py-1 font-mono text-[11px] font-medium disabled:cursor-not-allowed disabled:opacity-45 ${focusRing}`
 
 /** Props for the `CreateOrganizationDialog` component. */
 export type CreateOrganizationDialogProps = {
@@ -55,7 +54,9 @@ export function CreateOrganizationDialog({
   const submissionGeneration = useRef(0)
   const submissionAttemptGeneration = useRef(0)
 
-  const { mutateAsync: createOrganization } = useCreateOrganization(authClient)
+  const { mutateAsync: createOrganization, isPending } = useCreateOrganization(
+    authClient
+  )
 
   const form = useAuthForm({
     defaultValues: {
@@ -86,118 +87,149 @@ export function CreateOrganizationDialog({
     }
   }, [form, open])
 
+  if (!open) return null
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <form.AppForm>
-          <form.AuthFormRoot
-            className="flex flex-col gap-6"
-            onBeforeSubmit={() => {
-              submissionAttemptGeneration.current = submissionGeneration.current
-            }}
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) {
+          onOpenChange(false)
+        }
+      }}
+    >
+      <div
+        className="fixed inset-0 z-40 bg-black/20 backdrop-blur-sm"
+        aria-hidden
+      />
+      <div className="relative z-50 w-full max-w-md os-window">
+        <div className="os-titlebar flex items-center justify-between gap-3 px-3.5 py-2.5">
+          <div className="flex min-w-0 items-center gap-2">
+            <Briefcase className="size-3.5" aria-hidden />
+            <h3 className="font-mono text-[11px] font-medium text-[var(--fg-ink)]">
+              {organizationLocalization.createOrganization}
+            </h3>
+          </div>
+          <button
+            type="button"
+            onClick={() => onOpenChange(false)}
+            className={`flex size-6 shrink-0 items-center justify-center rounded-md text-[var(--fg-muted)] hover:text-[var(--fg-ink)] ${focusRing}`}
+            aria-label="Close"
           >
-            <DialogHeader>
-              <DialogTitle className="flex items-center gap-2">
-                <Briefcase />
-                {organizationLocalization.createOrganization}
-              </DialogTitle>
-
-              <DialogDescription>
-                {organizationLocalization.organizationsDescription}
-              </DialogDescription>
-            </DialogHeader>
-
-            <div className="flex flex-col gap-4">
-              <form.AppField
-                name="name"
-                validators={{
-                  onChange: ({ value }) =>
-                    validateStringLength(value, {
-                      requiredMessage: localization.auth.fieldRequired,
-                      trim: true
-                    })
-                }}
-              >
-                {(field) => {
-                  const isInvalid = isAuthFormFieldInvalid(field.state.meta)
-
-                  return (
-                    <Field data-invalid={isInvalid}>
-                      <FieldLabel htmlFor="create-organization-name">
-                        {organizationLocalization.name}
-                      </FieldLabel>
-
-                      <Input
-                        id="create-organization-name"
-                        name={field.name}
-                        placeholder={organizationLocalization.namePlaceholder}
-                        value={field.state.value}
-                        onBlur={field.handleBlur}
-                        onChange={(event) => {
-                          const value = event.target.value
-                          field.handleChange(value)
-                          if (!slugEdited) {
-                            form.setFieldValue("slug", sanitizeSlug(value))
-                          }
-                        }}
-                        aria-invalid={isInvalid}
-                      />
-
-                      <field.AuthFormFieldError />
-                    </Field>
-                  )
-                }}
-              </form.AppField>
-
-              {!hideSlug && (
-                <form.AppField name="slug">
-                  {(field) => (
-                    <SlugField
-                      id="create-organization-slug"
-                      value={field.state.value}
-                      onChange={(value) => {
-                        field.handleChange(value)
-                        setSlugEdited(true)
-                      }}
-                    />
-                  )}
-                </form.AppField>
-              )}
-
-              {additionalFields.map((configuredField) => (
+            <span className="size-3.5">✕</span>
+          </button>
+        </div>
+        <div className="px-3.5 py-3">
+          <p className="font-mono text-[11px] text-[var(--fg-muted)]">
+            {organizationLocalization.organizationsDescription}
+          </p>
+          <form.AppForm>
+            <form.AuthFormRoot
+              className="flex flex-col gap-4 mt-3"
+              onBeforeSubmit={() => {
+                submissionAttemptGeneration.current = submissionGeneration.current
+              }}
+            >
+              <div className="flex flex-col gap-4">
                 <form.AppField
-                  key={configuredField.name}
-                  name={`additionalFields.${configuredField.name}`}
-                  validators={getAuthAdditionalFieldValidators(
-                    configuredField,
-                    localization.auth.fieldRequired
-                  )}
+                  name="name"
+                  validators={{
+                    onChange: ({ value }) =>
+                      validateStringLength(value, {
+                        requiredMessage: localization.auth.fieldRequired,
+                        trim: true
+                      })
+                  }}
                 >
-                  {(field) => (
-                    <field.AuthFormAdditionalField
-                      field={configuredField}
-                      optionalLabel={localization.settings.optional}
-                    />
-                  )}
+                  {(field) => {
+                    const isInvalid = isAuthFormFieldInvalid(field.state.meta)
+
+                    return (
+                      <Field data-invalid={isInvalid}>
+                        <FieldLabel htmlFor="create-organization-name">
+                          {organizationLocalization.name}
+                        </FieldLabel>
+
+                        <Input
+                          id="create-organization-name"
+                          name={field.name}
+                          placeholder={organizationLocalization.namePlaceholder}
+                          value={field.state.value}
+                          onBlur={field.handleBlur}
+                          onChange={(event) => {
+                            const value = event.target.value
+                            field.handleChange(value)
+                            if (!slugEdited) {
+                              form.setFieldValue("slug", sanitizeSlug(value))
+                            }
+                          }}
+                          aria-invalid={isInvalid}
+                          className="min-h-8 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 font-mono text-[11px] text-[var(--fg-ink)] outline-none focus-visible:border-[var(--accent-cobalt)] disabled:opacity-50"
+                        />
+
+                        <field.AuthFormFieldError />
+                      </Field>
+                    )
+                  }}
                 </form.AppField>
-              ))}
-            </div>
 
-            <DialogFooter>
-              <DialogClose
-                className={buttonVariants({ variant: "outline" })}
-                type="button"
-              >
-                {localization.settings.cancel}
-              </DialogClose>
+                {!hideSlug && (
+                  <form.AppField name="slug">
+                    {(field) => (
+                      <SlugField
+                        id="create-organization-slug"
+                        value={field.state.value}
+                        onChange={(value) => {
+                          field.handleChange(value)
+                          setSlugEdited(true)
+                        }}
+                      />
+                    )}
+                  </form.AppField>
+                )}
 
-              <form.AuthFormSubmitButton>
-                {organizationLocalization.createOrganization}
-              </form.AuthFormSubmitButton>
-            </DialogFooter>
-          </form.AuthFormRoot>
-        </form.AppForm>
-      </DialogContent>
-    </Dialog>
+                {additionalFields.map((configuredField) => (
+                  <form.AppField
+                    key={configuredField.name}
+                    name={`additionalFields.${configuredField.name}`}
+                    validators={getAuthAdditionalFieldValidators(
+                      configuredField,
+                      localization.auth.fieldRequired
+                    )}
+                  >
+                    {(field) => (
+                      <field.AuthFormAdditionalField
+                        field={configuredField}
+                        optionalLabel={localization.settings.optional}
+                      />
+                    )}
+                  </form.AppField>
+                ))}
+              </div>
+
+              <div className="mt-4 border-t border-[var(--border-subtle)] pt-3 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => onOpenChange(false)}
+                  className={paperPill}
+                >
+                  {localization.settings.cancel}
+                </button>
+                <button
+                  type="submit"
+                  disabled={isPending}
+                  className={`${paperPill} text-[var(--accent-cobalt)] border-[var(--accent-cobalt)]/50 hover:bg-[var(--accent-cobalt)]/10`}
+                >
+                  {isPending ? (
+                    <Spinner className="size-3.5 mr-1.5" />
+                  ) : null}
+                  {organizationLocalization.createOrganization}
+                </button>
+              </div>
+            </form.AuthFormRoot>
+          </form.AppForm>
+        </div>
+      </div>
+    </div>
   )
 }

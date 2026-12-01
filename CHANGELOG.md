@@ -15,6 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Settings is a desk, not a brochure**: The marketing grid is removed from `/settings`. Vertical nav (you / workspace), a form column at `max-w-2xl`, section titles back to 14px ink, cards without a window shadow.
+  - **Reason**: Wrapping horizontal tabs, 11px mono titles, and a form stretched to `max-w-7xl` over the grid made settings look wrong. The window belongs to the desktop, not to the account form.
+  - **Progress**: `/settings` skin only. The form, plugins, and `/organization` were not rebuilt.
+
 - **README matches the current code**: Pages, plans, the desktop and billing API, SSE, and the requirement that Postgres is up. `docker-compose` is named when the Compose plugin is missing.
   - **Reason**: The README had stopped at the first sketch. Setup fails quietly when the database is down (`Failed to get session`).
   - **Progress**: `README.md` only. The E2B infra keeps its own README.
@@ -42,6 +46,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Desktop dashboard cleaned up**: The screen titlebar has only the lights, the address, the status, and take over. Pause, refresh, pop out, and terminate move to the bar under it. Terminate sits on the right. The machine rail is a row, not a loose list.
   - **Reason**: The window chrome stacked six buttons, so the screen was not the first thing read. The lock status duplicated the header.
   - **Progress**: Visual `/desktop` only. Logic and the API did not change. Not checked in a browser yet.
+
+- **Product header on one line**: Desktop, settings, and org use the same bar as the landing page (`h-9`, blur, text). The org switcher shrinks so it fits. Plan, teams, and settings do not pile up into icons.
+  - **Reason**: A 36px bar was covered by a 32px org logo, a pill, and five heavy controls. It looked cramped.
+  - **Progress**: Done on desktop, settings, and org. The landing page was not changed.
+
+- **Product header tightened**: Height goes from `h-9` to `h-11`. The paper background goes from `/85` plus blur to `/95` without backdrop-blur, and `shadow-sm` is added under the bar. The logo goes from `tracking-tight` to `tracking-tighter`.
+  - **Reason**: A 36px bar was too short for touch controls, the glass blur had no purpose, and the sticky bar had no depth under it. Taller, more solid, with an offset and blur shadow.
+  - **Progress**: Done in `components/product-header.tsx`, used by desktop, settings, and org.
+
+- **Terminate modal uses the os-window skin**: The shadcn `AlertDialog` (bg-red-500, text-muted-foreground, destructive variant) is replaced with a custom dialog that uses `os-window`, `--fg-ink`, `--fg-muted`, `--accent-crimson`, and a `paperPill` button. The overlay is bg-black/20 plus backdrop-blur, close is outside the box, and the confirm input uses a crimson border.
+  - **Reason**: The terminate modal looked like a generic shadcn component (standard red, gray, no window frame), not part of the Kompyutah design (paper, cobalt, crimson, os-window chrome).
+  - **Progress**: Done in `components/desktop/desktop-console.tsx`. Removed the unused `AlertDialog` and `AlertTriangle` imports.
+
+- **Account menu follows the paper, not the shadcn popover**: Paper and ink tokens are set on `html[data-ink]` so menus and dialogs portaled to `body` do not fall back to the shadcn palette. The panel is a paper window (`os-window`), settings is a cobalt link, and create organization is one row with a plus circle. It is not 11px mono type laid over the avatar row.
+  - **Reason**: The dropdown mounts outside `data-marketing`, so `--fg-ink` and `.os-window` did not apply. The result was shadcn white and gray on top of the paper.
+  - **Progress**: `marketing.css`, `theme-provider.tsx` (`data-ink` on `<html>`), `organization-switcher.tsx`. Refresh once if the menu is still the old color.
 
 - **next-themes script warning**: On the client, the `next-themes` anti-flash tag is given `type="application/json"` so React 19 does not treat it as a script that must run. On the server it stays a normal script.
   - **Reason**: Next 16 and React 19 always log an error in `ThemeProvider` because `next-themes` 0.4.6 renders a `<script>` inside a component. The theme still works. The log is noise.
