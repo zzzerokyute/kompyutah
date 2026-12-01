@@ -8,11 +8,7 @@ import {
   useSetActiveOrganization
 } from "@better-auth-ui/react/plugins/organization"
 import type { Organization } from "better-auth/client"
-import {
-  ChevronsUpDown,
-  PlusCircle,
-  Settings as SettingsIcon
-} from "lucide-react"
+import { ChevronsUpDown, PlusCircle } from "lucide-react"
 import { type ComponentProps, type ReactElement, useState } from "react"
 
 import { buttonVariants } from "@/components/ui/button"
@@ -20,7 +16,6 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger
 } from "@/components/ui/dropdown-menu"
 import { organizationPlugin } from "@better-auth-ui/core/plugins/organization"
@@ -39,7 +34,13 @@ export type OrganizationSwitcherProps = {
   hideCreate?: boolean
   hidePersonal?: boolean
   hideSettings?: boolean
+  /** Account settings row. `mobile` shows it only below `md`, so a header link can own the desktop door. */
+  menuSettings?: "mobile"
+  /** Last row. Caller owns the auth call. */
+  onSignOut?: () => void | Promise<void>
   hideSlug?: boolean
+  /** Fits a 36px product bar: smaller logo, truncated name. */
+  compact?: boolean
   setActive?: (organization: Organization | null) => void
 }
 
@@ -55,7 +56,10 @@ export function OrganizationSwitcher({
   hideCreate,
   hidePersonal,
   hideSettings,
+  menuSettings,
+  onSignOut,
   hideSlug: hideSlugProp,
+  compact = false,
   setActive,
   trigger
 }: OrganizationSwitcherProps) {
@@ -91,9 +95,6 @@ export function OrganizationSwitcher({
       (organization) => organization.id !== activeOrganization?.id
     ) ?? []
 
-  const hasOtherEntries =
-    otherOrganizations.length > 0 || (!!activeOrganization && !hidePersonal)
-
   function handleSetActive(organization: Organization | null) {
     setDropdownOpen(false)
 
@@ -116,123 +117,165 @@ export function OrganizationSwitcher({
         {trigger ?? (
           <DropdownMenuTrigger
             className={cn(
-              buttonVariants({ variant: "ghost" }),
-              "h-auto p-2 text-left",
+              buttonVariants({
+                variant: "ghost",
+                size: compact ? "xs" : undefined,
+              }),
+              compact
+                ? "max-w-20 min-w-0 shrink gap-1 overflow-hidden px-1 font-normal sm:max-w-44"
+                : "h-auto p-2 text-left",
               className
             )}
             disabled={!session || isPending}
           >
             {isPending ? (
-              <OrganizationView isPending hideRole hideSlug={hideSlug} />
+              <OrganizationView
+                isPending
+                hideRole
+                hideSlug={hideSlug}
+                size={compact ? "sm" : "md"}
+              />
             ) : activeOrganization ? (
-              <OrganizationView hideRole hideSlug={hideSlug} />
+              <OrganizationView
+                hideRole
+                hideSlug={hideSlug}
+                size={compact ? "sm" : "md"}
+              />
             ) : session && !hidePersonal ? (
-              <UserView hideSubtitle={hideSlug} />
+              <UserView
+                hideSubtitle={hideSlug}
+                className={compact ? "gap-1.5 [&_.size-8]:size-5" : undefined}
+              />
             ) : (
               <OrganizationView
                 hideRole
                 hideSlug={hideSlug}
+                size={compact ? "sm" : "md"}
                 organization={{ name: organizationLocalization.organization }}
               />
             )}
 
-            <ChevronsUpDown className="size-4 shrink-0 text-muted-foreground" />
+            <ChevronsUpDown
+              className={cn(
+                "shrink-0 text-[var(--fg-muted)]",
+                compact ? "size-3" : "size-4"
+              )}
+            />
           </DropdownMenuTrigger>
         )}
 
         <DropdownMenuContent
           align={align}
           side={side}
-          sideOffset={sideOffset}
-          className="min-w-64 max-w-svw"
+          sideOffset={sideOffset ?? 8}
+          className="os-window w-72 max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-xl bg-[var(--bg-surface)] p-0 text-[var(--fg-ink)] shadow-[var(--window-shadow)] ring-0"
         >
           {activeOrganization ? (
-            <div className="flex items-center justify-between gap-4 p-2">
+            <div className="flex items-center gap-3 px-3 py-2.5">
               <OrganizationView
+                className="min-w-0 flex-1"
                 hideRole
                 hideSlug={hideSlug}
                 organization={activeOrganization}
               />
-
-              {!hideSettings && (
+              {!hideSettings ? (
                 <Link
                   href={
                     slug
                       ? `${basePaths.organization}/${slugPrefix}${slug}/${organizationViewPaths.organization.settings}`
                       : `${basePaths.organization}/${organizationViewPaths.organization.settings}`
                   }
-                  className={cn(
-                    buttonVariants({ variant: "outline", size: "sm" })
-                  )}
+                  className="shrink-0 font-mono text-[11px] text-[var(--accent-cobalt)] underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-cobalt)]"
                 >
-                  <SettingsIcon className="text-muted-foreground" />
-
                   {organizationLocalization.manage}
                 </Link>
-              )}
+              ) : null}
             </div>
           ) : !isPending && session?.user && !hidePersonal ? (
-            <div className="flex items-center justify-between gap-4 p-2">
-              <UserView hideSubtitle={hideSlug} />
-
-              {!hideSettings && (
+            <div className="flex items-center gap-3 px-3 py-2.5">
+              <UserView className="min-w-0 flex-1" hideSubtitle={hideSlug} />
+              {!hideSettings ? (
                 <Link
                   href={`${basePaths.settings}/${viewPaths.settings.account}`}
-                  className={cn(
-                    buttonVariants({ variant: "outline", size: "sm" })
-                  )}
+                  className="shrink-0 font-mono text-[11px] text-[var(--accent-cobalt)] underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-cobalt)]"
                 >
-                  <SettingsIcon className="text-muted-foreground" />
-
                   {localization.settings.settings}
                 </Link>
-              )}
+              ) : null}
             </div>
           ) : null}
 
-          <DropdownMenuSeparator />
-
-          {!!activeOrganization && !hidePersonal && (
-            <DropdownMenuItem
-              onClick={() => {
-                handleSetActive(null)
-              }}
-            >
-              <UserView hideSubtitle={hideSlug} />
-            </DropdownMenuItem>
-          )}
-
-          {otherOrganizations.map((organization) => (
-            <DropdownMenuItem
-              key={organization.id}
-              onClick={() => {
-                handleSetActive(organization)
-              }}
-            >
-              <OrganizationView
-                hideRole
-                hideSlug={hideSlug}
-                organization={organization}
-              />
-            </DropdownMenuItem>
-          ))}
-
-          {!hideCreate && (
-            <>
-              {hasOtherEntries && <DropdownMenuSeparator />}
-
+          <div className="border-t border-[var(--border-subtle)] p-1.5">
+            {!!activeOrganization && !hidePersonal ? (
               <DropdownMenuItem
+                className="rounded-lg px-2 py-1.5 focus:bg-[var(--bg-chrome)] focus:text-[var(--fg-ink)]"
+                onClick={() => {
+                  handleSetActive(null)
+                }}
+              >
+                <UserView hideSubtitle={hideSlug} />
+              </DropdownMenuItem>
+            ) : null}
+
+            {otherOrganizations.map((organization) => (
+              <DropdownMenuItem
+                key={organization.id}
+                className="rounded-lg px-2 py-1.5 focus:bg-[var(--bg-chrome)] focus:text-[var(--fg-ink)]"
+                onClick={() => {
+                  handleSetActive(organization)
+                }}
+              >
+                <OrganizationView
+                  hideRole
+                  hideSlug={hideSlug}
+                  organization={organization}
+                />
+              </DropdownMenuItem>
+            ))}
+
+            {!hideCreate ? (
+              <DropdownMenuItem
+                className="rounded-lg px-2 py-1.5 text-[13px] text-[var(--fg-ink)] focus:bg-[var(--bg-chrome)] focus:text-[var(--fg-ink)]"
                 onClick={() => {
                   setDropdownOpen(false)
                   setCreateOpen(true)
                 }}
               >
-                <PlusCircle className="text-muted-foreground" />
-
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-paper)] text-[var(--accent-cobalt)]">
+                  <PlusCircle className="size-3.5" />
+                </span>
                 {organizationLocalization.createOrganization}
               </DropdownMenuItem>
-            </>
-          )}
+            ) : null}
+          </div>
+          {session && (menuSettings === "mobile" || onSignOut) ? (
+            <div className="border-t border-[var(--border-subtle)] p-1.5">
+              {menuSettings === "mobile" ? (
+                <DropdownMenuItem
+                  className="min-h-11 rounded-lg px-2 text-[13px] text-[var(--fg-ink)] focus:bg-[var(--bg-chrome)] focus:text-[var(--fg-ink)] md:hidden"
+                  onClick={() => {
+                    setDropdownOpen(false)
+                    navigate({
+                      to: `${basePaths.settings}/${viewPaths.settings.account}?menu=1`,
+                    })
+                  }}
+                >
+                  settings
+                </DropdownMenuItem>
+              ) : null}
+              {onSignOut ? (
+                <DropdownMenuItem
+                  className="min-h-11 rounded-lg px-2 text-[13px] text-[var(--fg-ink)] focus:bg-[var(--bg-chrome)] focus:text-[var(--fg-ink)]"
+                  onClick={() => {
+                    setDropdownOpen(false)
+                    void onSignOut()
+                  }}
+                >
+                  sign out
+                </DropdownMenuItem>
+              ) : null}
+            </div>
+          ) : null}
         </DropdownMenuContent>
       </DropdownMenu>
 

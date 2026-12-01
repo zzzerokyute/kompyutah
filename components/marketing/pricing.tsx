@@ -180,7 +180,7 @@ export function Pricing() {
                     <div className="mt-6">
                       <Link
                         href={isSignedIn ? plan.signedInHref : plan.href}
-                        className={`${plan.primary ? "btn-aqua" : "btn-paper"} inline-flex items-center justify-center px-6 py-2 text-sm font-medium`}
+                        className={`${plan.primary ? "btn-aqua" : "btn-paper"} inline-flex items-center justify-center px-8 py-2.5 text-base font-medium`}
                       >
                         {isSignedIn ? plan.signedInCta : plan.cta}
                       </Link>
