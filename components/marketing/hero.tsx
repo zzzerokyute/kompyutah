@@ -5,6 +5,7 @@ import Image from "next/image"
 import Link from "next/link"
 import { useRef, useState } from "react"
 
+import { AgentMarks } from "@/components/marketing/agent-marks"
 import {
   DraggableArtifact,
   type Offset,
@@ -342,6 +343,8 @@ export function Hero({
             )}
           </div>
         </div>
+
+        <AgentMarks />
 
         {/* Mobile / tablet compact artifact peek strip */}
         <div className="mt-2 flex items-center justify-center gap-4 lg:hidden">
