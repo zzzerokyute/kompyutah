@@ -751,13 +751,12 @@ export function DesktopConsole({
       <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
         {!data.runtimeConfigured ? (
           <div className="mb-5 rounded-xl border border-amber-500/35 bg-amber-50/80 px-4 py-3 text-xs text-amber-950 dark:border-amber-400/30 dark:bg-amber-950/30 dark:text-amber-200">
-            <span className="font-semibold">E2B runtime not configured.</span>{" "}
-            Set <code className="font-mono">E2B_API_URL</code> and{" "}
-            <code className="font-mono">E2B_API_KEY</code> in{" "}
-            <code className="font-mono">.env</code> (see{" "}
-            <code className="font-mono">infra/e2b/README.md</code>) to launch
-            real Firecracker desktops. Your Better Auth OAuth MCP endpoint, live
-            audit stream, and team controls are ready below.
+            <span className="font-semibold">
+              Desktop runtime is not configured.
+            </span>{" "}
+            Connect a VM runtime in your environment to launch cloud desktops.
+            Your MCP endpoint, live audit stream, and team controls are ready
+            below.
           </div>
         ) : null}
 
@@ -1038,7 +1037,7 @@ export function DesktopConsole({
                     {status === "paused"
                       ? "files, browser cookies, and working memory are preserved on disk."
                       : isRunning
-                        ? "the sandbox is running, but no VNC URL was returned. set E2B_SANDBOX_URL for local Lima/Embed streams."
+                        ? "the desktop is running, but its display stream URL is unavailable right now."
                         : isOwnDesktop
                           ? "boot a dedicated cloud desktop for your ai agent. connect it via mcp and inspect every action live here."
                           : "wait for this teammate to start their desktop to watch their VNC stream."}
@@ -1090,8 +1089,8 @@ export function DesktopConsole({
 
                 <div className="p-3.5">
                   <p className="mb-2.5 font-mono text-[11px] text-[#5C6776] dark:text-[#98A2B3]">
-                    Authenticates via Better Auth OAuth 2.1 / CIMD in your
-                    browser — no static API key required.
+                    Authenticates in your browser via OAuth — no static API key
+                    required.
                   </p>
                   <pre className="overflow-x-auto rounded-lg border border-black/10 bg-[#FAF9F5] p-3 font-mono text-[11px] leading-relaxed dark:border-white/10 dark:bg-[#12151B]">
                     <code>{mcpSnippet}</code>
