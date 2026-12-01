@@ -4,6 +4,7 @@ import type { OrganizationAuthClient } from "@better-auth-ui/core/plugins/organi
 import { useAuth } from "@better-auth-ui/react"
 import { useActiveOrganization } from "@better-auth-ui/react/plugins/organization"
 import {
+  AlertTriangle,
   Camera,
   Check,
   Copy,
@@ -29,6 +30,17 @@ import { useRouter } from "next/navigation"
 import { useEffect, useRef, useState } from "react"
 
 import { OrganizationSwitcher } from "@/components/auth/organization/organization-switcher"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogMedia,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import { authClient } from "@/lib/auth-client"
 import { api } from "@/lib/eden"
 import type {
@@ -128,6 +140,7 @@ export function DesktopConsole({
   const [busyAction, setBusyAction] = useState<
     | "start"
     | "pause"
+    | "terminate"
     | "refresh"
     | "takeover"
     | "share"
@@ -139,6 +152,8 @@ export function DesktopConsole({
   const [errorMessage, setErrorMessage] = useState<string | null>(initialError)
   const [copiedMcp, setCopiedMcp] = useState(false)
   const [snapshotName, setSnapshotName] = useState("")
+  const [terminateDialogOpen, setTerminateDialogOpen] = useState(false)
+  const [terminateConfirmText, setTerminateConfirmText] = useState("")
   const [mounted, setMounted] = useState(false)
   const [tabVisible, setTabVisible] = useState(true)
   const [streamState, setStreamState] = useState<StreamState>("connecting")
@@ -151,6 +166,7 @@ export function DesktopConsole({
   const isRunning = status === "running"
   const isOwnDesktop = data.owner.id === user.id
   const canPause = isOwnDesktop && isRunning && Boolean(desktop?.sandboxId)
+  const canTerminate = isOwnDesktop && Boolean(desktop?.sandboxId)
   const isViewerHoldingTakeover =
     takeoverActive && desktop?.takeoverByUserId === user.id
   const billingHref =
@@ -488,6 +504,34 @@ export function DesktopConsole({
     } catch (error) {
       setErrorMessage(
         error instanceof Error ? error.message : "Failed to pause desktop"
+      )
+    } finally {
+      setBusyAction(null)
+    }
+  }
+
+  async function terminateDesktop() {
+    if (terminateConfirmText.trim() !== "TERMINATE") return
+    setBusyAction("terminate")
+    setErrorMessage(null)
+    try {
+      const res = await api.desktop.terminate.post()
+      if (res.error) {
+        setErrorMessage(
+          readErrorMessage(res.error, "Failed to terminate desktop")
+        )
+        return
+      }
+      const payload = res.data as DesktopResponse | null
+      if (payload) {
+        setData(payload)
+      }
+      setTerminateDialogOpen(false)
+      setTerminateConfirmText("")
+      await refreshTeamDesktops()
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error ? error.message : "Failed to terminate desktop"
       )
     } finally {
       setBusyAction(null)
@@ -977,6 +1021,23 @@ export function DesktopConsole({
                           {busyAction === "pause" ? "pausing..." : "pause"}
                         </span>
                       </button>
+
+                      <button
+                        type="button"
+                        disabled={busyAction !== null || !canTerminate}
+                        onClick={() => {
+                          setTerminateConfirmText("")
+                          setTerminateDialogOpen(true)
+                        }}
+                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-red-500/35 bg-white px-3 py-1 font-mono text-[11px] font-medium text-red-600 transition-colors hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-45 dark:border-red-400/35 dark:bg-[#1A1F28] dark:text-red-400 dark:hover:bg-red-950/40"
+                      >
+                        <Trash2 className="size-3" aria-hidden />
+                        <span>
+                          {busyAction === "terminate"
+                            ? "terminating..."
+                            : "terminate"}
+                        </span>
+                      </button>
                     </>
                   ) : null}
 
@@ -1308,6 +1369,73 @@ export function DesktopConsole({
           </aside>
         </div>
       </main>
+
+      <AlertDialog
+        open={terminateDialogOpen}
+        onOpenChange={(open) => {
+          if (busyAction === "terminate") return
+          setTerminateDialogOpen(open)
+          if (!open) setTerminateConfirmText("")
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogMedia className="bg-red-500/12 text-red-600 dark:bg-red-500/15 dark:text-red-400">
+              <AlertTriangle aria-hidden />
+            </AlertDialogMedia>
+            <AlertDialogTitle>Terminate cloud desktop VM?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This permanently destroys sandbox{" "}
+              <span className="font-mono font-medium text-foreground">
+                {desktop?.sandboxId ?? "active"}
+              </span>{" "}
+              and wipes all unsaved files, running apps, and browser state on
+              this VM. Saved checkpoints remain intact; clicking{" "}
+              <strong>start desktop</strong> afterward boots a fresh VM from the
+              latest template.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+
+          <div className="space-y-1.5">
+            <label
+              htmlFor="terminate-confirm-input"
+              className="block font-mono text-[11px] text-muted-foreground"
+            >
+              Type <strong className="text-foreground">TERMINATE</strong> to
+              confirm
+            </label>
+            <input
+              id="terminate-confirm-input"
+              type="text"
+              autoComplete="off"
+              spellCheck={false}
+              value={terminateConfirmText}
+              onChange={(event) => setTerminateConfirmText(event.target.value)}
+              placeholder="Type TERMINATE to confirm"
+              disabled={busyAction === "terminate"}
+              className="w-full rounded-md border border-red-500/35 bg-[#FAF9F5] px-2.5 py-1.5 font-mono text-xs outline-none focus:border-red-600 disabled:opacity-50 dark:border-red-400/35 dark:bg-[#12151B]"
+            />
+          </div>
+
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={busyAction === "terminate"}>
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              disabled={
+                terminateConfirmText.trim() !== "TERMINATE" ||
+                busyAction !== null
+              }
+              onClick={terminateDesktop}
+            >
+              {busyAction === "terminate"
+                ? "Terminating..."
+                : "Terminate desktop"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }
