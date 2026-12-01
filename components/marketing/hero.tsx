@@ -504,7 +504,7 @@ export function Hero({
               </div>
             </div>
 
-            <p className="font-mono mt-4 text-[11px] text-[var(--fg-muted)]">
+            <p className="font-mono mt-8 text-[11px] text-[var(--fg-muted)]">
               one mcp endpoint · live vnc in browser · no local install
             </p>
 

@@ -19,6 +19,9 @@
 <p>
   <a href="#overview">Overview</a> ·
   <a href="#architecture">Architecture</a> ·
+  <a href="#app-surfaces">App</a> ·
+  <a href="#plans">Plans</a> ·
+  <a href="#http-api">API</a> ·
   <a href="#mcp-tools">MCP Tools</a> ·
   <a href="#quick-start">Quick Start</a> ·
   <a href="#desktop-infrastructure-e2b">Desktop Infra</a> ·
@@ -36,29 +39,86 @@ Running computer-use agents on a personal laptop exposes local files and fights 
 - **Persistent Linux GUI Desktop**: Dedicated Ubuntu 24.04 microVM (`Xvfb` `DISPLAY=:99`, `openbox`, headed Chrome for Testing on CDP `127.0.0.1:9222`, persistent `/home/agent`) that pauses when idle and resumes with sessions and files intact.
 - **Single Authenticated MCP Endpoint (`/mcp`)**: OAuth-protected via `@better-auth/mcp`, exposing browser (CDP), native UI (AT-SPI), coordinate GUI, shell, file, and VM snapshot tools. `/api/mcp` still answers as an alias.
 - **Live Browser VNC & Human Takeover (`/desktop`)**: Real-time `noVNC` stream with an active takeover lock that pauses incoming MCP mutations while a human steps in for 2FA, SSO, or CAPTCHAs, while recording an audit trail.
-- **Auth, Organizations & Billing**: Better Auth (email/password and X/Twitter OAuth, organizations, account settings) backed by PostgreSQL 17 + Drizzle ORM, plus Stripe billing (`Personal` and `Team` plans).
+- **Auth, Organizations & Billing**: Better Auth (email/password and X/Twitter OAuth, organizations, account settings) backed by PostgreSQL 17 + Drizzle ORM, plus Stripe billing (`Free`, `Personal`, and `Team`).
+- **Team watch & handoff**: Org members can watch a shared desktop. Takeover handoff is a Team-plan control. Owners can mark a desktop private.
+- **Checkpoints & live audit**: Save, restore, and delete VM snapshots. `/desktop` follows desktop state, audit, and snapshots over SSE.
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-  Client["Browser / MCP Client"] --> Web["Next.js 16 + Elysia v2 (/api/auth, /mcp, /api/desktop, /api/billing)"]
+  Client["Browser / MCP Client"] --> Web["Next.js 16 + Elysia v2"]
+  Web --> Auth["/api/auth"]
+  Web --> MCP["/mcp and /api/mcp"]
+  Web --> Desk["/api/desktop + SSE /events"]
+  Web --> Bill["/api/billing"]
   Web --> DB["PostgreSQL 17 (Drizzle ORM)"]
-  Web --> E2B["E2B Embed (infra/e2b)"]
+  Desk --> E2B["E2B Embed (infra/e2b)"]
   E2B --> VM["Firecracker Desktop MicroVM (Xvfb, noVNC :6080, Chrome CDP :9222, AT-SPI)"]
 ```
 
 ### Repository Layout
 
 ```text
-app/            Next.js 16 App Router pages ((marketing), (authenticated)/desktop, auth, settings, organization, api)
-components/     Marketing collage, VNC desktop viewer, and shadcn/ui primitives
-server/         Elysia v2 API (/api/*), Better Auth config, Drizzle schema & migrations, MCP server, E2B client
-lib/            Shared auth client, Eden API client, plan definitions, and server helpers
+app/            App Router: marketing, docs, legal, auth, settings, organization, desktop, /mcp
+components/     Marketing collage, desktop console, Better Auth UI, shadcn/ui primitives
+server/         Elysia v2 API, Better Auth, Drizzle schema & migrations, MCP server, E2B client
+lib/            Auth client, Eden client, plans, MCP client guides, server helpers
 infra/e2b/      Pinned E2B Embed Compose stack and kompyutah-desktop Dockerfile/runtime scripts
 scripts/        Template build (build-desktop-template.sh) and E2B Embed sync (fetch-e2b-embed.sh)
-PRODUCT.md      Product thesis, user flows, plans, and architecture notes
+PRODUCT.md      Product thesis, user flows, and design principles
+CHANGELOG.md    Required on every PR (reason + progress)
 ```
+
+## App surfaces
+
+| Path                                                            | What it is                                              |
+| --------------------------------------------------------------- | ------------------------------------------------------- |
+| `/`                                                             | Marketing landing                                       |
+| `/docs`                                                         | MCP client setup (Claude, Cursor, Codex, and others)    |
+| `/docs.md`, `/llms.txt`                                         | Same guides as markdown for agents                      |
+| `/legal`, `/legal/terms`, `/legal/privacy`, `/legal/disclaimer` | Legal pages                                             |
+| `/auth/*`                                                       | Sign-in, sign-up, and the rest of the Better Auth views |
+| `/desktop`                                                      | Own desktop, or `?member=` to watch a teammate          |
+| `/settings/*`                                                   | Account, organizations, billing                         |
+| `/organization/*`                                               | Team people, billing, and org settings                  |
+
+`/desktop` without an E2B runtime still loads. Start, pause, and the VNC frame stay unavailable until `E2B_*` is set and the template is registered. MCP URL, audit, and team controls still render.
+
+The console is a paper/ink canvas (`data-marketing`). Theme follows `next-themes` (`d` toggles light/dark when focus is not in a field). Portaled menus and dialogs read the same tokens from `html[data-ink]`.
+
+## Plans
+
+Limits live in [lib/plans.ts](lib/plans.ts). Stripe price IDs are optional in dev.
+
+| Plan     | Price                 | MCP calls / day | Snapshots | Audit   | Shared VNC | Handoff |
+| -------- | --------------------- | --------------- | --------- | ------- | ---------- | ------- |
+| Free     | $0                    | 30              | 1         | 7 days  | watch      | no      |
+| Personal | $19 / mo, 7-day trial | unlimited       | 10        | 30 days | watch      | no      |
+| Team     | $39 / seat / mo       | unlimited       | 25        | 90 days | watch      | yes     |
+
+## HTTP API
+
+Auth is a session cookie, except MCP which uses OAuth (`@better-auth/mcp`).
+
+| Method       | Path                                       | Purpose                                      |
+| ------------ | ------------------------------------------ | -------------------------------------------- |
+| `*`          | `/api/auth/*`                              | Better Auth                                  |
+| `*`          | `/mcp`, `/api/mcp`                         | Authenticated MCP                            |
+| `GET`        | `/api/desktop`                             | Own desktop, audit, snapshots, entitlement   |
+| `POST`       | `/api/desktop/start`                       | Boot or resume                               |
+| `POST`       | `/api/desktop/pause`                       | Pause the VM                                 |
+| `POST`       | `/api/desktop/terminate`                   | Destroy the sandbox                          |
+| `POST`       | `/api/desktop/takeover`                    | Owner lock                                   |
+| `POST`       | `/api/desktop/share`                       | Share with the org or keep private           |
+| `GET`/`POST` | `/api/desktop/snapshots`                   | List or create a checkpoint                  |
+| `POST`       | `/api/desktop/snapshots/:id/restore`       | Restore                                      |
+| `DELETE`     | `/api/desktop/snapshots/:id`               | Delete                                       |
+| `GET`        | `/api/desktop/team`                        | Org member strip                             |
+| `GET`        | `/api/desktop/team/:memberUserId`          | Teammate desktop                             |
+| `POST`       | `/api/desktop/team/:memberUserId/takeover` | Team handoff                                 |
+| `GET`        | `/api/desktop/events`                      | SSE: `sync`, `audit`, `desktop`, `snapshots` |
+| `GET`        | `/api/billing/summary`                     | Billing summary for the signed-in user       |
 
 ## MCP Tools
 
@@ -110,11 +170,13 @@ Connect any MCP-compatible client to your deployment's `/mcp` endpoint:
    cp .env.example .env
    ```
 
-3. Start PostgreSQL 17:
+3. Start PostgreSQL 17. Session reads fail with `Failed to get session` if this container is down.
 
    ```bash
    docker compose up -d
    ```
+
+   If the Compose plugin is missing, use `docker-compose up -d` instead.
 
 4. Run database migrations:
 
@@ -184,10 +246,11 @@ Pre-commit hooks (Husky + `lint-staged`) automatically run `oxlint` and `oxfmt` 
 
 ## Documentation
 
-- [PRODUCT.md](PRODUCT.md) — Product thesis, user flows, plans, and design principles
+- [PRODUCT.md](PRODUCT.md) — Product thesis, user flows, and design principles
+- [CHANGELOG.md](CHANGELOG.md) — Required before a PR. Each entry needs a reason and progress
 - [infra/e2b/README.md](infra/e2b/README.md) — Self-hosted E2B Embed setup notes
-- [infra/e2b/desktop-template/README.md](infra/e2b/desktop-template/README.md) — `kompyutah-desktop` image stack & build guide
-- [AGENTS.md](AGENTS.md) — Next.js repository guidance for coding agents
+- [infra/e2b/desktop-template/README.md](infra/e2b/desktop-template/README.md) — `kompyutah-desktop` image stack and build guide
+- [AGENTS.md](AGENTS.md) — Next.js notes for coding agents
 
 ## License & Access
 

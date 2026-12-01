@@ -1,0 +1,100 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+
+- **Sync with the latest remote**: Fetched and fast-forward-merged `origin/devel` (commit `8151973`) into the local `devel` branch.
+  - **Reason**: Bring the local tree in line with the latest commits on the remote so later work starts from that tree.
+  - **Progress**: 15 commits added, no conflicts, clean work tree after the merge.
+
+### Changed
+
+- **Take control moves to the bottom bar, and the default is watch-only**: Every desktop viewer, including the owner, now starts in `Watching` with VNC `view_only=true` and an overlay that locks input. `Take control` on the bottom pill bar opens user input and pauses agent mutations at the same time.
+  - **Reason**: The old `take over` button in the top bar only locked the agent. It did not lock or unlock the user's input on the desktop, and the control sits more naturally under the desktop screen.
+  - **Progress**: New `DesktopControlBar` component, server lock and unlock of `readOnly` (`service.ts`, `index.ts`, `desktop.server.ts`), and the `DesktopConsole` integration are done and passed typecheck and lint.
+
+- **Settings buttons no longer blend into the paper**: The section list sits on a white surface. The bar that holds the save button uses chrome, not the same wash as the page.
+  - **Reason**: The shadcn footer `bg-muted/50` and the transparent nav fell through to `--bg-paper`. The buttons looked missing.
+  - **Progress**: `/settings` skin only. The form was not changed.
+
+- **The runtime notice can be closed**: The "Desktop runtime is not configured" banner has a close button. The closed state lasts until the tab is closed.
+  - **Reason**: That notice blocks the desktop when the runtime is not installed yet.
+  - **Progress**: The `/desktop` banner only. The message text did not change.
+
+- **Phones enter settings through the list**: The settings item in the profile menu opens the section list first, not the account form. The settings link in the desktop header still goes to the account.
+  - **Reason**: On a phone the account form hides the other sections. A person needs to see you and workspace before going in.
+  - **Progress**: Query `menu=1` from the phone menu. The desktop layout did not change.
+
+- **One settings door per screen width**: On `/desktop`, desktop width keeps the `settings` link in the header. Phones have no gear. `settings` is in the profile menu. `teams` is gone from the header (the org is already in settings). Sign out sits at the bottom of the profile menu, on desktop and on phones.
+  - **Reason**: The same label in the header and the menu made two doors. A gear plus a profile on a phone doubled that again. Teams was only another path to settings.
+  - **Progress**: The `/desktop` header and the menu rows in the switcher. The settings and org pages were not changed.
+
+- **One settings door**: The header stays the settings door. The profile and workspace menu no longer has a second settings link. On a phone, the section list replaces the form. It does not stack under the header.
+  - **Reason**: Two settings buttons in the header pointed two ways. A section menu stuck above the form stacked the phone layout.
+  - **Progress**: The `/desktop` and `/settings` headers, plus the settings nav at a narrow width. The form was not rebuilt.
+
+- **Settings is a desk, not a brochure**: The marketing grid is removed from `/settings`. Vertical nav (you / workspace), a form column at `max-w-2xl`, section titles back to 14px ink, cards without a window shadow.
+  - **Reason**: Wrapping horizontal tabs, 11px mono titles, and a form stretched to `max-w-7xl` over the grid made settings look wrong. The window belongs to the desktop, not to the account form.
+  - **Progress**: `/settings` skin only. The form, plugins, and `/organization` were not rebuilt.
+
+- **README matches the current code**: Pages, plans, the desktop and billing API, SSE, and the requirement that Postgres is up. `docker-compose` is named when the Compose plugin is missing.
+  - **Reason**: The README had stopped at the first sketch. Setup fails quietly when the database is down (`Failed to get session`).
+  - **Progress**: `README.md` only. The E2B infra keeps its own README.
+
+- **Settings menu follows the desktop**: Pill tabs are replaced with text, the same as the desktop nav. The header and page width follow `max-w-7xl`. Settings cards become paper windows, and section titles are small mono.
+  - **Reason**: Settings still looked like shadcn components on a grid, while the desktop was already text and windows.
+  - **Progress**: Nav and skin of `/settings`. The form inside was not rebuilt piece by piece. The organization menu was not touched yet.
+
+- **The rail fits one screen**: Audit shows only the last 3 lines. Checkpoints show only the latest, plus the save form. Machine and `mcp.json` are folded, and their summaries stay readable. There is no scrollbar inside the sheet.
+  - **Reason**: A slider in the rail made the desktop feel narrow. NN/g and Carbon say not to hide what is being watched, and to fold what is secondary. Tabs hid the titles instead.
+  - **Progress**: Visual rail on `/desktop`. The data did not change. Opening "earlier" still lengthens the page. It is not an inner slider.
+
+- **The rail sits on one sheet**: The right-hand notes are wrapped in one `os-window`, so the paper grid does not cut through the text. `mcp.json` is a well inside the sheet, not a second window.
+  - **Reason**: The page background is a grid. Plain text on the lines looked wrong. Four windows also looked wrong. One surface that covers the grid is enough.
+  - **Progress**: Visual rail on `/desktop`.
+
+- **The rail follows the docs pattern, not the landing hero**: Notes (audit, checkpoint, machine) are one column with a thin rule. The only framed piece is `mcp.json`, the same as a snippet on the landing page. The tape line is continuous, not broken per row.
+  - **Reason**: Docs references (Ollama, DigitalOcean, CircleCI) put copy on the code object, and their rail is only text. Four equal headings still looked wrong after the boxes were removed. Granola and a docs card grid were rejected.
+  - **Progress**: Visual rail on `/desktop`. The data did not change.
+
+- **The desktop rail is not a stack of windows**: Audit, checkpoint, machine, and mcp sit on the paper. The only framed piece is the screen. The tape shows the time on the left and the action on the right. `human.human.takeover` becomes `human.takeover`.
+  - **Reason**: Four `os-window` frames weighed the same as the desktop, so simple information looked like four applications.
+  - **Progress**: Visual rail on `/desktop` only. The data did not change.
+
+- **Desktop dashboard cleaned up**: The screen titlebar has only the lights, the address, the status, and take over. Pause, refresh, pop out, and terminate move to the bar under it. Terminate sits on the right. The machine rail is a row, not a loose list.
+  - **Reason**: The window chrome stacked six buttons, so the screen was not the first thing read. The lock status duplicated the header.
+  - **Progress**: Visual `/desktop` only. Logic and the API did not change. Not checked in a browser yet.
+
+- **Product header on one line**: Desktop, settings, and org use the same bar as the landing page (`h-9`, blur, text). The org switcher shrinks so it fits. Plan, teams, and settings do not pile up into icons.
+  - **Reason**: A 36px bar was covered by a 32px org logo, a pill, and five heavy controls. It looked cramped.
+  - **Progress**: Done on desktop, settings, and org. The landing page was not changed.
+
+- **Product header tightened**: Height goes from `h-9` to `h-11`. The paper background goes from `/85` plus blur to `/95` without backdrop-blur, and `shadow-sm` is added under the bar. The logo goes from `tracking-tight` to `tracking-tighter`.
+  - **Reason**: A 36px bar was too short for touch controls, the glass blur had no purpose, and the sticky bar had no depth under it. Taller, more solid, with an offset and blur shadow.
+  - **Progress**: Done in `components/product-header.tsx`, used by desktop, settings, and org.
+
+- **Terminate modal uses the os-window skin**: The shadcn `AlertDialog` (bg-red-500, text-muted-foreground, destructive variant) is replaced with a custom dialog that uses `os-window`, `--fg-ink`, `--fg-muted`, `--accent-crimson`, and a `paperPill` button. The overlay is bg-black/20 plus backdrop-blur, close is outside the box, and the confirm input uses a crimson border.
+  - **Reason**: The terminate modal looked like a generic shadcn component (standard red, gray, no window frame), not part of the Kompyutah design (paper, cobalt, crimson, os-window chrome).
+  - **Progress**: Done in `components/desktop/desktop-console.tsx`. Removed the unused `AlertDialog` and `AlertTriangle` imports.
+
+- **Account menu follows the paper, not the shadcn popover**: Paper and ink tokens are set on `html[data-ink]` so menus and dialogs portaled to `body` do not fall back to the shadcn palette. The panel is a paper window (`os-window`), settings is a cobalt link, and create organization is one row with a plus circle. It is not 11px mono type laid over the avatar row.
+  - **Reason**: The dropdown mounts outside `data-marketing`, so `--fg-ink` and `.os-window` did not apply. The result was shadcn white and gray on top of the paper.
+  - **Progress**: `marketing.css`, `theme-provider.tsx` (`data-ink` on `<html>`), `organization-switcher.tsx`. Refresh once if the menu is still the old color.
+
+- **next-themes script warning**: On the client, the `next-themes` anti-flash tag is given `type="application/json"` so React 19 does not treat it as a script that must run. On the server it stays a normal script.
+  - **Reason**: Next 16 and React 19 always log an error in `ThemeProvider` because `next-themes` 0.4.6 renders a `<script>` inside a component. The theme still works. The log is noise.
+  - **Progress**: `components/theme-provider.tsx`. The dev overlay after refresh was not checked yet.
+
+- **Ink toggle in the product**: The same sun and moon button as the landing page is placed in the desktop and settings headers. `data-ink` is set only after mount, so SSR does not mismatch.
+  - **Reason**: Hydration error on `/desktop` (`data-ink` was `paper` on the server and `ink` on the client), and the light and dark toggle was missing from the product chrome.
+  - **Progress**: Done on desktop, settings, and org. The landing page still uses its own local toggle.
+
+- **Desktop and settings follow the landing system**: `/desktop`, settings, and org use the `data-marketing` canvas (paper, `os-window`, titlebar, `btn-aqua` / `btn-paper`, the same tokens). They do not use a separate dark machine palette.
+  - **Reason**: The product UI had drifted from the landing page. It had its own hex values, a black window, and pills that were not the system.
+  - **Progress**: Desktop chrome and the settings, org, and auth shells are aligned. The contents of the Better Auth components were not rebuilt one by one. shadcn tokens inside the canvas follow paper and cobalt. The landing page was not changed.
