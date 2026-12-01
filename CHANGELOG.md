@@ -15,6 +15,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Take control moves to the bottom bar, and the default is watch-only**: Every desktop viewer, including the owner, now starts in `Watching` with VNC `view_only=true` and an overlay that locks input. `Take control` on the bottom pill bar opens user input and pauses agent mutations at the same time.
+  - **Reason**: The old `take over` button in the top bar only locked the agent. It did not lock or unlock the user's input on the desktop, and the control sits more naturally under the desktop screen.
+  - **Progress**: New `DesktopControlBar` component, server lock and unlock of `readOnly` (`service.ts`, `index.ts`, `desktop.server.ts`), and the `DesktopConsole` integration are done and passed typecheck and lint.
+
+- **Settings buttons no longer blend into the paper**: The section list sits on a white surface. The bar that holds the save button uses chrome, not the same wash as the page.
+  - **Reason**: The shadcn footer `bg-muted/50` and the transparent nav fell through to `--bg-paper`. The buttons looked missing.
+  - **Progress**: `/settings` skin only. The form was not changed.
+
+- **The runtime notice can be closed**: The "Desktop runtime is not configured" banner has a close button. The closed state lasts until the tab is closed.
+  - **Reason**: That notice blocks the desktop when the runtime is not installed yet.
+  - **Progress**: The `/desktop` banner only. The message text did not change.
+
+- **Phones enter settings through the list**: The settings item in the profile menu opens the section list first, not the account form. The settings link in the desktop header still goes to the account.
+  - **Reason**: On a phone the account form hides the other sections. A person needs to see you and workspace before going in.
+  - **Progress**: Query `menu=1` from the phone menu. The desktop layout did not change.
+
 - **One settings door per screen width**: On `/desktop`, desktop width keeps the `settings` link in the header. Phones have no gear. `settings` is in the profile menu. `teams` is gone from the header (the org is already in settings). Sign out sits at the bottom of the profile menu, on desktop and on phones.
   - **Reason**: The same label in the header and the menu made two doors. A gear plus a profile on a phone doubled that again. Teams was only another path to settings.
   - **Progress**: The `/desktop` header and the menu rows in the switcher. The settings and org pages were not changed.

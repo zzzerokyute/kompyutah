@@ -74,16 +74,18 @@ export function AuthScreen({ path }: { path: string }) {
 export function SettingsScreen({
   path,
   state,
+  openMenu = false,
 }: {
   path: string
   state: DehydratedState
+  openMenu?: boolean
 }) {
   return (
     <HydrationBoundary state={state}>
       <PaperCanvas sheet>
         <WorkspaceNavHeader section="settings" width="max-w-7xl" hideSettings />
         <main className="mx-auto w-full max-w-4xl px-4 py-6 sm:px-6">
-          <Settings path={path} />
+          <Settings path={path} openMenu={openMenu} />
         </main>
       </PaperCanvas>
     </HydrationBoundary>

@@ -10,14 +10,13 @@ import {
   ChevronRight,
   ExternalLink,
   Lock,
-  LogOut,
   MousePointerClick,
   Pause,
   Play,
   RefreshCw,
   RotateCcw,
-  Settings,
   Trash2,
+  X,
 } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
@@ -151,6 +150,7 @@ export function DesktopConsole({
   const [terminateDialogOpen, setTerminateDialogOpen] = useState(false)
   const [terminateConfirmText, setTerminateConfirmText] = useState("")
   const [mounted, setMounted] = useState(false)
+  const [runtimeNoteDismissed, setRuntimeNoteDismissed] = useState(false)
   const [tabVisible, setTabVisible] = useState(true)
   const [streamState, setStreamState] = useState<StreamState>("connecting")
 
@@ -172,6 +172,13 @@ export function DesktopConsole({
 
   useEffect(() => {
     setMounted(true)
+    try {
+      if (sessionStorage.getItem("kompyutah.runtime-note") === "1") {
+        setRuntimeNoteDismissed(true)
+      }
+    } catch {
+      // Private mode can block storage. The note stays dismissible for this view.
+    }
     const onVisibility = () => {
       setTabVisible(document.visibilityState === "visible")
     }
@@ -709,7 +716,12 @@ export function DesktopConsole({
   }
 
   async function handleSignOut() {
-    await authClient.signOut()
+    try {
+      await authClient.signOut()
+    } catch {
+      setErrorMessage("Could not sign out. Try again.")
+      return
+    }
     router.push("/")
     router.refresh()
   }
@@ -747,49 +759,53 @@ export function DesktopConsole({
           </span>
         }
       >
-        <OrganizationSwitcher compact hideSettings />
+        <OrganizationSwitcher
+          compact
+          hideSettings
+          menuSettings="mobile"
+          onSignOut={handleSignOut}
+        />
         <Link
           href={billingHref}
           className={`${productNavLink} hidden font-mono text-[11px] lg:inline`}
         >
           {data.entitlement.planId} · {callsUsageText}
         </Link>
-        <nav className="hidden items-center gap-4 md:flex">
-          <Link href="/settings/organizations" className={productNavLink}>
-            teams
-          </Link>
-          <Link href="/settings/account" className={productNavLink}>
-            settings
-          </Link>
-        </nav>
         <Link
           href="/settings/account"
-          aria-label="settings"
-          className={`${productIconButton} md:hidden`}
+          className={`${productNavLink} hidden md:inline`}
         >
-          <Settings className="size-3.5" aria-hidden />
+          settings
         </Link>
         <InkToggle />
-        <button
-          type="button"
-          onClick={handleSignOut}
-          aria-label="sign out"
-          className={`${productIconButton} sm:size-auto sm:rounded-none sm:bg-transparent sm:hover:bg-transparent`}
-        >
-          <LogOut className="size-3.5 sm:hidden" aria-hidden />
-          <span className="hidden sm:inline">sign out</span>
-        </button>
       </ProductHeader>
 
       <main className="mx-auto max-w-7xl px-4 py-5 sm:px-6">
-        {!data.runtimeConfigured ? (
-          <div className="os-window mb-5 px-4 py-3 text-xs text-[var(--fg-ink)]">
-            <span className="font-semibold">
-              Desktop runtime is not configured.
-            </span>{" "}
-            Connect a VM runtime in your environment to launch cloud desktops.
-            Your MCP endpoint, live audit stream, and team controls are ready
-            below.
+        {!data.runtimeConfigured && !runtimeNoteDismissed ? (
+          <div className="os-window mb-5 flex items-start gap-3 px-4 py-3 text-xs text-[var(--fg-ink)]">
+            <p className="min-w-0 flex-1">
+              <span className="font-semibold">
+                Desktop runtime is not configured.
+              </span>{" "}
+              Connect a VM runtime in your environment to launch cloud desktops.
+              Your MCP endpoint, live audit stream, and team controls are ready
+              below.
+            </p>
+            <button
+              type="button"
+              aria-label="Dismiss runtime notice"
+              className={productIconButton}
+              onClick={() => {
+                setRuntimeNoteDismissed(true)
+                try {
+                  sessionStorage.setItem("kompyutah.runtime-note", "1")
+                } catch {
+                  // Dismissal still holds until this view unmounts.
+                }
+              }}
+            >
+              <X className="size-3.5" aria-hidden />
+            </button>
           </div>
         ) : null}
 
