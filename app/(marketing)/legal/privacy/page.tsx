@@ -1,12 +1,12 @@
-import type { Metadata } from "next"
-
 import { LegalDoc } from "@/components/marketing/legal-doc"
+import { pageMetadata } from "@/lib/site"
 
-export const metadata: Metadata = {
-  title: "Privacy Policy — kompyutah",
+export const metadata = pageMetadata({
+  title: "privacy",
   description:
     "How Kompyutah collects, isolates, stores, and protects account data, persistent cloud desktops, and audit logs.",
-}
+  path: "/legal/privacy",
+})
 
 export default function PrivacyPage() {
   return (

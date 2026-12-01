@@ -16,14 +16,6 @@ import {
   useSketchToast,
 } from "@/components/marketing/shell"
 
-const MCP_SNIPPET = `{
-  "mcpServers": {
-    "kompyutah": {
-      "url": "https://mcp.kompyutah.dev/u/you"
-    }
-  }
-}`
-
 type ArtifactId = "mascot" | "folder" | "nametag" | "mcp" | "vnc" | "mug"
 
 const INITIAL_POSITIONS: Record<ArtifactId, Offset> = {
@@ -44,7 +36,13 @@ const INITIAL_Z_ORDER: Record<ArtifactId, number> = {
   mug: 22,
 }
 
-export function Hero() {
+export function Hero({
+  snippet,
+  endpoint,
+}: {
+  snippet: string
+  endpoint: string
+}) {
   const [copied, setCopied] = useState(false)
   const [positions, setPositions] =
     useState<Record<ArtifactId, Offset>>(INITIAL_POSITIONS)
@@ -79,7 +77,7 @@ export function Hero() {
 
   async function copyMcpConfig() {
     try {
-      await navigator.clipboard.writeText(MCP_SNIPPET)
+      await navigator.clipboard.writeText(snippet)
       setCopied(true)
       toast(
         "MCP config copied",
@@ -87,7 +85,7 @@ export function Hero() {
       )
       window.setTimeout(() => setCopied(false), 2000)
     } catch {
-      toast("Copy manually", "https://mcp.kompyutah.dev/u/you")
+      toast("Copy manually", endpoint)
     }
   }
 
@@ -215,7 +213,7 @@ export function Hero() {
                 </button>
               </div>
               <pre className="overflow-x-hidden p-3 font-mono text-[10px] leading-relaxed text-[var(--fg-ink)]">
-                <code>{MCP_SNIPPET}</code>
+                <code>{snippet}</code>
               </pre>
             </div>
           </DraggableArtifact>

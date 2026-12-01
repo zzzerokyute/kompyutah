@@ -5,13 +5,29 @@ import { Sandbox } from "@/components/marketing/sandbox"
 import { Storyboard } from "@/components/marketing/storyboard"
 import { ThesisNote } from "@/components/marketing/thesis-note"
 import { WorkflowsGrid } from "@/components/marketing/workflows-grid"
+import {
+  marketingMcpSnippet,
+  mcpUrl,
+  pageMetadata,
+  SITE_DESCRIPTION,
+  SITE_TITLE,
+} from "@/lib/site"
+
+export const metadata = pageMetadata({
+  absoluteTitle: SITE_TITLE,
+  description: SITE_DESCRIPTION,
+  path: "/",
+})
 
 export default function Page() {
+  const endpoint = mcpUrl()
+  const snippet = marketingMcpSnippet(endpoint)
+
   return (
     <>
-      <Hero />
+      <Hero snippet={snippet} endpoint={endpoint} />
       <Sandbox />
-      <Storyboard />
+      <Storyboard snippet={snippet} endpoint={endpoint} />
       <ThesisNote />
       <WorkflowsGrid />
       <Pricing />
