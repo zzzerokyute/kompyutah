@@ -18,4 +18,9 @@ fi
 
 echo "Building E2B template from $TEMPLATE_DIR..."
 cd "$TEMPLATE_DIR"
-exec pnpm dlx @e2b/cli template build --name "${E2B_DESKTOP_TEMPLATE:-kompyutah-desktop}"
+exec pnpm dlx @e2b/cli@2 template create "${E2B_DESKTOP_TEMPLATE:-kompyutah-desktop}" \
+  --dockerfile e2b.Dockerfile \
+  --cmd /usr/local/bin/start-desktop.sh \
+  --ready-cmd "curl -sf http://127.0.0.1:6080/vnc.html >/dev/null" \
+  --cpu-count "${E2B_DESKTOP_CPU_COUNT:-2}" \
+  --memory-mb "${E2B_DESKTOP_MEMORY_MB:-2048}"

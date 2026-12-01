@@ -90,7 +90,7 @@ RUN useradd -m -s /bin/bash agent \
 
 RUN set -eux; \
   su - agent -c "/usr/local/bin/agent-browser install"; \
-  chrome_bin="$(find /home/agent/.cache -type f -name chrome ! -path '*headless*' | head -n 1)"; \
+  chrome_bin="$(find /home/agent/.agent-browser/browsers -type f -name chrome ! -path '*headless*' | head -n 1)"; \
   test -n "$chrome_bin"; \
   test -x "$chrome_bin"; \
   ln -sf "$chrome_bin" /usr/local/bin/kompyutah-chrome; \
