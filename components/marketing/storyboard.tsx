@@ -98,7 +98,7 @@ export function Storyboard({
           </p>
         </div>
 
-        <div className="space-y-16 lg:space-y-24">
+        <div className="space-y-12 lg:space-y-16">
           {/* Row 1: Persistent Desktop & Logins (copy left, window right) */}
           <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12">
             <div className="lg:col-span-5">
