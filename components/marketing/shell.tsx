@@ -119,6 +119,32 @@ export function MarketingShell({ children }: { children: React.ReactNode }) {
             ) : null}
           </div>
 
+          <div
+            className="pointer-events-none fixed right-2 bottom-7 z-50 -rotate-[32deg]"
+            aria-hidden
+          >
+            <div
+              className="flex h-8 items-center rounded-full border border-[#c6a36e] px-1.5 shadow-[0_2px_0_rgba(110,74,28,0.22),inset_0_1px_0_rgba(255,255,255,0.55)]"
+              style={{
+                backgroundColor: "#e8c89a",
+                backgroundImage:
+                  "repeating-linear-gradient(90deg, transparent 0 2px, rgba(130,88,36,0.16) 2px 3px), repeating-linear-gradient(0deg, transparent 0 2px, rgba(130,88,36,0.16) 2px 3px)",
+              }}
+            >
+              <span
+                className="rounded-[3px] px-2.5 py-1 font-mono text-[10px] font-medium tracking-wide text-[#6a4524] uppercase"
+                style={{
+                  backgroundColor: "#f4e4c8",
+                  backgroundImage:
+                    "radial-gradient(circle, rgba(150,100,50,0.35) 0.55px, transparent 0.7px)",
+                  backgroundSize: "4px 4px",
+                }}
+              >
+                public preview
+              </span>
+            </div>
+          </div>
+
           <header className="sticky top-0 z-40 h-9 border-b border-[var(--border-subtle)] bg-[var(--bg-paper)]/85 backdrop-blur-md">
             <div className="relative mx-auto flex h-full max-w-7xl items-center justify-between px-4 text-xs sm:px-6">
               <div className="flex items-center gap-5">
@@ -128,9 +154,6 @@ export function MarketingShell({ children }: { children: React.ReactNode }) {
                 >
                   kompyutah
                 </Link>
-                <span className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-paper)] px-2 py-0.5 font-mono text-[10px] text-[var(--fg-muted)]">
-                  public preview
-                </span>
                 <Link
                   href="/docs"
                   className="text-[var(--fg-muted)] transition-colors hover:text-[var(--fg-ink)] md:hidden"

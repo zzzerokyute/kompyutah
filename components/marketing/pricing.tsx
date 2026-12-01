@@ -156,13 +156,25 @@ export function Pricing() {
                       {plan.note}
                     </p>
 
-                    <div className="mt-6">
-                      <div className="text-5xl font-semibold tracking-tight text-[var(--fg-ink)] tabular-nums">
-                        {plan.price}
+                    <div className="relative mt-6">
+                      <div
+                        className={
+                          plan.locked ? "blur-2xl select-none" : undefined
+                        }
+                      >
+                        <div className="text-5xl font-semibold tracking-tight text-[var(--fg-ink)] tabular-nums">
+                          {plan.price}
+                        </div>
+                        <div className="mt-1.5 font-mono text-[11px] text-[var(--fg-muted)]">
+                          {plan.cadence}
+                        </div>
                       </div>
-                      <div className="mt-1.5 font-mono text-[11px] text-[var(--fg-muted)]">
-                        {plan.cadence}
-                      </div>
+                      {plan.locked ? (
+                        <div
+                          className="absolute inset-0 bg-[var(--bg-paper)]/70"
+                          aria-hidden
+                        />
+                      ) : null}
                     </div>
 
                     <div className="mt-6">
