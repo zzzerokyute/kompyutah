@@ -31,7 +31,7 @@ export function InkToggle() {
       aria-label={ink ? "Switch to paper mode" : "Switch to ink mode"}
       aria-pressed={ink}
       onClick={toggle}
-      className="flex size-6 items-center justify-center rounded-md text-[var(--fg-muted)] transition-colors hover:bg-[var(--bg-chrome)] hover:text-[var(--fg-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-cobalt)]"
+      className="relative flex size-6 items-center justify-center rounded-md text-[var(--fg-muted)] transition-colors before:absolute before:-inset-2.5 before:content-[''] hover:bg-[var(--bg-chrome)] hover:text-[var(--fg-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-cobalt)] sm:before:hidden"
     >
       {ink ? (
         <Sun className="size-3.5" aria-hidden />

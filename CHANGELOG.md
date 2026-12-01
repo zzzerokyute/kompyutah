@@ -15,6 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Satu pintu settings**: Header tetap pintu settings. Menu profil/workspace tidak lagi punya link settings kedua. Di telepon, daftar seksi menggantikan form, bukan menumpuk di bawah header.
+  - **Alasan**: Dua tombol settings di header bikin arah dobel. Menu seksi yang nempel di atas form bikin HP bertumpuk.
+  - **Progress**: Header `/desktop` dan `/settings`, plus nav settings di lebar kecil. Form tidak dirombak.
+
 - **Settings jadi meja, bukan brosur**: Grid marketing dilepas dari `/settings`. Nav vertikal (you / workspace), kolom form `max-w-2xl`, judul seksi kembali tinta 14px, kartu tanpa bayangan jendela.
   - **Alasan**: Tab horizontal yang wrap, judul 11px mono, dan form meregang di `max-w-7xl` di atas grid bikin settings kelihatan aneh. Jendela milik desktop, bukan form akun.
   - **Progress**: Kulit `/settings` saja. Form, plugin, dan `/organization` tidak dirombak.
