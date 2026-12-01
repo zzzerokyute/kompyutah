@@ -1,5 +1,9 @@
+"use client"
+
 import { Check } from "lucide-react"
 import Link from "next/link"
+
+import { useMarketingSession } from "@/components/marketing/shell"
 
 type Plan = {
   id: string
@@ -12,6 +16,8 @@ type Plan = {
   features: readonly string[]
   cta: string
   href: string
+  signedInCta: string
+  signedInHref: string
   primary: boolean
 }
 
@@ -33,6 +39,8 @@ const PLANS: readonly Plan[] = [
     ],
     cta: "start free",
     href: "/auth/sign-up",
+    signedInCta: "open desktop",
+    signedInHref: "/desktop",
     primary: false,
   },
   {
@@ -52,6 +60,8 @@ const PLANS: readonly Plan[] = [
     ],
     cta: "start personal desktop",
     href: "/auth/sign-up",
+    signedInCta: "manage personal plan",
+    signedInHref: "/settings/billing",
     primary: true,
   },
   {
@@ -71,11 +81,14 @@ const PLANS: readonly Plan[] = [
     ],
     cta: "create team workspace",
     href: "/auth/sign-up",
+    signedInCta: "manage team plan",
+    signedInHref: "/organization/billing",
     primary: false,
   },
 ]
 
 export function Pricing() {
+  const { isSignedIn } = useMarketingSession()
   return (
     <section id="pricing" className="py-20">
       <div className="mx-auto max-w-5xl px-4 sm:px-6">
@@ -142,10 +155,10 @@ export function Pricing() {
 
                     <div className="mt-6">
                       <Link
-                        href={plan.href}
+                        href={isSignedIn ? plan.signedInHref : plan.href}
                         className={`${plan.primary ? "btn-aqua" : "btn-paper"} inline-flex items-center justify-center px-6 py-2 text-sm font-medium`}
                       >
-                        {plan.cta}
+                        {isSignedIn ? plan.signedInCta : plan.cta}
                       </Link>
                     </div>
                   </div>
