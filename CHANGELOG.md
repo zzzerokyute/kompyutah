@@ -15,6 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **README ikut kode sekarang**: Halaman, plan, API desktop/billing, SSE, dan syarat Postgres hidup. `docker-compose` disebut kalau plugin Compose tidak ada.
+  - **Alasan**: README berhenti di gambaran awal. Setup gagal diam-diam kalau database mati (`Failed to get session`).
+  - **Progress**: `README.md` saja. Infra E2B tetap di README-nya sendiri.
+
 - **Menu settings ikut desktop**: Tab pill diganti teks, sama kayak nav desktop. Header dan lebar halaman ikut `max-w-7xl`. Kartu settings jadi jendela kertas, judul seksinya mono kecil.
   - **Alasan**: Settings masih kelihatan kayak komponen shadcn di atas grid, sementara desktop sudah teks dan jendela.
   - **Progress**: Nav dan kulit `/settings`. Form di dalamnya tidak dirombak satu-satu. Menu organization belum disentuh.
@@ -42,6 +46,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Header produk satu baris**: Desktop, settings, dan org pakai bar yang sama dengan landing (`h-9`, blur, teks). Switcher org mengecil biar muat. Plan, teams, dan settings tidak numpuk jadi ikon.
   - **Alasan**: Bar 36px ketiban logo org 32px, pill, dan lima kontrol seberat. Kelihatan sesak, bukan rapi.
   - **Progress**: Selesai di desktop, settings, dan org. Landing tidak diubah.
+
+- **Header produk dikeratkan**: Tinggi `h-9` naik ke `h-11`, bg paper `/85` + blur jadi `/95` tanpa backdrop-blur, dan ditambah `shadow-sm` di bawah bar. Logo `tracking-tight` jadi `tracking-tighter`.
+  - **Alasan**: Bar 36px terlalu sempit untuk kontrol sentuhan, blur kaca hiasan tanpa arah, dan tidak ada kedalaman di bawah bar lengket. Lebih tinggi, lebih solid, ada bayangan offset+blur.
+  - **Progress**: Selesai di `components/product-header.tsx`, dipakai desktop, settings, dan org.
+
+- **Modal terminate pakai kulit os-window**: Diganti shadcn `AlertDialog` (bg-red-500, text-muted-foreground, variant destructive) dengan dialog custom pakai `os-window`, `--fg-ink`, `--fg-muted`, `--accent-crimson`, dan tombol `paperPill`. Overlay bg-black/20 + backdrop-blur, close di luar kotak, input konfirmasi pakai border crimson.
+  - **Alasan**: Modal terminate kelihatan seperti komponen shadcn generik (merah standar, abu-abu, tanpa bingkai jendela), bukan bagian dari dunia desain kompyutah (kertas, cobalt, crimson, os-window chrome).
+  - **Progress**: Selesai di `components/desktop/desktop-console.tsx`. Hapus import `AlertDialog` + `AlertTriangle` yang tidak dipakai lagi.
+
+- **Menu akun ikut kertas, bukan popover shadcn**: Token kertas/ink dipasang di `html[data-ink]` biar menu dan dialog yang di-portal ke `body` tidak jatuh ke palet shadcn. Panelnya jendela kertas (`os-window`), settings jadi tautan cobalt, create organization satu baris dengan lingkaran plus. Bukan font mono 11px ditimpa di atas baris avatar.
+  - **Alasan**: Dropdown mount di luar `data-marketing`, jadi `--fg-ink` dan `.os-window` tidak kena. Tampilan jadi putih/abu shadcn di atas kertas.
+  - **Progress**: `marketing.css`, `theme-provider.tsx` (`data-ink` di `<html>`), `organization-switcher.tsx`. Refresh sekali kalau menu masih warna lama.
+
+- **Peringatan script next-themes**: Di client, tag anti-kedip `next-themes` dikasih `type="application/json"` biar React 19 tidak menganggapnya skrip yang harus dijalankan. Di server tetap skrip biasa.
+  - **Alasan**: Next 16 + React 19 selalu log error di `ThemeProvider` karena `next-themes` 0.4.6 merender `<script>` di dalam komponen. Temanya tetap jalan; ini cuma noise.
+  - **Progress**: `components/theme-provider.tsx`. Belum dicek overlay dev setelah refresh.
 
 - **Toggle ink di produk**: Tombol sun/moon yang sama dengan landing dipasang di header desktop dan settings. `data-ink` baru di-set setelah mount, biar SSR tidak mismatch.
   - **Alasan**: Hydration error di `/desktop` (`data-ink` server `paper`, client `ink`), dan toggle gelap/terang tidak ada di chrome produk.
