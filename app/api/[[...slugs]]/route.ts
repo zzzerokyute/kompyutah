@@ -1,5 +1,8 @@
 import { app } from "@/server"
 
+export const dynamic = "force-dynamic"
+export const runtime = "nodejs"
+
 export const GET = app.fetch
 export const POST = app.fetch
 export const PUT = app.fetch

@@ -1,0 +1,913 @@
+import { requireMcpAuth } from "@better-auth/mcp"
+import { createMcpHandler, McpServer } from "@modelcontextprotocol/server"
+import { eq } from "drizzle-orm"
+import { z } from "zod"
+
+import { auth, mcpResourceUrl } from "@/server/auth"
+import { db } from "@/server/db"
+import { desktop } from "@/server/db/schema"
+import {
+  type BuiltAgentCommand,
+  buildBrowserCommand,
+  buildUiCommand,
+  shellQuote,
+} from "@/server/lib/agent-tools"
+import {
+  captureSandboxScreenshot,
+  readSandboxFile,
+  runSandboxCommand,
+  writeSandboxFile,
+} from "@/server/lib/e2b"
+import { resolveUserEntitlements } from "@/server/lib/entitlements"
+import {
+  createDesktopSnapshot,
+  getDesktopForUser,
+  listSnapshotsForDesktop,
+  recordAuditEvent,
+  restoreDesktopSnapshot,
+  startOrResumeDesktop,
+} from "@/server/routes/desktop/service"
+
+async function resolveTargetDesktop(
+  userId: string,
+  tool: string,
+  summary: string,
+  requireWriteControl: boolean
+): Promise<
+  | { ok: true; desktopId: string; sandboxId: string }
+  | { ok: false; message: string }
+> {
+  const [existing] = await db
+    .select()
+    .from(desktop)
+    .where(eq(desktop.userId, userId))
+    .limit(1)
+
+  if (requireWriteControl && existing?.takeoverActive) {
+    await recordAuditEvent({
+      desktopId: existing.id,
+      userId,
+      actor: "agent",
+      tool,
+      summary: `blocked (${summary}): human takeover active`,
+      status: "blocked",
+    })
+    return {
+      ok: false,
+      message:
+        "Human takeover is active on this desktop. Wait until the user releases control in /desktop.",
+    }
+  }
+
+  const entitlement = await resolveUserEntitlements(userId)
+  if (
+    entitlement.limits.dailyMcpCallsLimit !== null &&
+    entitlement.usage.mcpCallsToday >= entitlement.limits.dailyMcpCallsLimit
+  ) {
+    if (existing) {
+      await recordAuditEvent({
+        desktopId: existing.id,
+        userId,
+        actor: "agent",
+        tool,
+        summary: `blocked (${summary}): daily free-tier limit (${entitlement.usage.mcpCallsToday}/${entitlement.limits.dailyMcpCallsLimit}) reached`,
+        status: "blocked",
+      })
+    }
+    return {
+      ok: false,
+      message: `Daily free-tier limit reached (${entitlement.usage.mcpCallsToday}/${entitlement.limits.dailyMcpCallsLimit} MCP tool calls today). Upgrade to Personal ($19/mo, 7-day free trial) or Team ($39/seat/mo) at /settings/billing.`,
+    }
+  }
+
+  if (existing && existing.status === "running" && existing.sandboxId) {
+    return {
+      ok: true,
+      desktopId: existing.id,
+      sandboxId: existing.sandboxId,
+    }
+  }
+
+  const started = await startOrResumeDesktop(userId)
+  if (!started.ok || !started.data.desktop?.sandboxId) {
+    const message = started.ok
+      ? "Desktop provisioned without a sandbox ID"
+      : started.message
+    if (existing) {
+      await recordAuditEvent({
+        desktopId: existing.id,
+        userId,
+        actor: "agent",
+        tool,
+        summary: `error (${summary}): ${message}`,
+        status: "error",
+      })
+    }
+    return { ok: false, message }
+  }
+
+  return {
+    ok: true,
+    desktopId: started.data.desktop.id,
+    sandboxId: started.data.desktop.sandboxId,
+  }
+}
+
+async function runAgentCliTool(options: {
+  userId: string
+  tool: "desktop_browser" | "desktop_ui"
+  build: () => BuiltAgentCommand
+  timeoutMs: number
+  emptyOutputMessage: string
+}) {
+  if (!options.userId) {
+    return {
+      isError: true,
+      content: [
+        { type: "text" as const, text: "Missing authenticated user ID." },
+      ],
+    }
+  }
+
+  let built: BuiltAgentCommand
+  try {
+    built = options.build()
+  } catch (error) {
+    return {
+      isError: true,
+      content: [
+        {
+          type: "text" as const,
+          text:
+            error instanceof Error ? error.message : "Invalid tool arguments",
+        },
+      ],
+    }
+  }
+
+  const target = await resolveTargetDesktop(
+    options.userId,
+    options.tool,
+    built.summary,
+    built.requireWriteControl
+  )
+  if (!target.ok) {
+    return {
+      isError: true,
+      content: [{ type: "text" as const, text: target.message }],
+    }
+  }
+
+  try {
+    const result = await runSandboxCommand(target.sandboxId, built.command, {
+      timeoutMs: options.timeoutMs,
+    })
+    const ok = result.exitCode === 0
+    await recordAuditEvent({
+      desktopId: target.desktopId,
+      userId: options.userId,
+      actor: "agent",
+      tool: options.tool,
+      summary: ok
+        ? built.summary
+        : `${built.summary} (exit ${result.exitCode})`,
+      status: ok ? "ok" : "error",
+    })
+    return {
+      isError: !ok,
+      content: [
+        {
+          type: "text" as const,
+          text: ok
+            ? result.stdout || options.emptyOutputMessage
+            : result.stderr ||
+              result.stdout ||
+              `${options.tool} exited with ${result.exitCode}`,
+        },
+      ],
+    }
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : `${options.tool} failed`
+    await recordAuditEvent({
+      desktopId: target.desktopId,
+      userId: options.userId,
+      actor: "agent",
+      tool: options.tool,
+      summary: `${built.summary}: ${message}`,
+      status: "error",
+    })
+    return {
+      isError: true,
+      content: [{ type: "text" as const, text: message }],
+    }
+  }
+}
+
+const mcpHttpHandler = createMcpHandler((ctx) => {
+  const userId =
+    typeof ctx.authInfo?.extra?.userId === "string"
+      ? ctx.authInfo.extra.userId
+      : ""
+
+  const server = new McpServer({
+    name: "kompyutah",
+    version: "1.0.0",
+  })
+
+  server.registerTool(
+    "desktop_status",
+    {
+      title: "Desktop Status",
+      description:
+        "Inspect the status, sandbox ID, VNC URL, plan quota, and human takeover lock of the user's persistent cloud desktop.",
+      inputSchema: z.object({}),
+    },
+    async () => {
+      if (!userId) {
+        return {
+          isError: true,
+          content: [{ type: "text", text: "Missing authenticated user ID." }],
+        }
+      }
+      const state = await getDesktopForUser(userId)
+      return {
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify(
+              {
+                runtimeConfigured: state.runtimeConfigured,
+                desktop: state.desktop,
+                entitlement: state.entitlement,
+              },
+              null,
+              2
+            ),
+          },
+        ],
+      }
+    }
+  )
+
+  server.registerTool(
+    "desktop_screenshot",
+    {
+      title: "Capture Screenshot",
+      description:
+        "Capture a PNG screenshot of DISPLAY=:99 on the user's persistent cloud desktop.",
+      inputSchema: z.object({}),
+    },
+    async () => {
+      if (!userId) {
+        return {
+          isError: true,
+          content: [{ type: "text", text: "Missing authenticated user ID." }],
+        }
+      }
+
+      const target = await resolveTargetDesktop(
+        userId,
+        "desktop_screenshot",
+        "capture DISPLAY=:99",
+        false
+      )
+      if (!target.ok) {
+        return {
+          isError: true,
+          content: [{ type: "text", text: target.message }],
+        }
+      }
+
+      try {
+        const base64Png = await captureSandboxScreenshot(target.sandboxId)
+        await recordAuditEvent({
+          desktopId: target.desktopId,
+          userId,
+          actor: "agent",
+          tool: "desktop_screenshot",
+          summary: "captured DISPLAY=:99 PNG",
+        })
+        return {
+          content: [
+            {
+              type: "image",
+              data: base64Png,
+              mimeType: "image/png",
+            },
+          ],
+        }
+      } catch (error) {
+        const message =
+          error instanceof Error ? error.message : "Screenshot failed"
+        await recordAuditEvent({
+          desktopId: target.desktopId,
+          userId,
+          actor: "agent",
+          tool: "desktop_screenshot",
+          summary: message,
+          status: "error",
+        })
+        return {
+          isError: true,
+          content: [{ type: "text", text: message }],
+        }
+      }
+    }
+  )
+
+  server.registerTool(
+    "desktop_click",
+    {
+      title: "Click Mouse",
+      description:
+        "Move the mouse to (x, y) on DISPLAY=:99 and click. Blocked while human takeover is active.",
+      inputSchema: z.object({
+        x: z.number().int().min(0),
+        y: z.number().int().min(0),
+        button: z.enum(["left", "right", "middle"]).optional(),
+        doubleClick: z.boolean().optional(),
+      }),
+    },
+    async ({ x, y, button = "left", doubleClick = false }) => {
+      if (!userId) {
+        return {
+          isError: true,
+          content: [{ type: "text", text: "Missing authenticated user ID." }],
+        }
+      }
+
+      const summary = `${button}${doubleClick ? " double" : ""} click (${x}, ${y})`
+      const target = await resolveTargetDesktop(
+        userId,
+        "desktop_click",
+        summary,
+        true
+      )
+      if (!target.ok) {
+        return {
+          isError: true,
+          content: [{ type: "text", text: target.message }],
+        }
+      }
+
+      const buttonCode = button === "middle" ? 2 : button === "right" ? 3 : 1
+      const cmd = doubleClick
+        ? `xdotool mousemove --sync ${x} ${y} click --repeat 2 --delay 80 ${buttonCode}`
+        : `xdotool mousemove --sync ${x} ${y} click ${buttonCode}`
+
+      try {
+        const result = await runSandboxCommand(target.sandboxId, cmd)
+        const ok = result.exitCode === 0
+        await recordAuditEvent({
+          desktopId: target.desktopId,
+          userId,
+          actor: "agent",
+          tool: "desktop_click",
+          summary: ok ? summary : `${summary} (exit ${result.exitCode})`,
+          status: ok ? "ok" : "error",
+        })
+        return {
+          isError: !ok,
+          content: [
+            {
+              type: "text",
+              text: ok
+                ? `Clicked (${x}, ${y})`
+                : result.stderr || `xdotool exited with ${result.exitCode}`,
+            },
+          ],
+        }
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "Click failed"
+        await recordAuditEvent({
+          desktopId: target.desktopId,
+          userId,
+          actor: "agent",
+          tool: "desktop_click",
+          summary: message,
+          status: "error",
+        })
+        return {
+          isError: true,
+          content: [{ type: "text", text: message }],
+        }
+      }
+    }
+  )
+
+  server.registerTool(
+    "desktop_type",
+    {
+      title: "Type Text",
+      description:
+        "Type text into the focused window on DISPLAY=:99, optionally pressing Return. Blocked while human takeover is active.",
+      inputSchema: z.object({
+        text: z.string().min(1),
+        pressEnter: z.boolean().optional(),
+      }),
+    },
+    async ({ text, pressEnter = false }) => {
+      if (!userId) {
+        return {
+          isError: true,
+          content: [{ type: "text", text: "Missing authenticated user ID." }],
+        }
+      }
+
+      const preview = text.length > 40 ? `${text.slice(0, 40)}…` : text
+      const summary = `type "${preview}"${pressEnter ? " + Enter" : ""}`
+      const target = await resolveTargetDesktop(
+        userId,
+        "desktop_type",
+        summary,
+        true
+      )
+      if (!target.ok) {
+        return {
+          isError: true,
+          content: [{ type: "text", text: target.message }],
+        }
+      }
+
+      const typeCmd = `xdotool type --clearmodifiers --delay 12 -- ${shellQuote(text)}`
+      const cmd = pressEnter ? `${typeCmd} && xdotool key Return` : typeCmd
+
+      try {
+        const result = await runSandboxCommand(target.sandboxId, cmd)
+        const ok = result.exitCode === 0
+        await recordAuditEvent({
+          desktopId: target.desktopId,
+          userId,
+          actor: "agent",
+          tool: "desktop_type",
+          summary: ok ? summary : `${summary} (exit ${result.exitCode})`,
+          status: ok ? "ok" : "error",
+        })
+        return {
+          isError: !ok,
+          content: [
+            {
+              type: "text",
+              text: ok
+                ? `Typed ${text.length} characters`
+                : result.stderr || `xdotool exited with ${result.exitCode}`,
+            },
+          ],
+        }
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "Type failed"
+        await recordAuditEvent({
+          desktopId: target.desktopId,
+          userId,
+          actor: "agent",
+          tool: "desktop_type",
+          summary: message,
+          status: "error",
+        })
+        return {
+          isError: true,
+          content: [{ type: "text", text: message }],
+        }
+      }
+    }
+  )
+
+  server.registerTool(
+    "desktop_shell",
+    {
+      title: "Run Shell Command",
+      description:
+        "Execute a shell command inside the user's persistent cloud desktop with DISPLAY=:99. Blocked while human takeover is active.",
+      inputSchema: z.object({
+        command: z.string().min(1),
+      }),
+    },
+    async ({ command }) => {
+      if (!userId) {
+        return {
+          isError: true,
+          content: [{ type: "text", text: "Missing authenticated user ID." }],
+        }
+      }
+
+      const preview = command.length > 64 ? `${command.slice(0, 64)}…` : command
+      const target = await resolveTargetDesktop(
+        userId,
+        "desktop_shell",
+        preview,
+        true
+      )
+      if (!target.ok) {
+        return {
+          isError: true,
+          content: [{ type: "text", text: target.message }],
+        }
+      }
+
+      try {
+        const result = await runSandboxCommand(target.sandboxId, command)
+        await recordAuditEvent({
+          desktopId: target.desktopId,
+          userId,
+          actor: "agent",
+          tool: "desktop_shell",
+          summary: `${preview} (exit ${result.exitCode})`,
+          status: result.exitCode === 0 ? "ok" : "error",
+        })
+        return {
+          isError: result.exitCode !== 0,
+          content: [
+            {
+              type: "text",
+              text: JSON.stringify(result, null, 2),
+            },
+          ],
+        }
+      } catch (error) {
+        const message =
+          error instanceof Error ? error.message : "Shell execution failed"
+        await recordAuditEvent({
+          desktopId: target.desktopId,
+          userId,
+          actor: "agent",
+          tool: "desktop_shell",
+          summary: message,
+          status: "error",
+        })
+        return {
+          isError: true,
+          content: [{ type: "text", text: message }],
+        }
+      }
+    }
+  )
+
+  server.registerTool(
+    "desktop_file",
+    {
+      title: "Read or Write File",
+      description:
+        "Read or write a file on the user's persistent cloud desktop. Writes are blocked while human takeover is active.",
+      inputSchema: z.object({
+        action: z.enum(["read", "write"]),
+        path: z.string().min(1),
+        content: z.string().optional(),
+      }),
+    },
+    async ({ action, path, content }) => {
+      if (!userId) {
+        return {
+          isError: true,
+          content: [{ type: "text", text: "Missing authenticated user ID." }],
+        }
+      }
+
+      if (action === "write" && content === undefined) {
+        return {
+          isError: true,
+          content: [
+            {
+              type: "text",
+              text: "content is required when action is 'write'",
+            },
+          ],
+        }
+      }
+
+      const summary = `${action} ${path}`
+      const target = await resolveTargetDesktop(
+        userId,
+        "desktop_file",
+        summary,
+        action === "write"
+      )
+      if (!target.ok) {
+        return {
+          isError: true,
+          content: [{ type: "text", text: target.message }],
+        }
+      }
+
+      try {
+        if (action === "read") {
+          const text = await readSandboxFile(target.sandboxId, path)
+          await recordAuditEvent({
+            desktopId: target.desktopId,
+            userId,
+            actor: "agent",
+            tool: "desktop_file",
+            summary,
+          })
+          return {
+            content: [{ type: "text", text }],
+          }
+        }
+
+        await writeSandboxFile(target.sandboxId, path, content ?? "")
+        await recordAuditEvent({
+          desktopId: target.desktopId,
+          userId,
+          actor: "agent",
+          tool: "desktop_file",
+          summary,
+        })
+        return {
+          content: [{ type: "text", text: `Wrote ${path}` }],
+        }
+      } catch (error) {
+        const message =
+          error instanceof Error ? error.message : "File operation failed"
+        await recordAuditEvent({
+          desktopId: target.desktopId,
+          userId,
+          actor: "agent",
+          tool: "desktop_file",
+          summary: `${summary}: ${message}`,
+          status: "error",
+        })
+        return {
+          isError: true,
+          content: [{ type: "text", text: message }],
+        }
+      }
+    }
+  )
+
+  server.registerTool(
+    "desktop_snapshot",
+    {
+      title: "Checkpoint or Restore Snapshot",
+      description:
+        "List, create, or restore persistent VM snapshots of the user's cloud desktop before or after risky runs. Create and restore are blocked while human takeover is active.",
+      inputSchema: z.object({
+        action: z.enum(["list", "create", "restore"]),
+        name: z.string().min(1).max(80).optional(),
+        description: z.string().max(240).optional(),
+        snapshotId: z.string().min(1).optional(),
+      }),
+    },
+    async ({ action, name, description, snapshotId }) => {
+      if (!userId) {
+        return {
+          isError: true,
+          content: [{ type: "text", text: "Missing authenticated user ID." }],
+        }
+      }
+
+      if (action === "list") {
+        const state = await getDesktopForUser(userId)
+        const snapshots = state.desktop
+          ? await listSnapshotsForDesktop(state.desktop.id)
+          : []
+        return {
+          content: [
+            {
+              type: "text",
+              text: JSON.stringify(
+                {
+                  snapshots,
+                  maxSnapshots: state.entitlement.limits.maxSnapshots,
+                  remainingSlots: Math.max(
+                    0,
+                    state.entitlement.limits.maxSnapshots - snapshots.length
+                  ),
+                },
+                null,
+                2
+              ),
+            },
+          ],
+        }
+      }
+
+      if (action === "create") {
+        const summary = `snapshot "${name ?? "agent-checkpoint"}"`
+        const target = await resolveTargetDesktop(
+          userId,
+          "desktop_snapshot",
+          summary,
+          true
+        )
+        if (!target.ok) {
+          return {
+            isError: true,
+            content: [{ type: "text", text: target.message }],
+          }
+        }
+
+        const result = await createDesktopSnapshot(
+          userId,
+          {
+            name: name ?? "agent-checkpoint",
+            description,
+          },
+          "agent"
+        )
+        if (!result.ok) {
+          return {
+            isError: true,
+            content: [{ type: "text", text: result.message }],
+          }
+        }
+
+        return {
+          content: [
+            {
+              type: "text",
+              text: JSON.stringify(result.snapshot, null, 2),
+            },
+          ],
+        }
+      }
+
+      if (!snapshotId) {
+        return {
+          isError: true,
+          content: [
+            {
+              type: "text",
+              text: "snapshotId is required when action is 'restore'.",
+            },
+          ],
+        }
+      }
+
+      const target = await resolveTargetDesktop(
+        userId,
+        "desktop_snapshot",
+        `restore ${snapshotId}`,
+        true
+      )
+      if (!target.ok) {
+        return {
+          isError: true,
+          content: [{ type: "text", text: target.message }],
+        }
+      }
+
+      const result = await restoreDesktopSnapshot(userId, snapshotId, "agent")
+      if (!result.ok) {
+        return {
+          isError: true,
+          content: [{ type: "text", text: result.message }],
+        }
+      }
+
+      return {
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify(
+              {
+                restored: true,
+                desktop: result.data.desktop,
+              },
+              null,
+              2
+            ),
+          },
+        ],
+      }
+    }
+  )
+
+  server.registerTool(
+    "desktop_browser",
+    {
+      title: "Control Persistent Browser",
+      description:
+        "Drive the persistent headed Chromium on DISPLAY=:99 over CDP using agent-browser accessibility snapshots and short element refs (@e1). The human watches live over noVNC and shares the same cookies and tabs. Mutating actions are blocked during human takeover, while read actions (snapshot, tabs, get) still work.",
+      inputSchema: z.object({
+        action: z.enum([
+          "snapshot",
+          "tabs",
+          "get",
+          "open",
+          "click",
+          "fill",
+          "type",
+          "press",
+          "scroll",
+          "wait",
+          "tab_new",
+          "tab_switch",
+          "tab_close",
+          "back",
+          "forward",
+          "reload",
+        ]),
+        url: z.string().min(1).optional(),
+        ref: z.string().min(1).optional(),
+        text: z.string().optional(),
+        key: z.string().min(1).optional(),
+        kind: z
+          .enum(["url", "title", "text", "html", "value", "box"])
+          .optional(),
+        direction: z.enum(["up", "down", "left", "right"]).optional(),
+        pixels: z.number().int().positive().optional(),
+        waitMs: z.number().int().positive().optional(),
+        target: z.string().min(1).optional(),
+        tabIndex: z.number().int().min(0).optional(),
+        interactive: z.boolean().optional(),
+        compact: z.boolean().optional(),
+        json: z.boolean().optional(),
+      }),
+    },
+    (input) =>
+      runAgentCliTool({
+        userId,
+        tool: "desktop_browser",
+        build: () => buildBrowserCommand(input),
+        timeoutMs: 45_000,
+        emptyOutputMessage: `Completed browser ${input.action}.`,
+      })
+  )
+
+  server.registerTool(
+    "desktop_ui",
+    {
+      title: "Control Desktop UI (AT-SPI)",
+      description:
+        "Inspect and operate Linux GUI windows on DISPLAY=:99 via agent-desktop AT-SPI accessibility trees using snapshot-scoped refs (@s...:eN). Read actions (status, list_apps, list_windows, snapshot, find, get) work during human takeover; mutating actions are blocked during human takeover.",
+      inputSchema: z.object({
+        action: z.enum([
+          "status",
+          "list_apps",
+          "list_windows",
+          "snapshot",
+          "find",
+          "get",
+          "click",
+          "double_click",
+          "right_click",
+          "type",
+          "set_value",
+          "clear",
+          "press",
+          "focus",
+          "focus_window",
+          "launch",
+          "close_app",
+        ]),
+        app: z.string().min(1).optional(),
+        windowId: z.string().min(1).optional(),
+        root: z.string().min(1).optional(),
+        ref: z.string().min(1).optional(),
+        role: z.string().min(1).optional(),
+        name: z.string().min(1).optional(),
+        text: z.string().optional(),
+        property: z
+          .enum(["text", "value", "title", "bounds", "role", "states"])
+          .optional(),
+        keys: z.string().min(1).optional(),
+        interactive: z.boolean().optional(),
+        compact: z.boolean().optional(),
+        headed: z.boolean().optional(),
+      }),
+    },
+    (input) =>
+      runAgentCliTool({
+        userId,
+        tool: "desktop_ui",
+        build: () => buildUiCommand(input),
+        timeoutMs: 30_000,
+        emptyOutputMessage: `Completed UI ${input.action}.`,
+      })
+  )
+
+  return server
+})
+
+export const handleMcpRequest = requireMcpAuth(
+  auth,
+  async (request, claims) => {
+    const userId = claims.sub
+    if (!userId) {
+      return Response.json(
+        {
+          error: "invalid_token",
+          error_description: "Access token missing subject claim",
+        },
+        { status: 401 }
+      )
+    }
+
+    const scopes =
+      typeof claims.scope === "string"
+        ? claims.scope.split(" ").filter(Boolean)
+        : []
+
+    return mcpHttpHandler.fetch(request, {
+      authInfo: {
+        token: "",
+        clientId: String(claims.client_id ?? claims.azp ?? "mcp-client"),
+        scopes,
+        extra: { userId },
+      },
+    })
+  },
+  {
+    resource: mcpResourceUrl,
+  }
+)

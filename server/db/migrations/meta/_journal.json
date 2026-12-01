@@ -8,6 +8,27 @@
       "when": 1796054387645,
       "tag": "0000_cuddly_mimic",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796065421377,
+      "tag": "0001_demonic_wiccan",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796066271764,
+      "tag": "0002_tranquil_molecule_man",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796069576384,
+      "tag": "0003_neat_rick_jones",
+      "breakpoints": true
     }
   ]
 }

@@ -334,7 +334,7 @@ export function InviteMemberDialog({
                         <Select
                           disabled={isInviting}
                           onValueChange={(role) => {
-                            field.handleChange([role])
+                            if (role !== null) field.handleChange([role])
                           }}
                           value={selectedRoles[0] ?? ""}
                         >
@@ -375,7 +375,7 @@ export function InviteMemberDialog({
                       <Select
                         value={field.state.value}
                         onValueChange={(value) => {
-                          field.handleChange(value)
+                          if (value !== null) field.handleChange(value)
                         }}
                         disabled={isInviting}
                       >

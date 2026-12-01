@@ -10,10 +10,30 @@ type Plan = {
   blurb: string
   features: readonly string[]
   cta: string
+  href: string
   primary: boolean
 }
 
 const PLANS: readonly Plan[] = [
+  {
+    id: "free",
+    name: "free",
+    price: "$0",
+    cadence: "/ mo",
+    note: "no card required",
+    blurb:
+      "try a real cloud desktop with daily agent call and checkpoint limits.",
+    features: [
+      "1 persistent cloud desktop (30-min idle pause)",
+      "30 MCP tool calls per day",
+      "1 instant checkpoint snapshot",
+      "Live browser VNC view & instant takeover",
+      "7-day audit trail & 2-seat team preview",
+    ],
+    cta: "try free",
+    href: "/auth/sign-up",
+    primary: false,
+  },
   {
     id: "personal",
     name: "personal",
@@ -23,12 +43,13 @@ const PLANS: readonly Plan[] = [
     blurb: "your own persistent cloud desktop for daily agent workflows.",
     features: [
       "1 persistent cloud desktop (4 vCPU · 8 GB RAM)",
-      "1 dedicated MCP endpoint",
+      "Unlimited MCP tool calls per day",
+      "10 instant checkpoint snapshots",
       "Live browser VNC view & instant cursor takeover",
-      "Persistent files, logins & working memory",
       "30-day session audit trail",
     ],
     cta: "start personal desktop",
+    href: "/auth/sign-up",
     primary: false,
   },
   {
@@ -40,12 +61,13 @@ const PLANS: readonly Plan[] = [
     blurb: "one isolated desktop per member with shared visibility.",
     features: [
       "1 persistent cloud desktop per team member",
-      "Per-user MCP endpoints & role controls",
-      "Shared browser VNC observation & handoff",
-      "Custom base images & instant snapshots",
-      "90-day audit trail & team SSO",
+      "Shared browser VNC observation & admin handoff",
+      "25 instant checkpoint snapshots per desktop",
+      "Unlimited MCP calls & role controls",
+      "90-day audit trail & team workspaces",
     ],
     cta: "create team workspace",
+    href: "/auth/sign-up",
     primary: true,
   },
 ]
@@ -53,17 +75,17 @@ const PLANS: readonly Plan[] = [
 export function Pricing() {
   return (
     <section id="pricing" className="py-20">
-      <div className="mx-auto max-w-4xl px-4 sm:px-6">
+      <div className="mx-auto max-w-5xl px-4 sm:px-6">
         <div className="mb-12 text-center">
           <h2 className="text-3xl font-semibold tracking-tight text-[var(--fg-ink)] sm:text-4xl">
             simple, honest pricing.
           </h2>
           <p className="mt-2.5 text-base text-[var(--fg-muted)]">
-            one persistent cloud desktop per person. cancel anytime.
+            start free without a card. upgrade when your agent runs daily.
           </p>
         </div>
 
-        <div className="grid grid-cols-1 items-stretch gap-6 md:grid-cols-2">
+        <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-3">
           {PLANS.map((plan) => (
             <div
               key={plan.id}
@@ -126,7 +148,7 @@ export function Pricing() {
 
               <div className="mt-8">
                 <Link
-                  href="/auth/sign-in"
+                  href={plan.href}
                   className={`${plan.primary ? "btn-aqua" : "btn-paper"} inline-flex w-full items-center justify-center py-2.5 text-sm font-medium`}
                 >
                   {plan.cta}

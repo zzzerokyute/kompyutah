@@ -3,7 +3,13 @@ import { notFound } from "next/navigation"
 
 import { AuthScreen } from "@/components/auth-screen"
 
-const authPaths = new Set<string>(Object.values(viewPaths.auth))
+const authPaths = new Set<string>([
+  ...Object.values(viewPaths.auth),
+  "accept-invitation",
+  "oauth-consent",
+  "oauth-sign-up",
+  "oauth-select-account",
+])
 
 export default async function AuthPage({
   params,

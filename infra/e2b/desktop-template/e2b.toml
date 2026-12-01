@@ -1,0 +1,6 @@
+# E2B template configuration for Kompyutah persistent cloud desktop
+template_name = "kompyutah-desktop"
+dockerfile = "e2b.Dockerfile"
+start_cmd = "/usr/local/bin/start-desktop.sh"
+cpu_count = 2
+memory_mb = 2048
