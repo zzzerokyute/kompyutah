@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 
-import { entitlementsForRuntime, PLAN_CATALOG } from "./plans.ts"
+import { entitlementsForRuntime, PLAN_CATALOG } from "./plans"
 
 test("development removes the daily MCP tool-call cap and leaves other limits", () => {
   const free = entitlementsForRuntime(PLAN_CATALOG.free, "development")
