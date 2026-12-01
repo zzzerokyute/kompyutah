@@ -83,14 +83,12 @@ function playerState(data: { event?: string; info?: unknown }) {
 
 function HeroBackdrop() {
   const { muted, setMuted } = useHeroSound()
-  const mutedRef = useRef(muted)
   const wantSound = useRef(true)
-  const restarting = useRef(false)
-  const wasPlaying = useRef(false)
+  const soundAttempt = useRef(0)
+  const lastReplay = useRef(0)
   const frameRef = useRef<HTMLIFrameElement>(null)
   const [play, setPlay] = useState(false)
   const [shown, setShown] = useState(false)
-  mutedRef.current = muted
 
   useEffect(() => {
     const media = window.matchMedia("(prefers-reduced-motion: reduce)")
@@ -100,30 +98,21 @@ function HeroBackdrop() {
     return () => media.removeEventListener("change", update)
   }, [])
 
-  function frame() {
-    return frameRef.current?.contentWindow ?? null
+  function command(func: string, args: unknown[] = []) {
+    postPlayer(frameRef.current?.contentWindow ?? null, {
+      event: "command",
+      func,
+      args,
+    })
   }
 
   function applySound() {
-    const target = frame()
     if (wantSound.current) {
-      postPlayer(target, {
-        event: "command",
-        func: "setVolume",
-        args: [HERO_VOLUME],
-      })
-      postPlayer(target, { event: "command", func: "unMute", args: [] })
+      command("setVolume", [HERO_VOLUME])
+      command("unMute")
       return
     }
-    postPlayer(target, { event: "command", func: "mute", args: [] })
-  }
-
-  function replay(hide: boolean) {
-    const target = frame()
-    if (hide) setShown(false)
-    postPlayer(target, { event: "command", func: "seekTo", args: [0, true] })
-    postPlayer(target, { event: "command", func: "playVideo", args: [] })
-    applySound()
+    command("mute")
   }
 
   useEffect(() => {
@@ -152,44 +141,29 @@ function HeroBackdrop() {
       if (reported === false && wantSound.current) setMuted(false)
       if (reported === true && !wantSound.current) setMuted(true)
 
-      const info = data.info
-      const currentTime =
-        info &&
-        typeof info === "object" &&
-        "currentTime" in info &&
-        typeof info.currentTime === "number"
-          ? info.currentTime
-          : undefined
-      const duration =
-        info &&
-        typeof info === "object" &&
-        "duration" in info &&
-        typeof info.duration === "number"
-          ? info.duration
-          : undefined
-      if (
-        currentTime !== undefined &&
-        duration !== undefined &&
-        duration > 1 &&
-        currentTime > duration - 0.4
-      ) {
-        if (!restarting.current) {
-          restarting.current = true
-          replay(false)
-        }
-      }
-
       const state = playerState(data)
-      if (state === 0) {
-        wasPlaying.current = false
-        replay(true)
+      const attempted = soundAttempt.current
+      if (
+        (state === 2 || state === 3) &&
+        attempted > 0 &&
+        Date.now() - attempted < 2000
+      ) {
+        soundAttempt.current = -1
+        wantSound.current = false
+        setMuted(true)
+        command("mute")
+        command("playVideo")
+        return
+      }
+      if (state === 0 && Date.now() - lastReplay.current > 2000) {
+        lastReplay.current = Date.now()
+        command("seekTo", [0, true])
+        command("playVideo")
       }
       if (state === 1) {
-        if (currentTime === undefined || currentTime < 1)
-          restarting.current = false
         setShown(true)
-        if (!wasPlaying.current) {
-          wasPlaying.current = true
+        if (wantSound.current && soundAttempt.current === 0) {
+          soundAttempt.current = Date.now()
           applySound()
         }
       }
@@ -203,7 +177,10 @@ function HeroBackdrop() {
   useEffect(() => {
     if (previousMuted.current === muted) return
     previousMuted.current = muted
-    wantSound.current = !muted
+    const nextWant = !muted
+    if (wantSound.current === nextWant) return
+    wantSound.current = nextWant
+    soundAttempt.current = -1
     applySound()
   }, [muted])
 
