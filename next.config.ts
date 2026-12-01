@@ -37,6 +37,7 @@ const nextConfig: NextConfig = {
       {
         NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL,
         BETTER_AUTH_URL: process.env.BETTER_AUTH_URL,
+        E2B_SANDBOX_URL: process.env.E2B_SANDBOX_URL,
       },
       process.env.NODE_ENV
     )

@@ -31,7 +31,8 @@ export function createAuth(
 ) {
   const opts: CreateAuthOptions =
     typeof options === "string" ? { mcpResourceUrl: options } : options
-  const mcpResourceUrl = opts.mcpResourceUrl ?? mcpEndpoint("http://localhost:3000")
+  const mcpResourceUrl =
+    opts.mcpResourceUrl ?? mcpEndpoint("http://localhost:3000")
   const appOrigin = (
     opts.appOrigin ??
     trustedOrigins[0] ??
@@ -145,6 +146,9 @@ export function createAuth(
         loginPage: "/auth/sign-in",
         consentPage: "/auth/oauth-consent",
         resource: mcpResourceUrl,
+        allowPublicClientPrelogin: true,
+        allowDynamicClientRegistration: true,
+        allowUnauthenticatedClientRegistration: true,
         scopes: [
           "openid",
           "profile",
