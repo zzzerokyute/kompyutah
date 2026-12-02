@@ -15,6 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Take control pindah ke bar bawah dan default watch-only**: Semua penonton desktop (termasuk pemilik) sekarang mulai dalam mode `Watching` dengan VNC `view_only=true` dan overlay pengunci input. Klik `Take control` di bar pil bawah membuka akses input pengguna sekaligus menjeda mutasi agent.
+  - **Alasan**: Sebelumnya tombol `take over` di bilah atas hanya mengunci agent tanpa benar-benar mengunci/membuka kontrol input pengguna di desktop, dan posisinya lebih natural sebagai kontrol mengambang di bawah layar desktop.
+  - **Progress**: Komponen `DesktopControlBar` baru, lock/unlock `readOnly` di server (`service.ts`, `index.ts`, `desktop.server.ts`), dan integrasi di `DesktopConsole` sudah selesai dan lolos typecheck/lint.
+
 - **Tombol settings tidak nyatu ke kertas**: Daftar seksi duduk di permukaan putih. Bar yang pegang tombol simpan pakai chrome, bukan wash yang sama dengan halaman.
   - **Alasan**: Footer shadcn `bg-muted/50` dan nav transparan jatuh ke `--bg-paper`. Tombolnya kelihatan tidak ada.
   - **Progress**: Kulit `/settings` saja. Form tidak diubah.
