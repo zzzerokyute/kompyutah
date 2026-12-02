@@ -15,6 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Hero and GitHub link**: The three hero buttons sit on one row (`open your desktop`, `watch it work`, `install mcp`). `install mcp` points at `/docs`. The caption under the buttons is one line. The footer and the GitHub icon on pricing use `https://github.com/zzzerokyute` through `GITHUB_URL`.
+  - **Reason**: The caption under each button was wider than the button, so two sentences stuck together into one broken line. The "one mcp endpoint" line floated under that. The GitHub link still pointed at the username `zzzerokyute`.
+  - **Progress**: Done in `components/marketing/hero.tsx`, `components/marketing/shell.tsx`, `components/marketing/pricing.tsx`, and `lib/github-url.ts`.
+
 - **Take control moves to the bottom bar, and the default is watch-only**: Every desktop viewer, including the owner, now starts in `Watching` with VNC `view_only=true` and an overlay that locks input. `Take control` on the bottom pill bar opens user input and pauses agent mutations at the same time.
   - **Reason**: The old `take over` button in the top bar only locked the agent. It did not lock or unlock the user's input on the desktop, and the control sits more naturally under the desktop screen.
   - **Progress**: New `DesktopControlBar` component, server lock and unlock of `readOnly` (`service.ts`, `index.ts`, `desktop.server.ts`), and the `DesktopConsole` integration are done and passed typecheck and lint.

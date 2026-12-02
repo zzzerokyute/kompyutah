@@ -475,8 +475,7 @@ export const desktopRoutes = new Elysia({ prefix: "/desktop" })
                 event.desktop.takeoverActive &&
                 event.desktop.takeoverByUserId === user.id
               )
-              const viewerReadOnly =
-                authz.ownerUserId !== user.id && !viewerHolding
+              const viewerReadOnly = !viewerHolding
               let nextVncUrl = event.desktop.vncUrl
               if (nextVncUrl) {
                 try {

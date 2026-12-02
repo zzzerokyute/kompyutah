@@ -10,7 +10,6 @@ import {
   ChevronRight,
   ExternalLink,
   Lock,
-  MousePointerClick,
   Pause,
   Play,
   RefreshCw,
@@ -23,6 +22,7 @@ import { useRouter } from "next/navigation"
 import { useEffect, useRef, useState, type ReactNode } from "react"
 
 import { OrganizationSwitcher } from "@/components/auth/organization/organization-switcher"
+import { DesktopControlBar } from "@/components/desktop/desktop-control-bar"
 import { InkToggle, usePaperInk } from "@/components/ink-toggle"
 import {
   ProductHeader,
@@ -260,12 +260,11 @@ export function DesktopConsole({
         }
         setData((prev) => {
           const nextDesktop = payload.desktop
-          const nextReadOnly =
-            prev.owner.id !== user.id &&
-            !(
-              nextDesktop?.takeoverActive &&
-              nextDesktop.takeoverByUserId === user.id
-            )
+          const viewerHolding = Boolean(
+            nextDesktop?.takeoverActive &&
+            nextDesktop.takeoverByUserId === user.id
+          )
+          const nextReadOnly = !viewerHolding
           return {
             ...prev,
             desktop: nextDesktop,
@@ -319,7 +318,7 @@ export function DesktopConsole({
           return {
             ...prev,
             desktop: nextDesktop,
-            readOnly: prev.owner.id !== user.id && !viewerHolding,
+            readOnly: !viewerHolding,
           }
         })
       } catch {
@@ -544,9 +543,10 @@ export function DesktopConsole({
   async function toggleTakeover() {
     setBusyAction("takeover")
     setErrorMessage(null)
+    const nextActive = !isViewerHoldingTakeover
     try {
       if (isOwnDesktop || !resolvedOrgId) {
-        const res = await api.desktop.takeover.post({ active: !takeoverActive })
+        const res = await api.desktop.takeover.post({ active: nextActive })
         if (res.error) {
           setErrorMessage(
             readErrorMessage(res.error, "Failed to update takeover lock")
@@ -556,7 +556,6 @@ export function DesktopConsole({
         const payload = res.data as DesktopResponse | null
         if (payload) setData(payload)
       } else {
-        const nextActive = !isViewerHoldingTakeover
         const res = await api.desktop
           .team({ memberUserId: data.owner.id })
           .takeover.post(
@@ -937,8 +936,7 @@ export function DesktopConsole({
                       vnc://
                       {data.owner.name.toLowerCase().replace(/\s+/g, "-")} ·
                       display :99
-                      {data.readOnly ? " · view-only" : ""}
-                      {!isOwnDesktop ? " · watching" : ""}
+                      {data.readOnly ? " · watching" : " · controlling"}
                     </span>
                   </div>
                   <span className="truncate font-mono text-[11px] text-[var(--fg-muted)] sm:hidden">
@@ -946,45 +944,13 @@ export function DesktopConsole({
                   </span>
                 </div>
 
-                <div className="flex w-full shrink-0 items-center justify-end gap-2 sm:w-auto">
+                <div className="flex shrink-0 items-center justify-end gap-2">
                   <span className="hidden items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-0.5 font-mono text-[11px] text-[var(--fg-ink)] md:inline-flex">
                     <span
                       className={`size-1.5 rounded-full ${statusDotClass(status, takeoverActive)}`}
                     />
                     {takeoverLabel}
                   </span>
-                  {isOwnDesktop || data.canTakeover ? (
-                    <button
-                      type="button"
-                      disabled={busyAction !== null}
-                      aria-pressed={
-                        isOwnDesktop ? takeoverActive : isViewerHoldingTakeover
-                      }
-                      onClick={toggleTakeover}
-                      className={`inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[11px] font-medium transition-colors disabled:opacity-45 sm:min-h-9 sm:flex-none ${focusRing} ${
-                        (
-                          isOwnDesktop
-                            ? takeoverActive
-                            : isViewerHoldingTakeover
-                        )
-                          ? "border-[var(--accent-cobalt)] bg-[var(--accent-cobalt)] text-white"
-                          : "btn-paper"
-                      }`}
-                    >
-                      <MousePointerClick className="size-3" aria-hidden />
-                      <span>
-                        {busyAction === "takeover"
-                          ? "updating..."
-                          : isOwnDesktop
-                            ? takeoverActive
-                              ? "release control"
-                              : "take over"
-                            : isViewerHoldingTakeover
-                              ? "release handoff"
-                              : "take over handoff"}
-                      </span>
-                    </button>
-                  ) : null}
                 </div>
               </div>
 
@@ -1066,12 +1032,32 @@ export function DesktopConsole({
               </div>
 
               {isRunning && desktop?.vncUrl ? (
-                <iframe
-                  src={desktop.vncUrl}
-                  title="Kompyutah Cloud Desktop"
-                  allow="clipboard-read; clipboard-write"
-                  className="h-[min(46svh,720px)] min-h-[220px] w-full border-0 bg-black sm:h-[min(68vh,720px)] sm:min-h-[480px]"
-                />
+                <>
+                  <div className="relative bg-black">
+                    <iframe
+                      src={desktop.vncUrl}
+                      title="Kompyutah Cloud Desktop"
+                      allow="clipboard-read; clipboard-write"
+                      className={`block h-[min(46svh,720px)] min-h-[220px] w-full border-0 bg-black sm:h-[min(68vh,720px)] sm:min-h-[480px] ${
+                        data.readOnly ? "pointer-events-none select-none" : ""
+                      }`}
+                    />
+                    {data.readOnly ? (
+                      <div
+                        className="absolute inset-0 z-10 cursor-default"
+                        aria-hidden
+                      />
+                    ) : null}
+                  </div>
+                  <DesktopControlBar
+                    isControlling={isViewerHoldingTakeover}
+                    canTakeControl={isOwnDesktop || data.canTakeover}
+                    busy={busyAction !== null}
+                    takeoverActive={takeoverActive}
+                    takeoverByName={desktop.takeoverByName}
+                    onToggleControl={toggleTakeover}
+                  />
+                </>
               ) : (
                 <div className="halftone-bg flex h-[min(46svh,720px)] min-h-[220px] flex-col items-center justify-center bg-[var(--bg-paper)]/65 px-6 text-center sm:h-[min(68vh,720px)] sm:min-h-[480px]">
                   <h1 className="max-w-md text-balance text-xl font-semibold tracking-tight text-[var(--fg-ink)]">

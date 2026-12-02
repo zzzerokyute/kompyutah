@@ -51,7 +51,7 @@ function buildFallbackDesktop(
       email: fallbackUser?.email ?? "",
     },
     viewerRole: "owner",
-    readOnly: false,
+    readOnly: true,
     canTakeover: true,
   }
 }
