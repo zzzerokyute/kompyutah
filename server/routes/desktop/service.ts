@@ -306,10 +306,15 @@ async function buildOwnerDesktopResponse(
       mcpUrl: mcpEndpointUrl(),
       owner,
       viewerRole: "owner",
-      readOnly: false,
+      readOnly: true,
       canTakeover: true,
     }
   }
+
+  const isOwnerHolding = Boolean(
+    row.takeoverActive && row.takeoverByUserId === userId
+  )
+  const readOnly = !isOwnerHolding
 
   const [takeoverByName, auditLogs, snapshots] = await Promise.all([
     resolveTakeoverByName(row.takeoverByUserId),
@@ -318,7 +323,7 @@ async function buildOwnerDesktopResponse(
   ])
 
   return {
-    desktop: toDto(row, takeoverByName),
+    desktop: toDto(row, takeoverByName, { viewOnly: readOnly }),
     auditLogs,
     snapshots,
     entitlement,
@@ -327,7 +332,7 @@ async function buildOwnerDesktopResponse(
     mcpUrl: mcpEndpointUrl(),
     owner,
     viewerRole: "owner",
-    readOnly: false,
+    readOnly,
     canTakeover: true,
   }
 }
@@ -1469,15 +1474,22 @@ export async function authorizeDesktopStream(
 > {
   if (!requestedDesktopId) {
     const [own] = await db
-      .select({ id: desktop.id })
+      .select({
+        id: desktop.id,
+        takeoverActive: desktop.takeoverActive,
+        takeoverByUserId: desktop.takeoverByUserId,
+      })
       .from(desktop)
       .where(eq(desktop.userId, viewerUserId))
       .limit(1)
+    const isOwnerHolding = Boolean(
+      own?.takeoverActive && own.takeoverByUserId === viewerUserId
+    )
     return {
       ok: true,
       desktopId: own?.id ?? null,
       ownerUserId: viewerUserId,
-      readOnly: false,
+      readOnly: !isOwnerHolding,
     }
   }
 
@@ -1497,11 +1509,14 @@ export async function authorizeDesktopStream(
   }
 
   if (row.userId === viewerUserId) {
+    const isOwnerHolding = Boolean(
+      row.takeoverActive && row.takeoverByUserId === viewerUserId
+    )
     return {
       ok: true,
       desktopId: row.id,
       ownerUserId: viewerUserId,
-      readOnly: false,
+      readOnly: !isOwnerHolding,
     }
   }
 
