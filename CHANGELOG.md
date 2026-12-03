@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **noVNC on `/desktop` connects to websockify**: the `path` in the iframe URL is now absolute (`/api/desktop/vnc/<desktopId>/websockify`).
+  - **Reason**: noVNC 1.6 (the Debian Trixie package) uses an empty host, then `new URL(path, location.href)`. A relative path attaches to the `vnc.html` folder, so the browser opens `/api/desktop/vnc/<id>/api/desktop/vnc/<id>/websockify`. The upgrade hook does not recognize that path. Next 16 closes the socket because the `/api` route matches, and x11vnc never sees the client. The HTTP page stays 200, so the viewer stops on the loading screen with status `running · watching`.
+  - **Progress**: Done. This was not a Traefik or Cloudflare setting. An upgrade to the correct path without a session is still 401.
+
 ### Added
 
 - **Self-hosted workflow loads `kompyutah-desktop:local` into the nightly container**: `.github/workflows/desktop-image.yml` builds the `microsandbox` target on the `kompyutah-host` runner, then runs `msb image load` in the nightly container.
