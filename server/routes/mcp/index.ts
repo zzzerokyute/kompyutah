@@ -45,13 +45,7 @@ import {
   saveHelpRequest,
   setHelpStatus,
 } from "@/server/lib/human-help-db"
-import {
-  captureSandboxScreenshot,
-  readSandboxFile,
-  runSandboxCommand,
-  runSandboxCommandWithStdin,
-  writeSandboxFile,
-} from "@/server/lib/e2b"
+import { getDesktopRuntime } from "@/server/lib/desktop-runtime"
 import {
   buildTypeCodeCommand,
   interpretTypeResult,
@@ -68,6 +62,8 @@ import {
 
 const HUMAN_HELP_RULE =
   " When a page is blocked by 2FA, a captcha, SSO, a push approval, or a passkey, do not guess, do not click resend, and do not sign in again. Call request_human and wait."
+
+const desktopRuntime = getDesktopRuntime()
 
 async function rejectIfOverDailyQuota(
   userId: string,
@@ -104,7 +100,7 @@ async function challengeKindForDesktop(sandboxId: string) {
   let sample = ""
   try {
     const htmlCmd = buildBrowserCommand({ action: "get", kind: "html" })
-    const html = await runSandboxCommand(sandboxId, htmlCmd.command, {
+    const html = await desktopRuntime.run(sandboxId, htmlCmd.command, {
       timeoutMs: 15_000,
     })
     if (html.exitCode === 0) sample = html.stdout.slice(0, 20_000)
@@ -120,12 +116,12 @@ async function readOpenPage(sandboxId: string): Promise<{
 }> {
   try {
     const urlCmd = buildBrowserCommand({ action: "get", kind: "url" })
-    const urlResult = await runSandboxCommand(sandboxId, urlCmd.command, {
+    const urlResult = await desktopRuntime.run(sandboxId, urlCmd.command, {
       timeoutMs: 15_000,
     })
     if (urlResult.exitCode !== 0) return { pageUrl: "", tabKey: "" }
     const tabsCmd = buildBrowserCommand({ action: "tabs" })
-    const tabsResult = await runSandboxCommand(sandboxId, tabsCmd.command, {
+    const tabsResult = await desktopRuntime.run(sandboxId, tabsCmd.command, {
       timeoutMs: 15_000,
     })
     return captureLocation(
@@ -264,7 +260,7 @@ async function runAgentCliTool(options: {
   }
 
   try {
-    const result = await runSandboxCommand(target.sandboxId, built.command, {
+    const result = await desktopRuntime.run(target.sandboxId, built.command, {
       timeoutMs: options.timeoutMs,
     })
     const ok = result.exitCode === 0
@@ -410,7 +406,7 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
       }
 
       try {
-        const base64Png = await captureSandboxScreenshot(target.sandboxId)
+        const base64Png = await desktopRuntime.screenshot(target.sandboxId)
         const kind = await challengeKindForDesktop(target.sandboxId)
         await recordAuditEvent({
           desktopId: target.desktopId,
@@ -492,7 +488,7 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
         : `xdotool mousemove --sync ${x} ${y} click ${buttonCode}`
 
       try {
-        const result = await runSandboxCommand(target.sandboxId, cmd)
+        const result = await desktopRuntime.run(target.sandboxId, cmd)
         const ok = result.exitCode === 0
         await recordAuditEvent({
           desktopId: target.desktopId,
@@ -570,7 +566,7 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
       const cmd = pressEnter ? `${typeCmd} && xdotool key Return` : typeCmd
 
       try {
-        const result = await runSandboxCommand(target.sandboxId, cmd)
+        const result = await desktopRuntime.run(target.sandboxId, cmd)
         const ok = result.exitCode === 0
         await recordAuditEvent({
           desktopId: target.desktopId,
@@ -666,7 +662,7 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
       }
 
       try {
-        const result = await runSandboxCommand(target.sandboxId, command)
+        const result = await desktopRuntime.run(target.sandboxId, command)
         await recordAuditEvent({
           desktopId: target.desktopId,
           userId,
@@ -751,7 +747,7 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
 
       try {
         if (action === "read") {
-          const text = await readSandboxFile(target.sandboxId, path)
+          const text = await desktopRuntime.readFile(target.sandboxId, path)
           await recordAuditEvent({
             desktopId: target.desktopId,
             userId,
@@ -764,7 +760,7 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
           }
         }
 
-        await writeSandboxFile(target.sandboxId, path, content ?? "")
+        await desktopRuntime.writeFile(target.sandboxId, path, content ?? "")
         await recordAuditEvent({
           desktopId: target.desktopId,
           userId,
@@ -1324,11 +1320,11 @@ async function submitHelpCode(input: {
   if (plan.typeCode) {
     let typed: "typed" | "page-mismatch" | "no-field" | "failed" = "failed"
     try {
-      const result = await runSandboxCommandWithStdin(
+      const result = await desktopRuntime.run(
         target.sandboxId,
         buildTypeCodeCommand(),
-        plan.typeCode,
         {
+          stdin: plan.typeCode,
           timeoutMs: 20_000,
           envs: { KOMPYUTAH_PAGE_URL: loaded.request.pageUrl },
         }

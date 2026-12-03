@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`DesktopRuntime` interface for the desktop**: Desktop calls go through `getDesktopRuntime()` with the E2B adapter. `DESKTOP_RUNTIME` defaults to `e2b`; desktop behavior stays the same.
+  - **Reason**: One runtime boundary so a later pull request can add a backend without touching the desktop and MCP routes again.
+  - **Progress**: Types, parser, E2B adapter, and the move of the E2B client are done. `run` carries stdin for `submit_code`. Microsandbox is not done yet.
+
 - **Codes through elicitation and a banner on /desktop**: When the MCP client advertises form elicitation, `request_human` for 2FA asks for the code through a form with a template message. A refusal returns the same message. `/desktop` shows a banner with the challenge kind and the host while the request is pending.
   - **Reason**: The user has to see that the desktop is waiting, and a client that supports elicitation can enter the code without copying text from the page.
   - **Progress**: Elicitation and the banner are done. Email or push notification is not done yet.
