@@ -65,6 +65,7 @@ components/     Marketing collage, desktop console, Better Auth UI, shadcn/ui pr
 server/         Elysia v2 API, Better Auth, Drizzle schema & migrations, MCP server, E2B client
 lib/            Auth client, Eden client, plans, MCP client guides, server helpers
 infra/e2b/      Pinned E2B Embed Compose stack and kompyutah-desktop Dockerfile/runtime scripts
+infra/microsandbox/  OCI desktop image for DESKTOP_RUNTIME=microsandbox
 scripts/        Template build (build-desktop-template.sh) and E2B Embed sync (fetch-e2b-embed.sh)
 PRODUCT.md      Product thesis, user flows, and design principles
 CHANGELOG.md    Required on every PR (reason + progress)
@@ -83,7 +84,7 @@ CHANGELOG.md    Required on every PR (reason + progress)
 | `/settings/*`                                                   | Account, organizations, billing                         |
 | `/organization/*`                                               | Team people, billing, and org settings                  |
 
-`/desktop` without an E2B runtime still loads. Start, pause, and the VNC frame stay unavailable until `E2B_*` is set and the template is registered. MCP URL, audit, and team controls still render.
+`/desktop` still loads before a desktop image is built. Start, pause, and the VNC frame use microsandbox by default, with no `E2B_*` values. Set `DESKTOP_RUNTIME=e2b` and the E2B template only when that stack should boot the desktop. MCP URL, audit, and team controls still render.
 
 The console is a paper/ink canvas (`data-marketing`). Theme follows `next-themes` (`d` toggles light/dark when focus is not in a field). Portaled menus and dialogs read the same tokens from `html[data-ink]`.
 
@@ -194,16 +195,20 @@ Connect any MCP-compatible client to your deployment's `/mcp` endpoint:
 
 See [.env.example](.env.example) for defaults.
 
-| Variable                                                         | Required    | Description                                            |
-| ---------------------------------------------------------------- | ----------- | ------------------------------------------------------ |
-| `DATABASE_URL`                                                   | Yes         | PostgreSQL connection string                           |
-| `NEXT_PUBLIC_APP_URL`                                            | Yes         | Public web app URL (`http://localhost:3000` in dev)    |
-| `BETTER_AUTH_URL`                                                | Yes         | Base URL serving `/api/auth`                           |
-| `BETTER_AUTH_SECRET`                                             | Yes         | 32+ byte signing secret (`openssl rand -base64 32`)    |
-| `TWITTER_CLIENT_ID` / `TWITTER_CLIENT_SECRET`                    | No          | X (Twitter) OAuth 2.0 credentials                      |
-| `E2B_API_URL` / `E2B_API_KEY` / `E2B_SANDBOX_URL`                | For VMs     | E2B Embed API endpoint, key, and sandbox routing URL   |
-| `E2B_DESKTOP_TEMPLATE`                                           | For VMs     | Desktop template name (`kompyutah-desktop`)            |
-| `STRIPE_SECRET_KEY` / `STRIPE_WEBHOOK_SECRET` / `STRIPE_PRICE_*` | For billing | Stripe checkout, webhooks, and Personal/Team price IDs |
+| Variable                                                         | Required         | Description                                                |
+| ---------------------------------------------------------------- | ---------------- | ---------------------------------------------------------- |
+| `DATABASE_URL`                                                   | Yes              | PostgreSQL connection string                               |
+| `NEXT_PUBLIC_APP_URL`                                            | Yes              | Public web app URL (`http://localhost:3000` in dev)        |
+| `BETTER_AUTH_URL`                                                | Yes              | Base URL serving `/api/auth`                               |
+| `BETTER_AUTH_SECRET`                                             | Yes              | 32+ byte signing secret (`openssl rand -base64 32`)        |
+| `TWITTER_CLIENT_ID` / `TWITTER_CLIENT_SECRET`                    | No               | X (Twitter) OAuth 2.0 credentials                          |
+| `E2B_API_URL` / `E2B_API_KEY` / `E2B_SANDBOX_URL`                | For VMs          | E2B Embed API endpoint, key, and sandbox routing URL       |
+| `E2B_DESKTOP_TEMPLATE`                                           | For VMs          | Desktop template name (`kompyutah-desktop`)                |
+| `DESKTOP_RUNTIME`                                                | No               | `microsandbox` (default) or `e2b`                          |
+| `MICROSANDBOX_DESKTOP_IMAGE`                                     | For microsandbox | OCI image, default `kompyutah-desktop:local`               |
+| `MICROSANDBOX_DESKTOP_MEMORY_MIB`                                | No               | Guest RAM in MiB, default `1536` (about 2 GiB with Chrome) |
+| `MICROSANDBOX_VNC_HOST`                                          | No               | Host the browser uses for the noVNC iframe                 |
+| `STRIPE_SECRET_KEY` / `STRIPE_WEBHOOK_SECRET` / `STRIPE_PRICE_*` | For billing      | Stripe checkout, webhooks, and Personal/Team price IDs     |
 
 ## Desktop Infrastructure (E2B)
 
@@ -226,6 +231,18 @@ The microVM runtime lives in [infra/e2b/compose.yaml](infra/e2b/compose.yaml) (s
    ```bash
    ./scripts/fetch-e2b-embed.sh
    ```
+
+## Desktop on microsandbox
+
+microsandbox is the default desktop runtime. `DESKTOP_RUNTIME=e2b` selects the E2B embed stack. With the default, the app does not read `E2B_API_URL` or `E2B_API_KEY`. The image is Xvfb, headed Chrome on CDP `127.0.0.1:9222`, and noVNC. Each desktop uses `MICROSANDBOX_DESKTOP_MEMORY_MIB` (default 1536). Leave about 2 GiB of host RAM per desktop once Chrome is open.
+
+The Next.js process starts the microVMs. On Coolify, the app container needs the KVM device:
+
+```text
+--device /dev/kvm
+```
+
+The CachyOS host already has `/dev/kvm`. Build steps, the port range, and the manual check are in [infra/microsandbox/README.md](infra/microsandbox/README.md).
 
 ## Scripts & Tooling
 

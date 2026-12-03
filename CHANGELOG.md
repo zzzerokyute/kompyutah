@@ -9,9 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **Antarmuka `DesktopRuntime` untuk desktop**: Panggilan desktop lewat `getDesktopRuntime()` dengan adapter E2B. `DESKTOP_RUNTIME` default `e2b`; perilaku desktop tetap sama.
+- **Desktop default-nya microsandbox**: `DESKTOP_RUNTIME` kosong atau tidak di-set mem-boot image OCI `infra/microsandbox/desktop` (Xvfb, Chrome CDP `127.0.0.1:9222`, noVNC di port tamu `6080`). Host mempublikasikan port di `20000`–`20999`. `DESKTOP_RUNTIME=e2b` tetap memilih E2B. Tanpa `E2B_API_URL` dan `E2B_API_KEY` aplikasi tetap jalan.
+  - **Alasan**: Stack E2B berat untuk di-deploy di Coolify. Desktop, takeover, dan `submit_code` harus bisa jalan di host CachyOS yang cuma punya `/dev/kvm`.
+  - **Progress**: Adapter, Dockerfile, dan catatan Coolify selesai. Next memuat modul native `microsandbox` dari `node_modules` (`serverExternalPackages`), jadi route tetap jalan tanpa `E2B_*`. Satu desktop memakai `MICROSANDBOX_DESKTOP_MEMORY_MIB` (default 1536, sediakan sekitar 2 GiB bersama Chrome). Container Coolify butuh `--device /dev/kvm`.
+
+- **Antarmuka `DesktopRuntime` untuk desktop**: Panggilan desktop lewat `getDesktopRuntime()` dengan adapter E2B. Di langkah antarmuka default masih `e2b` dan perilaku desktop tetap sama.
   - **Alasan**: Satu batas runtime supaya PR berikutnya bisa menambah backend tanpa menyentuh rute desktop/MCP lagi.
-  - **Progress**: Tipe, parser, adapter E2B, dan pemindahan klien E2B selesai. `run` membawa stdin untuk `submit_code`. Microsandbox belum.
+  - **Progress**: Tipe, parser, adapter E2B, dan pemindahan klien E2B selesai. `run` membawa stdin untuk `submit_code`.
 
 - **Kode lewat elicitation dan banner di /desktop**: Kalau klien MCP mengumumkan elicitation form, `request_human` untuk 2FA meminta kode lewat form dengan pesan template. Penolakan kembali ke pesan yang sama. `/desktop` menampilkan banner jenis tantangan dan host selama permintaan masih pending.
   - **Alasan**: Pengguna harus melihat bahwa desktop menunggu, dan klien yang mendukung elicitation bisa memasukkan kode tanpa menyalin teks halaman.
