@@ -1169,31 +1169,30 @@ export function DesktopConsole({
                 ) : null}
               </div>
 
+              {handoff.phase === "open" ? (
+                <HandoffBanner
+                  handoff={handoff}
+                  controlling={isViewerHoldingTakeover}
+                  busy={busyAction !== null}
+                  canTakeControl={isOwnDesktop || data.canTakeover}
+                  declineNote={declineNote}
+                  onDeclineNote={setDeclineNote}
+                  onTakeControl={takeControlFromHandoff}
+                  onDone={() => void settleHandoff("done")}
+                  onDecline={() => void settleHandoff("declined")}
+                  alerts={alertPermission}
+                  onEnableAlerts={() => {
+                    if (typeof Notification === "undefined") return
+                    void Notification.requestPermission().then((result) => {
+                      setAlertPermission(result)
+                    })
+                  }}
+                />
+              ) : null}
+
               {isRunning && desktop?.vncUrl ? (
                 <>
                   <div className="relative bg-black">
-                    {handoff.phase === "open" ? (
-                      <HandoffBanner
-                        handoff={handoff}
-                        controlling={isViewerHoldingTakeover}
-                        busy={busyAction !== null}
-                        canTakeControl={isOwnDesktop || data.canTakeover}
-                        declineNote={declineNote}
-                        onDeclineNote={setDeclineNote}
-                        onTakeControl={takeControlFromHandoff}
-                        onDone={() => void settleHandoff("done")}
-                        onDecline={() => void settleHandoff("declined")}
-                        alerts={alertPermission}
-                        onEnableAlerts={() => {
-                          if (typeof Notification === "undefined") return
-                          void Notification.requestPermission().then(
-                            (result) => {
-                              setAlertPermission(result)
-                            }
-                          )
-                        }}
-                      />
-                    ) : null}
                     <iframe
                       ref={vncFrameRef}
                       src={desktop.vncUrl}
@@ -1220,27 +1219,7 @@ export function DesktopConsole({
                   />
                 </>
               ) : (
-                <div className="halftone-bg relative flex h-[min(46svh,720px)] min-h-[220px] flex-col items-center justify-center bg-[var(--bg-paper)]/65 px-6 text-center sm:h-[min(68vh,720px)] sm:min-h-[480px]">
-                  {handoff.phase === "open" ? (
-                    <HandoffBanner
-                      handoff={handoff}
-                      controlling={isViewerHoldingTakeover}
-                      busy={busyAction !== null}
-                      canTakeControl={isOwnDesktop || data.canTakeover}
-                      declineNote={declineNote}
-                      onDeclineNote={setDeclineNote}
-                      onTakeControl={takeControlFromHandoff}
-                      onDone={() => void settleHandoff("done")}
-                      onDecline={() => void settleHandoff("declined")}
-                      alerts={alertPermission}
-                      onEnableAlerts={() => {
-                        if (typeof Notification === "undefined") return
-                        void Notification.requestPermission().then((result) => {
-                          setAlertPermission(result)
-                        })
-                      }}
-                    />
-                  ) : null}
+                <div className="halftone-bg flex h-[min(46svh,720px)] min-h-[220px] flex-col items-center justify-center bg-[var(--bg-paper)]/65 px-6 text-center sm:h-[min(68vh,720px)] sm:min-h-[480px]">
                   <h1 className="max-w-md text-balance text-xl font-semibold tracking-tight text-[var(--fg-ink)]">
                     {status === "paused"
                       ? `${isOwnDesktop ? "your" : `${data.owner.name}'s`} desktop is paused`
