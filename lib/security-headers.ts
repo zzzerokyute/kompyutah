@@ -93,7 +93,7 @@ export function vncDocumentContentSecurityPolicy(pageOrigin: string): string {
   return [
     "default-src 'self'",
     `script-src 'self' ${NOVNC_16_INLINE_MODULE_HASH}`,
-    "style-src 'self' 'unsafe-inline'",
+    "style-src 'self'",
     "img-src 'self' blob: data:",
     "font-src 'self'",
     `connect-src 'self' ${socketScheme}//${page.host}`,

@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- **noVNC di `/desktop` boleh menjalankan skrip inline `vnc.html`**: respons `/api/desktop/vnc/<id>/` memakai CSP sendiri. `script-src` memuat hash sha256 skrip modul inline noVNC 1.6.0-2 (Debian Trixie). `connect-src` memuat `'self'` dan `wss://` atau `ws://` host halaman itu. CSP aplikasi lain tidak berubah.
+- **noVNC di `/desktop` boleh menjalankan skrip inline `vnc.html`**: respons `/api/desktop/vnc/<id>/` memakai CSP sendiri. `script-src` memuat `'self'` plus hash sha256 skrip modul inline noVNC 1.6.0-2 (Debian Trixie), jadi impor `app/`, `core/`, dan `vendor/` lolos. `style-src`, `img-src`, `font-src`, dan `default-src` tetap `'self'` (gambar juga `blob:` dan `data:`). `connect-src` memuat `'self'` dan `wss://` atau `ws://` host halaman itu. CSS, ikon, font Orbitron, dan bell same-origin ikut `'self'`. CSP aplikasi lain tidak berubah.
   - **Alasan**: Safari menolak skrip di `vnc.html:51` karena CSP jalur itu hanya `script-src 'self'`. noVNC tidak pernah boot, jadi tidak ada permintaan websockify.
   - **Progress**: Selesai.
 

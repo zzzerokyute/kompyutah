@@ -68,6 +68,11 @@ test("the proxied noVNC document can be framed by this origin", () => {
     /script-src 'self' 'sha256-\/9PPJp0RDtPobChVxkPiMU\+aOqJaic\/KxxORSdYVFHE='(?:;|$)/
   )
   assert.doesNotMatch(policy, /script-src[^;]*unsafe-inline/)
+  assert.match(policy, /style-src 'self'(?:;|$)/)
+  assert.doesNotMatch(policy, /style-src[^;]*unsafe-inline/)
+  assert.match(policy, /img-src 'self' blob: data:(?:;|$)/)
+  assert.match(policy, /font-src 'self'(?:;|$)/)
+  assert.match(policy, /default-src 'self'(?:;|$)/)
   assert.doesNotMatch(policy, /frame-ancestors 'none'/)
 })
 
