@@ -1,10 +1,10 @@
 # Microsandbox desktop
 
-This image is the default desktop runtime. The [microsandbox](https://github.com/superradcompany/microsandbox) TypeScript SDK boots it when `DESKTOP_RUNTIME` is unset or `microsandbox`. Set `DESKTOP_RUNTIME=e2b` to use E2B instead. The default path does not need `E2B_API_URL` or `E2B_API_KEY`.
+This guest is the default desktop runtime. The image is the `microsandbox` target of [`infra/e2b/desktop-template/e2b.Dockerfile`](../e2b/desktop-template/e2b.Dockerfile). Wallpaper, Quickshell, fonts, Papirus icons, and the Openbox theme come from that stage. This directory has no Dockerfile. The [microsandbox](https://github.com/superradcompany/microsandbox) TypeScript SDK boots this guest when `DESKTOP_RUNTIME` is unset or `microsandbox`. Set `DESKTOP_RUNTIME=e2b` to use E2B instead. The default path does not need `E2B_API_URL` or `E2B_API_KEY`.
 
 The Next.js server loads the `microsandbox` native module from `node_modules` (`serverExternalPackages` in `next.config.ts`). Do not bundle that addon.
 
-The guest runs Xvfb on `DISPLAY=:99`, Google Chrome with CDP at `127.0.0.1:9222`, and noVNC on guest port `6080`. The app binds that port on `127.0.0.1` in `20000`–`20999`, derived from the sandbox name. `/desktop` iframes `/api/desktop/vnc/<desktopId>/vnc.html` on the app origin. The browser websocket is `/api/desktop/vnc/<desktopId>/websockify` on the same origin, and the app pipes it to `127.0.0.1`.
+The guest runs Xvfb on `DISPLAY=:99` at 1440x900, Openbox with the Paper/Ink theme, Quickshell (top bar and dock, `QT_QPA_PLATFORM=xcb`, `QT_QUICK_BACKEND=software`), Google Chrome with CDP at `127.0.0.1:9222`, and noVNC on guest port `6080`. The app binds that port on `127.0.0.1` in `20000`–`20999`, derived from the sandbox name. `/desktop` iframes `/api/desktop/vnc/<desktopId>/vnc.html` on the app origin. The browser websocket is `/api/desktop/vnc/<desktopId>/websockify` on the same origin, and the app pipes it to `127.0.0.1`.
 
 Each desktop asks for `MICROSANDBOX_DESKTOP_MEMORY_MIB` mebibytes, default `1536`. Plan about 2 GiB of host RAM per desktop once Chrome is open. The root disk is 8 GiB.
 
@@ -42,20 +42,26 @@ MICROSANDBOX_VNC_BIND=127.0.0.1
 First deploy, after the container is running and the volume is mounted. Docker tags are not visible to `msb` until this load. Run it on the host, writing into the same `MSB_HOME` the container uses:
 
 ```bash
-docker build -t kompyutah-desktop:local infra/microsandbox/desktop
+docker build \
+  -f infra/e2b/desktop-template/e2b.Dockerfile \
+  --target microsandbox \
+  -t kompyutah-desktop:local \
+  infra/e2b/desktop-template
 docker save kompyutah-desktop:local -o /var/lib/microsandbox/kompyutah-desktop.tar
 docker exec -e MSB_HOME=/var/lib/microsandbox <app-container> \
   msb image load -i /var/lib/microsandbox/kompyutah-desktop.tar -t kompyutah-desktop:local
 ```
 
-`msb` here is the binary from the app's `node_modules` (`pnpm exec msb` if it is not on `PATH`). Repeat the load only when the desktop image changes. The volume keeps the image cache and each desktop disk across redeploys. A new empty volume boots nothing until `msb image load` has been run once.
+`msb` here is the binary from the `microsandbox` npm package at v0.8.4 (`pnpm exec msb` if it is not on `PATH`). Repeat the load only when the desktop image changes. The volume keeps the image cache and each desktop disk across redeploys. A new empty volume boots nothing until `msb image load` has been run once.
+
+An existing desktop does not pick up a newly loaded image. Create uses `pullPolicy` `if-missing`, and the sandbox disk stays on the old rootfs. After `msb image load`, remove that desktop and create it again.
 
 There is no registry push in this repo. A later deploy can replace the `docker save` step with `msb image pull <registry-ref>` into the same `MSB_HOME` when that image is published.
 
 ## Manual check
 
 1. Confirm `/dev/kvm` is readable and writable by the app user.
-2. Build `kompyutah-desktop:local`.
+2. Build `kompyutah-desktop:local` with `docker build --target microsandbox` of `infra/e2b/desktop-template/e2b.Dockerfile`.
 3. Load the tar with `msb image load -i /tmp/kompyutah-desktop.tar -t kompyutah-desktop:local`.
 4. Run `node --experimental-strip-types --import ./scripts/register-ts-hooks.mjs scripts/verify-microsandbox-desktop.ts`. The app default is already microsandbox, so this check does not set `DESKTOP_RUNTIME` or any `E2B_*` variable.
 5. Expect CDP `Browser` in the log, `typed` from `submit_code`'s script, the OTP field equal to `482913`, a PNG under `/tmp/kompyutah-msb-desktop.png`, and HTTP 200 from the printed noVNC URL.
