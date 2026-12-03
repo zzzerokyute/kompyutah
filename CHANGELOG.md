@@ -43,6 +43,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **RAM tamu microsandbox tetap 1536 MiB**: `MICROSANDBOX_DESKTOP_MEMORY_MIB` tidak naik ke 2048.
+  - **Alasan**: Container `--memory=1536m --memory-swap=1536m` dengan Chrome di example.com dan Quickshell hidup punya puncak cgroup 360 MiB (`376967168` byte). `OOMKilled` false. Angka itu jauh di bawah 1536, jadi default tidak dinaikkan.
+  - **Progress**: Selesai. Default di `server/env.ts`, `.env.example`, dan README tetap 1536.
+
 - **Desktop microsandbox ikut tampilan Paper/Ink**: Image `kompyutah-desktop:local` di-build dari `infra/e2b/desktop-template/e2b.Dockerfile` target `microsandbox`. Wallpaper, Quickshell, font, ikon Papirus, dan tema Openbox datang dari stage yang sama dengan E2B. Direktori `infra/microsandbox/desktop` dihapus.
   - **Alasan**: Dockerfile bookworm terpisah membuat desktop microsandbox tetap openbox polos, sementara E2B sudah Paper/Ink. Dua sumber akan belah lagi.
   - **Progress**: Selesai. `KOMPYUTAH_GUEST=microsandbox` menambah Chrome `--no-sandbox --disable-gpu`, tunggu Xvfb/dbus yang gagal kalau socket tidak muncul, dan `/tmp/.X11-unix` mode 1777. Desktop jalan sebagai user container, root atau `agent`, supaya bus sesi dan `agent-desktop` satu uid. `MISE_INSTALL_PATH` ikut proses `sh`, bukan `curl`, supaya `mise` masuk `/usr/local/bin/mise`. Kontrak MCP tetap (CDP `127.0.0.1:9222`, `agent-browser`, `agent-desktop`, mise, VNC 5900, noVNC 6080). Desktop yang sudah ada harus dibuat ulang setelah `msb image load`.

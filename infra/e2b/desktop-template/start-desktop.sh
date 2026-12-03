@@ -1,19 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if [ "$(id -u)" -eq 0 ]; then
-  mkdir -p /home/agent /tmp/runtime-agent
-  chown agent:agent /home/agent /tmp/runtime-agent
-  if [ "${KOMPYUTAH_GUEST:-}" = "microsandbox" ]; then
-    mkdir -p /tmp/.X11-unix
-    chmod 1777 /tmp/.X11-unix
-    chown agent:agent /tmp/.X11-unix
-  fi
-  exec runuser -u agent -- /usr/local/bin/start-desktop.sh
-fi
-
 export DISPLAY="${DISPLAY:-:99}"
-export HOME="${HOME:-/home/agent}"
+if [ "$(id -u)" -eq 0 ]; then
+  export HOME=/root
+else
+  export HOME="${HOME:-/home/agent}"
+fi
 export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/tmp/runtime-agent}"
 export ACCESSIBILITY_ENABLED=1
 export GTK_MODULES=gail:atk-bridge

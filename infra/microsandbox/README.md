@@ -6,7 +6,7 @@ The Next.js server loads the `microsandbox` native module from `node_modules` (`
 
 The guest runs Xvfb on `DISPLAY=:99` at 1440x900, Openbox with the Paper/Ink theme, Quickshell (top bar and dock, `QT_QPA_PLATFORM=xcb`, `QT_QUICK_BACKEND=software`), Google Chrome with CDP at `127.0.0.1:9222`, and noVNC on guest port `6080`. The app binds that port on `127.0.0.1` in `20000`–`20999`, derived from the sandbox name. `/desktop` iframes `/api/desktop/vnc/<desktopId>/vnc.html` on the app origin. The browser websocket is `/api/desktop/vnc/<desktopId>/websockify` on the same origin, and the app pipes it to `127.0.0.1`.
 
-Each desktop asks for `MICROSANDBOX_DESKTOP_MEMORY_MIB` mebibytes, default `1536`. Plan about 2 GiB of host RAM per desktop once Chrome is open. The root disk is 8 GiB.
+Each desktop asks for `MICROSANDBOX_DESKTOP_MEMORY_MIB` mebibytes, default `1536`. A guest capped at 1536 MiB, with Chrome open on example.com and Quickshell running, peaked at 360 MiB and was not killed, so the default stays 1536. Leave extra host RAM for the microVM and the app. The root disk is 8 GiB.
 
 The guest matches the tools the MCP server runs inside the VM: `agent-browser --cdp http://127.0.0.1:9222`, `agent-desktop` on the AT-SPI bus, `xdotool`, `scrot`, ImageMagick, `xfce4-terminal`, `pcmanfm`, `git`, `python3`, and `jq`. `desktop_shell` rejects apt and the other system package managers, so mise is installed with `node@24`, `pnpm`, `bun`, `glow`, `uv`, and `ripgrep` under `/home/agent/.config/mise/config.toml`. Chrome is headed on `DISPLAY=:99` with CDP at `127.0.0.1:9222`. The microVM has no GPU, so Chrome is started with `--no-sandbox --disable-gpu --disable-dev-shm-usage`.
 

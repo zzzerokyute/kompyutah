@@ -117,7 +117,7 @@ RUN useradd -m -s /bin/bash agent \
   && chown -R agent:agent /home/agent
 
 RUN set -eux; \
-  MISE_INSTALL_PATH=/usr/local/bin/mise curl -fsSL https://mise.run | sh; \
+  curl -fsSL https://mise.run | MISE_INSTALL_PATH=/usr/local/bin/mise sh; \
   chmod +x /usr/local/bin/mise; \
   /usr/local/bin/mise --version
 
