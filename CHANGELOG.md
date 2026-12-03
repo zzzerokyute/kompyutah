@@ -75,6 +75,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Favicon follows the header cat**: `app/favicon.ico` is replaced with the `LogoMark` silhouette (16, 32, and 48). `MarkIcon` for the app icon and the Apple touch icon uses the same path.
+  - **Reason**: The browser uses `app/favicon.ico` first. That file was still the old icon, so the tab did not follow the header cat even after `app/icon.tsx` changed.
+  - **Progress**: Done. The shape is filled with ink so it stays readable at 16px.
+
 - **microsandbox guest RAM stays 1536 MiB**: `MICROSANDBOX_DESKTOP_MEMORY_MIB` was not raised to 2048.
   - **Reason**: A container with `--memory=1536m --memory-swap=1536m`, Chrome on example.com, and Quickshell alive peaked at 360 MiB in the cgroup (`376967168` bytes). `OOMKilled` was false. That number is far below 1536, so the default was not raised.
   - **Progress**: Done. The default in `server/env.ts`, `.env.example`, and the README stays 1536.
