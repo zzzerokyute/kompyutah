@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Agent bisa kirim kode atau cek status bantuan**: `submit_code` mengetik kode 2FA hanya kalau URL dan tab yang tersimpan masih terbuka, dan hanya untuk permintaan paling lama. `check_human_status` mengembalikan `pending`, `resolved`, atau `expired` tanpa menunggu. Lepas kontrol di `/desktop` menyelesaikan permintaan yang masih pending. Audit cuma menulis `code submitted`, bukan kode itu sendiri.
+  - **Alasan**: Kode yang diketik ke tab yang sudah berganti, atau yang masuk ke log, bisa salah sasaran dan bocor.
+  - **Progress**: Selesai untuk `submit_code`, `check_human_status`, dan resolusi saat human release. Petunjuk deteksi halaman dan elicitation belum.
+
 - **Agent bisa minta bantuan manusia**: Tool MCP `request_human` menyimpan antrean bantuan per desktop (`2fa`, `captcha`, `sso`, `push`, `passkey`) plus URL dan tab saat diminta. Selama ada permintaan pending, tool yang mengubah desktop ditolak dengan pesan tunggu. Pesan yang di-relay ke user berasal dari template server (host, jenis, link `/desktop`, dan untuk 2FA opsi kirim kode).
   - **Alasan**: Agent yang ketemu 2FA, captcha, atau SSO tidak punya cara bersih untuk minta orang mengambil alih. Teks bebas dari agent atau halaman tidak boleh ikut ke user, karena itu jalur prompt injection.
   - **Progress**: Model, migrasi `human_help_request`, tool `request_human`, dan kunci antrean selesai. `submit_code` dan `check_human_status` belum mengetik atau mengubah status.
