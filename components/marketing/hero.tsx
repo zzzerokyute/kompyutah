@@ -3,25 +3,20 @@
 import { Check, Copy, Play, RotateCcw } from "lucide-react"
 import Image from "next/image"
 import Link from "next/link"
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 
+import { AgentMarks } from "@/components/marketing/agent-marks"
 import {
   DraggableArtifact,
   type Offset,
 } from "@/components/marketing/draggable-artifact"
+import { useHeroSound } from "@/components/marketing/hero-sound"
 import { OperatorIdMascot } from "@/components/marketing/mascot-canvas"
 import {
   requestSandboxTask,
+  useMarketingSession,
   useSketchToast,
 } from "@/components/marketing/shell"
-
-const MCP_SNIPPET = `{
-  "mcpServers": {
-    "kompyutah": {
-      "url": "https://mcp.kompyutah.dev/u/you"
-    }
-  }
-}`
 
 type ArtifactId = "mascot" | "folder" | "nametag" | "mcp" | "vnc" | "mug"
 
@@ -43,7 +38,192 @@ const INITIAL_Z_ORDER: Record<ArtifactId, number> = {
   mug: 22,
 }
 
-export function Hero() {
+const HERO_VIDEO_ID = "NjOtI-vY_6k"
+const PLAYER_ORIGIN = "https://www.youtube-nocookie.com"
+
+function heroSrc() {
+  const params = new URLSearchParams({
+    autoplay: "1",
+    mute: "1",
+    controls: "0",
+    loop: "1",
+    playlist: HERO_VIDEO_ID,
+    playsinline: "1",
+    rel: "0",
+    modestbranding: "1",
+    disablekb: "1",
+    fs: "0",
+    iv_load_policy: "3",
+    enablejsapi: "1",
+    origin: window.location.origin,
+  })
+  return `${PLAYER_ORIGIN}/embed/${HERO_VIDEO_ID}?${params.toString()}`
+}
+
+function postPlayer(frame: Window | null, payload: object) {
+  frame?.postMessage(JSON.stringify(payload), PLAYER_ORIGIN)
+}
+
+const HERO_VOLUME = 30
+
+function playerState(data: { event?: string; info?: unknown }) {
+  if (data.event === "onStateChange" && typeof data.info === "number") {
+    return data.info
+  }
+  if (
+    data.info &&
+    typeof data.info === "object" &&
+    "playerState" in data.info &&
+    typeof data.info.playerState === "number"
+  ) {
+    return data.info.playerState
+  }
+  return undefined
+}
+
+function HeroBackdrop() {
+  const { muted, setMuted } = useHeroSound()
+  const wantSound = useRef(true)
+  const soundAttempt = useRef(0)
+  const lastReplay = useRef(0)
+  const frameRef = useRef<HTMLIFrameElement>(null)
+  const [play, setPlay] = useState(false)
+  const [shown, setShown] = useState(false)
+
+  useEffect(() => {
+    const media = window.matchMedia("(prefers-reduced-motion: reduce)")
+    const update = () => setPlay(!media.matches)
+    update()
+    media.addEventListener("change", update)
+    return () => media.removeEventListener("change", update)
+  }, [])
+
+  function command(func: string, args: unknown[] = []) {
+    postPlayer(frameRef.current?.contentWindow ?? null, {
+      event: "command",
+      func,
+      args,
+    })
+  }
+
+  function applySound() {
+    if (wantSound.current) {
+      command("setVolume", [HERO_VOLUME])
+      command("unMute")
+      return
+    }
+    command("mute")
+  }
+
+  useEffect(() => {
+    function onMessage(event: MessageEvent) {
+      if (event.source !== frameRef.current?.contentWindow) return
+      if (event.origin !== PLAYER_ORIGIN) return
+      let data: { event?: string; info?: unknown } | null = null
+      if (typeof event.data === "string") {
+        try {
+          data = JSON.parse(event.data) as { event?: string; info?: unknown }
+        } catch {
+          return
+        }
+      } else if (event.data && typeof event.data === "object") {
+        data = event.data as { event?: string; info?: unknown }
+      }
+      if (!data) return
+
+      const reported =
+        data.info &&
+        typeof data.info === "object" &&
+        "muted" in data.info &&
+        typeof data.info.muted === "boolean"
+          ? data.info.muted
+          : undefined
+      if (reported === false && wantSound.current) setMuted(false)
+      if (reported === true && !wantSound.current) setMuted(true)
+
+      const state = playerState(data)
+      const attempted = soundAttempt.current
+      if (
+        (state === 2 || state === 3) &&
+        attempted > 0 &&
+        Date.now() - attempted < 2000
+      ) {
+        soundAttempt.current = -1
+        wantSound.current = false
+        setMuted(true)
+        command("mute")
+        command("playVideo")
+        return
+      }
+      if (state === 0 && Date.now() - lastReplay.current > 2000) {
+        lastReplay.current = Date.now()
+        command("seekTo", [0, true])
+        command("playVideo")
+      }
+      if (state === 1) {
+        setShown(true)
+        if (wantSound.current && soundAttempt.current === 0) {
+          soundAttempt.current = Date.now()
+          applySound()
+        }
+      }
+    }
+
+    window.addEventListener("message", onMessage)
+    return () => window.removeEventListener("message", onMessage)
+  }, [setMuted])
+
+  const previousMuted = useRef(muted)
+  useEffect(() => {
+    if (previousMuted.current === muted) return
+    previousMuted.current = muted
+    const nextWant = !muted
+    if (wantSound.current === nextWant) return
+    wantSound.current = nextWant
+    soundAttempt.current = -1
+    applySound()
+  }, [muted])
+
+  function onLoad() {
+    postPlayer(frameRef.current?.contentWindow ?? null, {
+      event: "listening",
+      id: "kompyutah-hero",
+    })
+    command("addEventListener", ["onStateChange"])
+  }
+
+  if (!play) return null
+
+  return (
+    <div
+      className="pointer-events-none absolute inset-0 overflow-hidden [clip-path:inset(0)]"
+      aria-hidden
+    >
+      <iframe
+        id="kompyutah-hero"
+        ref={frameRef}
+        title="Hero background"
+        src={heroSrc()}
+        tabIndex={-1}
+        allow="autoplay; encrypted-media"
+        onLoad={onLoad}
+        className={`pointer-events-none absolute border-0 ${shown ? "opacity-100" : "opacity-0"}`}
+        style={{ width: "160%", height: "160%", left: "-30%", top: "-30%" }}
+      />
+      {shown ? (
+        <div className="absolute inset-0 bg-[var(--bg-paper)]/45" />
+      ) : null}
+    </div>
+  )
+}
+
+export function Hero({
+  snippet,
+  endpoint,
+}: {
+  snippet: string
+  endpoint: string
+}) {
   const [copied, setCopied] = useState(false)
   const [positions, setPositions] =
     useState<Record<ArtifactId, Offset>>(INITIAL_POSITIONS)
@@ -51,6 +231,7 @@ export function Hero() {
     useState<Record<ArtifactId, number>>(INITIAL_Z_ORDER)
   const topZRef = useRef(25)
   const toast = useSketchToast()
+  const { isSignedIn } = useMarketingSession()
 
   const hasMoved = Object.values(positions).some(
     (offset) => offset.x !== 0 || offset.y !== 0
@@ -77,7 +258,7 @@ export function Hero() {
 
   async function copyMcpConfig() {
     try {
-      await navigator.clipboard.writeText(MCP_SNIPPET)
+      await navigator.clipboard.writeText(snippet)
       setCopied(true)
       toast(
         "MCP config copied",
@@ -85,13 +266,14 @@ export function Hero() {
       )
       window.setTimeout(() => setCopied(false), 2000)
     } catch {
-      toast("Copy manually", "https://mcp.kompyutah.dev/u/you")
+      toast("Copy manually", endpoint)
     }
   }
 
   return (
     <section className="relative overflow-x-clip pt-10 pb-8 lg:pt-14 lg:pb-10">
-      <div className="relative mx-auto max-w-6xl px-4 sm:px-6">
+      <HeroBackdrop />
+      <div className="relative z-10 mx-auto max-w-6xl px-4 sm:px-6">
         {/* Desktop perimeter collage artifacts (Heyclicky-inspired draggable spatial stage) */}
         <div className="pointer-events-none relative lg:min-h-[480px]">
           {/* 1. Top-Left: Soyacomu-inspired interactive ID photo mascot */}
@@ -213,7 +395,7 @@ export function Hero() {
                 </button>
               </div>
               <pre className="overflow-x-hidden p-3 font-mono text-[10px] leading-relaxed text-[var(--fg-ink)]">
-                <code>{MCP_SNIPPET}</code>
+                <code>{snippet}</code>
               </pre>
             </div>
           </DraggableArtifact>
@@ -291,26 +473,37 @@ export function Hero() {
               a persistent cloud desktop for your ai agent
             </p>
 
-            <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
-              <Link
-                href="/auth/sign-in"
-                className="btn-aqua inline-flex items-center gap-2 px-6 py-2.5 text-sm font-medium"
-              >
-                <span>open your desktop</span>
-              </Link>
-              <button
-                type="button"
-                onClick={() => requestSandboxTask("Research & save notes")}
-                className="btn-paper inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium"
-              >
-                <Play className="size-3.5" aria-hidden />
-                <span>watch it work</span>
-              </button>
+            <div className="mt-7 flex flex-col items-center gap-4">
+              <div className="flex flex-wrap items-center justify-center gap-3">
+                <Link
+                  href={
+                    isSignedIn
+                      ? "/desktop"
+                      : "/auth/sign-in?redirectTo=%2Fdesktop"
+                  }
+                  className="btn-aqua inline-flex items-center gap-2 px-6 py-2.5 text-sm font-medium"
+                >
+                  <span>open your desktop</span>
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => requestSandboxTask("Research & save notes")}
+                  className="btn-paper inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium"
+                >
+                  <Play className="size-3.5" aria-hidden />
+                  <span>watch it work</span>
+                </button>
+                <Link
+                  href="/docs"
+                  className="btn-paper inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium"
+                >
+                  <span>install mcp</span>
+                </Link>
+              </div>
+              <p className="max-w-sm text-balance font-mono text-[11px] leading-relaxed text-[var(--fg-muted)]">
+                free to try · no card needed · live vnc in the browser
+              </p>
             </div>
-
-            <p className="font-mono mt-4 text-[11px] text-[var(--fg-muted)]">
-              one mcp endpoint · live vnc in browser · no local install
-            </p>
 
             {hasMoved ? (
               <button
@@ -328,6 +521,8 @@ export function Hero() {
             )}
           </div>
         </div>
+
+        <AgentMarks />
 
         {/* Mobile / tablet compact artifact peek strip */}
         <div className="mt-2 flex items-center justify-center gap-4 lg:hidden">

@@ -1,20 +1,27 @@
 "use client"
 
-import { Check, Copy, FileText, Folder, Lock } from "lucide-react"
+import {
+  Check,
+  Copy,
+  FileText,
+  Folder,
+  HardDrive,
+  Lock,
+  MonitorPlay,
+  Plug,
+} from "lucide-react"
 import Image from "next/image"
 import { useState } from "react"
 
 import { useSketchToast } from "@/components/marketing/shell"
 
-const ENDPOINT_JSON = `{
-  "mcpServers": {
-    "kompyutah": {
-      "url": "https://mcp.kompyutah.dev/u/you"
-    }
-  }
-}`
-
-const MCP_TOOLS = ["click", "type", "screenshot", "shell"] as const
+const MCP_TOOLS = [
+  "desktop_browser",
+  "desktop_ui",
+  "desktop_shell",
+  "desktop_file",
+  "desktop_snapshot",
+] as const
 
 const AUDIT_TRAIL = [
   { time: "09:14:02", event: "mcp.open(url)", tone: "muted" },
@@ -39,13 +46,43 @@ const CLOUD_GAINS = [
   "watch or intervene from any browser tab",
 ] as const
 
-export function Storyboard() {
+const EQ_HEIGHTS = [8, 12, 18, 24, 16, 26, 20, 14, 22, 12, 8] as const
+
+function ActivityDots({ align = "start" }: { align?: "start" | "end" }) {
+  return (
+    <div
+      aria-hidden="true"
+      className={`mb-5 flex items-center gap-1.5 ${
+        align === "end" ? "justify-end" : "justify-start"
+      }`}
+    >
+      {EQ_HEIGHTS.map((height, index) => (
+        <span
+          key={index}
+          className="eq-dot w-1 rounded-full bg-[var(--fg-ink)]/35"
+          style={{
+            height: `${height}px`,
+            animationDelay: `${index * 110}ms`,
+          }}
+        />
+      ))}
+    </div>
+  )
+}
+
+export function Storyboard({
+  snippet,
+  endpoint,
+}: {
+  snippet: string
+  endpoint: string
+}) {
   const [copied, setCopied] = useState(false)
   const toast = useSketchToast()
 
   async function copyEndpoint() {
     try {
-      await navigator.clipboard.writeText(ENDPOINT_JSON)
+      await navigator.clipboard.writeText(snippet)
       setCopied(true)
       toast(
         "MCP endpoint copied",
@@ -53,14 +90,14 @@ export function Storyboard() {
       )
       window.setTimeout(() => setCopied(false), 2000)
     } catch {
-      toast("Copy manually", "https://mcp.kompyutah.dev/u/you")
+      toast("Copy manually", endpoint)
     }
   }
 
   return (
     <section id="how-it-works" className="py-20">
       <div className="mx-auto max-w-5xl px-4 sm:px-6">
-        <div className="mb-10 max-w-2xl">
+        <div className="mb-14 max-w-2xl">
           <h2 className="text-3xl font-semibold tracking-tight text-[var(--fg-ink)] sm:text-4xl">
             a computer built to stay on for your agent.
           </h2>
@@ -70,152 +107,140 @@ export function Storyboard() {
           </p>
         </div>
 
-        {/* Asymmetric 3-Panel Visual Bento */}
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-          {/* Panel 1: Persistent Desktop */}
-          <div className="os-window flex flex-col justify-between p-6 lg:col-span-7">
-            <div>
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-mono text-xs text-[var(--fg-muted)]">
-                  01 · one desktop, stays yours
-                </span>
-                <span className="font-note text-lg text-[var(--accent-crimson)]">
-                  still here tomorrow
-                </span>
+        <div className="space-y-12 lg:space-y-16">
+          {/* Row 1: Persistent Desktop & Logins (copy left, window right) */}
+          <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12">
+            <div className="lg:col-span-5">
+              <ActivityDots />
+              <div className="flex flex-col items-start gap-2.5">
+                <div className="bubble-aqua">
+                  pick up the linear triage from yesterday&apos;s tabs
+                </div>
+                <div className="bubble-peach">still signed in — on it!</div>
               </div>
-              <h3 className="mt-2 text-lg font-semibold tracking-tight">
-                one persistent home directory &amp; browser profile
-              </h3>
-              <p className="mt-1 text-sm text-[var(--fg-muted)]">
-                no re-authenticating on every run. open tabs, cookies, and
-                working notes remain exactly where your agent left them.
-              </p>
+
+              <div className="mt-7">
+                <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-[var(--accent-crimson)]">
+                  <HardDrive className="size-3" aria-hidden />
+                  persistent home &amp; browser profile
+                </span>
+                <h3 className="mt-1.5 text-xl font-semibold tracking-tight text-[var(--fg-ink)]">
+                  still here tomorrow
+                </h3>
+                <p className="mt-2 text-sm leading-relaxed text-[var(--fg-muted)]">
+                  no re-authenticating on every run. open tabs, cookies, and
+                  working notes remain in your isolated{" "}
+                  <code className="font-mono text-xs text-[var(--fg-ink)]">
+                    /home
+                  </code>{" "}
+                  exactly where your agent left them.
+                </p>
+              </div>
             </div>
 
-            {/* Miniature Persistent Desktop Visual */}
-            <div className="halftone-bg mt-5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-paper)] p-3.5">
-              <div className="os-window overflow-hidden">
-                <div className="os-titlebar flex items-center justify-between px-3 py-1.5">
-                  <div className="flex items-center gap-1.5">
-                    <span className="size-2 rounded-full bg-[#ff5f57]" />
-                    <span className="size-2 rounded-full bg-[#febc2e]" />
-                    <span className="size-2 rounded-full bg-[#28c840]" />
-                  </div>
-                  <div className="flex items-center gap-1.5 font-mono text-[10px]">
-                    <span className="rounded bg-[var(--bg-surface)] px-2 py-0.5 text-[var(--fg-ink)]">
-                      github.com
-                    </span>
-                    <span className="rounded px-2 py-0.5 text-[var(--fg-muted)]">
-                      linear.app
-                    </span>
-                    <span className="hidden rounded px-2 py-0.5 text-[var(--fg-muted)] sm:inline">
-                      docs
-                    </span>
-                  </div>
-                  <span className="inline-flex items-center gap-1 font-mono text-[10px] text-[#28c840]">
-                    <Lock className="size-2.5" aria-hidden />
-                    <span>signed in</span>
-                  </span>
-                </div>
-
-                <div className="flex flex-wrap items-center justify-between gap-3 p-3.5">
-                  <div className="flex flex-wrap items-center gap-2 font-mono text-[11px]">
-                    <span className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-chrome)] px-2.5 py-1">
-                      <FileText
-                        className="size-3 text-[var(--accent-cobalt)]"
-                        aria-hidden
-                      />
-                      <span>memory.md</span>
-                    </span>
-                    <span className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-chrome)] px-2.5 py-1">
-                      <Lock
-                        className="size-3 text-[var(--fg-muted)]"
-                        aria-hidden
-                      />
-                      <span>cookies.db</span>
-                    </span>
-                    <span className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-chrome)] px-2.5 py-1">
-                      <Folder
-                        className="size-3 text-[var(--accent-sky)]"
-                        aria-hidden
-                      />
-                      <span>exports/</span>
+            <div className="lg:col-span-7">
+              <div className="halftone-bg rounded-2xl border border-[var(--border-subtle)] bg-gradient-to-br from-[#dcebff]/55 via-[var(--bg-paper)] to-[#eef6ff]/45 p-4 sm:p-6">
+                <div className="os-window overflow-hidden">
+                  <div className="os-titlebar flex items-center justify-between px-3.5 py-2">
+                    <div className="flex items-center gap-1.5">
+                      <span className="size-2.5 rounded-full bg-[#ff5f57]" />
+                      <span className="size-2.5 rounded-full bg-[#febc2e]" />
+                      <span className="size-2.5 rounded-full bg-[#28c840]" />
+                    </div>
+                    <div className="flex items-center gap-1.5 font-mono text-[10.5px]">
+                      <span className="rounded bg-[var(--bg-surface)] px-2 py-0.5 text-[var(--fg-ink)] shadow-2xs">
+                        github.com
+                      </span>
+                      <span className="rounded px-2 py-0.5 text-[var(--fg-muted)]">
+                        linear.app
+                      </span>
+                      <span className="hidden rounded px-2 py-0.5 text-[var(--fg-muted)] sm:inline">
+                        docs
+                      </span>
+                    </div>
+                    <span className="inline-flex items-center gap-1 font-mono text-[10.5px] text-[#28c840]">
+                      <Lock className="size-2.5" aria-hidden />
+                      <span>signed in</span>
                     </span>
                   </div>
 
-                  {/* Hand-drawn crimson accent arrow */}
-                  <svg
-                    aria-hidden="true"
-                    viewBox="0 0 72 18"
-                    className="h-4 w-16 text-[var(--accent-crimson)]"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.8"
-                    strokeLinecap="round"
-                  >
-                    <path d="M2 13 Q32 4, 68 11" />
-                  </svg>
+                  <div className="space-y-4 p-4 sm:p-5">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex flex-wrap items-center gap-2 font-mono text-[11px]">
+                        <span className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-chrome)] px-2.5 py-1">
+                          <FileText
+                            className="size-3 text-[var(--accent-cobalt)]"
+                            aria-hidden
+                          />
+                          <span>memory.md</span>
+                        </span>
+                        <span className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-chrome)] px-2.5 py-1">
+                          <Lock
+                            className="size-3 text-[var(--fg-muted)]"
+                            aria-hidden
+                          />
+                          <span>cookies.db</span>
+                        </span>
+                        <span className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-chrome)] px-2.5 py-1">
+                          <Folder
+                            className="size-3 text-[var(--accent-sky)]"
+                            aria-hidden
+                          />
+                          <span>exports/</span>
+                        </span>
+                      </div>
+
+                      <span className="font-note text-lg text-[var(--accent-crimson)]">
+                        paused cleanly on idle
+                      </span>
+                    </div>
+
+                    <div className="rounded-lg border border-dashed border-[var(--border-subtle)] bg-[var(--bg-paper)] px-3.5 py-2.5 font-mono text-[11px] text-[var(--fg-muted)]">
+                      /home/you · 4 vCPU · 8 GB RAM · X11 DISPLAY=:99
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
           </div>
 
-          {/* Panel 2: One MCP Endpoint */}
-          <div className="os-window flex flex-col justify-between p-6 lg:col-span-5">
-            <div>
-              <span className="font-mono text-xs text-[var(--fg-muted)]">
-                02 · one mcp endpoint
-              </span>
-              <h3 className="mt-2 text-lg font-semibold tracking-tight">
-                wire any agent with one url
-              </h3>
-              <p className="mt-1 text-sm text-[var(--fg-muted)]">
-                zero local daemons or fragile browser drivers. point your client
-                at one endpoint to drive the whole machine.
-              </p>
-            </div>
-
-            <div className="mt-5 space-y-3">
-              <div className="overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-paper)]">
-                <div className="os-titlebar flex items-center justify-between px-3 py-1.5 font-mono text-[10.5px]">
-                  <span className="text-[var(--fg-muted)]">mcp.json</span>
-                  <button
-                    type="button"
-                    onClick={copyEndpoint}
-                    className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[var(--fg-muted)] transition-colors hover:bg-[var(--bg-surface)] hover:text-[var(--fg-ink)]"
-                  >
-                    {copied ? (
-                      <Check className="size-2.5 text-[#28c840]" aria-hidden />
-                    ) : (
-                      <Copy className="size-2.5" aria-hidden />
-                    )}
-                    <span>{copied ? "copied" : "copy"}</span>
-                  </button>
+          {/* Row 2: One MCP Endpoint (window left, copy right) */}
+          <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12">
+            <div className="order-2 lg:order-1 lg:col-span-7">
+              <div className="halftone-bg rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-paper)] p-4 sm:p-6">
+                <div className="os-window overflow-hidden">
+                  <div className="os-titlebar flex items-center justify-between px-3.5 py-2 font-mono text-[10.5px]">
+                    <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-1.5">
+                        <span className="size-2.5 rounded-full bg-[#ff5f57]" />
+                        <span className="size-2.5 rounded-full bg-[#febc2e]" />
+                        <span className="size-2.5 rounded-full bg-[#28c840]" />
+                      </div>
+                      <span className="text-[var(--fg-muted)]">mcp.json</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={copyEndpoint}
+                      className="inline-flex cursor-pointer items-center gap-1 rounded px-2 py-0.5 text-[var(--fg-muted)] transition-colors hover:bg-[var(--bg-surface)] hover:text-[var(--fg-ink)]"
+                    >
+                      {copied ? (
+                        <Check className="size-3 text-[#28c840]" aria-hidden />
+                      ) : (
+                        <Copy className="size-3" aria-hidden />
+                      )}
+                      <span>{copied ? "copied" : "copy"}</span>
+                    </button>
+                  </div>
+                  <pre className="overflow-x-auto p-4 font-mono text-xs leading-relaxed text-[var(--fg-ink)]">
+                    <code>{snippet}</code>
+                  </pre>
                 </div>
-                <pre className="overflow-x-auto p-3 font-mono text-[11px] leading-relaxed text-[var(--fg-ink)]">
-                  <code>{ENDPOINT_JSON}</code>
-                </pre>
-              </div>
 
-              <div className="flex items-center gap-2">
-                <svg
-                  aria-hidden="true"
-                  viewBox="0 0 28 20"
-                  className="h-4 w-6 shrink-0 text-[var(--accent-pen)]"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.8"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <path d="M2 4 C8 14, 16 14, 24 12" />
-                  <path d="M19 8 L25 12 L20 16" />
-                </svg>
-                <div className="flex flex-wrap gap-1.5">
+                <div className="mt-4 flex flex-wrap items-center gap-1.5">
                   {MCP_TOOLS.map((tool) => (
                     <span
                       key={tool}
-                      className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-chrome)] px-2.5 py-0.5 font-mono text-[10.5px] text-[var(--fg-ink)]"
+                      className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 font-mono text-[10.5px] text-[var(--fg-ink)] shadow-2xs"
                     >
                       {tool}
                     </span>
@@ -223,106 +248,136 @@ export function Storyboard() {
                 </div>
               </div>
             </div>
-          </div>
 
-          {/* Panel 3: Watch Live, Step In Anytime */}
-          <div className="os-window overflow-hidden lg:col-span-12">
-            <div className="grid grid-cols-1 lg:grid-cols-12">
-              {/* Left: Shared VNC Viewport */}
-              <div className="border-b border-[var(--border-subtle)] p-6 lg:col-span-7 lg:border-r lg:border-b-0">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono text-xs text-[var(--fg-muted)]">
-                    03 · watch live, step in anytime
-                  </span>
-                  <span className="font-note text-base text-[var(--accent-pen)]">
-                    shared vnc frame
-                  </span>
+            <div className="order-1 lg:order-2 lg:col-span-5">
+              <ActivityDots align="end" />
+              <div className="flex flex-col items-end gap-2.5 text-left">
+                <div className="bubble-aqua">
+                  do i need a local daemon for claude or cursor?
                 </div>
-                <h3 className="mt-2 text-lg font-semibold tracking-tight">
-                  take the wheel whenever it hesitates
-                </h3>
-                <p className="mt-1 text-sm text-[var(--fg-muted)]">
-                  watch the same desktop over browser vnc. solve a 2fa prompt or
-                  drag a file, then hand control right back to the agent.
-                </p>
-
-                <div className="halftone-bg relative mt-5 flex h-40 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-paper)] p-4">
-                  <div className="os-window w-full max-w-sm p-3.5">
-                    <div className="flex items-center justify-between font-mono text-[10.5px] text-[var(--fg-muted)]">
-                      <span>sso.provider.com</span>
-                      <span>2fa check</span>
-                    </div>
-                    <div className="mt-2.5 flex items-center justify-between rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-chrome)]/60 px-3 py-2">
-                      <span className="font-mono text-xs text-[var(--fg-ink)]">
-                        approve sign-in?
-                      </span>
-                      <span className="rounded-full bg-[var(--accent-cobalt)] px-2.5 py-0.5 font-mono text-[10px] font-medium text-white">
-                        confirm
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Agent Cursor */}
-                  <div className="pointer-events-none absolute top-6 left-10 flex items-center gap-1">
-                    <span className="size-2.5 rotate-12 rounded-xs bg-[var(--fg-ink)]" />
-                    <span className="rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2 py-0.5 font-mono text-[10px] shadow-xs">
-                      agent (paused)
-                    </span>
-                  </div>
-
-                  {/* Human Cursor */}
-                  <div className="pointer-events-none absolute right-10 bottom-5 flex items-center gap-1">
-                    <span className="size-2.5 -rotate-12 rounded-xs bg-[var(--accent-cobalt)]" />
-                    <span className="rounded-full bg-[var(--accent-cobalt)] px-2 py-0.5 font-mono text-[10px] text-white shadow-xs">
-                      you
-                    </span>
-                  </div>
-                </div>
+                <div className="bubble-peach">nope — just one url</div>
               </div>
 
-              {/* Right: Live Audit Trail */}
-              <div className="flex flex-col justify-between bg-[var(--bg-chrome)]/45 p-6 lg:col-span-5">
-                <div>
-                  <div className="flex items-center justify-between font-mono text-[11px] text-[var(--fg-muted)]">
-                    <span>session audit trail</span>
-                    <span>recorded</span>
-                  </div>
-                  <div className="mt-4 space-y-2.5">
-                    {AUDIT_TRAIL.map((row) => (
-                      <div
-                        key={row.time}
-                        className="flex items-center gap-3 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 font-mono text-[11px]"
-                      >
-                        <span className="shrink-0 text-[var(--fg-muted)] tabular-nums">
-                          {row.time}
+              <div className="mt-7 lg:text-right">
+                <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-[var(--accent-pen)] lg:justify-end">
+                  <Plug className="size-3" aria-hidden />
+                  one mcp endpoint
+                </span>
+                <h3 className="mt-1.5 text-xl font-semibold tracking-tight text-[var(--fg-ink)]">
+                  wire any agent with one url
+                </h3>
+                <p className="mt-2 text-sm leading-relaxed text-[var(--fg-muted)]">
+                  zero local daemons or fragile browser drivers. point claude
+                  desktop, cursor, or any mcp client at one authenticated url to
+                  drive browser, native ui, shell, and snapshots.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Row 3: Live Browser VNC & Human Takeover (copy left, window right) */}
+          <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12">
+            <div className="lg:col-span-5">
+              <ActivityDots />
+              <div className="flex flex-col items-start gap-2.5">
+                <div className="bubble-aqua">
+                  2fa prompt popped up — stepping in
+                </div>
+                <div className="bubble-peach">agent paused cleanly</div>
+              </div>
+
+              <div className="mt-7">
+                <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-[var(--accent-cobalt)]">
+                  <MonitorPlay className="size-3" aria-hidden />
+                  live browser vnc &amp; audit trail
+                </span>
+                <h3 className="mt-1.5 text-xl font-semibold tracking-tight text-[var(--fg-ink)]">
+                  take the wheel whenever it hesitates
+                </h3>
+                <p className="mt-2 text-sm leading-relaxed text-[var(--fg-muted)]">
+                  watch the same desktop over browser vnc. solve a 2fa prompt or
+                  edit a file directly, then hand control right back with every
+                  action logged.
+                </p>
+              </div>
+            </div>
+
+            <div className="lg:col-span-7">
+              <div className="os-window overflow-hidden">
+                <div className="grid grid-cols-1 sm:grid-cols-12">
+                  <div className="halftone-bg relative flex min-h-[190px] items-center justify-center border-b border-[var(--border-subtle)] bg-[var(--bg-paper)] p-5 sm:col-span-7 sm:border-r sm:border-b-0">
+                    <div className="os-window w-full max-w-[240px] p-3.5">
+                      <div className="flex items-center justify-between font-mono text-[10px] text-[var(--fg-muted)]">
+                        <span>sso.provider.com</span>
+                        <span>2fa check</span>
+                      </div>
+                      <div className="mt-2.5 flex items-center justify-between rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-chrome)]/60 px-3 py-2">
+                        <span className="font-mono text-[11px] text-[var(--fg-ink)]">
+                          approve sign-in?
                         </span>
-                        <span
-                          className={
-                            row.tone === "cobalt"
-                              ? "font-medium text-[var(--accent-cobalt)]"
-                              : row.tone === "green"
-                                ? "font-medium text-[#28c840]"
-                                : "text-[var(--fg-ink)]"
-                          }
-                        >
-                          {row.event}
+                        <span className="rounded-full bg-[var(--accent-cobalt)] px-2.5 py-0.5 font-mono text-[10px] font-medium text-white">
+                          confirm
                         </span>
                       </div>
-                    ))}
+                    </div>
+
+                    <div className="pointer-events-none absolute top-4 left-4 flex items-center gap-1">
+                      <span className="size-2 rotate-12 rounded-xs bg-[var(--fg-ink)]" />
+                      <span className="rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2 py-0.5 font-mono text-[9.5px] shadow-xs">
+                        agent (paused)
+                      </span>
+                    </div>
+
+                    <div className="pointer-events-none absolute right-4 bottom-4 flex items-center gap-1">
+                      <span className="size-2 -rotate-12 rounded-xs bg-[var(--accent-cobalt)]" />
+                      <span className="rounded-full bg-[var(--accent-cobalt)] px-2 py-0.5 font-mono text-[9.5px] text-white shadow-xs">
+                        you
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col justify-between bg-[var(--bg-chrome)]/45 p-4 sm:col-span-5">
+                    <div>
+                      <div className="flex items-center justify-between font-mono text-[10.5px] text-[var(--fg-muted)]">
+                        <span>audit trail</span>
+                        <span>recorded</span>
+                      </div>
+                      <div className="mt-3 space-y-2">
+                        {AUDIT_TRAIL.map((row) => (
+                          <div
+                            key={row.time}
+                            className="flex items-center gap-2 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1.5 font-mono text-[10px]"
+                          >
+                            <span className="shrink-0 text-[var(--fg-muted)] tabular-nums">
+                              {row.time}
+                            </span>
+                            <span
+                              className={
+                                row.tone === "cobalt"
+                                  ? "truncate font-medium text-[var(--accent-cobalt)]"
+                                  : row.tone === "green"
+                                    ? "truncate font-medium text-[#28c840]"
+                                    : "truncate text-[var(--fg-ink)]"
+                              }
+                            >
+                              {row.event}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                    <p className="mt-3 font-mono text-[10px] text-[var(--fg-muted)]">
+                      every tool call &amp; handoff stays inspectable.
+                    </p>
                   </div>
                 </div>
-
-                <p className="mt-4 font-mono text-[11px] text-[var(--fg-muted)]">
-                  every tool call &amp; human handoff stays inspectable.
-                </p>
               </div>
             </div>
           </div>
         </div>
 
         {/* 2-Panel Zine Contrast Strip (Off the personal computer) */}
-        <div className="mt-6 grid grid-cols-1 gap-5 md:grid-cols-2">
-          {/* Left: On your laptop */}
+        <div className="mt-16 grid grid-cols-1 gap-5 md:grid-cols-2">
           <div className="os-window flex flex-col justify-between p-6">
             <div>
               <div className="flex items-center justify-between">
@@ -359,7 +414,6 @@ export function Storyboard() {
             </p>
           </div>
 
-          {/* Right: On kompyutah */}
           <div className="os-window flex items-start justify-between gap-4 border-[var(--accent-cobalt)]/45 p-6">
             <div className="flex-1">
               <div className="flex items-center justify-between">

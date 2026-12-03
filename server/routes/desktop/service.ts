@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto"
 import { and, asc, desc, eq, gt, gte, inArray } from "drizzle-orm"
 
 import { env as publicEnv } from "@/env"
+import { mcpEndpoint } from "@/lib/mcp-path"
 import { db } from "@/server/db"
 import {
   desktop,
@@ -11,20 +12,25 @@ import {
   organization,
   user,
 } from "@/server/db/schema"
-import { env } from "@/server/env"
 import { emitDesktopEvent } from "@/server/lib/desktop-events"
 import {
-  E2BError,
-  buildVncUrl,
-  createSandbox,
-  createSandboxSnapshot,
-  deleteSandboxSnapshot,
-  getSandbox,
-  isE2BConfigured,
-  killSandbox,
-  pauseSandbox,
-  resumeSandbox,
-} from "@/server/lib/e2b"
+  boundReason,
+  declinedHelpAudit,
+  formatHeldDuration,
+  resolvedHelpAudit,
+} from "@/server/lib/human-help"
+import {
+  listHelpRequests,
+  noticesForDesktop,
+  resolvePendingHelp,
+  settleHelpRow,
+} from "@/server/lib/human-help-db"
+import {
+  configuredDesktopTemplateId,
+  DesktopRuntimeError,
+  getDesktopRuntime,
+} from "@/server/lib/desktop-runtime"
+import { toBrowserVncUrl } from "@/server/lib/desktop-vnc/url"
 import {
   isStripeConfigured,
   resolveOrgEntitlement,
@@ -72,24 +78,6 @@ function parseRole(roleValue: string | null | undefined): ViewerRole {
   return "member"
 }
 
-function applyVncViewMode(
-  vncUrl: string | null,
-  viewOnly: boolean
-): string | null {
-  if (!vncUrl) return null
-  try {
-    const parsed = new URL(vncUrl)
-    if (viewOnly) {
-      parsed.searchParams.set("view_only", "true")
-    } else {
-      parsed.searchParams.delete("view_only")
-    }
-    return parsed.toString()
-  } catch {
-    return vncUrl
-  }
-}
-
 function toDto(
   row: DesktopRow,
   takeoverByName: string | null = null,
@@ -100,7 +88,12 @@ function toDto(
     sandboxId: row.sandboxId,
     templateId: row.templateId,
     status: normalizeStatus(row.status),
-    vncUrl: applyVncViewMode(row.vncUrl, Boolean(options?.viewOnly)),
+    vncUrl: toBrowserVncUrl({
+      storedUrl: row.vncUrl,
+      desktopId: row.id,
+      origin: new URL(publicEnv.NEXT_PUBLIC_APP_URL).origin,
+      viewOnly: Boolean(options?.viewOnly),
+    }),
     takeoverActive: row.takeoverActive,
     takeoverByUserId: row.takeoverByUserId,
     takeoverByName,
@@ -136,7 +129,7 @@ function toSnapshotDto(row: SnapshotRow): SnapshotDto {
 }
 
 function mcpEndpointUrl(): string {
-  return `${publicEnv.NEXT_PUBLIC_APP_URL.replace(/\/$/, "")}/api/mcp`
+  return mcpEndpoint(publicEnv.NEXT_PUBLIC_APP_URL)
 }
 
 async function resolveTakeoverByName(
@@ -242,6 +235,30 @@ export async function recordAuditEvent(input: {
   return entry
 }
 
+async function pendingHelpFor(desktopId: string) {
+  return noticesForDesktop(desktopId)
+}
+
+async function noteHelpResolved(
+  desktopId: string,
+  userId: string
+): Promise<void> {
+  const resolved = await resolvePendingHelp(desktopId)
+  for (const request of resolved) {
+    await recordAuditEvent({
+      desktopId,
+      userId,
+      actor: "human",
+      tool: "human.help.resolved",
+      summary: resolvedHelpAudit(
+        request.kind,
+        request.pageUrl,
+        formatHeldDuration(Date.now() - request.createdAt.getTime())
+      ),
+    })
+  }
+}
+
 async function emitDesktopState(row: DesktopRow): Promise<DesktopRecordDto> {
   const takeoverByName = await resolveTakeoverByName(row.takeoverByUserId)
   const dto = toDto(row, takeoverByName)
@@ -254,14 +271,15 @@ async function emitDesktopState(row: DesktopRow): Promise<DesktopRecordDto> {
 }
 
 async function syncSandboxStatus(current: DesktopRow): Promise<DesktopRow> {
-  if (!current.sandboxId || !isE2BConfigured()) {
+  const runtime = getDesktopRuntime()
+  if (!current.sandboxId || !runtime.isConfigured()) {
     return current
   }
   try {
-    const live = await getSandbox(current.sandboxId)
+    const live = await runtime.get(current.sandboxId)
     const nextStatus: DesktopStatus = live ? live.state : "stopped"
     const nextVncUrl = live
-      ? (buildVncUrl(live.sandboxId) ?? current.vncUrl)
+      ? (runtime.vncUrl(live.sandboxId) ?? current.vncUrl)
       : null
 
     if (nextStatus !== current.status || nextVncUrl !== current.vncUrl) {
@@ -287,7 +305,7 @@ async function buildOwnerDesktopResponse(
   userId: string,
   activeOrganizationId?: string | null
 ): Promise<DesktopResponse> {
-  const runtimeConfigured = isE2BConfigured()
+  const runtimeConfigured = getDesktopRuntime().isConfigured()
   const stripeConfigured = isStripeConfigured()
   const [entitlement, owner] = await Promise.all([
     resolveUserEntitlements(userId, activeOrganizationId),
@@ -305,19 +323,28 @@ async function buildOwnerDesktopResponse(
       mcpUrl: mcpEndpointUrl(),
       owner,
       viewerRole: "owner",
-      readOnly: false,
+      readOnly: true,
       canTakeover: true,
+      pendingHelp: [],
     }
   }
 
-  const [takeoverByName, auditLogs, snapshots] = await Promise.all([
-    resolveTakeoverByName(row.takeoverByUserId),
-    listRecentAuditLogs(row.id, entitlement.limits.auditRetentionDays),
-    listSnapshotsForDesktop(row.id),
-  ])
+  const isOwnerHolding = Boolean(
+    row.takeoverActive && row.takeoverByUserId === userId
+  )
+  const readOnly = !isOwnerHolding
+
+  const [takeoverByName, auditLogs, snapshots, pendingHelp] = await Promise.all(
+    [
+      resolveTakeoverByName(row.takeoverByUserId),
+      listRecentAuditLogs(row.id, entitlement.limits.auditRetentionDays),
+      listSnapshotsForDesktop(row.id),
+      pendingHelpFor(row.id),
+    ]
+  )
 
   return {
-    desktop: toDto(row, takeoverByName),
+    desktop: toDto(row, takeoverByName, { viewOnly: readOnly }),
     auditLogs,
     snapshots,
     entitlement,
@@ -326,8 +353,9 @@ async function buildOwnerDesktopResponse(
     mcpUrl: mcpEndpointUrl(),
     owner,
     viewerRole: "owner",
-    readOnly: false,
+    readOnly,
     canTakeover: true,
+    pendingHelp,
   }
 }
 
@@ -361,14 +389,9 @@ export async function startOrResumeDesktop(
       message: string
     }
 > {
-  if (!isE2BConfigured()) {
-    return {
-      ok: false,
-      status: 503,
-      code: "E2B_NOT_CONFIGURED",
-      message:
-        "E2B runtime is not configured. Set E2B_API_URL and E2B_API_KEY (see infra/e2b/README.md).",
-    }
+  const runtime = getDesktopRuntime()
+  if (!runtime.isConfigured()) {
+    return { ok: false, ...runtime.notConfigured }
   }
 
   const entitlement = await resolveUserEntitlements(
@@ -389,7 +412,7 @@ export async function startOrResumeDesktop(
       .values({
         id: randomUUID(),
         userId,
-        templateId: env.E2B_DESKTOP_TEMPLATE,
+        templateId: configuredDesktopTemplateId(),
         status: "starting",
       })
       .returning()
@@ -409,9 +432,9 @@ export async function startOrResumeDesktop(
     let actionLabel = "attached running desktop"
 
     if (sandboxId) {
-      const live = await getSandbox(sandboxId)
+      const live = await runtime.get(sandboxId)
       if (!live) {
-        const created = await createSandbox({
+        const created = await runtime.create({
           templateId: row.templateId,
           userId,
           timeoutSeconds,
@@ -420,13 +443,13 @@ export async function startOrResumeDesktop(
         domain = created.domain
         actionLabel = `provisioned desktop (${sandboxId})`
       } else if (live.state === "paused") {
-        const resumed = await resumeSandbox(sandboxId, timeoutSeconds)
+        const resumed = await runtime.resume(sandboxId, timeoutSeconds)
         sandboxId = resumed.sandboxId
         domain = resumed.domain
         actionLabel = `resumed desktop (${sandboxId})`
       }
     } else {
-      const created = await createSandbox({
+      const created = await runtime.create({
         templateId: row.templateId,
         userId,
         timeoutSeconds,
@@ -436,7 +459,7 @@ export async function startOrResumeDesktop(
       actionLabel = `provisioned desktop (${sandboxId})`
     }
 
-    const vncUrl = buildVncUrl(sandboxId, domain) ?? row.vncUrl
+    const vncUrl = runtime.vncUrl(sandboxId, domain) ?? row.vncUrl
 
     const [updated] = await db
       .update(desktop)
@@ -474,8 +497,13 @@ export async function startOrResumeDesktop(
       .returning()
 
     const message =
-      error instanceof Error ? error.message : "Failed to reach E2B runtime"
-    const code = error instanceof E2BError ? error.code : "E2B_UNAVAILABLE"
+      error instanceof Error
+        ? error.message
+        : "Failed to reach the desktop runtime"
+    const code =
+      error instanceof DesktopRuntimeError
+        ? error.code
+        : "DESKTOP_RUNTIME_UNAVAILABLE"
 
     await recordAuditEvent({
       desktopId: row.id,
@@ -510,14 +538,9 @@ export async function pauseDesktop(
       message: string
     }
 > {
-  if (!isE2BConfigured()) {
-    return {
-      ok: false,
-      status: 503,
-      code: "E2B_NOT_CONFIGURED",
-      message:
-        "E2B runtime is not configured. Set E2B_API_URL and E2B_API_KEY (see infra/e2b/README.md).",
-    }
+  const runtime = getDesktopRuntime()
+  if (!runtime.isConfigured()) {
+    return { ok: false, ...runtime.notConfigured }
   }
 
   const [row] = await db
@@ -536,7 +559,7 @@ export async function pauseDesktop(
   }
 
   try {
-    await pauseSandbox(row.sandboxId)
+    await runtime.pause(row.sandboxId)
 
     const [updated] = await db
       .update(desktop)
@@ -567,7 +590,10 @@ export async function pauseDesktop(
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "Failed to pause desktop"
-    const code = error instanceof E2BError ? error.code : "E2B_UNAVAILABLE"
+    const code =
+      error instanceof DesktopRuntimeError
+        ? error.code
+        : "DESKTOP_RUNTIME_UNAVAILABLE"
 
     return {
       ok: false,
@@ -590,14 +616,9 @@ export async function terminateDesktop(
       message: string
     }
 > {
-  if (!isE2BConfigured()) {
-    return {
-      ok: false,
-      status: 503,
-      code: "E2B_NOT_CONFIGURED",
-      message:
-        "E2B runtime is not configured. Set E2B_API_URL and E2B_API_KEY (see infra/e2b/README.md).",
-    }
+  const runtime = getDesktopRuntime()
+  if (!runtime.isConfigured()) {
+    return { ok: false, ...runtime.notConfigured }
   }
 
   const [row] = await db
@@ -618,7 +639,7 @@ export async function terminateDesktop(
   const previousSandboxId = row.sandboxId
 
   try {
-    await killSandbox(previousSandboxId)
+    await runtime.kill(previousSandboxId)
 
     const [updated] = await db
       .update(desktop)
@@ -653,7 +674,10 @@ export async function terminateDesktop(
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "Failed to terminate desktop"
-    const code = error instanceof E2BError ? error.code : "E2B_UNAVAILABLE"
+    const code =
+      error instanceof DesktopRuntimeError
+        ? error.code
+        : "DESKTOP_RUNTIME_UNAVAILABLE"
 
     return {
       ok: false,
@@ -681,7 +705,7 @@ export async function setTakeoverState(
       .values({
         id: randomUUID(),
         userId,
-        templateId: env.E2B_DESKTOP_TEMPLATE,
+        templateId: configuredDesktopTemplateId(),
         status: "stopped",
         takeoverActive: active,
         takeoverByUserId: active ? userId : null,
@@ -709,9 +733,149 @@ export async function setTakeoverState(
       ? "human took control — agent mutations paused"
       : "human released control — agent ready",
   })
+  if (!active) await noteHelpResolved(row.id, userId)
   await emitDesktopState(row)
 
   return buildOwnerDesktopResponse(row, userId, activeOrganizationId)
+}
+
+export async function settleDesktopHelp(input: {
+  actorUserId: string
+  ownerUserId: string
+  organizationId?: string | null
+  requestId: string
+  outcome: "done" | "declined"
+  note?: string | null
+}): Promise<
+  | { ok: true; data: DesktopResponse }
+  | {
+      ok: false
+      status: 400 | 402 | 403 | 404
+      code: string
+      message: string
+    }
+> {
+  const ownerUserId = input.ownerUserId
+  let row: DesktopRow | undefined
+  if (input.actorUserId === ownerUserId) {
+    const [existing] = await db
+      .select()
+      .from(desktop)
+      .where(eq(desktop.userId, ownerUserId))
+      .limit(1)
+    row = existing
+  } else {
+    if (!input.organizationId) {
+      return {
+        ok: false,
+        status: 400,
+        code: "NO_ACTIVE_ORGANIZATION",
+        message: "Select or create an organization first.",
+      }
+    }
+    const view = await getTeamMemberDesktop(
+      input.actorUserId,
+      input.organizationId,
+      ownerUserId
+    )
+    if (!view.ok) return view
+    if (!view.data.canTakeover) {
+      return {
+        ok: false,
+        status: 403,
+        code: "FORBIDDEN",
+        message: "You cannot resolve help on this desktop.",
+      }
+    }
+    const [existing] = await db
+      .select()
+      .from(desktop)
+      .where(eq(desktop.userId, ownerUserId))
+      .limit(1)
+    row = existing
+  }
+
+  if (!row) {
+    return {
+      ok: false,
+      status: 404,
+      code: "HELP_NOT_FOUND",
+      message: "No desktop help request matches that id.",
+    }
+  }
+
+  const requests = await listHelpRequests(row.id)
+  const target = requests.find((item) => item.id === input.requestId)
+  if (!target) {
+    return {
+      ok: false,
+      status: 404,
+      code: "HELP_NOT_FOUND",
+      message: "No desktop help request matches that id.",
+    }
+  }
+
+  if (target.status === "pending") {
+    const note =
+      input.outcome === "declined" ? boundReason(input.note ?? "") : null
+    const settled = await settleHelpRow({
+      id: target.id,
+      desktopId: row.id,
+      status: input.outcome === "done" ? "resolved" : "declined",
+      note,
+    })
+    if (settled) {
+      const held = formatHeldDuration(Date.now() - target.createdAt.getTime())
+      await recordAuditEvent({
+        desktopId: row.id,
+        userId: input.actorUserId,
+        actor: "human",
+        tool:
+          input.outcome === "done"
+            ? "human.help.resolved"
+            : "human.help.declined",
+        summary:
+          input.outcome === "done"
+            ? resolvedHelpAudit(target.kind, target.pageUrl, held)
+            : declinedHelpAudit(target.kind, target.pageUrl, held, note),
+      })
+    }
+  }
+
+  if (row.takeoverActive && row.takeoverByUserId === input.actorUserId) {
+    const [released] = await db
+      .update(desktop)
+      .set({ takeoverActive: false, takeoverByUserId: null })
+      .where(eq(desktop.id, row.id))
+      .returning()
+    if (released) row = released
+    await recordAuditEvent({
+      desktopId: row.id,
+      userId: input.actorUserId,
+      actor: "human",
+      tool: "human.release",
+      summary: "human released control — agent ready",
+    })
+    await emitDesktopState(row)
+  }
+
+  if (input.actorUserId === ownerUserId) {
+    return {
+      ok: true,
+      data: await buildOwnerDesktopResponse(
+        row,
+        input.actorUserId,
+        input.organizationId
+      ),
+    }
+  }
+  const again = await getTeamMemberDesktop(
+    input.actorUserId,
+    input.organizationId ?? "",
+    ownerUserId
+  )
+  if (!again.ok) return again
+  return { ok: true, data: again.data }
 }
 
 export async function setDesktopSharing(
@@ -731,7 +895,7 @@ export async function setDesktopSharing(
       .values({
         id: randomUUID(),
         userId,
-        templateId: env.E2B_DESKTOP_TEMPLATE,
+        templateId: configuredDesktopTemplateId(),
         status: "stopped",
         sharedWithOrg,
       })
@@ -778,14 +942,9 @@ export async function createDesktopSnapshot(
       message: string
     }
 > {
-  if (!isE2BConfigured()) {
-    return {
-      ok: false,
-      status: 503,
-      code: "E2B_NOT_CONFIGURED",
-      message:
-        "E2B runtime is not configured. Set E2B_API_URL and E2B_API_KEY (see infra/e2b/README.md).",
-    }
+  const runtime = getDesktopRuntime()
+  if (!runtime.isConfigured()) {
+    return { ok: false, ...runtime.notConfigured }
   }
 
   const [row] = await db
@@ -820,7 +979,7 @@ export async function createDesktopSnapshot(
   const mode = input.mode === "filesystem" ? "filesystem" : "full"
 
   try {
-    const created = await createSandboxSnapshot(row.sandboxId, {
+    const created = await runtime.snapshot(row.sandboxId, {
       name: `kompyutah-${row.id.slice(0, 8)}-${Date.now()}`,
       mode,
     })
@@ -865,7 +1024,10 @@ export async function createDesktopSnapshot(
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "Failed to create snapshot"
-    const code = error instanceof E2BError ? error.code : "E2B_SNAPSHOT_FAILED"
+    const code =
+      error instanceof DesktopRuntimeError
+        ? error.code
+        : "DESKTOP_SNAPSHOT_FAILED"
 
     await recordAuditEvent({
       desktopId: row.id,
@@ -899,14 +1061,9 @@ export async function restoreDesktopSnapshot(
       message: string
     }
 > {
-  if (!isE2BConfigured()) {
-    return {
-      ok: false,
-      status: 503,
-      code: "E2B_NOT_CONFIGURED",
-      message:
-        "E2B runtime is not configured. Set E2B_API_URL and E2B_API_KEY (see infra/e2b/README.md).",
-    }
+  const runtime = getDesktopRuntime()
+  if (!runtime.isConfigured()) {
+    return { ok: false, ...runtime.notConfigured }
   }
 
   const [snap] = await db
@@ -951,16 +1108,17 @@ export async function restoreDesktopSnapshot(
 
   try {
     if (row.sandboxId) {
-      await killSandbox(row.sandboxId).catch(() => {})
+      await runtime.kill(row.sandboxId).catch(() => {})
     }
 
-    const created = await createSandbox({
+    const created = await runtime.create({
       templateId: snap.e2bSnapshotId,
       userId,
       timeoutSeconds: entitlement.limits.sandboxTimeoutSeconds,
     })
 
-    const vncUrl = buildVncUrl(created.sandboxId, created.domain) ?? row.vncUrl
+    const vncUrl =
+      runtime.vncUrl(created.sandboxId, created.domain) ?? row.vncUrl
 
     const [updated] = await db
       .update(desktop)
@@ -993,7 +1151,10 @@ export async function restoreDesktopSnapshot(
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "Failed to restore snapshot"
-    const code = error instanceof E2BError ? error.code : "E2B_RESTORE_FAILED"
+    const code =
+      error instanceof DesktopRuntimeError
+        ? error.code
+        : "DESKTOP_RESTORE_FAILED"
 
     await recordAuditEvent({
       desktopId: row.id,
@@ -1040,8 +1201,9 @@ export async function deleteDesktopSnapshot(
     }
   }
 
-  if (isE2BConfigured()) {
-    await deleteSandboxSnapshot(snap.e2bSnapshotId).catch(() => false)
+  const runtime = getDesktopRuntime()
+  if (runtime.isConfigured()) {
+    await runtime.deleteSnapshot(snap.e2bSnapshotId).catch(() => false)
   }
 
   await db.delete(desktopSnapshot).where(eq(desktopSnapshot.id, snap.id))
@@ -1285,13 +1447,14 @@ export async function getTeamMemberDesktop(
         auditLogs: [],
         snapshots: [],
         entitlement,
-        runtimeConfigured: isE2BConfigured(),
+        runtimeConfigured: getDesktopRuntime().isConfigured(),
         stripeConfigured: isStripeConfigured(),
         mcpUrl: "",
         owner,
         viewerRole,
         readOnly: true,
         canTakeover,
+        pendingHelp: [],
       },
     }
   }
@@ -1302,11 +1465,14 @@ export async function getTeamMemberDesktop(
   )
   const readOnly = !isViewerHolding
 
-  const [takeoverByName, auditLogs, snapshots] = await Promise.all([
-    resolveTakeoverByName(current.takeoverByUserId),
-    listRecentAuditLogs(current.id, entitlement.limits.auditRetentionDays),
-    listSnapshotsForDesktop(current.id),
-  ])
+  const [takeoverByName, auditLogs, snapshots, pendingHelp] = await Promise.all(
+    [
+      resolveTakeoverByName(current.takeoverByUserId),
+      listRecentAuditLogs(current.id, entitlement.limits.auditRetentionDays),
+      listSnapshotsForDesktop(current.id),
+      pendingHelpFor(current.id),
+    ]
+  )
 
   return {
     ok: true,
@@ -1315,13 +1481,14 @@ export async function getTeamMemberDesktop(
       auditLogs,
       snapshots,
       entitlement,
-      runtimeConfigured: isE2BConfigured(),
+      runtimeConfigured: getDesktopRuntime().isConfigured(),
       stripeConfigured: isStripeConfigured(),
       mcpUrl: "",
       owner,
       viewerRole,
       readOnly,
       canTakeover,
+      pendingHelp,
     },
   }
 }
@@ -1419,7 +1586,7 @@ export async function setTeamMemberTakeover(
       .values({
         id: randomUUID(),
         userId: targetUserId,
-        templateId: env.E2B_DESKTOP_TEMPLATE,
+        templateId: configuredDesktopTemplateId(),
         status: "stopped",
         takeoverActive: active,
         takeoverByUserId: active ? viewerUserId : null,
@@ -1448,6 +1615,7 @@ export async function setTeamMemberTakeover(
       ? `${actorLabel} took control — agent mutations paused`
       : `${actorLabel} released control — agent ready`,
   })
+  if (!active) await noteHelpResolved(row.id, targetUserId)
   await emitDesktopState(row)
 
   return getTeamMemberDesktop(viewerUserId, organizationId, targetUserId)
@@ -1468,15 +1636,22 @@ export async function authorizeDesktopStream(
 > {
   if (!requestedDesktopId) {
     const [own] = await db
-      .select({ id: desktop.id })
+      .select({
+        id: desktop.id,
+        takeoverActive: desktop.takeoverActive,
+        takeoverByUserId: desktop.takeoverByUserId,
+      })
       .from(desktop)
       .where(eq(desktop.userId, viewerUserId))
       .limit(1)
+    const isOwnerHolding = Boolean(
+      own?.takeoverActive && own.takeoverByUserId === viewerUserId
+    )
     return {
       ok: true,
       desktopId: own?.id ?? null,
       ownerUserId: viewerUserId,
-      readOnly: false,
+      readOnly: !isOwnerHolding,
     }
   }
 
@@ -1496,11 +1671,14 @@ export async function authorizeDesktopStream(
   }
 
   if (row.userId === viewerUserId) {
+    const isOwnerHolding = Boolean(
+      row.takeoverActive && row.takeoverByUserId === viewerUserId
+    )
     return {
       ok: true,
       desktopId: row.id,
       ownerUserId: viewerUserId,
-      readOnly: false,
+      readOnly: !isOwnerHolding,
     }
   }
 
@@ -1577,6 +1755,7 @@ export async function getStreamSyncPayload(
   desktop: DesktopRecordDto | null
   auditLogs: AuditLogDto[]
   snapshots: SnapshotDto[]
+  pendingHelp: DesktopResponse["pendingHelp"]
 }> {
   const [row] = await db
     .select()
@@ -1585,22 +1764,26 @@ export async function getStreamSyncPayload(
     .limit(1)
 
   if (!row) {
-    return { desktop: null, auditLogs: [], snapshots: [] }
+    return { desktop: null, auditLogs: [], snapshots: [], pendingHelp: [] }
   }
 
   const entitlement = await resolveUserEntitlements(
     ownerUserId,
     activeOrganizationId
   )
-  const [takeoverByName, auditLogs, snapshots] = await Promise.all([
-    resolveTakeoverByName(row.takeoverByUserId),
-    listRecentAuditLogs(row.id, entitlement.limits.auditRetentionDays),
-    listSnapshotsForDesktop(row.id),
-  ])
+  const [takeoverByName, auditLogs, snapshots, pendingHelp] = await Promise.all(
+    [
+      resolveTakeoverByName(row.takeoverByUserId),
+      listRecentAuditLogs(row.id, entitlement.limits.auditRetentionDays),
+      listSnapshotsForDesktop(row.id),
+      pendingHelpFor(row.id),
+    ]
+  )
 
   return {
     desktop: toDto(row, takeoverByName, { viewOnly: readOnly }),
     auditLogs,
     snapshots,
+    pendingHelp,
   }
 }

@@ -1,9 +1,12 @@
 import { Elysia, t } from "elysia"
 
+import { authorizeVncProxy } from "@/server/lib/desktop-vnc/access"
+import { proxyVncAsset } from "@/server/lib/desktop-vnc/http"
+import { parseVncHttpPath } from "@/server/lib/desktop-vnc/url"
 import { subscribeDesktopEvents } from "@/server/lib/desktop-events"
 import { requireAuth } from "@/server/lib/require-auth"
 
-import { DesktopModels, DesktopResponseSchema } from "./model"
+import { DesktopModels, DesktopResponseSchema, SettleHelpBody } from "./model"
 import {
   authorizeDesktopStream,
   createDesktopSnapshot,
@@ -19,6 +22,7 @@ import {
   setDesktopSharing,
   setTakeoverState,
   setTeamMemberTakeover,
+  settleDesktopHelp,
   startOrResumeDesktop,
   terminateDesktop,
 } from "./service"
@@ -129,6 +133,38 @@ export const desktopRoutes = new Elysia({ prefix: "/desktop" })
     },
     ({ user, session, body }) =>
       setTakeoverState(user.id, body.active, session.activeOrganizationId)
+  )
+  .post(
+    "/help/resolve",
+    {
+      auth: true,
+      body: SettleHelpBody,
+      response: {
+        200: DesktopResponseSchema,
+        400: DesktopModels.ErrorResponse,
+        401: DesktopModels.ErrorResponse,
+        402: DesktopModels.ErrorResponse,
+        403: DesktopModels.ErrorResponse,
+        404: DesktopModels.ErrorResponse,
+      },
+    },
+    async ({ user, session, body, status }) => {
+      const result = await settleDesktopHelp({
+        actorUserId: user.id,
+        ownerUserId: user.id,
+        organizationId: session.activeOrganizationId,
+        requestId: body.requestId,
+        outcome: body.outcome,
+        note: body.note,
+      })
+      if (!result.ok) {
+        return status(result.status, {
+          code: result.code,
+          message: result.message,
+        })
+      }
+      return result.data
+    }
   )
   .post(
     "/share",
@@ -360,6 +396,43 @@ export const desktopRoutes = new Elysia({ prefix: "/desktop" })
       return result.data
     }
   )
+  .post(
+    "/team/:memberUserId/help/resolve",
+    {
+      auth: true,
+      params: t.Object({ memberUserId: t.String() }),
+      query: t.Object({
+        organizationId: t.Optional(t.String()),
+      }),
+      body: SettleHelpBody,
+      response: {
+        200: DesktopResponseSchema,
+        400: DesktopModels.ErrorResponse,
+        401: DesktopModels.ErrorResponse,
+        402: DesktopModels.ErrorResponse,
+        403: DesktopModels.ErrorResponse,
+        404: DesktopModels.ErrorResponse,
+      },
+    },
+    async ({ user, session, params, query, body, status }) => {
+      const orgId = query.organizationId ?? session.activeOrganizationId
+      const result = await settleDesktopHelp({
+        actorUserId: user.id,
+        ownerUserId: params.memberUserId,
+        organizationId: orgId,
+        requestId: body.requestId,
+        outcome: body.outcome,
+        note: body.note,
+      })
+      if (!result.ok) {
+        return status(result.status, {
+          code: result.code,
+          message: result.message,
+        })
+      }
+      return result.data
+    }
+  )
   .get(
     "/events",
     {
@@ -475,8 +548,7 @@ export const desktopRoutes = new Elysia({ prefix: "/desktop" })
                 event.desktop.takeoverActive &&
                 event.desktop.takeoverByUserId === user.id
               )
-              const viewerReadOnly =
-                authz.ownerUserId !== user.id && !viewerHolding
+              const viewerReadOnly = !viewerHolding
               let nextVncUrl = event.desktop.vncUrl
               if (nextVncUrl) {
                 try {
@@ -502,6 +574,11 @@ export const desktopRoutes = new Elysia({ prefix: "/desktop" })
 
             if (event.type === "snapshots") {
               sendRaw(formatSseEvent("snapshots", event.snapshots))
+              return
+            }
+
+            if (event.type === "help") {
+              sendRaw(formatSseEvent("help", event.pending))
             }
           })
 
@@ -545,3 +622,20 @@ export const desktopRoutes = new Elysia({ prefix: "/desktop" })
       })
     }
   )
+  .get("/vnc/*", { auth: true }, async ({ request, status }) => {
+    const parsed = parseVncHttpPath(new URL(request.url).pathname)
+    if (!parsed) {
+      return status(404, {
+        code: "VNC_ASSET_NOT_FOUND",
+        message: "Not found.",
+      })
+    }
+    const decision = await authorizeVncProxy(parsed.desktopId, request.headers)
+    if (!decision.ok) {
+      return status(decision.status, {
+        code: decision.code,
+        message: decision.message,
+      })
+    }
+    return proxyVncAsset(request, decision.upstreamPort, parsed.asset)
+  })

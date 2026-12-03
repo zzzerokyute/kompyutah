@@ -3,10 +3,15 @@ import test from "node:test"
 
 import type * as AgentToolsModule from "./agent-tools"
 
-const { BROWSER_CDP_URL, buildBrowserCommand, buildUiCommand, shellQuote } =
-  (await import(
-    new URL("./agent-tools.ts", import.meta.url).href
-  )) as typeof AgentToolsModule
+const {
+  BROWSER_CDP_URL,
+  buildBrowserCommand,
+  buildUiCommand,
+  shellQuote,
+  validateShellCommandForMise,
+} = (await import(
+  new URL("./agent-tools.ts", import.meta.url).href
+)) as typeof AgentToolsModule
 
 const PREFIX = `/usr/local/bin/kompyutah-ensure-browser && agent-browser --cdp '${BROWSER_CDP_URL}'`
 
@@ -269,4 +274,34 @@ test("buildUiCommand handles mutating actions, --stdin piping, and --headed", ()
     buildUiCommand({ action: "close_app", app: "xterm" }).command,
     "agent-desktop close-app 'xterm'"
   )
+})
+
+test("validateShellCommandForMise blocks legacy/system package managers and allows mise workflows", () => {
+  for (const blocked of [
+    "apt install -y glow",
+    "sudo apt-get update && sudo apt-get install -y jq",
+    "echo ok; dpkg -i pkg.deb",
+    "brew install glow",
+    "nvm install 24",
+    "fnm use 22",
+    "volta install node@24",
+  ]) {
+    const res = validateShellCommandForMise(blocked)
+    assert.equal(res.ok, false, `Expected blocked for: ${blocked}`)
+    if (!res.ok) {
+      assert.match(res.message, /mise/i)
+    }
+  }
+
+  for (const allowed of [
+    "mise use -g glow",
+    "mise install",
+    "pnpm install && bun test",
+    "glow README.md",
+    'echo "use mise instead of apt"',
+    "apt-cache policy nodejs",
+  ]) {
+    const res = validateShellCommandForMise(allowed)
+    assert.equal(res.ok, true, `Expected allowed for: ${allowed}`)
+  }
 })

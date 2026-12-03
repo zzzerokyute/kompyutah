@@ -199,6 +199,28 @@ export type OrgEntitlementDto = DesktopModels["OrgEntitlement"]
 export type TeamMemberDesktopDto = DesktopModels["TeamMemberDesktop"]
 export type TeamDesktopsResponse = DesktopModels["TeamDesktopsResponse"]
 
+export const PendingHelpSchema = t.Object({
+  id: t.String(),
+  kind: t.Union([
+    t.Literal("2fa"),
+    t.Literal("captcha"),
+    t.Literal("sso"),
+    t.Literal("push"),
+    t.Literal("passkey"),
+  ]),
+  host: t.String(),
+  reason: t.Union([t.String(), t.Null()]),
+  activity: t.Union([t.String(), t.Null()]),
+  createdAt: t.String(),
+  expiresAt: t.Union([t.String(), t.Null()]),
+})
+
+export const SettleHelpBody = t.Object({
+  requestId: t.String(),
+  outcome: t.Union([t.Literal("done"), t.Literal("declined")]),
+  note: t.Optional(t.String()),
+})
+
 export const DesktopResponseSchema = t.Object({
   desktop: t.Union([DesktopModels.Record, t.Null()]),
   auditLogs: t.Array(DesktopModels.AuditLog),
@@ -211,6 +233,7 @@ export const DesktopResponseSchema = t.Object({
   viewerRole: ViewerRoleSchema,
   readOnly: t.Boolean(),
   canTakeover: t.Boolean(),
+  pendingHelp: t.Array(PendingHelpSchema),
 })
 
 export type DesktopResponse = {
@@ -225,4 +248,15 @@ export type DesktopResponse = {
   viewerRole: ViewerRole
   readOnly: boolean
   canTakeover: boolean
+  pendingHelp: {
+    id: string
+    kind: HelpKindNotice
+    host: string
+    reason: string | null
+    activity: string | null
+    createdAt: string
+    expiresAt: string | null
+  }[]
 }
+
+type HelpKindNotice = "2fa" | "captcha" | "sso" | "push" | "passkey"

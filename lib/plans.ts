@@ -86,6 +86,14 @@ export function getPlanEntitlements(planId: PlanId): PlanEntitlements {
   return PLAN_CATALOG[planId]
 }
 
+export function entitlementsForRuntime(
+  limits: PlanEntitlements,
+  nodeEnv: "development" | "production"
+): PlanEntitlements {
+  if (nodeEnv !== "development") return limits
+  return { ...limits, dailyMcpCallsLimit: null }
+}
+
 export function normalizePlanId(value: string | null | undefined): PlanId {
   if (!value) return "free"
   const lower = value.trim().toLowerCase()
