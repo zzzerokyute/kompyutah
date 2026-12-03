@@ -6,11 +6,61 @@ import type * as HeadersModule from "./security-headers"
 const {
   contentSecurityPolicy,
   microsandboxFrameSources,
+  posthogCspSources,
+  readPostHogClientConfig,
   securityHeaders,
   vncDocumentContentSecurityPolicy,
 } = (await import(
   new URL("./security-headers.ts", import.meta.url).href
 )) as typeof HeadersModule
+
+test("a missing PostHog key adds no hosts", () => {
+  assert.deepEqual(readPostHogClientConfig({}), { enabled: false })
+  assert.deepEqual(readPostHogClientConfig({ NEXT_PUBLIC_POSTHOG_KEY: "  " }), {
+    enabled: false,
+  })
+  assert.deepEqual(posthogCspSources({}), { scriptSrc: [], connectSrc: [] })
+})
+
+test("the US ingest host is the default and EU uses the EU asset host", () => {
+  assert.deepEqual(
+    readPostHogClientConfig({ NEXT_PUBLIC_POSTHOG_KEY: "phc_test" }),
+    { enabled: true, key: "phc_test", apiHost: "https://us.i.posthog.com" }
+  )
+  assert.deepEqual(
+    posthogCspSources({
+      NEXT_PUBLIC_POSTHOG_KEY: "phc_test",
+      NEXT_PUBLIC_POSTHOG_HOST: "https://eu.i.posthog.com",
+    }),
+    {
+      scriptSrc: ["https://eu-assets.i.posthog.com"],
+      connectSrc: [
+        "https://eu.i.posthog.com",
+        "https://eu-assets.i.posthog.com",
+      ],
+    }
+  )
+})
+
+test("a custom ingest origin is the only PostHog script and connect host", () => {
+  assert.deepEqual(
+    posthogCspSources({
+      NEXT_PUBLIC_POSTHOG_KEY: "phc_test",
+      NEXT_PUBLIC_POSTHOG_HOST: "https://hog.example.com/ingest/",
+    }),
+    {
+      scriptSrc: ["https://hog.example.com"],
+      connectSrc: ["https://hog.example.com"],
+    }
+  )
+  assert.deepEqual(
+    readPostHogClientConfig({
+      NEXT_PUBLIC_POSTHOG_KEY: "phc_test",
+      NEXT_PUBLIC_POSTHOG_HOST: "not a url",
+    }),
+    { enabled: false }
+  )
+})
 
 test("microsandboxFrameSources allows a direct host and skips loopback", () => {
   assert.deepEqual(microsandboxFrameSources("desktop.internal"), [
@@ -93,4 +143,39 @@ test("the app CSP stays strict and does not carry the noVNC script hash", () => 
   assert.match(policy, /frame-ancestors 'none'/)
   assert.doesNotMatch(policy, /sha256-/)
   assert.doesNotMatch(policy, /wss:/)
+  assert.doesNotMatch(policy, /posthog/)
+})
+
+test("PostHog hosts join the app CSP only when the key is set", () => {
+  const off = securityHeaders(
+    { BETTER_AUTH_URL: "https://kompyutah.example" },
+    "production"
+  )
+  const offCsp = off.find((header) => header.key === "Content-Security-Policy")
+  assert.doesNotMatch(offCsp?.value ?? "", /posthog/)
+
+  const on = securityHeaders(
+    {
+      BETTER_AUTH_URL: "https://kompyutah.example",
+      NEXT_PUBLIC_POSTHOG_KEY: "phc_test",
+      NEXT_PUBLIC_POSTHOG_HOST: "https://eu.i.posthog.com",
+    },
+    "production"
+  )
+  const onCsp = on.find((header) => header.key === "Content-Security-Policy")
+  assert.match(
+    onCsp?.value ?? "",
+    /script-src 'self' 'unsafe-inline' https:\/\/eu-assets\.i\.posthog\.com/
+  )
+  assert.match(
+    onCsp?.value ?? "",
+    /connect-src 'self' https:\/\/kompyutah\.example https:\/\/eu\.i\.posthog\.com https:\/\/eu-assets\.i\.posthog\.com/
+  )
+})
+
+test("the noVNC document CSP never includes PostHog hosts", () => {
+  const policy = vncDocumentContentSecurityPolicy(
+    "https://nightly.kompyutah.com"
+  )
+  assert.doesNotMatch(policy, /posthog/)
 })
