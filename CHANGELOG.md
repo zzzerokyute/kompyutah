@@ -43,6 +43,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Hero dan link GitHub**: Tiga tombol hero duduk satu baris (`open your desktop`, `watch it work`, `install mcp`). `install mcp` mengarah ke `/docs`. Caption di bawah tombol jadi satu baris. Footer dan ikon GitHub di pricing memakai `https://github.com/zzzerokyute` lewat `GITHUB_URL`.
+  - **Alasan**: Caption di bawah masing-masing tombol lebih lebar dari tombolnya, jadi dua kalimat nempel jadi satu baris putus. Baris "one mcp endpoint" mengambang di bawahnya. Link GitHub masih ke username `zzzerokyute`.
+  - **Progress**: Selesai di `components/marketing/hero.tsx`, `components/marketing/shell.tsx`, `components/marketing/pricing.tsx`, dan `lib/github-url.ts`.
+
 - **Take control pindah ke bar bawah dan default watch-only**: Semua penonton desktop (termasuk pemilik) sekarang mulai dalam mode `Watching` dengan VNC `view_only=true` dan overlay pengunci input. Klik `Take control` di bar pil bawah membuka akses input pengguna sekaligus menjeda mutasi agent.
   - **Alasan**: Sebelumnya tombol `take over` di bilah atas hanya mengunci agent tanpa benar-benar mengunci/membuka kontrol input pengguna di desktop, dan posisinya lebih natural sebagai kontrol mengambang di bawah layar desktop.
   - **Progress**: Komponen `DesktopControlBar` baru, lock/unlock `readOnly` di server (`service.ts`, `index.ts`, `desktop.server.ts`), dan integrasi di `DesktopConsole` sudah selesai dan lolos typecheck/lint.
