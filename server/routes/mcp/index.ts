@@ -18,20 +18,31 @@ import {
   boundReason,
   buildRequestHumanPayload,
   captureLocation,
+  decideStatus,
+  decideSubmit,
   isHelpLockExempt,
   mutationGate,
+  planAfterType,
+  scrubCode,
 } from "@/server/lib/human-help"
 import {
   countPendingHelp,
   ensureDesktopRow,
+  loadHelpContext,
   saveHelpRequest,
+  setHelpStatus,
 } from "@/server/lib/human-help-db"
 import {
   captureSandboxScreenshot,
   readSandboxFile,
   runSandboxCommand,
+  runSandboxCommandWithStdin,
   writeSandboxFile,
 } from "@/server/lib/e2b"
+import {
+  buildTypeCodeCommand,
+  interpretTypeResult,
+} from "@/server/lib/type-help-code"
 import { resolveUserEntitlements } from "@/server/lib/entitlements"
 import {
   createDesktopSnapshot,
@@ -1034,8 +1045,184 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
     }
   )
 
+  server.registerTool(
+    "check_human_status",
+    {
+      title: "Check a human help request",
+      description:
+        "Return pending, resolved, or expired for one help request. The call returns immediately. Poll again. Do not guess, resend, or sign in again while it is pending.",
+      inputSchema: z.object({
+        requestId: z.string().min(1).max(80),
+      }),
+    },
+    async ({ requestId }) => {
+      if (!userId) {
+        return {
+          isError: true,
+          content: [{ type: "text", text: "Missing authenticated user ID." }],
+        }
+      }
+      const quota = await rejectIfOverDailyQuota(
+        userId,
+        "check_human_status",
+        "check human status"
+      )
+      if (quota) {
+        return { isError: true, content: [{ type: "text", text: quota }] }
+      }
+      const loaded = await loadHelpContext(userId, requestId)
+      const probed =
+        loaded.desktop?.status === "running" && loaded.desktop.sandboxId
+          ? await readOpenPage(loaded.desktop.sandboxId)
+          : null
+      const current = probed?.pageUrl ? probed : null
+      const decision = decideStatus({
+        request: loaded.request,
+        current,
+      })
+      if (!decision.ok) {
+        return {
+          isError: true,
+          content: [{ type: "text", text: decision.message }],
+        }
+      }
+      if (decision.nextStatus) {
+        await setHelpStatus(decision.requestId, decision.nextStatus)
+      }
+      return {
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify(
+              { requestId: decision.requestId, status: decision.status },
+              null,
+              2
+            ),
+          },
+        ],
+      }
+    }
+  )
+
+  server.registerTool(
+    "submit_code",
+    {
+      title: "Submit a verification code",
+      description:
+        "Type a 2FA code for one pending request_human id, and only when that same page and tab are still open. The code is not written to the audit log. Do not retry, resend, or sign in again.",
+      inputSchema: z.object({
+        requestId: z.string().min(1).max(80),
+        code: z.string().min(1).max(64),
+      }),
+    },
+    async ({ requestId, code }) => {
+      if (!userId) {
+        return {
+          isError: true,
+          content: [{ type: "text", text: "Missing authenticated user ID." }],
+        }
+      }
+      const loaded = await loadHelpContext(userId, requestId)
+      if (!loaded.request) {
+        return {
+          isError: true,
+          content: [
+            {
+              type: "text",
+              text: "Unknown help request. Call request_human again.",
+            },
+          ],
+        }
+      }
+      const target = await resolveTargetDesktop(
+        userId,
+        "submit_code",
+        "submit code",
+        true
+      )
+      if (!target.ok) {
+        return {
+          isError: true,
+          content: [{ type: "text", text: scrubbed(target.message, code) }],
+        }
+      }
+      const current = await readOpenPage(target.sandboxId)
+      if (!current.pageUrl) {
+        return {
+          isError: true,
+          content: [
+            {
+              type: "text",
+              text: "The page could not be read. Do not retry or resend. Call check_human_status.",
+            },
+          ],
+        }
+      }
+      let plan = decideSubmit({
+        request: loaded.request,
+        pending: loaded.pending,
+        current,
+        code,
+      })
+      if (plan.typeCode) {
+        let typed: "typed" | "page-mismatch" | "no-field" | "failed" = "failed"
+        try {
+          const result = await runSandboxCommandWithStdin(
+            target.sandboxId,
+            buildTypeCodeCommand(),
+            plan.typeCode,
+            {
+              timeoutMs: 20_000,
+              envs: { KOMPYUTAH_PAGE_URL: loaded.request?.pageUrl ?? "" },
+            }
+          )
+          typed = interpretTypeResult(result.exitCode, result.stderr)
+        } catch {
+          typed = "failed"
+        }
+        plan = planAfterType(typed)
+      }
+      if (plan.nextStatus) {
+        await setHelpStatus(requestId, plan.nextStatus)
+      }
+      const summary = plan.auditSummary
+        ? scrubCode(plan.auditSummary, code)
+        : null
+      if (summary) {
+        await recordAuditEvent({
+          desktopId: target.desktopId,
+          userId,
+          actor: "agent",
+          tool: "human.help.code",
+          summary,
+          status: plan.isError ? "error" : "ok",
+        })
+      } else if (plan.auditSummary) {
+        await recordAuditEvent({
+          desktopId: target.desktopId,
+          userId,
+          actor: "agent",
+          tool: "human.help.code",
+          summary: "code submit failed",
+          status: "error",
+        })
+      }
+      return {
+        isError: plan.isError,
+        content: [{ type: "text", text: scrubbed(plan.message, code) }],
+      }
+    }
+  )
+
   return server
 })
+
+function scrubbed(text: string, code: string): string {
+  return (
+    scrubCode(text, code) ??
+    "The code was not typed. Do not retry or resend. Call request_human if the page changed."
+  )
+}
 
 export const handleMcpRequest = requireMcpAuth(
   auth,

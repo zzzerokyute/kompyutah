@@ -4,16 +4,24 @@ import test from "node:test"
 import type * as HumanHelp from "./human-help"
 
 const {
+  CODE_SUBMITTED_AUDIT,
   HELP_WAIT_MESSAGE,
+  QUEUE_WAIT_MESSAGE,
+  STALE_CODE_MESSAGE,
   TAKEOVER_BLOCK_MESSAGE,
   auditSummaryForHelpRequest,
   boundReason,
   buildRequestHumanPayload,
   captureLocation,
+  decideStatus,
+  decideSubmit,
   mutationGate,
   pendingInOrder,
+  planAfterType,
   planHelpRequest,
   renderHelpMessage,
+  resolvedHelpAudit,
+  scrubCode,
   siteHost,
 } = (await import(
   new URL("./human-help.ts", import.meta.url).href
@@ -243,4 +251,115 @@ test("page capture keeps the url and the active tab, and drops page prose", () =
     pageUrl: "",
     tabKey: "",
   })
+})
+
+const SECRET_CODE = "654321"
+
+function pendingPair() {
+  const older = request({
+    id: "older",
+    createdAt: new Date("2026-12-03T00:00:00Z"),
+  })
+  const newer = request({
+    id: "newer",
+    kind: "2fa",
+    pageUrl: "https://login.example/otp",
+    tabKey: "index:2",
+    createdAt: new Date("2026-12-03T00:01:00Z"),
+  })
+  return { older, newer }
+}
+
+test("a code is typed only for the oldest pending request on the same page", () => {
+  const { older, newer } = pendingPair()
+  const current = { pageUrl: older.pageUrl, tabKey: older.tabKey }
+  const head = decideSubmit({
+    request: older,
+    pending: [newer, older],
+    current,
+    code: SECRET_CODE,
+  })
+  assert.equal(head.typeCode, SECRET_CODE)
+  assert.equal(head.auditSummary, null)
+
+  const skipped = decideSubmit({
+    request: newer,
+    pending: [older, newer],
+    current: { pageUrl: newer.pageUrl, tabKey: newer.tabKey },
+    code: SECRET_CODE,
+  })
+  assert.equal(skipped.typeCode, null)
+  assert.equal(skipped.message, QUEUE_WAIT_MESSAGE)
+  assert.equal(skipped.message.includes(SECRET_CODE), false)
+})
+
+test("a changed page expires the request and does not type or record the code", () => {
+  const { older } = pendingPair()
+  const stale = decideSubmit({
+    request: older,
+    pending: [older],
+    current: {
+      pageUrl: "https://accounts.google.com/some-other-step",
+      tabKey: older.tabKey,
+    },
+    code: SECRET_CODE,
+  })
+  assert.equal(stale.typeCode, null)
+  assert.equal(stale.nextStatus, "expired")
+  assert.equal(stale.message, STALE_CODE_MESSAGE)
+  assert.equal(stale.auditSummary?.includes(SECRET_CODE), false)
+
+  const tabMoved = decideSubmit({
+    request: older,
+    pending: [older],
+    current: { pageUrl: older.pageUrl, tabKey: "index:9" },
+    code: SECRET_CODE,
+  })
+  assert.equal(tabMoved.typeCode, null)
+  assert.equal(tabMoved.nextStatus, "expired")
+
+  const typed = planAfterType("typed")
+  assert.equal(typed.auditSummary, CODE_SUBMITTED_AUDIT)
+  assert.equal(typed.nextStatus, "resolved")
+  assert.equal(typed.message.includes(SECRET_CODE), false)
+  assert.equal(scrubCode(`typed ${SECRET_CODE}`, SECRET_CODE), null)
+  assert.equal(
+    scrubCode(CODE_SUBMITTED_AUDIT, SECRET_CODE),
+    CODE_SUBMITTED_AUDIT
+  )
+})
+
+test("check_human_status reports pending, resolved, or expired without the page text", () => {
+  const row = request()
+  const pending = decideStatus({
+    request: row,
+    current: { pageUrl: row.pageUrl, tabKey: row.tabKey },
+  })
+  assert.deepEqual(pending, {
+    ok: true,
+    requestId: row.id,
+    status: "pending",
+    nextStatus: null,
+  })
+
+  const expired = decideStatus({
+    request: row,
+    current: { pageUrl: "https://example.com/home", tabKey: row.tabKey },
+  })
+  assert.equal(expired.ok, true)
+  if (expired.ok) {
+    assert.equal(expired.status, "expired")
+    assert.equal(JSON.stringify(expired).includes("SECRET"), false)
+    assert.equal(JSON.stringify(expired).includes(INJECTION), false)
+  }
+
+  const unresolvedProbe = decideStatus({ request: row, current: null })
+  assert.equal(unresolvedProbe.ok && unresolvedProbe.status, "pending")
+
+  const done = decideStatus({
+    request: { ...row, status: "resolved" },
+    current: null,
+  })
+  assert.equal(done.ok && done.status, "resolved")
+  assert.equal(resolvedHelpAudit("2fa", row.pageUrl).includes("SECRET"), false)
 })

@@ -14,6 +14,8 @@ import {
 } from "@/server/db/schema"
 import { env } from "@/server/env"
 import { emitDesktopEvent } from "@/server/lib/desktop-events"
+import { resolvedHelpAudit } from "@/server/lib/human-help"
+import { resolvePendingHelp } from "@/server/lib/human-help-db"
 import {
   E2BError,
   buildVncUrl,
@@ -241,6 +243,22 @@ export async function recordAuditEvent(input: {
     entry,
   })
   return entry
+}
+
+async function noteHelpResolved(
+  desktopId: string,
+  userId: string
+): Promise<void> {
+  const resolved = await resolvePendingHelp(desktopId)
+  for (const request of resolved) {
+    await recordAuditEvent({
+      desktopId,
+      userId,
+      actor: "human",
+      tool: "human.help.resolved",
+      summary: resolvedHelpAudit(request.kind, request.pageUrl),
+    })
+  }
 }
 
 async function emitDesktopState(row: DesktopRow): Promise<DesktopRecordDto> {
@@ -715,6 +733,7 @@ export async function setTakeoverState(
       ? "human took control — agent mutations paused"
       : "human released control — agent ready",
   })
+  if (!active) await noteHelpResolved(row.id, userId)
   await emitDesktopState(row)
 
   return buildOwnerDesktopResponse(row, userId, activeOrganizationId)
@@ -1454,6 +1473,7 @@ export async function setTeamMemberTakeover(
       ? `${actorLabel} took control — agent mutations paused`
       : `${actorLabel} released control — agent ready`,
   })
+  if (!active) await noteHelpResolved(row.id, targetUserId)
   await emitDesktopState(row)
 
   return getTeamMemberDesktop(viewerUserId, organizationId, targetUserId)
