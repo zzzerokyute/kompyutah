@@ -4,6 +4,7 @@ import { Check } from "lucide-react"
 import Link from "next/link"
 
 import { useMarketingSession } from "@/components/marketing/shell"
+import { GITHUB_URL } from "@/lib/github-url"
 
 type Plan = {
   id: string
@@ -237,7 +238,7 @@ export function Pricing() {
 
               <div className="flex shrink-0 flex-wrap items-center gap-3">
                 <a
-                  href="https://github.com/ayasena"
+                  href={GITHUB_URL}
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label="Kompyutah on GitHub"

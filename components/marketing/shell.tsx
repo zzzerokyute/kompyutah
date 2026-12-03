@@ -17,6 +17,7 @@ import {
   HeroSoundProvider,
 } from "@/components/marketing/hero-sound"
 import { authClient } from "@/lib/auth-client"
+import { GITHUB_URL } from "@/lib/github-url"
 
 type Toast = { title: string; message: string } | null
 type PenTone = "sumi" | "crimson" | "pen"
@@ -404,7 +405,7 @@ export function MarketingShell({ children }: { children: React.ReactNode }) {
                     <ul className="space-y-2 text-[var(--fg-muted)]">
                       <li>
                         <a
-                          href="https://x.com/kompyutah"
+                          href="https://x.com/0xkyute"
                           target="_blank"
                           rel="noopener noreferrer"
                           className="transition-colors hover:text-[var(--fg-ink)]"
@@ -414,7 +415,7 @@ export function MarketingShell({ children }: { children: React.ReactNode }) {
                       </li>
                       <li>
                         <a
-                          href="https://github.com/ayasena"
+                          href={GITHUB_URL}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="transition-colors hover:text-[var(--fg-ink)]"
