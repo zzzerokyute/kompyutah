@@ -50,6 +50,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The microsandbox desktop follows the Paper/Ink look**: The `kompyutah-desktop:local` image is built from `infra/e2b/desktop-template/e2b.Dockerfile` target `microsandbox`. The wallpaper, Quickshell, fonts, Papirus icons, and Openbox theme come from the same stage as E2B. The `infra/microsandbox/desktop` directory was removed.
   - **Reason**: A separate bookworm Dockerfile left the microsandbox desktop on plain Openbox, while E2B already had Paper/Ink. Two sources would split again.
   - **Progress**: Done. `KOMPYUTAH_GUEST=microsandbox` adds Chrome `--no-sandbox --disable-gpu`, waits for Xvfb and dbus and fails if the socket does not appear, and sets `/tmp/.X11-unix` to mode 1777. The desktop runs as the container user, root or `agent`, so the session bus and `agent-desktop` share one uid. `MISE_INSTALL_PATH` is applied by the `sh` process, not by `curl`, so `mise` lands in `/usr/local/bin/mise`. The MCP contract stays the same (CDP `127.0.0.1:9222`, `agent-browser`, `agent-desktop`, mise, VNC 5900, noVNC 6080). An existing desktop has to be created again after `msb image load`.
+- **X link in the footer**: `x (twitter)` points at `https://x.com/0xkyute`.
+  - **Reason**: The X account in use is `@0xkyute`, not `@kompyutah`.
+  - **Progress**: Done in `components/marketing/shell.tsx`. The label stays `x (twitter)`.
+
+- **X link in the footer**: `x (twitter)` points at `https://x.com/0xkyute`.
+  - **Reason**: The X account in use is `@0xkyute`, not `@kompyutah`.
+  - **Progress**: Done in `components/marketing/shell.tsx`. The label stays `x (twitter)`.
 
 - **Hero and GitHub link**: The three hero buttons sit on one row (`open your desktop`, `watch it work`, `install mcp`). `install mcp` points at `/docs`. The caption under the buttons is one line. The footer and the GitHub icon on pricing use `https://github.com/zzzerokyute` through `GITHUB_URL`.
   - **Reason**: The caption under each button was wider than the button, so two sentences stuck together into one broken line. The "one mcp endpoint" line floated under that. The GitHub link still pointed at the username `zzzerokyute`.
