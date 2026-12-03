@@ -195,20 +195,20 @@ Connect any MCP-compatible client to your deployment's `/mcp` endpoint:
 
 See [.env.example](.env.example) for defaults.
 
-| Variable                                                         | Required         | Description                                                |
-| ---------------------------------------------------------------- | ---------------- | ---------------------------------------------------------- |
-| `DATABASE_URL`                                                   | Yes              | PostgreSQL connection string                               |
-| `NEXT_PUBLIC_APP_URL`                                            | Yes              | Public web app URL (`http://localhost:3000` in dev)        |
-| `BETTER_AUTH_URL`                                                | Yes              | Base URL serving `/api/auth`                               |
-| `BETTER_AUTH_SECRET`                                             | Yes              | 32+ byte signing secret (`openssl rand -base64 32`)        |
-| `TWITTER_CLIENT_ID` / `TWITTER_CLIENT_SECRET`                    | No               | X (Twitter) OAuth 2.0 credentials                          |
-| `E2B_API_URL` / `E2B_API_KEY` / `E2B_SANDBOX_URL`                | For VMs          | E2B Embed API endpoint, key, and sandbox routing URL       |
-| `E2B_DESKTOP_TEMPLATE`                                           | For VMs          | Desktop template name (`kompyutah-desktop`)                |
-| `DESKTOP_RUNTIME`                                                | No               | `microsandbox` (default) or `e2b`                          |
-| `MICROSANDBOX_DESKTOP_IMAGE`                                     | For microsandbox | OCI image, default `kompyutah-desktop:local`               |
-| `MICROSANDBOX_DESKTOP_MEMORY_MIB`                                | No               | Guest RAM in MiB, default `1536` (about 2 GiB with Chrome) |
-| `MICROSANDBOX_VNC_HOST`                                          | No               | Host the browser uses for the noVNC iframe                 |
-| `STRIPE_SECRET_KEY` / `STRIPE_WEBHOOK_SECRET` / `STRIPE_PRICE_*` | For billing      | Stripe checkout, webhooks, and Personal/Team price IDs     |
+| Variable                                                         | Required         | Description                                                                                  |
+| ---------------------------------------------------------------- | ---------------- | -------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`                                                   | Yes              | PostgreSQL connection string                                                                 |
+| `NEXT_PUBLIC_APP_URL`                                            | Yes              | Public web app URL (`http://localhost:3000` in dev)                                          |
+| `BETTER_AUTH_URL`                                                | Yes              | Base URL serving `/api/auth`                                                                 |
+| `BETTER_AUTH_SECRET`                                             | Yes              | 32+ byte signing secret (`openssl rand -base64 32`)                                          |
+| `TWITTER_CLIENT_ID` / `TWITTER_CLIENT_SECRET`                    | No               | X (Twitter) OAuth 2.0 credentials                                                            |
+| `E2B_API_URL` / `E2B_API_KEY` / `E2B_SANDBOX_URL`                | For VMs          | E2B Embed API endpoint, key, and sandbox routing URL                                         |
+| `E2B_DESKTOP_TEMPLATE`                                           | For VMs          | Desktop template name (`kompyutah-desktop`)                                                  |
+| `DESKTOP_RUNTIME`                                                | No               | `microsandbox` (default) or `e2b`                                                            |
+| `MICROSANDBOX_DESKTOP_IMAGE`                                     | For microsandbox | OCI image, default `kompyutah-desktop:local`                                                 |
+| `MICROSANDBOX_DESKTOP_MEMORY_MIB`                                | No               | Guest RAM in MiB, default `1536` (about 2 GiB with Chrome)                                   |
+| `MICROSANDBOX_VNC_HOST`                                          | No               | Optional. Non-loopback host for a direct local noVNC iframe. `127.0.0.1` uses the app origin |
+| `STRIPE_SECRET_KEY` / `STRIPE_WEBHOOK_SECRET` / `STRIPE_PRICE_*` | For billing      | Stripe checkout, webhooks, and Personal/Team price IDs                                       |
 
 ## Desktop Infrastructure (E2B)
 
@@ -239,7 +239,7 @@ microsandbox is the default desktop runtime. `DESKTOP_RUNTIME=e2b` selects the E
 The Next.js process starts the microVMs. On Coolify the app container needs:
 
 ```text
---device /dev/kvm --network host
+--device /dev/kvm
 ```
 
 Mount a persistent volume at `/var/lib/microsandbox` and set `MSB_HOME` to that path. Load the desktop image into that store once with `msb image load`. The exact settings, env vars, and first-deploy command are in [infra/microsandbox/README.md](infra/microsandbox/README.md).

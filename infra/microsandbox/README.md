@@ -4,7 +4,7 @@ This image is the default desktop runtime. The [microsandbox](https://github.com
 
 The Next.js server loads the `microsandbox` native module from `node_modules` (`serverExternalPackages` in `next.config.ts`). Do not bundle that addon.
 
-The guest runs Xvfb on `DISPLAY=:99`, Google Chrome with CDP at `127.0.0.1:9222`, and noVNC on guest port `6080`. The host publishes `6080` on `127.0.0.1` at a port in `20000`–`20999` derived from the sandbox name. `/desktop` iframes `http://<MICROSANDBOX_VNC_HOST>:<port>/vnc.html`.
+The guest runs Xvfb on `DISPLAY=:99`, Google Chrome with CDP at `127.0.0.1:9222`, and noVNC on guest port `6080`. The app binds that port on `127.0.0.1` in `20000`–`20999`, derived from the sandbox name. `/desktop` iframes `/api/desktop/vnc/<desktopId>/vnc.html` on the app origin. The browser websocket is `/api/desktop/vnc/<desktopId>/websockify` on the same origin, and the app pipes it to `127.0.0.1`.
 
 Each desktop asks for `MICROSANDBOX_DESKTOP_MEMORY_MIB` mebibytes, default `1536`. Plan about 2 GiB of host RAM per desktop once Chrome is open. The root disk is 8 GiB.
 
@@ -14,13 +14,15 @@ The guest matches the tools the MCP server runs inside the VM: `agent-browser --
 
 The app container is the process that starts the microVMs. The `msb` binary comes from the `microsandbox` npm package. Its state (image cache, VM disks, database) is `MSB_HOME`, which defaults to `~/.microsandbox`.
 
-On the CachyOS host, `/dev/kvm` is already on the machine. The container does not see it unless Coolify adds the device. Use host networking so the noVNC ports published on `127.0.0.1:20000`–`20999` are the host's own ports. A browser on that machine can open them. Set `MICROSANDBOX_VNC_HOST` to a name that browser can resolve when it is not on the same machine, and set `MICROSANDBOX_VNC_BIND=0.0.0.0`. Production CSP allows `http://<MICROSANDBOX_VNC_HOST>:*` and `https://<MICROSANDBOX_VNC_HOST>:*`.
+On the CachyOS host, `/dev/kvm` is already on the machine. The container does not see it unless Coolify adds the device. Do not use host networking and do not publish `20000`–`20999`. `MICROSANDBOX_VNC_BIND` stays `127.0.0.1`. Traefik and the Cloudflare tunnel already carry the app port, including the websocket upgrade.
+
+`MICROSANDBOX_VNC_HOST` is optional. Leave it at `127.0.0.1` (or unset) so the iframe uses the app origin. Set it to a non-loopback name only when a browser on that network should open the published port directly. Production CSP then allows `http://<MICROSANDBOX_VNC_HOST>:*` and `https://<MICROSANDBOX_VNC_HOST>:*`.
 
 Coolify application settings:
 
 | Setting | Value |
 | --- | --- |
-| Custom Docker Options | `--device /dev/kvm --network host` |
+| Custom Docker Options | `--device /dev/kvm` |
 | Persistent volume | host path mounted at `/var/lib/microsandbox` |
 | Memory limit | at least 4 GiB for the app plus one desktop; add about 2 GiB per extra desktop |
 
@@ -32,7 +34,6 @@ DESKTOP_RUNTIME=microsandbox
 MICROSANDBOX_DESKTOP_IMAGE=kompyutah-desktop:local
 MICROSANDBOX_DESKTOP_MEMORY_MIB=1536
 MICROSANDBOX_DESKTOP_CPUS=2
-MICROSANDBOX_VNC_HOST=127.0.0.1
 MICROSANDBOX_VNC_BIND=127.0.0.1
 ```
 
@@ -58,4 +59,4 @@ There is no registry push in this repo. A later deploy can replace the `docker s
 3. Load the tar with `msb image load -i /tmp/kompyutah-desktop.tar -t kompyutah-desktop:local`.
 4. Run `node --experimental-strip-types --import ./scripts/register-ts-hooks.mjs scripts/verify-microsandbox-desktop.ts`. The app default is already microsandbox, so this check does not set `DESKTOP_RUNTIME` or any `E2B_*` variable.
 5. Expect CDP `Browser` in the log, `typed` from `submit_code`'s script, the OTP field equal to `482913`, a PNG under `/tmp/kompyutah-msb-desktop.png`, and HTTP 200 from the printed noVNC URL.
-6. Open `/desktop` while the dev server uses the same runtime. The frame should show the same X display. Take control still toggles `view_only` on that URL.
+6. Open `/desktop` on the dev server. The frame URL is on the app origin (`/api/desktop/vnc/<desktopId>/vnc.html`), not the printed port. Take control still toggles `view_only` on that URL.
