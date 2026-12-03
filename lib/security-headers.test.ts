@@ -25,7 +25,24 @@ test("a missing PostHog key adds no hosts", () => {
 test("the US ingest host is the default and EU uses the EU asset host", () => {
   assert.deepEqual(
     readPostHogClientConfig({ NEXT_PUBLIC_POSTHOG_KEY: "phc_test" }),
-    { enabled: true, key: "phc_test", apiHost: "https://us.i.posthog.com" }
+    {
+      enabled: true,
+      key: "phc_test",
+      apiHost: "https://us.i.posthog.com",
+      uiHost: "https://us.posthog.com",
+    }
+  )
+  assert.deepEqual(
+    readPostHogClientConfig({
+      NEXT_PUBLIC_POSTHOG_KEY: "phc_test",
+      NEXT_PUBLIC_POSTHOG_HOST: "https://eu.i.posthog.com",
+    }),
+    {
+      enabled: true,
+      key: "phc_test",
+      apiHost: "https://eu.i.posthog.com",
+      uiHost: "https://eu.posthog.com",
+    }
   )
   assert.deepEqual(
     posthogCspSources({
@@ -38,6 +55,60 @@ test("the US ingest host is the default and EU uses the EU asset host", () => {
         "https://eu.i.posthog.com",
         "https://eu-assets.i.posthog.com",
       ],
+    }
+  )
+})
+
+test("a managed proxy origin is allowed for scripts and connections", () => {
+  const env = {
+    NEXT_PUBLIC_POSTHOG_KEY: "phc_test",
+    NEXT_PUBLIC_POSTHOG_HOST: "https://t.kompyutah.com",
+  }
+  assert.deepEqual(readPostHogClientConfig(env), {
+    enabled: true,
+    key: "phc_test",
+    apiHost: "https://t.kompyutah.com",
+    uiHost: "https://us.posthog.com",
+  })
+  assert.deepEqual(posthogCspSources(env), {
+    scriptSrc: ["https://t.kompyutah.com"],
+    connectSrc: ["https://t.kompyutah.com"],
+  })
+  const headers = securityHeaders(
+    { ...env, BETTER_AUTH_URL: "https://kompyutah.example" },
+    "production"
+  )
+  const csp =
+    headers.find((header) => header.key === "Content-Security-Policy")?.value ??
+    ""
+  assert.match(csp, /script-src[^;]*https:\/\/t\.kompyutah\.com/)
+  assert.match(csp, /connect-src[^;]*https:\/\/t\.kompyutah\.com/)
+  assert.doesNotMatch(csp, /us-assets\.i\.posthog\.com/)
+})
+
+test("an explicit UI host overrides the region default and a bad one is ignored", () => {
+  assert.deepEqual(
+    readPostHogClientConfig({
+      NEXT_PUBLIC_POSTHOG_KEY: "phc_test",
+      NEXT_PUBLIC_POSTHOG_UI_HOST: "https://eu.posthog.com/project/1",
+    }),
+    {
+      enabled: true,
+      key: "phc_test",
+      apiHost: "https://us.i.posthog.com",
+      uiHost: "https://eu.posthog.com",
+    }
+  )
+  assert.deepEqual(
+    readPostHogClientConfig({
+      NEXT_PUBLIC_POSTHOG_KEY: "phc_test",
+      NEXT_PUBLIC_POSTHOG_UI_HOST: "not a url",
+    }),
+    {
+      enabled: true,
+      key: "phc_test",
+      apiHost: "https://us.i.posthog.com",
+      uiHost: "https://us.posthog.com",
     }
   )
 })
