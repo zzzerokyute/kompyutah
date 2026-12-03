@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation"
 import type { ReactNode } from "react"
 
 import { AuthProvider } from "@/components/auth/auth-provider"
+import { PostHogUser } from "@/components/posthog-user"
 import { billingPlugin } from "@/lib/auth/billing-plugin"
 import { oauthProviderPlugin } from "@/lib/auth/oauth-provider-plugin"
 import { organizationPlugin } from "@/lib/auth/organization-plugin"
@@ -42,6 +43,7 @@ export function Providers({ children }: { children: ReactNode }) {
         }
         Link={Link}
       >
+        <PostHogUser />
         {children}
       </AuthProvider>
     </QueryClientProvider>
