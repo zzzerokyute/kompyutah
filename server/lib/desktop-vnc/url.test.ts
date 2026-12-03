@@ -24,9 +24,39 @@ test("a loopback microsandbox URL becomes a same-origin noVNC page", () => {
   assert.equal(url.searchParams.get("resize"), "scale")
   assert.equal(
     url.searchParams.get("path"),
-    `api/desktop/vnc/${desktopId}/websockify`
+    `/api/desktop/vnc/${desktopId}/websockify`
   )
   assert.equal(url.searchParams.get("view_only"), "true")
+})
+
+function novnc16WebSocketUrl(pageHref: string): URL {
+  const page = new URL(pageHref)
+  const path = page.searchParams.get("path") ?? "websockify"
+  const host = page.searchParams.get("host") ?? ""
+  let url: URL
+  if (host) {
+    url = new URL(`https://${host}`)
+    url.protocol = page.protocol === "https:" ? "wss:" : "ws:"
+    const port = page.searchParams.get("port")
+    if (port && port !== "0") url.port = port
+    url = new URL(`./${path}`, url)
+  } else {
+    url = new URL(path, page.href)
+    url.protocol = page.protocol === "https:" ? "wss:" : "ws:"
+  }
+  return url
+}
+
+test("noVNC 1.6 with an empty host opens the app websockify path", () => {
+  const href = toBrowserVncUrl({
+    storedUrl: "http://127.0.0.1:20021/vnc.html?autoconnect=true&resize=scale",
+    desktopId,
+    origin,
+    viewOnly: false,
+  })
+  const ws = novnc16WebSocketUrl(href ?? "")
+  assert.equal(ws.host, new URL(origin).host)
+  assert.equal(ws.pathname, `/api/desktop/vnc/${desktopId}/websockify`)
 })
 
 test("an E2B URL stays on its host and only toggles view_only", () => {

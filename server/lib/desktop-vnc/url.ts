@@ -47,7 +47,10 @@ export function toBrowserVncUrl(input: {
   )
   page.searchParams.set("autoconnect", "true")
   page.searchParams.set("resize", "scale")
-  page.searchParams.set("path", `api/desktop/vnc/${input.desktopId}/websockify`)
+  page.searchParams.set(
+    "path",
+    `/api/desktop/vnc/${input.desktopId}/websockify`
+  )
   if (input.viewOnly) page.searchParams.set("view_only", "true")
   return page.toString()
 }
