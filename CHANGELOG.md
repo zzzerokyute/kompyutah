@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Antarmuka `DesktopRuntime` untuk desktop**: Panggilan desktop lewat `getDesktopRuntime()` dengan adapter E2B. `DESKTOP_RUNTIME` default `e2b`; perilaku desktop tetap sama.
   - **Alasan**: Satu batas runtime supaya PR berikutnya bisa menambah backend tanpa menyentuh rute desktop/MCP lagi.
-  - **Progress**: Tipe, parser, adapter E2B, dan pemindahan klien E2B selesai. Microsandbox belum.
+  - **Progress**: Tipe, parser, adapter E2B, dan pemindahan klien E2B selesai. `run` membawa stdin untuk `submit_code`. Microsandbox belum.
 
 - **Kode lewat elicitation dan banner di /desktop**: Kalau klien MCP mengumumkan elicitation form, `request_human` untuk 2FA meminta kode lewat form dengan pesan template. Penolakan kembali ke pesan yang sama. `/desktop` menampilkan banner jenis tantangan dan host selama permintaan masih pending.
   - **Alasan**: Pengguna harus melihat bahwa desktop menunggu, dan klien yang mendukung elicitation bisa memasukkan kode tanpa menyalin teks halaman.
