@@ -33,6 +33,63 @@ const HELP_LOCK_EXEMPT_TOOLS = new Set([
   "submit_code",
 ])
 
+const CHALLENGE_TEXT: { kind: HelpKind; pattern: RegExp }[] = [
+  {
+    kind: "captcha",
+    pattern:
+      /google\.com\/recaptcha|hcaptcha\.com|challenges\.cloudflare\.com|cf-turnstile|turnstile\/v0/i,
+  },
+  {
+    kind: "2fa",
+    pattern: /autocomplete\s*=\s*["']one-time-code["']/i,
+  },
+  { kind: "passkey", pattern: /webauthn|public-key/i },
+]
+
+const CHALLENGE_URL: { kind: HelpKind; pattern: RegExp }[] = [
+  {
+    kind: "captcha",
+    pattern: /recaptcha|hcaptcha|challenges\.cloudflare\.com|turnstile/i,
+  },
+  { kind: "passkey", pattern: /passkey|webauthn/i },
+  {
+    kind: "2fa",
+    pattern: /\/(mfa|2fa|otp|totp|two-factor|two_factor|signin\/challenge)\b/i,
+  },
+  { kind: "push", pattern: /push-approv|number-match|verify-device/i },
+  {
+    kind: "sso",
+    pattern:
+      /login\.microsoftonline\.com|\/saml(?:\/|$)|\/sso(?:\/|$)|okta\.com/i,
+  },
+]
+
+export function detectHumanChallenge(input: {
+  url?: string
+  text?: string
+}): HelpKind | null {
+  const text = input.text ?? ""
+  const url = input.url ?? ""
+  for (const rule of CHALLENGE_TEXT) {
+    if (rule.pattern.test(text)) return rule.kind
+  }
+  for (const rule of CHALLENGE_URL) {
+    if (rule.pattern.test(url)) return rule.kind
+  }
+  return null
+}
+
+export function challengeHint(kind: HelpKind): string {
+  return `This page looks like a ${kind} challenge. Do not guess, click resend, or sign in again. Call request_human with kind "${kind}".`
+}
+
+export function withChallengeHint(text: string, kind: HelpKind | null): string {
+  if (!kind) return text
+  const hint = challengeHint(kind)
+  if (text.includes(hint)) return text
+  return text ? `${text}\n\n${hint}` : hint
+}
+
 const KIND_LABEL: Record<HelpKind, string> = {
   "2fa": "a sign-in code",
   captcha: "a captcha",

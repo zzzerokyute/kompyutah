@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Hints on 2FA, captcha, and SSO pages**: Screenshot and browser navigation results add a sentence that says to call `request_human` when the URL or HTML looks like OTP, a captcha, or SSO. The MCP instructions and tool descriptions forbid guessing, resending, and signing in again. There is no automatic lock.
+  - **Reason**: The agent often clicks resend or signs in again when it is stuck, and the server had no signal that `request_human` is the right step.
+  - **Progress**: Advisory detection and the instruction text are done. Elicitation and the `/desktop` banner are not done yet.
+
 - **The agent can submit a code or check help status**: `submit_code` types a 2FA code only when the stored URL and tab are still open, and only for the oldest request. `check_human_status` returns `pending`, `resolved`, or `expired` without waiting. Releasing control on `/desktop` completes a request that is still pending. The audit log writes only `code submitted`, not the code itself.
   - **Reason**: A code typed into a tab that has already changed, or a code written into a log, can hit the wrong target and leak.
   - **Progress**: Done for `submit_code`, `check_human_status`, and resolution when the human releases control. Page-detection hints and elicitation are not done yet.
