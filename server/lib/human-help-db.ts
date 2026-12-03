@@ -3,6 +3,7 @@ import { and, eq } from "drizzle-orm"
 
 import { db } from "@/server/db"
 import { desktop, humanHelpRequest } from "@/server/db/schema"
+import { emitDesktopEvent } from "@/server/lib/desktop-events"
 import { env } from "@/server/env"
 import {
   type HelpKind,
@@ -10,6 +11,7 @@ import {
   type HelpStatus,
   isHelpKind,
   planHelpRequest,
+  publicHelpNotices,
 } from "@/server/lib/human-help"
 
 type DesktopHandle = {
@@ -116,6 +118,15 @@ export async function countPendingHelp(desktopId: string): Promise<number> {
   return pending.length
 }
 
+async function publishPendingHelp(desktopId: string): Promise<void> {
+  const pending = await listHelpRequests(desktopId, "pending")
+  emitDesktopEvent({
+    type: "help",
+    desktopId,
+    pending: publicHelpNotices(pending),
+  })
+}
+
 export async function saveHelpRequest(input: {
   userId: string
   kind: HelpKind
@@ -155,6 +166,7 @@ export async function saveHelpRequest(input: {
       createdAt: planned.request.createdAt,
     })
   }
+  await publishPendingHelp(row.id)
   return {
     request: planned.request,
     created: planned.created,
@@ -205,10 +217,12 @@ export async function setHelpStatus(
   id: string,
   status: HelpStatus
 ): Promise<void> {
-  await db
+  const [row] = await db
     .update(humanHelpRequest)
     .set({ status })
     .where(eq(humanHelpRequest.id, id))
+    .returning({ desktopId: humanHelpRequest.desktopId })
+  if (row) await publishPendingHelp(row.desktopId)
 }
 
 export async function resolvePendingHelp(
@@ -225,5 +239,6 @@ export async function resolvePendingHelp(
         eq(humanHelpRequest.status, "pending")
       )
     )
+  await publishPendingHelp(desktopId)
   return pending
 }
