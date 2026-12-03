@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **The agent can ask a person for help**: The MCP tool `request_human` stores a help queue per desktop (`2fa`, `captcha`, `sso`, `push`, `passkey`) plus the URL and tab at request time. While a request is pending, tools that change the desktop are rejected with a wait message. The message relayed to the user comes from a server template (host, kind, `/desktop` link, and for 2FA the option to send a code).
+  - **Reason**: An agent that hits 2FA, a captcha, or SSO had no clean way to ask a person to take over. Free text from the agent or the page must not reach the user, because that is a prompt-injection path.
+  - **Progress**: The model, the `human_help_request` migration, the `request_human` tool, and the queue lock are done. `submit_code` and `check_human_status` do not type or change status yet.
+
 - **Sync with the latest remote**: Fetched and fast-forward-merged `origin/devel` (commit `8151973`) into the local `devel` branch.
   - **Reason**: Bring the local tree in line with the latest commits on the remote so later work starts from that tree.
   - **Progress**: 15 commits added, no conflicts, clean work tree after the merge.
