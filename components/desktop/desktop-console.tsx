@@ -114,6 +114,14 @@ const SNAPSHOT_PREVIEW = 1
 // shortcut: opening "earlier" dumps the rest of the tape on the page, cap it if tapes regularly pass ~20
 const paperPill = `btn-paper inline-flex min-h-9 items-center gap-1.5 px-2.5 py-1 font-mono text-[11px] font-medium disabled:cursor-not-allowed disabled:opacity-45 ${focusRing}`
 
+function helpKindLabel(kind: DesktopResponse["pendingHelp"][number]["kind"]) {
+  if (kind === "2fa") return "a sign-in code"
+  if (kind === "captcha") return "a captcha"
+  if (kind === "sso") return "a single sign-on prompt"
+  if (kind === "push") return "a push approval"
+  return "a passkey prompt"
+}
+
 export function DesktopConsole({
   initialData,
   initialError = null,
@@ -257,6 +265,7 @@ export function DesktopConsole({
           desktop: DesktopRecordDto | null
           auditLogs: AuditLogDto[]
           snapshots: SnapshotDto[]
+          pendingHelp?: DesktopResponse["pendingHelp"]
         }
         setData((prev) => {
           const nextDesktop = payload.desktop
@@ -270,6 +279,7 @@ export function DesktopConsole({
             desktop: nextDesktop,
             auditLogs: payload.auditLogs,
             snapshots: payload.snapshots,
+            pendingHelp: payload.pendingHelp ?? prev.pendingHelp,
             readOnly: nextReadOnly,
           }
         })
@@ -345,16 +355,28 @@ export function DesktopConsole({
       }
     }
 
+    const onHelp = (event: MessageEvent<string>) => {
+      try {
+        const pending = JSON.parse(event.data) as DesktopResponse["pendingHelp"]
+        if (!Array.isArray(pending)) return
+        setData((prev) => ({ ...prev, pendingHelp: pending }))
+      } catch {
+        // Ignore malformed SSE payload
+      }
+    }
+
     eventSource.addEventListener("sync", onSync)
     eventSource.addEventListener("audit", onAudit)
     eventSource.addEventListener("desktop", onDesktop)
     eventSource.addEventListener("snapshots", onSnapshots)
+    eventSource.addEventListener("help", onHelp)
 
     return () => {
       eventSource.removeEventListener("sync", onSync)
       eventSource.removeEventListener("audit", onAudit)
       eventSource.removeEventListener("desktop", onDesktop)
       eventSource.removeEventListener("snapshots", onSnapshots)
+      eventSource.removeEventListener("help", onHelp)
       eventSource.close()
     }
   }, [mounted, desktop?.id, tabVisible, resolvedOrgId, user.id])
@@ -805,6 +827,17 @@ export function DesktopConsole({
             >
               <X className="size-3.5" aria-hidden />
             </button>
+          </div>
+        ) : null}
+
+        {data.pendingHelp.length > 0 ? (
+          <div className="os-window mb-5 space-y-1 px-4 py-3 text-xs text-[var(--fg-ink)]">
+            {data.pendingHelp.map((item) => (
+              <p key={item.id}>
+                Waiting on {helpKindLabel(item.kind)} at {item.host}. Take over
+                this desktop to finish it.
+              </p>
+            ))}
           </div>
         ) : null}
 

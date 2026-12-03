@@ -14,6 +14,11 @@ import {
 } from "@/server/db/schema"
 import { env } from "@/server/env"
 import { emitDesktopEvent } from "@/server/lib/desktop-events"
+import { publicHelpNotices, resolvedHelpAudit } from "@/server/lib/human-help"
+import {
+  listHelpRequests,
+  resolvePendingHelp,
+} from "@/server/lib/human-help-db"
 import {
   E2BError,
   buildVncUrl,
@@ -243,6 +248,26 @@ export async function recordAuditEvent(input: {
   return entry
 }
 
+async function pendingHelpFor(desktopId: string) {
+  return publicHelpNotices(await listHelpRequests(desktopId, "pending"))
+}
+
+async function noteHelpResolved(
+  desktopId: string,
+  userId: string
+): Promise<void> {
+  const resolved = await resolvePendingHelp(desktopId)
+  for (const request of resolved) {
+    await recordAuditEvent({
+      desktopId,
+      userId,
+      actor: "human",
+      tool: "human.help.resolved",
+      summary: resolvedHelpAudit(request.kind, request.pageUrl),
+    })
+  }
+}
+
 async function emitDesktopState(row: DesktopRow): Promise<DesktopRecordDto> {
   const takeoverByName = await resolveTakeoverByName(row.takeoverByUserId)
   const dto = toDto(row, takeoverByName)
@@ -308,6 +333,7 @@ async function buildOwnerDesktopResponse(
       viewerRole: "owner",
       readOnly: true,
       canTakeover: true,
+      pendingHelp: [],
     }
   }
 
@@ -316,11 +342,14 @@ async function buildOwnerDesktopResponse(
   )
   const readOnly = !isOwnerHolding
 
-  const [takeoverByName, auditLogs, snapshots] = await Promise.all([
-    resolveTakeoverByName(row.takeoverByUserId),
-    listRecentAuditLogs(row.id, entitlement.limits.auditRetentionDays),
-    listSnapshotsForDesktop(row.id),
-  ])
+  const [takeoverByName, auditLogs, snapshots, pendingHelp] = await Promise.all(
+    [
+      resolveTakeoverByName(row.takeoverByUserId),
+      listRecentAuditLogs(row.id, entitlement.limits.auditRetentionDays),
+      listSnapshotsForDesktop(row.id),
+      pendingHelpFor(row.id),
+    ]
+  )
 
   return {
     desktop: toDto(row, takeoverByName, { viewOnly: readOnly }),
@@ -334,6 +363,7 @@ async function buildOwnerDesktopResponse(
     viewerRole: "owner",
     readOnly,
     canTakeover: true,
+    pendingHelp,
   }
 }
 
@@ -715,6 +745,7 @@ export async function setTakeoverState(
       ? "human took control — agent mutations paused"
       : "human released control — agent ready",
   })
+  if (!active) await noteHelpResolved(row.id, userId)
   await emitDesktopState(row)
 
   return buildOwnerDesktopResponse(row, userId, activeOrganizationId)
@@ -1298,6 +1329,7 @@ export async function getTeamMemberDesktop(
         viewerRole,
         readOnly: true,
         canTakeover,
+        pendingHelp: [],
       },
     }
   }
@@ -1308,11 +1340,14 @@ export async function getTeamMemberDesktop(
   )
   const readOnly = !isViewerHolding
 
-  const [takeoverByName, auditLogs, snapshots] = await Promise.all([
-    resolveTakeoverByName(current.takeoverByUserId),
-    listRecentAuditLogs(current.id, entitlement.limits.auditRetentionDays),
-    listSnapshotsForDesktop(current.id),
-  ])
+  const [takeoverByName, auditLogs, snapshots, pendingHelp] = await Promise.all(
+    [
+      resolveTakeoverByName(current.takeoverByUserId),
+      listRecentAuditLogs(current.id, entitlement.limits.auditRetentionDays),
+      listSnapshotsForDesktop(current.id),
+      pendingHelpFor(current.id),
+    ]
+  )
 
   return {
     ok: true,
@@ -1328,6 +1363,7 @@ export async function getTeamMemberDesktop(
       viewerRole,
       readOnly,
       canTakeover,
+      pendingHelp,
     },
   }
 }
@@ -1454,6 +1490,7 @@ export async function setTeamMemberTakeover(
       ? `${actorLabel} took control — agent mutations paused`
       : `${actorLabel} released control — agent ready`,
   })
+  if (!active) await noteHelpResolved(row.id, targetUserId)
   await emitDesktopState(row)
 
   return getTeamMemberDesktop(viewerUserId, organizationId, targetUserId)
@@ -1593,6 +1630,7 @@ export async function getStreamSyncPayload(
   desktop: DesktopRecordDto | null
   auditLogs: AuditLogDto[]
   snapshots: SnapshotDto[]
+  pendingHelp: DesktopResponse["pendingHelp"]
 }> {
   const [row] = await db
     .select()
@@ -1601,22 +1639,26 @@ export async function getStreamSyncPayload(
     .limit(1)
 
   if (!row) {
-    return { desktop: null, auditLogs: [], snapshots: [] }
+    return { desktop: null, auditLogs: [], snapshots: [], pendingHelp: [] }
   }
 
   const entitlement = await resolveUserEntitlements(
     ownerUserId,
     activeOrganizationId
   )
-  const [takeoverByName, auditLogs, snapshots] = await Promise.all([
-    resolveTakeoverByName(row.takeoverByUserId),
-    listRecentAuditLogs(row.id, entitlement.limits.auditRetentionDays),
-    listSnapshotsForDesktop(row.id),
-  ])
+  const [takeoverByName, auditLogs, snapshots, pendingHelp] = await Promise.all(
+    [
+      resolveTakeoverByName(row.takeoverByUserId),
+      listRecentAuditLogs(row.id, entitlement.limits.auditRetentionDays),
+      listSnapshotsForDesktop(row.id),
+      pendingHelpFor(row.id),
+    ]
+  )
 
   return {
     desktop: toDto(row, takeoverByName, { viewOnly: readOnly }),
     auditLogs,
     snapshots,
+    pendingHelp,
   }
 }
