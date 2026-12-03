@@ -28,7 +28,10 @@ export async function proxyVncAsset(
   if (contentType) headers.set("content-type", contentType)
   headers.set("cache-control", "private, no-store")
   headers.set("x-frame-options", "SAMEORIGIN")
-  headers.set("content-security-policy", vncDocumentContentSecurityPolicy())
+  headers.set(
+    "content-security-policy",
+    vncDocumentContentSecurityPolicy(incoming.origin)
+  )
 
   return new Response(method === "HEAD" ? null : upstreamResponse.body, {
     status: upstreamResponse.status,

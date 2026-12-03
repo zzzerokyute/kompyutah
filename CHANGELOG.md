@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **noVNC on `/desktop` may run the inline `vnc.html` script**: the `/api/desktop/vnc/<id>/` response uses its own CSP. `script-src` allows `'self'` plus the sha256 hash of the inline module script in noVNC 1.6.0-2 (Debian Trixie), so imports of `app/`, `core/`, and `vendor/` succeed. `style-src`, `img-src`, `font-src`, and `default-src` stay `'self'` (images also allow `blob:` and `data:`). `connect-src` allows `'self'` and `wss://` or `ws://` for that page's host. Same-origin CSS, icons, the Orbitron font, and the bell sound stay under `'self'`. The rest of the app CSP does not change.
+  - **Reason**: Safari refused the script at `vnc.html:51` because that path's CSP was only `script-src 'self'`. noVNC never booted, so there was no websockify request.
+  - **Progress**: Done.
+
 - **noVNC on `/desktop` connects to websockify**: the `path` in the iframe URL is now absolute (`/api/desktop/vnc/<desktopId>/websockify`).
   - **Reason**: noVNC 1.6 (the Debian Trixie package) uses an empty host, then `new URL(path, location.href)`. A relative path attaches to the `vnc.html` folder, so the browser opens `/api/desktop/vnc/<id>/api/desktop/vnc/<id>/websockify`. The upgrade hook does not recognize that path. Next 16 closes the socket because the `/api` route matches, and x11vnc never sees the client. The HTTP page stays 200, so the viewer stops on the loading screen with status `running · watching`.
   - **Progress**: Done. This was not a Traefik or Cloudflare setting. An upgrade to the correct path without a session is still 401.
