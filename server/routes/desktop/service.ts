@@ -23,6 +23,7 @@ import {
   DesktopRuntimeError,
   getDesktopRuntime,
 } from "@/server/lib/desktop-runtime"
+import { toBrowserVncUrl } from "@/server/lib/desktop-vnc/url"
 import {
   isStripeConfigured,
   resolveOrgEntitlement,
@@ -70,24 +71,6 @@ function parseRole(roleValue: string | null | undefined): ViewerRole {
   return "member"
 }
 
-function applyVncViewMode(
-  vncUrl: string | null,
-  viewOnly: boolean
-): string | null {
-  if (!vncUrl) return null
-  try {
-    const parsed = new URL(vncUrl)
-    if (viewOnly) {
-      parsed.searchParams.set("view_only", "true")
-    } else {
-      parsed.searchParams.delete("view_only")
-    }
-    return parsed.toString()
-  } catch {
-    return vncUrl
-  }
-}
-
 function toDto(
   row: DesktopRow,
   takeoverByName: string | null = null,
@@ -98,7 +81,12 @@ function toDto(
     sandboxId: row.sandboxId,
     templateId: row.templateId,
     status: normalizeStatus(row.status),
-    vncUrl: applyVncViewMode(row.vncUrl, Boolean(options?.viewOnly)),
+    vncUrl: toBrowserVncUrl({
+      storedUrl: row.vncUrl,
+      desktopId: row.id,
+      origin: new URL(publicEnv.NEXT_PUBLIC_APP_URL).origin,
+      viewOnly: Boolean(options?.viewOnly),
+    }),
     takeoverActive: row.takeoverActive,
     takeoverByUserId: row.takeoverByUserId,
     takeoverByName,

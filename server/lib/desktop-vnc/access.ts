@@ -1,0 +1,57 @@
+import { eq } from "drizzle-orm"
+
+import { auth } from "@/server/auth"
+import { db } from "@/server/db"
+import { desktop } from "@/server/db/schema"
+import { authorizeDesktopStream } from "@/server/routes/desktop/service"
+
+import { decideVncProxy, type VncProxyDecision } from "./gate"
+
+export async function authorizeVncProxy(
+  desktopId: string,
+  headers: Headers
+): Promise<VncProxyDecision> {
+  const session = await auth.api.getSession({ headers })
+  if (!session) {
+    return decideVncProxy({
+      sessionUserId: null,
+      desktop: null,
+      stream: null,
+    })
+  }
+
+  const [row] = await db
+    .select({
+      userId: desktop.userId,
+      sandboxId: desktop.sandboxId,
+      status: desktop.status,
+    })
+    .from(desktop)
+    .where(eq(desktop.id, desktopId))
+    .limit(1)
+
+  const stream = await authorizeDesktopStream(
+    session.user.id,
+    session.session.activeOrganizationId ?? null,
+    desktopId
+  )
+
+  return decideVncProxy({
+    sessionUserId: session.user.id,
+    desktop: row
+      ? {
+          userId: row.userId,
+          sandboxId: row.sandboxId,
+          status: row.status,
+        }
+      : null,
+    stream: stream.ok
+      ? { ok: true }
+      : {
+          ok: false,
+          status: stream.status,
+          code: stream.code,
+          message: stream.message,
+        },
+  })
+}
