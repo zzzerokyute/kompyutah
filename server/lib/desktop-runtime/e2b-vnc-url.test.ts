@@ -3,7 +3,7 @@ import test from "node:test"
 
 import type * as VncModule from "./e2b-vnc-url"
 
-const { buildSandboxPortUrl, e2bVncUrl } = (await import(
+const { e2bVncUrl } = (await import(
   new URL("./e2b-vnc-url.ts", import.meta.url).href
 )) as typeof VncModule
 
@@ -24,12 +24,10 @@ test("e2bVncUrl appends view_only when viewOnly is true", () => {
   )
 })
 
-test("e2bVncUrl rewrites 127.0.0.1 override like buildSandboxPortUrl", () => {
-  const override = "http://127.0.0.1:13000"
-  const base = buildSandboxPortUrl(SANDBOX_ID, 6080, override)
+test("e2bVncUrl rewrites a loopback override onto the sandbox host", () => {
   assert.equal(
-    e2bVncUrl(SANDBOX_ID, undefined, override),
-    `${base}/vnc.html?autoconnect=true&resize=scale`
+    e2bVncUrl(SANDBOX_ID, undefined, "http://127.0.0.1:13000"),
+    `http://6080-${SANDBOX_ID}.localhost:13000/vnc.html?autoconnect=true&resize=scale`
   )
 })
 

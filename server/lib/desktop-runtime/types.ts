@@ -63,7 +63,11 @@ export type DesktopRuntime = {
   run(
     sandboxId: string,
     command: string,
-    options?: { timeoutMs?: number }
+    options?: {
+      timeoutMs?: number
+      stdin?: string
+      envs?: Record<string, string>
+    }
   ): Promise<DesktopCommandResult>
   readFile(sandboxId: string, path: string): Promise<string>
   writeFile(sandboxId: string, path: string, content: string): Promise<void>
