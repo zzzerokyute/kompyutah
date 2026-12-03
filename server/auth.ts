@@ -1,5 +1,6 @@
 import { env as publicEnv } from "@/env"
 import { authBasePath } from "@/lib/auth-path"
+import { mcpEndpoint } from "@/lib/mcp-path"
 import { createAuth } from "./auth.config"
 import { db } from "./db"
 import { env } from "./env"
@@ -9,7 +10,7 @@ function origin(value: string) {
 }
 
 const appOrigin = origin(publicEnv.NEXT_PUBLIC_APP_URL)
-const mcpResourceUrl = `${appOrigin}/api/mcp`
+const mcpResourceUrl = mcpEndpoint(appOrigin)
 
 export const auth = createAuth(
   db,

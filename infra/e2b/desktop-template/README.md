@@ -10,9 +10,14 @@ Persistent Linux GUI desktop image (`kompyutah-desktop`) for Kompyutah microVMs,
 - **Live Theme Switcher**: `/usr/local/bin/kompyutah-theme {paper|ink|toggle|status|apply}` (persisted at `~/.config/kompyutah/theme`)
 - **Accessibility & Session Bus**: `dbus`, `at-spi2-core`, `libatk-bridge2.0-0t64`, persisted session env at `/tmp/kompyutah-session.env`
 - **Browser VNC**: `x11vnc` (`5900`) + `websockify` / `noVNC` served on port `6080` (`/vnc.html?autoconnect=true&resize=scale`)
-- **Persistent Browser**: Headed Chrome for Testing (`/usr/local/bin/kompyutah-chrome`) with CDP on `127.0.0.1:9222`, `--force-renderer-accessibility`, and profile stored at `/home/agent/.config/chromium`
+- **Persistent Browser**: Headed Google Chrome Stable (`chromium` on `arm64`, `/usr/local/bin/kompyutah-chrome`) with CDP on `127.0.0.1:9222`, `--force-renderer-accessibility`, and profile stored at `/home/agent/.config/chromium`
 - **Agent Automation CLIs**: `agent-browser` (CDP browser control) and `agent-desktop` (Linux AT-SPI desktop UI control), plus `xdotool`, `scrot`, `imagemagick`, `xfce4-terminal`, `pcmanfm`, `git`, `python3`, `jq`
+- **Dev Environment (`mise`)**: `/usr/local/bin/mise` enforced for runtime and CLI tool installation, with `/home/agent/.config/mise/config.toml` pre-installing `node@24`, `pnpm`, `bun`, `glow`, `uv`, and `ripgrep`
 - **Persistent Home**: `/home/agent/workspace` and `/home/agent/notes`
+
+## Microsandbox image
+
+`docker build --target microsandbox -f e2b.Dockerfile -t kompyutah-desktop:local .` from this directory is the microsandbox guest. That target sets `KOMPYUTAH_GUEST=microsandbox` and `USER root`. The same `start-desktop.sh` also runs when the container user is `agent`. A build with no `--target` stays the E2B image, because the `e2b` stage is last. Load steps for `msb` are in [infra/microsandbox/README.md](../../microsandbox/README.md).
 
 ## Build & Register Template
 

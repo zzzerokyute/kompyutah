@@ -4,6 +4,8 @@ import { CommandExitError, Sandbox } from "e2b"
 
 import { env } from "@/server/env"
 
+import { buildSandboxPortUrl, e2bVncUrl } from "./e2b-vnc-url"
+
 export class E2BError extends Error {
   status: number
   code: string
@@ -228,30 +230,7 @@ export function buildVncUrl(
   domain?: string,
   options?: { viewOnly?: boolean }
 ): string | null {
-  const viewOnlyQuery = options?.viewOnly ? "&view_only=true" : ""
-  const override = env.E2B_SANDBOX_URL.trim().replace(/\/$/, "")
-  if (override) {
-    try {
-      const url = new URL(override)
-      const host =
-        url.hostname === "127.0.0.1"
-          ? "localhost"
-          : /^\d{1,3}(\.\d{1,3}){3}$/.test(url.hostname)
-            ? `${url.hostname}.sslip.io`
-            : url.hostname
-      url.hostname = host.startsWith(`6080-${sandboxId}.`)
-        ? host
-        : `6080-${sandboxId}.${host}`
-      const base = url.toString().replace(/\/$/, "")
-      return `${base}/vnc.html?autoconnect=true&resize=scale${viewOnlyQuery}`
-    } catch {
-      return `${override}/vnc.html?autoconnect=true&resize=scale${viewOnlyQuery}`
-    }
-  }
-  if (domain) {
-    return `https://6080-${sandboxId}.${domain}/vnc.html?autoconnect=true&resize=scale${viewOnlyQuery}`
-  }
-  return null
+  return e2bVncUrl(sandboxId, domain, env.E2B_SANDBOX_URL, options)
 }
 
 export async function createSandboxSnapshot(
@@ -354,15 +333,29 @@ async function connectSandbox(sandboxId: string): Promise<Sandbox> {
     )
   }
 
+  let resolvedSandboxUrl = sandboxUrl
+  if (sandboxUrl) {
+    try {
+      resolvedSandboxUrl = buildSandboxPortUrl(sandboxId, 49983, sandboxUrl)
+    } catch {
+      resolvedSandboxUrl = sandboxUrl
+    }
+  }
+
   return Sandbox.connect(sandboxId, {
     apiKey,
     apiUrl,
-    ...(sandboxUrl ? { sandboxUrl } : {}),
+    ...(resolvedSandboxUrl ? { sandboxUrl: resolvedSandboxUrl } : {}),
   })
 }
 
 function wrapWithDesktopSessionEnv(command: string): string {
-  return `if [ -f /tmp/kompyutah-session.env ]; then . /tmp/kompyutah-session.env; fi\n${command}`
+  return [
+    "if [ -f /tmp/kompyutah-session.env ]; then . /tmp/kompyutah-session.env; fi",
+    "export MISE_YES=1",
+    'export PATH="$HOME/.local/share/mise/shims:$HOME/.local/bin:$PATH"',
+    command,
+  ].join("\n")
 }
 
 export async function runSandboxCommand(
@@ -393,6 +386,43 @@ export async function runSandboxCommand(
       }
     }
     throw error
+  }
+}
+
+export async function runSandboxCommandWithStdin(
+  sandboxId: string,
+  command: string,
+  stdin: string,
+  options?: { timeoutMs?: number; envs?: Record<string, string> }
+): Promise<{ stdout: string; stderr: string; exitCode: number }> {
+  const sandbox = await connectSandbox(sandboxId)
+  try {
+    const handle = await sandbox.commands.run(
+      wrapWithDesktopSessionEnv(command),
+      {
+        background: true,
+        stdin: true,
+        envs: { DISPLAY: ":99", ...options?.envs },
+        timeoutMs: options?.timeoutMs ?? 30_000,
+      }
+    )
+    await handle.sendStdin(stdin)
+    await handle.closeStdin()
+    const result = await handle.wait()
+    return {
+      stdout: result.stdout,
+      stderr: result.stderr,
+      exitCode: result.exitCode,
+    }
+  } catch (error) {
+    if (error instanceof CommandExitError) {
+      return {
+        stdout: error.stdout,
+        stderr: error.stderr,
+        exitCode: error.exitCode,
+      }
+    }
+    throw new Error("sandbox command failed")
   }
 }
 

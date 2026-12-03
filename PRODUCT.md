@@ -31,11 +31,13 @@ Each person gets an isolated Linux GUI desktop (`X11`, Chromium, terminal, and a
 
 Zero local daemon or fragile local browser driver. Point Claude Desktop, Cursor, or any MCP-compatible client at one authenticated URL:
 
+`APP_URL` is that deployment's origin (`NEXT_PUBLIC_APP_URL`).
+
 ```json
 {
   "mcpServers": {
     "kompyutah": {
-      "url": "https://mcp.kompyutah.dev/u/you"
+      "url": "{APP_URL}/mcp"
     }
   }
 }

@@ -19,6 +19,9 @@
 <p>
   <a href="#overview">Overview</a> ·
   <a href="#architecture">Architecture</a> ·
+  <a href="#app-surfaces">App</a> ·
+  <a href="#plans">Plans</a> ·
+  <a href="#http-api">API</a> ·
   <a href="#mcp-tools">MCP Tools</a> ·
   <a href="#quick-start">Quick Start</a> ·
   <a href="#desktop-infrastructure-e2b">Desktop Infra</a> ·
@@ -34,35 +37,93 @@
 Running computer-use agents on a personal laptop exposes local files and fights over the cursor; running them in stateless sandboxes forces re-authentication on every task. Kompyutah gives each user a dedicated, persistent Linux GUI desktop that stays signed in across pauses and connects to any MCP client without a local daemon.
 
 - **Persistent Linux GUI Desktop**: Dedicated Ubuntu 24.04 microVM (`Xvfb` `DISPLAY=:99`, `openbox`, headed Chrome for Testing on CDP `127.0.0.1:9222`, persistent `/home/agent`) that pauses when idle and resumes with sessions and files intact.
-- **Single Authenticated MCP Endpoint (`/api/mcp`)**: OAuth-protected via `@better-auth/mcp`, exposing browser (CDP), native UI (AT-SPI), coordinate GUI, shell, file, and VM snapshot tools.
+- **Single Authenticated MCP Endpoint (`/mcp`)**: OAuth-protected via `@better-auth/mcp`, exposing browser (CDP), native UI (AT-SPI), coordinate GUI, shell, file, and VM snapshot tools. `/api/mcp` still answers as an alias.
 - **Live Browser VNC & Human Takeover (`/desktop`)**: Real-time `noVNC` stream with an active takeover lock that pauses incoming MCP mutations while a human steps in for 2FA, SSO, or CAPTCHAs, while recording an audit trail.
-- **Auth, Organizations & Billing**: Better Auth (email/password and X/Twitter OAuth, organizations, account settings) backed by PostgreSQL 17 + Drizzle ORM, plus Stripe billing (`Personal` and `Team` plans).
+- **Auth, Organizations & Billing**: Better Auth (email/password and X/Twitter OAuth, organizations, account settings) backed by PostgreSQL 17 + Drizzle ORM, plus Stripe billing (`Free`, `Personal`, and `Team`).
+- **Team watch & handoff**: Org members can watch a shared desktop. Takeover handoff is a Team-plan control. Owners can mark a desktop private.
+- **Checkpoints & live audit**: Save, restore, and delete VM snapshots. `/desktop` follows desktop state, audit, and snapshots over SSE.
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-  Client["Browser / MCP Client"] --> Web["Next.js 16 + Elysia v2 (/api/auth, /api/mcp, /api/desktop, /api/billing)"]
+  Client["Browser / MCP Client"] --> Web["Next.js 16 + Elysia v2"]
+  Web --> Auth["/api/auth"]
+  Web --> MCP["/mcp and /api/mcp"]
+  Web --> Desk["/api/desktop + SSE /events"]
+  Web --> Bill["/api/billing"]
   Web --> DB["PostgreSQL 17 (Drizzle ORM)"]
-  Web --> E2B["E2B Embed (infra/e2b)"]
+  Desk --> E2B["E2B Embed (infra/e2b)"]
   E2B --> VM["Firecracker Desktop MicroVM (Xvfb, noVNC :6080, Chrome CDP :9222, AT-SPI)"]
 ```
 
 ### Repository Layout
 
 ```text
-app/            Next.js 16 App Router pages ((marketing), (authenticated)/desktop, auth, settings, organization, api)
-components/     Marketing collage, VNC desktop viewer, and shadcn/ui primitives
-server/         Elysia v2 API (/api/*), Better Auth config, Drizzle schema & migrations, MCP server, E2B client
-lib/            Shared auth client, Eden API client, plan definitions, and server helpers
+app/            App Router: marketing, docs, legal, auth, settings, organization, desktop, /mcp
+components/     Marketing collage, desktop console, Better Auth UI, shadcn/ui primitives
+server/         Elysia v2 API, Better Auth, Drizzle schema & migrations, MCP server, E2B client
+lib/            Auth client, Eden client, plans, MCP client guides, server helpers
 infra/e2b/      Pinned E2B Embed Compose stack and kompyutah-desktop Dockerfile/runtime scripts
+infra/microsandbox/  Load guide for the microsandbox target of the E2B desktop image
 scripts/        Template build (build-desktop-template.sh) and E2B Embed sync (fetch-e2b-embed.sh)
-PRODUCT.md      Product thesis, user flows, plans, and architecture notes
+PRODUCT.md      Product thesis, user flows, and design principles
+CHANGELOG.md    Required on every PR (reason + progress)
 ```
+
+## App surfaces
+
+| Path                                                            | What it is                                              |
+| --------------------------------------------------------------- | ------------------------------------------------------- |
+| `/`                                                             | Marketing landing                                       |
+| `/docs`                                                         | MCP client setup (Claude, Cursor, Codex, and others)    |
+| `/docs.md`, `/llms.txt`                                         | Same guides as markdown for agents                      |
+| `/legal`, `/legal/terms`, `/legal/privacy`, `/legal/disclaimer` | Legal pages                                             |
+| `/auth/*`                                                       | Sign-in, sign-up, and the rest of the Better Auth views |
+| `/desktop`                                                      | Own desktop, or `?member=` to watch a teammate          |
+| `/settings/*`                                                   | Account, organizations, billing                         |
+| `/organization/*`                                               | Team people, billing, and org settings                  |
+
+`/desktop` still loads before a desktop image is built. Start, pause, and the VNC frame use microsandbox by default, with no `E2B_*` values. Set `DESKTOP_RUNTIME=e2b` and the E2B template only when that stack should boot the desktop. MCP URL, audit, and team controls still render.
+
+The console is a paper/ink canvas (`data-marketing`). Theme follows `next-themes` (`d` toggles light/dark when focus is not in a field). Portaled menus and dialogs read the same tokens from `html[data-ink]`.
+
+## Plans
+
+Limits live in [lib/plans.ts](lib/plans.ts). Stripe price IDs are optional in dev.
+
+| Plan     | Price                 | MCP calls / day | Snapshots | Audit   | Shared VNC | Handoff |
+| -------- | --------------------- | --------------- | --------- | ------- | ---------- | ------- |
+| Free     | $0                    | 30              | 1         | 7 days  | watch      | no      |
+| Personal | $19 / mo, 7-day trial | unlimited       | 10        | 30 days | watch      | no      |
+| Team     | $39 / seat / mo       | unlimited       | 25        | 90 days | watch      | yes     |
+
+## HTTP API
+
+Auth is a session cookie, except MCP which uses OAuth (`@better-auth/mcp`).
+
+| Method       | Path                                       | Purpose                                      |
+| ------------ | ------------------------------------------ | -------------------------------------------- |
+| `*`          | `/api/auth/*`                              | Better Auth                                  |
+| `*`          | `/mcp`, `/api/mcp`                         | Authenticated MCP                            |
+| `GET`        | `/api/desktop`                             | Own desktop, audit, snapshots, entitlement   |
+| `POST`       | `/api/desktop/start`                       | Boot or resume                               |
+| `POST`       | `/api/desktop/pause`                       | Pause the VM                                 |
+| `POST`       | `/api/desktop/terminate`                   | Destroy the sandbox                          |
+| `POST`       | `/api/desktop/takeover`                    | Owner lock                                   |
+| `POST`       | `/api/desktop/share`                       | Share with the org or keep private           |
+| `GET`/`POST` | `/api/desktop/snapshots`                   | List or create a checkpoint                  |
+| `POST`       | `/api/desktop/snapshots/:id/restore`       | Restore                                      |
+| `DELETE`     | `/api/desktop/snapshots/:id`               | Delete                                       |
+| `GET`        | `/api/desktop/team`                        | Org member strip                             |
+| `GET`        | `/api/desktop/team/:memberUserId`          | Teammate desktop                             |
+| `POST`       | `/api/desktop/team/:memberUserId/takeover` | Team handoff                                 |
+| `GET`        | `/api/desktop/events`                      | SSE: `sync`, `audit`, `desktop`, `snapshots` |
+| `GET`        | `/api/billing/summary`                     | Billing summary for the signed-in user       |
 
 ## MCP Tools
 
-All tools are served from `/api/mcp` via [server/routes/mcp/index.ts](server/routes/mcp/index.ts) and respect the active human-takeover lock.
+All tools are served from `/mcp` via [server/routes/mcp/index.ts](server/routes/mcp/index.ts) and respect the active human-takeover lock. `/api/mcp` still answers as an alias.
 
 | Tool                 | Purpose                                                                  |
 | -------------------- | ------------------------------------------------------------------------ |
@@ -76,13 +137,13 @@ All tools are served from `/api/mcp` via [server/routes/mcp/index.ts](server/rou
 | `desktop_file`       | Read and write files inside `/home/agent`                                |
 | `desktop_snapshot`   | List, create, and restore VM snapshots                                   |
 
-Connect any MCP-compatible client to your deployment's `/api/mcp` endpoint:
+Connect any MCP-compatible client to your deployment's `/mcp` endpoint:
 
 ```json
 {
   "mcpServers": {
     "kompyutah": {
-      "url": "http://localhost:3000/api/mcp"
+      "url": "http://localhost:3000/mcp"
     }
   }
 }
@@ -110,11 +171,13 @@ Connect any MCP-compatible client to your deployment's `/api/mcp` endpoint:
    cp .env.example .env
    ```
 
-3. Start PostgreSQL 17:
+3. Start PostgreSQL 17. Session reads fail with `Failed to get session` if this container is down.
 
    ```bash
    docker compose up -d
    ```
+
+   If the Compose plugin is missing, use `docker-compose up -d` instead.
 
 4. Run database migrations:
 
@@ -132,16 +195,22 @@ Connect any MCP-compatible client to your deployment's `/api/mcp` endpoint:
 
 See [.env.example](.env.example) for defaults.
 
-| Variable                                                         | Required    | Description                                            |
-| ---------------------------------------------------------------- | ----------- | ------------------------------------------------------ |
-| `DATABASE_URL`                                                   | Yes         | PostgreSQL connection string                           |
-| `NEXT_PUBLIC_APP_URL`                                            | Yes         | Public web app URL (`http://localhost:3000` in dev)    |
-| `BETTER_AUTH_URL`                                                | Yes         | Base URL serving `/api/auth`                           |
-| `BETTER_AUTH_SECRET`                                             | Yes         | 32+ byte signing secret (`openssl rand -base64 32`)    |
-| `TWITTER_CLIENT_ID` / `TWITTER_CLIENT_SECRET`                    | No          | X (Twitter) OAuth 2.0 credentials                      |
-| `E2B_API_URL` / `E2B_API_KEY` / `E2B_SANDBOX_URL`                | For VMs     | E2B Embed API endpoint, key, and sandbox routing URL   |
-| `E2B_DESKTOP_TEMPLATE`                                           | For VMs     | Desktop template name (`kompyutah-desktop`)            |
-| `STRIPE_SECRET_KEY` / `STRIPE_WEBHOOK_SECRET` / `STRIPE_PRICE_*` | For billing | Stripe checkout, webhooks, and Personal/Team price IDs |
+| Variable                                                         | Required         | Description                                                                                  |
+| ---------------------------------------------------------------- | ---------------- | -------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`                                                   | Yes              | PostgreSQL connection string                                                                 |
+| `NEXT_PUBLIC_APP_URL`                                            | Yes              | Public web app URL (`http://localhost:3000` in dev)                                          |
+| `NEXT_PUBLIC_POSTHOG_KEY`                                        | No               | PostHog project token. Empty disables analytics. Inlined at build time, so a change needs a rebuild |
+| `NEXT_PUBLIC_POSTHOG_HOST`                                       | No               | PostHog ingest host. Defaults to `https://us.i.posthog.com`. Inlined at build time          |
+| `BETTER_AUTH_URL`                                                | Yes              | Base URL serving `/api/auth`                                                                 |
+| `BETTER_AUTH_SECRET`                                             | Yes              | 32+ byte signing secret (`openssl rand -base64 32`)                                          |
+| `TWITTER_CLIENT_ID` / `TWITTER_CLIENT_SECRET`                    | No               | X (Twitter) OAuth 2.0 credentials                                                            |
+| `E2B_API_URL` / `E2B_API_KEY` / `E2B_SANDBOX_URL`                | For VMs          | E2B Embed API endpoint, key, and sandbox routing URL                                         |
+| `E2B_DESKTOP_TEMPLATE`                                           | For VMs          | Desktop template name (`kompyutah-desktop`)                                                  |
+| `DESKTOP_RUNTIME`                                                | No               | `microsandbox` (default) or `e2b`                                                            |
+| `MICROSANDBOX_DESKTOP_IMAGE`                                     | For microsandbox | OCI image, default `kompyutah-desktop:local`                                                 |
+| `MICROSANDBOX_DESKTOP_MEMORY_MIB`                                | No               | Guest RAM in MiB, default `1536` (about 2 GiB with Chrome)                                   |
+| `MICROSANDBOX_VNC_HOST`                                          | No               | Optional. Non-loopback host for a direct local noVNC iframe. `127.0.0.1` uses the app origin |
+| `STRIPE_SECRET_KEY` / `STRIPE_WEBHOOK_SECRET` / `STRIPE_PRICE_*` | For billing      | Stripe checkout, webhooks, and Personal/Team price IDs                                       |
 
 ## Desktop Infrastructure (E2B)
 
@@ -165,6 +234,18 @@ The microVM runtime lives in [infra/e2b/compose.yaml](infra/e2b/compose.yaml) (s
    ./scripts/fetch-e2b-embed.sh
    ```
 
+## Desktop on microsandbox
+
+microsandbox is the default desktop runtime. `DESKTOP_RUNTIME=e2b` selects the E2B embed stack. With the default, the app does not read `E2B_API_URL` or `E2B_API_KEY`. The guest image is the `microsandbox` target of `infra/e2b/desktop-template/e2b.Dockerfile`. It has the Paper/Ink wallpaper, Quickshell, headed Chrome on CDP `127.0.0.1:9222`, noVNC, and the guest CLIs the MCP server runs (`agent-browser`, `agent-desktop`, `xdotool`, mise). Build and load steps are in [infra/microsandbox/README.md](infra/microsandbox/README.md). Each desktop uses `MICROSANDBOX_DESKTOP_MEMORY_MIB` (default 1536). Leave about 2 GiB of host RAM per desktop once Chrome is open.
+
+The Next.js process starts the microVMs. On Coolify the app container needs:
+
+```text
+--device /dev/kvm
+```
+
+Mount a persistent volume at `/var/lib/microsandbox` and set `MSB_HOME` to that path. Load the desktop image into that store once with `msb image load`. The exact settings, env vars, and first-deploy command are in [infra/microsandbox/README.md](infra/microsandbox/README.md).
+
 ## Scripts & Tooling
 
 | Script          | Command              | Description                           |
@@ -184,10 +265,11 @@ Pre-commit hooks (Husky + `lint-staged`) automatically run `oxlint` and `oxfmt` 
 
 ## Documentation
 
-- [PRODUCT.md](PRODUCT.md) — Product thesis, user flows, plans, and design principles
+- [PRODUCT.md](PRODUCT.md) — Product thesis, user flows, and design principles
+- [CHANGELOG.md](CHANGELOG.md) — Required before a PR. Each entry needs a reason and progress
 - [infra/e2b/README.md](infra/e2b/README.md) — Self-hosted E2B Embed setup notes
-- [infra/e2b/desktop-template/README.md](infra/e2b/desktop-template/README.md) — `kompyutah-desktop` image stack & build guide
-- [AGENTS.md](AGENTS.md) — Next.js repository guidance for coding agents
+- [infra/e2b/desktop-template/README.md](infra/e2b/desktop-template/README.md) — `kompyutah-desktop` image stack and build guide
+- [AGENTS.md](AGENTS.md) — Next.js notes for coding agents
 
 ## License & Access
 
