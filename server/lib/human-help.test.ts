@@ -13,9 +13,12 @@ const {
   boundReason,
   buildRequestHumanPayload,
   captureLocation,
+  challengeHint,
   decideStatus,
+  detectHumanChallenge,
   decideSubmit,
   mutationGate,
+  withChallengeHint,
   pendingInOrder,
   planAfterType,
   planHelpRequest,
@@ -362,4 +365,49 @@ test("check_human_status reports pending, resolved, or expired without the page 
   })
   assert.equal(done.ok && done.status, "resolved")
   assert.equal(resolvedHelpAudit("2fa", row.pageUrl).includes("SECRET"), false)
+})
+
+test("a challenge hint names request_human and does not copy the page", () => {
+  const page =
+    '<input autocomplete="one-time-code"> ' +
+    INJECTION +
+    " https://evil.example/steal"
+  assert.equal(
+    detectHumanChallenge({
+      url: "https://example.com/home",
+      text: page,
+    }),
+    "2fa"
+  )
+  assert.equal(
+    detectHumanChallenge({
+      url: "https://challenges.cloudflare.com/turnstile/v0",
+      text: "",
+    }),
+    "captcha"
+  )
+  assert.equal(
+    detectHumanChallenge({
+      url: "https://login.microsoftonline.com/common/oauth2",
+      text: "",
+    }),
+    "sso"
+  )
+  assert.equal(
+    detectHumanChallenge({ url: "https://example.com/inbox", text: "hello" }),
+    null
+  )
+
+  const hinted = withChallengeHint("snapshot ok", "captcha")
+  assert.equal(hinted.includes(challengeHint("captcha")), true)
+  assert.equal(hinted.includes(INJECTION), false)
+  assert.equal(
+    mutationGate({
+      tool: "desktop_click",
+      writes: true,
+      takeoverActive: false,
+      pendingHelp: 0,
+    }).allow,
+    true
+  )
 })
