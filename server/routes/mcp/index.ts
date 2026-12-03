@@ -1,10 +1,19 @@
 import { requireMcpAuth } from "@better-auth/mcp"
-import { createMcpHandler, McpServer } from "@modelcontextprotocol/server"
+import {
+  type ServerContext,
+  acceptedContent,
+  createMcpHandler,
+  createRequestStateCodec,
+  inputRequired,
+  inputResponse,
+  McpServer,
+} from "@modelcontextprotocol/server"
 import { eq } from "drizzle-orm"
 import { z } from "zod"
 
 import { env as publicEnv } from "@/env"
 import { auth, mcpResourceUrl } from "@/server/auth"
+import { env } from "@/server/env"
 import { db } from "@/server/db"
 import { desktop } from "@/server/db/schema"
 import {
@@ -19,6 +28,7 @@ import {
   buildRequestHumanPayload,
   captureLocation,
   challengeHint,
+  clientSupportsFormElicitation,
   decideStatus,
   decideSubmit,
   detectHumanChallenge,
@@ -313,6 +323,15 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
       ? ctx.authInfo.extra.userId
       : ""
 
+  const codeState =
+    userId && new TextEncoder().encode(env.BETTER_AUTH_SECRET).byteLength >= 32
+      ? createRequestStateCodec<{ requestId: string; userId: string }>({
+          key: env.BETTER_AUTH_SECRET,
+          ttlSeconds: 600,
+          bind: () => userId,
+        })
+      : null
+
   const server = new McpServer(
     {
       name: "kompyutah",
@@ -322,6 +341,7 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
       instructions:
         "This persistent cloud desktop enforces mise for development environments and CLI tools. Default tools (node@24, pnpm, bun, glow, uv, ripgrep) are pre-installed via /home/agent/.config/mise/config.toml. Always install or switch runtimes and tools with mise (e.g. `mise use -g glow` or `mise install`) rather than apt, apt-get, dpkg, brew, nvm, fnm, or volta." +
         HUMAN_HELP_RULE,
+      requestState: codeState ? { verify: codeState.verify } : undefined,
     }
   )
 
@@ -1038,7 +1058,7 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
         kind: z.enum(["2fa", "captcha", "sso", "push", "passkey"]),
       }),
     },
-    async ({ reason, kind }) => {
+    async ({ reason, kind }, ctx: ServerContext) => {
       if (!userId) {
         return {
           isError: true,
@@ -1058,26 +1078,59 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
         }
       }
 
-      const row = await ensureDesktopRow(userId)
-      const location =
-        row.status === "running" && row.sandboxId
-          ? await readOpenPage(row.sandboxId)
-          : { pageUrl: "", tabKey: "" }
-      const saved = await saveHelpRequest({
-        userId,
-        kind,
-        reason: boundReason(reason),
-        pageUrl: location.pageUrl,
-        tabKey: location.tabKey,
-      })
-      if (saved.created && saved.auditSummary) {
-        await recordAuditEvent({
-          desktopId: saved.desktopId,
+      const echoed = ctx.mcpReq.requestState<{
+        requestId: string
+        userId: string
+      }>()
+      const echoedId = echoed?.userId === userId ? echoed.requestId : null
+      let saved: {
+        request: { id: string; kind: typeof kind; pageUrl: string }
+        desktopId: string
+        created: boolean
+        auditSummary: string | null
+      }
+      if (echoedId) {
+        const loaded = await loadHelpContext(userId, echoedId)
+        if (!loaded.request || !loaded.desktop) {
+          return {
+            isError: true,
+            content: [
+              {
+                type: "text",
+                text: "Unknown help request. Call request_human again.",
+              },
+            ],
+          }
+        }
+        saved = {
+          request: loaded.request,
+          desktopId: loaded.desktop.id,
+          created: false,
+          auditSummary: null,
+        }
+      } else {
+        const row = await ensureDesktopRow(userId)
+        const location =
+          row.status === "running" && row.sandboxId
+            ? await readOpenPage(row.sandboxId)
+            : { pageUrl: "", tabKey: "" }
+        const created = await saveHelpRequest({
           userId,
-          actor: "agent",
-          tool: "human.help.request",
-          summary: saved.auditSummary,
+          kind,
+          reason: boundReason(reason),
+          pageUrl: location.pageUrl,
+          tabKey: location.tabKey,
         })
+        saved = created
+        if (created.created && created.auditSummary) {
+          await recordAuditEvent({
+            desktopId: created.desktopId,
+            userId,
+            actor: "agent",
+            tool: "human.help.request",
+            summary: created.auditSummary,
+          })
+        }
       }
 
       const payload = buildRequestHumanPayload({
@@ -1089,9 +1142,50 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
           publicEnv.NEXT_PUBLIC_APP_URL
         ).toString(),
       })
-      return {
-        content: [{ type: "text", text: JSON.stringify(payload, null, 2) }],
+      const template = {
+        content: [
+          { type: "text" as const, text: JSON.stringify(payload, null, 2) },
+        ],
       }
+      const codeSchema = z.object({
+        code: z.string().regex(/^[A-Za-z0-9-]{4,32}$/),
+      })
+      const view = inputResponse(ctx.mcpReq.inputResponses, "code")
+      const accepted = acceptedContent(
+        ctx.mcpReq.inputResponses,
+        "code",
+        codeSchema
+      )
+      if (saved.request.kind === "2fa" && accepted?.code) {
+        const loaded = await loadHelpContext(userId, saved.request.id)
+        return submitHelpCode({
+          userId,
+          requestId: saved.request.id,
+          code: accepted.code,
+          loaded,
+        })
+      }
+      if (view.kind === "elicit") return template
+      if (
+        saved.request.kind === "2fa" &&
+        codeState &&
+        clientSupportsFormElicitation(server.server.getClientCapabilities()) &&
+        view.kind === "missing"
+      ) {
+        return inputRequired({
+          inputRequests: {
+            code: inputRequired.elicit({
+              message: payload.message,
+              requestedSchema: codeSchema,
+            }),
+          },
+          requestState: await codeState.mint(
+            { requestId: saved.request.id, userId },
+            ctx
+          ),
+        })
+      }
+      return template
     }
   )
 
@@ -1173,99 +1267,109 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
         }
       }
       const loaded = await loadHelpContext(userId, requestId)
-      if (!loaded.request) {
-        return {
-          isError: true,
-          content: [
-            {
-              type: "text",
-              text: "Unknown help request. Call request_human again.",
-            },
-          ],
-        }
-      }
-      const target = await resolveTargetDesktop(
-        userId,
-        "submit_code",
-        "submit code",
-        true
-      )
-      if (!target.ok) {
-        return {
-          isError: true,
-          content: [{ type: "text", text: scrubbed(target.message, code) }],
-        }
-      }
-      const current = await readOpenPage(target.sandboxId)
-      if (!current.pageUrl) {
-        return {
-          isError: true,
-          content: [
-            {
-              type: "text",
-              text: "The page could not be read. Do not retry or resend. Call check_human_status.",
-            },
-          ],
-        }
-      }
-      let plan = decideSubmit({
-        request: loaded.request,
-        pending: loaded.pending,
-        current,
-        code,
-      })
-      if (plan.typeCode) {
-        let typed: "typed" | "page-mismatch" | "no-field" | "failed" = "failed"
-        try {
-          const result = await runSandboxCommandWithStdin(
-            target.sandboxId,
-            buildTypeCodeCommand(),
-            plan.typeCode,
-            {
-              timeoutMs: 20_000,
-              envs: { KOMPYUTAH_PAGE_URL: loaded.request?.pageUrl ?? "" },
-            }
-          )
-          typed = interpretTypeResult(result.exitCode, result.stderr)
-        } catch {
-          typed = "failed"
-        }
-        plan = planAfterType(typed)
-      }
-      if (plan.nextStatus) {
-        await setHelpStatus(requestId, plan.nextStatus)
-      }
-      const summary = plan.auditSummary
-        ? scrubCode(plan.auditSummary, code)
-        : null
-      if (summary) {
-        await recordAuditEvent({
-          desktopId: target.desktopId,
-          userId,
-          actor: "agent",
-          tool: "human.help.code",
-          summary,
-          status: plan.isError ? "error" : "ok",
-        })
-      } else if (plan.auditSummary) {
-        await recordAuditEvent({
-          desktopId: target.desktopId,
-          userId,
-          actor: "agent",
-          tool: "human.help.code",
-          summary: "code submit failed",
-          status: "error",
-        })
-      }
-      return {
-        isError: plan.isError,
-        content: [{ type: "text", text: scrubbed(plan.message, code) }],
-      }
+      return submitHelpCode({ userId, requestId, code, loaded })
     }
   )
 
   return server
 })
+
+async function submitHelpCode(input: {
+  userId: string
+  requestId: string
+  code: string
+  loaded: Awaited<ReturnType<typeof loadHelpContext>>
+}) {
+  const { userId, requestId, code, loaded } = input
+  if (!loaded.request) {
+    return {
+      isError: true,
+      content: [
+        {
+          type: "text" as const,
+          text: "Unknown help request. Call request_human again.",
+        },
+      ],
+    }
+  }
+  const target = await resolveTargetDesktop(
+    userId,
+    "submit_code",
+    "submit code",
+    true
+  )
+  if (!target.ok) {
+    return {
+      isError: true,
+      content: [
+        { type: "text" as const, text: scrubbed(target.message, code) },
+      ],
+    }
+  }
+  const current = await readOpenPage(target.sandboxId)
+  if (!current.pageUrl) {
+    return {
+      isError: true,
+      content: [
+        {
+          type: "text" as const,
+          text: "The page could not be read. Do not retry or resend. Call check_human_status.",
+        },
+      ],
+    }
+  }
+  let plan = decideSubmit({
+    request: loaded.request,
+    pending: loaded.pending,
+    current,
+    code,
+  })
+  if (plan.typeCode) {
+    let typed: "typed" | "page-mismatch" | "no-field" | "failed" = "failed"
+    try {
+      const result = await runSandboxCommandWithStdin(
+        target.sandboxId,
+        buildTypeCodeCommand(),
+        plan.typeCode,
+        {
+          timeoutMs: 20_000,
+          envs: { KOMPYUTAH_PAGE_URL: loaded.request.pageUrl },
+        }
+      )
+      typed = interpretTypeResult(result.exitCode, result.stderr)
+    } catch {
+      typed = "failed"
+    }
+    plan = planAfterType(typed)
+  }
+  if (plan.nextStatus) {
+    await setHelpStatus(requestId, plan.nextStatus)
+  }
+  const summary = plan.auditSummary ? scrubCode(plan.auditSummary, code) : null
+  if (summary) {
+    await recordAuditEvent({
+      desktopId: target.desktopId,
+      userId,
+      actor: "agent",
+      tool: "human.help.code",
+      summary,
+      status: plan.isError ? "error" : "ok",
+    })
+  } else if (plan.auditSummary) {
+    await recordAuditEvent({
+      desktopId: target.desktopId,
+      userId,
+      actor: "agent",
+      tool: "human.help.code",
+      summary: "code submit failed",
+      status: "error",
+    })
+  }
+  return {
+    isError: plan.isError,
+    content: [{ type: "text" as const, text: scrubbed(plan.message, code) }],
+  }
+}
 
 function scrubbed(text: string, code: string): string {
   return (

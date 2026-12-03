@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Codes through elicitation and a banner on /desktop**: When the MCP client advertises form elicitation, `request_human` for 2FA asks for the code through a form with a template message. A refusal returns the same message. `/desktop` shows a banner with the challenge kind and the host while the request is pending.
+  - **Reason**: The user has to see that the desktop is waiting, and a client that supports elicitation can enter the code without copying text from the page.
+  - **Progress**: Elicitation and the banner are done. Email or push notification is not done yet.
+
 - **Hints on 2FA, captcha, and SSO pages**: Screenshot and browser navigation results add a sentence that says to call `request_human` when the URL or HTML looks like OTP, a captcha, or SSO. The MCP instructions and tool descriptions forbid guessing, resending, and signing in again. There is no automatic lock.
   - **Reason**: The agent often clicks resend or signs in again when it is stuck, and the server had no signal that `request_human` is the right step.
   - **Progress**: Advisory detection and the instruction text are done. Elicitation and the `/desktop` banner are not done yet.

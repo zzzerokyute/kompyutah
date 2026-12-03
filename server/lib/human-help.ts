@@ -162,6 +162,38 @@ export function siteHost(pageUrl: string): string {
   }
 }
 
+export type PublicHelpNotice = {
+  id: string
+  kind: HelpKind
+  host: string
+}
+
+export function publicHelpNotices(
+  rows: readonly HelpRequest[]
+): PublicHelpNotice[] {
+  return pendingInOrder(rows).map((row) => ({
+    id: row.id,
+    kind: row.kind,
+    host: siteHost(row.pageUrl),
+  }))
+}
+
+export function clientSupportsFormElicitation(capabilities: unknown): boolean {
+  if (!capabilities || typeof capabilities !== "object") return false
+  const elicitation = (capabilities as { elicitation?: unknown }).elicitation
+  if (
+    !elicitation ||
+    typeof elicitation !== "object" ||
+    Array.isArray(elicitation)
+  ) {
+    return false
+  }
+  const record = elicitation as Record<string, unknown>
+  const keys = Object.keys(record)
+  if (keys.length === 0) return true
+  return Object.hasOwn(record, "form")
+}
+
 function tabKeyFromJson(trimmed: string): string | null {
   let parsed: unknown
   try {
