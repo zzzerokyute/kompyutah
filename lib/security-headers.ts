@@ -3,6 +3,63 @@ export type ResponseHeader = {
   value: string
 }
 
+export const DEFAULT_POSTHOG_HOST = "https://us.i.posthog.com"
+
+const POSTHOG_ASSET_HOSTS: Record<string, string> = {
+  "https://us.i.posthog.com": "https://us-assets.i.posthog.com",
+  "https://eu.i.posthog.com": "https://eu-assets.i.posthog.com",
+}
+
+export type PostHogPublicEnv = {
+  NEXT_PUBLIC_POSTHOG_KEY?: string
+  NEXT_PUBLIC_POSTHOG_HOST?: string
+}
+
+export type PostHogClientConfig =
+  | { enabled: false }
+  | { enabled: true; key: string; apiHost: string }
+
+export type PostHogCspSources = {
+  scriptSrc: string[]
+  connectSrc: string[]
+}
+
+export function readPostHogClientConfig(
+  env: PostHogPublicEnv
+): PostHogClientConfig {
+  const key = env.NEXT_PUBLIC_POSTHOG_KEY?.trim()
+  if (!key) return { enabled: false }
+
+  const rawHost = env.NEXT_PUBLIC_POSTHOG_HOST?.trim() || DEFAULT_POSTHOG_HOST
+  let apiHost: string
+  try {
+    const url = new URL(rawHost)
+    if (url.protocol !== "https:" && url.protocol !== "http:") {
+      return { enabled: false }
+    }
+    apiHost = url.origin
+  } catch {
+    return { enabled: false }
+  }
+
+  return { enabled: true, key, apiHost }
+}
+
+export function posthogCspSources(env: PostHogPublicEnv): PostHogCspSources {
+  const config = readPostHogClientConfig(env)
+  if (!config.enabled) return { scriptSrc: [], connectSrc: [] }
+
+  const assets = POSTHOG_ASSET_HOSTS[config.apiHost]
+  if (!assets) {
+    return { scriptSrc: [config.apiHost], connectSrc: [config.apiHost] }
+  }
+
+  return {
+    scriptSrc: [assets],
+    connectSrc: [config.apiHost, assets],
+  }
+}
+
 export const PRIVATE_PATH_PREFIXES = [
   "/desktop",
   "/settings",
@@ -12,7 +69,7 @@ export const PRIVATE_PATH_PREFIXES = [
   "/mcp",
 ] as const
 
-type EnvSource = {
+type EnvSource = PostHogPublicEnv & {
   NEXT_PUBLIC_APP_URL?: string
   BETTER_AUTH_URL?: string
   E2B_SANDBOX_URL?: string
@@ -108,13 +165,26 @@ export function contentSecurityPolicy(options: {
   httpsSite: boolean
   origin: string
   extraFrameSrc?: string[]
+  posthog?: { scriptSrc: string[]; connectSrc: string[] }
 }): string {
-  const scriptSrc = options.dev
-    ? "'self' 'unsafe-inline' 'unsafe-eval'"
-    : "'self' 'unsafe-inline'"
-  const connectSrc = options.dev
-    ? `'self' ${options.origin} ws: wss: http://localhost:* http://127.0.0.1:*`
-    : `'self' ${options.origin}`
+  const posthogScript = options.posthog?.scriptSrc.join(" ") ?? ""
+  const posthogConnect = options.posthog?.connectSrc.join(" ") ?? ""
+  const scriptSrc = [
+    options.dev
+      ? "'self' 'unsafe-inline' 'unsafe-eval'"
+      : "'self' 'unsafe-inline'",
+    posthogScript,
+  ]
+    .filter(Boolean)
+    .join(" ")
+  const connectSrc = [
+    options.dev
+      ? `'self' ${options.origin} ws: wss: http://localhost:* http://127.0.0.1:*`
+      : `'self' ${options.origin}`,
+    posthogConnect,
+  ]
+    .filter(Boolean)
+    .join(" ")
   const baseFrameSrc = options.dev
     ? "'self' https: http://localhost:* http://127.0.0.1:*"
     : "'self' https:"
@@ -152,7 +222,13 @@ export function framingHeaders(
   return [
     {
       key: "Content-Security-Policy",
-      value: contentSecurityPolicy({ dev, httpsSite, origin, extraFrameSrc }),
+      value: contentSecurityPolicy({
+        dev,
+        httpsSite,
+        origin,
+        extraFrameSrc,
+        posthog: posthogCspSources(env),
+      }),
     },
     { key: "X-Frame-Options", value: "DENY" },
   ]
