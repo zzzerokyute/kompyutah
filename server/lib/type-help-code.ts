@@ -51,7 +51,20 @@ try {
       if (data.error) reject(new Error("cdp"))
       else resolve(data.result && data.result.result && data.result.result.value)
     })
-    const expression = '(() => { const code = ' + JSON.stringify(code) + '; const field = document.querySelector("input[autocomplete=\\\\"one-time-code\\\\"], input[name*=\\\\"otp\\\\" i], input[name*=\\\\"code\\\\" i], input[id*=\\\\"otp\\\\" i], input[id*=\\\\"code\\\\" i], input[inputmode=\\\\"numeric\\\\"]"); if (!field) return "no-field"; field.focus(); field.value = code; field.dispatchEvent(new Event("input", { bubbles: true })); field.dispatchEvent(new Event("change", { bubbles: true })); return "typed"; })()'
+    const selectors = [
+      'input[autocomplete="one-time-code"]',
+      'input[name*="otp" i]',
+      'input[name*="code" i]',
+      'input[id*="otp" i]',
+      'input[id*="code" i]',
+      'input[inputmode="numeric"]',
+    ]
+    const expression =
+      '(() => { const code = ' +
+      JSON.stringify(code) +
+      '; const field = ' +
+      JSON.stringify(selectors) +
+      '.map((sel) => document.querySelector(sel)).find(Boolean); if (!field) return "no-field"; field.focus(); field.value = code; field.dispatchEvent(new Event("input", { bubbles: true })); field.dispatchEvent(new Event("change", { bubbles: true })); return "typed"; })()'
     ws.send(JSON.stringify({ id: 1, method: "Runtime.evaluate", params: { expression, returnByValue: true } }))
   })
   ws.close()
