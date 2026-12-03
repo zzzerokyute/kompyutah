@@ -75,6 +75,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Favicon mengikuti kucing header**: `app/favicon.ico` diganti dengan siluet `LogoMark` (16, 32, dan 48). `MarkIcon` untuk ikon app dan Apple touch icon memakai path yang sama.
+  - **Alasan**: Browser memakai `app/favicon.ico` dulu. File itu masih ikon lama, jadi tab tidak ikut kucing header walaupun `app/icon.tsx` sudah berubah.
+  - **Progress**: Selesai. Bentuknya diisi tinta supaya tetap kebaca di 16px.
+
 - **RAM tamu microsandbox tetap 1536 MiB**: `MICROSANDBOX_DESKTOP_MEMORY_MIB` tidak naik ke 2048.
   - **Alasan**: Container `--memory=1536m --memory-swap=1536m` dengan Chrome di example.com dan Quickshell hidup punya puncak cgroup 360 MiB (`376967168` byte). `OOMKilled` false. Angka itu jauh di bawah 1536, jadi default tidak dinaikkan.
   - **Progress**: Selesai. Default di `server/env.ts`, `.env.example`, dan README tetap 1536.
