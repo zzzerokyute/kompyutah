@@ -7,14 +7,19 @@ const { DesktopRuntimeError, parseDesktopRuntime } = (await import(
   new URL("./types.ts", import.meta.url).href
 )) as typeof TypesModule
 
-test("parseDesktopRuntime treats unset, empty, and whitespace as e2b", () => {
-  assert.equal(parseDesktopRuntime(undefined), "e2b")
-  assert.equal(parseDesktopRuntime(""), "e2b")
+test("parseDesktopRuntime treats unset, empty, and whitespace as microsandbox", () => {
+  assert.equal(parseDesktopRuntime(undefined), "microsandbox")
+  assert.equal(parseDesktopRuntime(""), "microsandbox")
+  assert.equal(parseDesktopRuntime(" microsandbox "), "microsandbox")
+})
+
+test("parseDesktopRuntime accepts e2b", () => {
+  assert.equal(parseDesktopRuntime("e2b"), "e2b")
   assert.equal(parseDesktopRuntime(" e2b "), "e2b")
 })
 
 test("parseDesktopRuntime rejects unknown runtimes", () => {
-  for (const raw of ["microsandbox", "firecracker"]) {
+  for (const raw of ["firecracker", "docker"]) {
     assert.throws(
       () => parseDesktopRuntime(raw),
       (error: unknown) => {
