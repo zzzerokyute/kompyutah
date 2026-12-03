@@ -32,12 +32,18 @@ function privateSources() {
 }
 
 const nextConfig: NextConfig = {
+  serverExternalPackages: [
+    "microsandbox",
+    "@microsandbox/core",
+    "@superradcompany/microsandbox-linux-x64-gnu",
+  ],
   async headers() {
     const shared = securityHeaders(
       {
         NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL,
         BETTER_AUTH_URL: process.env.BETTER_AUTH_URL,
         E2B_SANDBOX_URL: process.env.E2B_SANDBOX_URL,
+        MICROSANDBOX_VNC_HOST: process.env.MICROSANDBOX_VNC_HOST,
       },
       process.env.NODE_ENV
     )

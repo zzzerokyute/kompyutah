@@ -16,6 +16,7 @@ type EnvSource = {
   NEXT_PUBLIC_APP_URL?: string
   BETTER_AUTH_URL?: string
   E2B_SANDBOX_URL?: string
+  MICROSANDBOX_VNC_HOST?: string
 }
 
 export function readSiteOrigin(env: EnvSource): string {
@@ -56,6 +57,12 @@ export function sandboxFrameSources(raw?: string): string[] {
   } catch {
     return []
   }
+}
+
+export function microsandboxFrameSources(host?: string): string[] {
+  const trimmed = host?.trim()
+  if (!trimmed || !/^[A-Za-z0-9.-]+$/.test(trimmed)) return []
+  return [`http://${trimmed}:*`, `https://${trimmed}:*`]
 }
 
 export function contentSecurityPolicy(options: {
@@ -100,7 +107,10 @@ export function securityHeaders(
   const origin = readSiteOrigin(env)
   const httpsSite = origin.startsWith("https://")
   const dev = nodeEnv !== "production"
-  const extraFrameSrc = sandboxFrameSources(env.E2B_SANDBOX_URL)
+  const extraFrameSrc = [
+    ...sandboxFrameSources(env.E2B_SANDBOX_URL),
+    ...microsandboxFrameSources(env.MICROSANDBOX_VNC_HOST),
+  ]
   const headers: ResponseHeader[] = [
     {
       key: "Content-Security-Policy",

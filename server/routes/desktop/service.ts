@@ -12,7 +12,6 @@ import {
   organization,
   user,
 } from "@/server/db/schema"
-import { env } from "@/server/env"
 import { emitDesktopEvent } from "@/server/lib/desktop-events"
 import { publicHelpNotices, resolvedHelpAudit } from "@/server/lib/human-help"
 import {
@@ -20,6 +19,7 @@ import {
   resolvePendingHelp,
 } from "@/server/lib/human-help-db"
 import {
+  configuredDesktopTemplateId,
   DesktopRuntimeError,
   getDesktopRuntime,
 } from "@/server/lib/desktop-runtime"
@@ -413,7 +413,7 @@ export async function startOrResumeDesktop(
       .values({
         id: randomUUID(),
         userId,
-        templateId: env.E2B_DESKTOP_TEMPLATE,
+        templateId: configuredDesktopTemplateId(),
         status: "starting",
       })
       .returning()
@@ -498,9 +498,13 @@ export async function startOrResumeDesktop(
       .returning()
 
     const message =
-      error instanceof Error ? error.message : "Failed to reach E2B runtime"
+      error instanceof Error
+        ? error.message
+        : "Failed to reach the desktop runtime"
     const code =
-      error instanceof DesktopRuntimeError ? error.code : "E2B_UNAVAILABLE"
+      error instanceof DesktopRuntimeError
+        ? error.code
+        : "DESKTOP_RUNTIME_UNAVAILABLE"
 
     await recordAuditEvent({
       desktopId: row.id,
@@ -588,7 +592,9 @@ export async function pauseDesktop(
     const message =
       error instanceof Error ? error.message : "Failed to pause desktop"
     const code =
-      error instanceof DesktopRuntimeError ? error.code : "E2B_UNAVAILABLE"
+      error instanceof DesktopRuntimeError
+        ? error.code
+        : "DESKTOP_RUNTIME_UNAVAILABLE"
 
     return {
       ok: false,
@@ -670,7 +676,9 @@ export async function terminateDesktop(
     const message =
       error instanceof Error ? error.message : "Failed to terminate desktop"
     const code =
-      error instanceof DesktopRuntimeError ? error.code : "E2B_UNAVAILABLE"
+      error instanceof DesktopRuntimeError
+        ? error.code
+        : "DESKTOP_RUNTIME_UNAVAILABLE"
 
     return {
       ok: false,
@@ -698,7 +706,7 @@ export async function setTakeoverState(
       .values({
         id: randomUUID(),
         userId,
-        templateId: env.E2B_DESKTOP_TEMPLATE,
+        templateId: configuredDesktopTemplateId(),
         status: "stopped",
         takeoverActive: active,
         takeoverByUserId: active ? userId : null,
@@ -749,7 +757,7 @@ export async function setDesktopSharing(
       .values({
         id: randomUUID(),
         userId,
-        templateId: env.E2B_DESKTOP_TEMPLATE,
+        templateId: configuredDesktopTemplateId(),
         status: "stopped",
         sharedWithOrg,
       })
@@ -879,7 +887,9 @@ export async function createDesktopSnapshot(
     const message =
       error instanceof Error ? error.message : "Failed to create snapshot"
     const code =
-      error instanceof DesktopRuntimeError ? error.code : "E2B_SNAPSHOT_FAILED"
+      error instanceof DesktopRuntimeError
+        ? error.code
+        : "DESKTOP_SNAPSHOT_FAILED"
 
     await recordAuditEvent({
       desktopId: row.id,
@@ -1004,7 +1014,9 @@ export async function restoreDesktopSnapshot(
     const message =
       error instanceof Error ? error.message : "Failed to restore snapshot"
     const code =
-      error instanceof DesktopRuntimeError ? error.code : "E2B_RESTORE_FAILED"
+      error instanceof DesktopRuntimeError
+        ? error.code
+        : "DESKTOP_RESTORE_FAILED"
 
     await recordAuditEvent({
       desktopId: row.id,
@@ -1436,7 +1448,7 @@ export async function setTeamMemberTakeover(
       .values({
         id: randomUUID(),
         userId: targetUserId,
-        templateId: env.E2B_DESKTOP_TEMPLATE,
+        templateId: configuredDesktopTemplateId(),
         status: "stopped",
         takeoverActive: active,
         takeoverByUserId: active ? viewerUserId : null,
