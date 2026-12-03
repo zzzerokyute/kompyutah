@@ -7,7 +7,7 @@ if [ -f /tmp/kompyutah-session.env ]; then
 fi
 
 export DISPLAY="${DISPLAY:-:99}"
-export HOME="${HOME:-/root}"
+export HOME="${HOME:-/home/agent}"
 
 if curl -fsS --max-time 1 http://127.0.0.1:9222/json/version >/dev/null 2>&1; then
   exit 0

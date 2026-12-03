@@ -42,6 +42,9 @@ function commandScript(command: string): string {
   return [
     "if [ -f /tmp/kompyutah-session.env ]; then . /tmp/kompyutah-session.env; fi",
     'export DISPLAY="${DISPLAY:-:99}"',
+    'export HOME="${HOME:-/home/agent}"',
+    "export MISE_YES=1",
+    'export PATH="${MISE_DATA_DIR:-$HOME/.local/share/mise}/shims:$HOME/.local/bin:$PATH"',
     command,
   ].join("\n")
 }

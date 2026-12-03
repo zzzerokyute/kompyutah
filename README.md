@@ -234,15 +234,15 @@ The microVM runtime lives in [infra/e2b/compose.yaml](infra/e2b/compose.yaml) (s
 
 ## Desktop on microsandbox
 
-microsandbox is the default desktop runtime. `DESKTOP_RUNTIME=e2b` selects the E2B embed stack. With the default, the app does not read `E2B_API_URL` or `E2B_API_KEY`. The image is Xvfb, headed Chrome on CDP `127.0.0.1:9222`, and noVNC. Each desktop uses `MICROSANDBOX_DESKTOP_MEMORY_MIB` (default 1536). Leave about 2 GiB of host RAM per desktop once Chrome is open.
+microsandbox is the default desktop runtime. `DESKTOP_RUNTIME=e2b` selects the E2B embed stack. With the default, the app does not read `E2B_API_URL` or `E2B_API_KEY`. The image is Xvfb, headed Chrome on CDP `127.0.0.1:9222`, noVNC, and the guest CLIs the MCP server runs (`agent-browser`, `agent-desktop`, `xdotool`, mise). Each desktop uses `MICROSANDBOX_DESKTOP_MEMORY_MIB` (default 1536). Leave about 2 GiB of host RAM per desktop once Chrome is open.
 
-The Next.js process starts the microVMs. On Coolify, the app container needs the KVM device:
+The Next.js process starts the microVMs. On Coolify the app container needs:
 
 ```text
---device /dev/kvm
+--device /dev/kvm --network host
 ```
 
-The CachyOS host already has `/dev/kvm`. Build steps, the port range, and the manual check are in [infra/microsandbox/README.md](infra/microsandbox/README.md).
+Mount a persistent volume at `/var/lib/microsandbox` and set `MSB_HOME` to that path. Load the desktop image into that store once with `msb image load`. The exact settings, env vars, and first-deploy command are in [infra/microsandbox/README.md](infra/microsandbox/README.md).
 
 ## Scripts & Tooling
 
