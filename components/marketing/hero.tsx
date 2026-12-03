@@ -473,8 +473,8 @@ export function Hero({
               a persistent cloud desktop for your ai agent
             </p>
 
-            <div className="mt-7 flex flex-wrap items-start justify-center gap-4 sm:gap-5">
-              <div className="flex flex-col items-center gap-1.5">
+            <div className="mt-7 flex flex-col items-center gap-4">
+              <div className="flex flex-wrap items-center justify-center gap-3">
                 <Link
                   href={
                     isSignedIn
@@ -485,11 +485,6 @@ export function Hero({
                 >
                   <span>open your desktop</span>
                 </Link>
-                <span className="font-mono text-[10.5px] text-[var(--fg-muted)]">
-                  free to try · no card needed
-                </span>
-              </div>
-              <div className="flex flex-col items-center gap-1.5">
                 <button
                   type="button"
                   onClick={() => requestSandboxTask("Research & save notes")}
@@ -498,15 +493,17 @@ export function Hero({
                   <Play className="size-3.5" aria-hidden />
                   <span>watch it work</span>
                 </button>
-                <span className="font-mono text-[10.5px] text-[var(--fg-muted)]">
-                  live browser vnc · interactive demo
-                </span>
+                <Link
+                  href="/docs"
+                  className="btn-paper inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium"
+                >
+                  <span>install mcp</span>
+                </Link>
               </div>
+              <p className="max-w-sm text-balance font-mono text-[11px] leading-relaxed text-[var(--fg-muted)]">
+                free to try · no card needed · live vnc in the browser
+              </p>
             </div>
-
-            <p className="font-mono mt-8 text-[11px] text-[var(--fg-muted)]">
-              one mcp endpoint · live vnc in browser · no local install
-            </p>
 
             {hasMoved ? (
               <button
