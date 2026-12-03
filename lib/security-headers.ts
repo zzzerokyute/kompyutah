@@ -59,10 +59,40 @@ export function sandboxFrameSources(raw?: string): string[] {
   }
 }
 
+function isLoopbackVncHost(host: string): boolean {
+  const value = host.trim().toLowerCase()
+  return (
+    value === "127.0.0.1" ||
+    value === "localhost" ||
+    value === "::1" ||
+    value === "[::1]"
+  )
+}
+
 export function microsandboxFrameSources(host?: string): string[] {
   const trimmed = host?.trim()
-  if (!trimmed || !/^[A-Za-z0-9.-]+$/.test(trimmed)) return []
+  if (
+    !trimmed ||
+    isLoopbackVncHost(trimmed) ||
+    !/^[A-Za-z0-9.-]+$/.test(trimmed)
+  ) {
+    return []
+  }
   return [`http://${trimmed}:*`, `https://${trimmed}:*`]
+}
+
+export function vncDocumentContentSecurityPolicy(): string {
+  return [
+    "default-src 'self'",
+    "script-src 'self'",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' blob: data:",
+    "font-src 'self'",
+    "connect-src 'self'",
+    "frame-ancestors 'self'",
+    "base-uri 'self'",
+    "form-action 'self'",
+  ].join("; ")
 }
 
 export function contentSecurityPolicy(options: {
@@ -100,7 +130,7 @@ export function contentSecurityPolicy(options: {
   return directives.filter(Boolean).join("; ")
 }
 
-export function securityHeaders(
+export function framingHeaders(
   env: EnvSource,
   nodeEnv: string | undefined
 ): ResponseHeader[] {
@@ -111,14 +141,20 @@ export function securityHeaders(
     ...sandboxFrameSources(env.E2B_SANDBOX_URL),
     ...microsandboxFrameSources(env.MICROSANDBOX_VNC_HOST),
   ]
-  const headers: ResponseHeader[] = [
+  return [
     {
       key: "Content-Security-Policy",
       value: contentSecurityPolicy({ dev, httpsSite, origin, extraFrameSrc }),
     },
+    { key: "X-Frame-Options", value: "DENY" },
+  ]
+}
+
+export function transportSecurityHeaders(env: EnvSource): ResponseHeader[] {
+  const httpsSite = readSiteOrigin(env).startsWith("https://")
+  const headers: ResponseHeader[] = [
     { key: "X-Content-Type-Options", value: "nosniff" },
     { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-    { key: "X-Frame-Options", value: "DENY" },
     {
       key: "Permissions-Policy",
       value:
@@ -134,4 +170,11 @@ export function securityHeaders(
   }
 
   return headers
+}
+
+export function securityHeaders(
+  env: EnvSource,
+  nodeEnv: string | undefined
+): ResponseHeader[] {
+  return [...framingHeaders(env, nodeEnv), ...transportSecurityHeaders(env)]
 }
