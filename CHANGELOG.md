@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **PostHog `ui_host` saat ingest lewat proxy**: `posthog.init` mengirim `ui_host` supaya toolbar dan tautan membuka app PostHog, bukan host API. Host UI `https://eu.posthog.com` hanya kalau API host persis `https://eu.i.posthog.com`. Selain itu `https://us.posthog.com`, termasuk proxy `https://t.kompyutah.com`. `NEXT_PUBLIC_POSTHOG_UI_HOST` menimpa asal URL `http` atau `https` yang valid. Nilai rusak diabaikan. CSP tetap memakai origin proxy di `script-src` dan `connect-src` karena proxy juga mengirim `/static`. Host asset bawaan tidak ditambahkan kalau origin tidak ada di peta.
+  - **Alasan**: Deploy akan set `NEXT_PUBLIC_POSTHOG_HOST=https://t.kompyutah.com`. Tanpa `ui_host`, toolbar mengarah ke proxy. Tanpa origin proxy di CSP, skrip dan ingest diblokir.
+  - **Progress**: Selesai. `NEXT_PUBLIC_*` tetap di-inline saat build.
+
 - **PostHog di klien, mati kalau key kosong**: `posthog-js` di-init dari `instrumentation-client.ts` hanya kalau `NEXT_PUBLIC_POSTHOG_KEY` terisi. Host dari `NEXT_PUBLIC_POSTHOG_HOST`, default `https://us.i.posthog.com`. Pageview mengikuti default SDK `2026-08-30` (`history_change`). User yang login di-identify pakai id Better Auth, tanpa email. Sign-out dan sesi yang sudah identified lalu kosong memanggil `reset`. Path dokumen `/api/desktop/vnc/` tidak di-init. CSP aplikasi menambah host ingest dan asset PostHog di `connect-src` dan `script-src` hanya saat key terisi. CSP noVNC tidak berubah.
   - **Alasan**: Butuh analytics produk yang tidak mengirim apa-apa dan tidak melonggarkan CSP selama env belum di-set. Dokumen noVNC punya CSP sendiri dan tidak boleh memuat skrip PostHog.
   - **Progress**: Selesai. `NEXT_PUBLIC_*` di-inline saat build, jadi ganti key atau host butuh rebuild.

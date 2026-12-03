@@ -18,6 +18,7 @@ export function startPostHog(pathname: string): void {
     if (!config.enabled) return null
     posthog.init(config.key, {
       api_host: config.apiHost,
+      ui_host: config.uiHost,
       defaults: "2026-08-30",
     })
     return posthog
