@@ -24,7 +24,7 @@ test("a loopback microsandbox URL becomes a same-origin noVNC page", () => {
   assert.equal(url.searchParams.get("resize"), "scale")
   assert.equal(
     url.searchParams.get("path"),
-    `api/desktop/vnc/${desktopId}/websockify`
+    `/api/desktop/vnc/${desktopId}/websockify`
   )
   assert.equal(url.searchParams.get("view_only"), "true")
 })
