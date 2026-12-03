@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Handoff di `/desktop`**: Selama `request_human` masih terbuka, bingkai desktop beraksen dan banner menempel di atas VNC. Banner menampilkan alasan yang sudah dibersihkan dari URL, aksi terakhir kalau ada, dan batas waktu kalau notice membawa `expiresAt`. `Take control` memakai toggle yang sama lalu fokus ke iframe. `Done, hand back` dan `Can't do this` memanggil `POST /api/desktop/help/resolve` (atau rute tim yang setara), melepas takeover milik penonton, dan menulis audit. Status `declined` plus catatan opsional kembali lewat `check_human_status`. Untuk 2FA, passkey, dan SSO, screenshot serta baca browser/UI berhenti hanya setelah orang memegang kontrol. Tab tersembunyi yang sudah mengizinkan notifikasi menampilkan Notification. Judul tab jadi `⏸ needs you · …` dan kembali setelah selesai. Toast `Agent resumed` muncul saat antrean kosong. Baris `human.help.*` di audit tape jadi kartu, dengan durasi untuk yang selesai.
+  - **Alasan**: Banner teks di atas halaman tidak menjelaskan apa yang diminta agent, dan melepaskan kontrol adalah satu-satunya cara menyelesaikan bantuan. Orang yang tab-nya tertutup tidak melihat permintaan itu.
+  - **Progress**: Selesai. Tidak ada batas waktu otomatis di server, jadi banner menyembunyikan baris timeout sampai `expiresAt` terisi. Izin notifikasi hanya diminta dari tombol di banner.
+
 ### Fixed
 
 - **noVNC di `/desktop` boleh menjalankan skrip inline `vnc.html`**: respons `/api/desktop/vnc/<id>/` memakai CSP sendiri. `script-src` memuat `'self'` plus hash sha256 skrip modul inline noVNC 1.6.0-2 (Debian Trixie), jadi impor `app/`, `core/`, dan `vendor/` lolos. `style-src`, `img-src`, `font-src`, dan `default-src` tetap `'self'` (gambar juga `blob:` dan `data:`). `connect-src` memuat `'self'` dan `wss://` atau `ws://` host halaman itu. CSS, ikon, font Orbitron, dan bell same-origin ikut `'self'`. CSP aplikasi lain tidak berubah.

@@ -23,6 +23,8 @@ import { useEffect, useRef, useState, type ReactNode } from "react"
 
 import { OrganizationSwitcher } from "@/components/auth/organization/organization-switcher"
 import { DesktopControlBar } from "@/components/desktop/desktop-control-bar"
+import { HandoffBanner } from "@/components/desktop/handoff-banner"
+import { Toaster } from "@/components/ui/sonner"
 import { InkToggle, usePaperInk } from "@/components/ink-toggle"
 import {
   ProductHeader,
@@ -32,6 +34,13 @@ import {
 
 import { authClient } from "@/lib/auth-client"
 import { api } from "@/lib/eden"
+import {
+  handoffAlert,
+  handoffDocumentTitle,
+  handoffState,
+  presentHandoffAudit,
+} from "@/lib/handoff"
+import { toast } from "sonner"
 import type {
   AuditLogDto,
   DesktopRecordDto,
@@ -114,14 +123,6 @@ const SNAPSHOT_PREVIEW = 1
 // shortcut: opening "earlier" dumps the rest of the tape on the page, cap it if tapes regularly pass ~20
 const paperPill = `btn-paper inline-flex min-h-9 items-center gap-1.5 px-2.5 py-1 font-mono text-[11px] font-medium disabled:cursor-not-allowed disabled:opacity-45 ${focusRing}`
 
-function helpKindLabel(kind: DesktopResponse["pendingHelp"][number]["kind"]) {
-  if (kind === "2fa") return "a sign-in code"
-  if (kind === "captcha") return "a captcha"
-  if (kind === "sso") return "a single sign-on prompt"
-  if (kind === "push") return "a push approval"
-  return "a passkey prompt"
-}
-
 export function DesktopConsole({
   initialData,
   initialError = null,
@@ -146,6 +147,7 @@ export function DesktopConsole({
     | "terminate"
     | "refresh"
     | "takeover"
+    | "handoff"
     | "share"
     | "snapshot-create"
     | `snapshot-restore:${string}`
@@ -161,6 +163,14 @@ export function DesktopConsole({
   const [runtimeNoteDismissed, setRuntimeNoteDismissed] = useState(false)
   const [tabVisible, setTabVisible] = useState(true)
   const [streamState, setStreamState] = useState<StreamState>("connecting")
+  const [declineNote, setDeclineNote] = useState("")
+  const [alertPermission, setAlertPermission] = useState<
+    NotificationPermission | "unsupported"
+  >("unsupported")
+  const vncFrameRef = useRef<HTMLIFrameElement>(null)
+  const focusVncRef = useRef(false)
+  const handoffRef = useRef(handoffState(initialData.pendingHelp))
+  const titleBaseRef = useRef("kompyutah")
 
   const initialOrgMountRef = useRef(true)
 
@@ -192,6 +202,12 @@ export function DesktopConsole({
     }
     onVisibility()
     document.addEventListener("visibilitychange", onVisibility)
+    titleBaseRef.current = document.title || "kompyutah"
+    if (typeof Notification === "undefined") {
+      setAlertPermission("unsupported")
+    } else {
+      setAlertPermission(Notification.permission)
+    }
     return () => {
       document.removeEventListener("visibilitychange", onVisibility)
     }
@@ -233,6 +249,49 @@ export function DesktopConsole({
       cancelled = true
     }
   }, [resolvedOrgId])
+
+  const handoff = handoffState(data.pendingHelp)
+  const handoffOpen = handoff.phase === "open"
+  const handoffKey = handoffOpen ? handoff.notice.id : "idle"
+
+  useEffect(() => {
+    const next = handoffState(data.pendingHelp)
+    const previous = handoffRef.current
+    if (previous.phase === "open" && next.phase === "idle") {
+      toast("Agent resumed")
+    }
+    const alert = handoffAlert({
+      previous,
+      next,
+      tabHidden:
+        typeof document !== "undefined" &&
+        document.visibilityState === "hidden",
+      permission:
+        typeof Notification === "undefined"
+          ? "denied"
+          : Notification.permission,
+    })
+    if (alert) {
+      new Notification(alert.title, { body: alert.body })
+    }
+    handoffRef.current = next
+    document.title = handoffDocumentTitle(
+      next.phase === "open",
+      titleBaseRef.current
+    )
+  }, [handoffKey, data.pendingHelp])
+
+  useEffect(() => {
+    if (!focusVncRef.current || data.readOnly) return
+    focusVncRef.current = false
+    const frame = vncFrameRef.current
+    frame?.focus()
+    try {
+      frame?.contentWindow?.focus()
+    } catch {
+      // A cross-origin stream still receives focus on the iframe element.
+    }
+  }, [data.readOnly])
 
   // Real-time SSE stream for audit log, desktop state, and snapshots
   useEffect(() => {
@@ -605,6 +664,58 @@ export function DesktopConsole({
     }
   }
 
+  async function settleHandoff(outcome: "done" | "declined") {
+    if (handoff.phase !== "open") return
+    setBusyAction("handoff")
+    setErrorMessage(null)
+    try {
+      const body = {
+        requestId: handoff.notice.id,
+        outcome,
+        note: outcome === "declined" ? declineNote : undefined,
+      }
+      const res =
+        isOwnDesktop || !resolvedOrgId
+          ? await api.desktop.help.resolve.post(body)
+          : await api.desktop
+              .team({ memberUserId: data.owner.id })
+              .help.resolve.post(body, {
+                query: { organizationId: resolvedOrgId },
+              })
+      if (res.error) {
+        setErrorMessage(
+          readErrorMessage(res.error, "Failed to resolve the handoff")
+        )
+        return
+      }
+      const payload = res.data as DesktopResponse | null
+      if (payload) setData(payload)
+      if (outcome === "declined") setDeclineNote("")
+      await refreshTeamDesktops()
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error ? error.message : "Failed to resolve the handoff"
+      )
+    } finally {
+      setBusyAction(null)
+    }
+  }
+
+  function takeControlFromHandoff() {
+    focusVncRef.current = true
+    if (!isViewerHoldingTakeover) {
+      void toggleTakeover()
+      return
+    }
+    const frame = vncFrameRef.current
+    frame?.focus()
+    try {
+      frame?.contentWindow?.focus()
+    } catch {
+      // The iframe element is the focus target when the stream is cross-origin.
+    }
+  }
+
   async function toggleSharing() {
     if (!isOwnDesktop) return
     setBusyAction("share")
@@ -763,6 +874,7 @@ export function DesktopConsole({
 
   return (
     <div data-marketing data-ink={dataInk} className="min-h-svh">
+      <Toaster />
       <ProductHeader
         meta={
           <span
@@ -827,17 +939,6 @@ export function DesktopConsole({
             >
               <X className="size-3.5" aria-hidden />
             </button>
-          </div>
-        ) : null}
-
-        {data.pendingHelp.length > 0 ? (
-          <div className="os-window mb-5 space-y-1 px-4 py-3 text-xs text-[var(--fg-ink)]">
-            {data.pendingHelp.map((item) => (
-              <p key={item.id}>
-                Waiting on {helpKindLabel(item.kind)} at {item.host}. Take over
-                this desktop to finish it.
-              </p>
-            ))}
           </div>
         ) : null}
 
@@ -948,7 +1049,11 @@ export function DesktopConsole({
           <section>
             <div
               className={`os-window overflow-hidden ${
-                takeoverActive ? "border-[var(--accent-cobalt)]" : ""
+                handoffOpen
+                  ? "border-[var(--accent-pen)]"
+                  : takeoverActive
+                    ? "border-[var(--accent-cobalt)]"
+                    : ""
               }`}
             >
               <div className="os-titlebar flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5">
@@ -1067,7 +1172,30 @@ export function DesktopConsole({
               {isRunning && desktop?.vncUrl ? (
                 <>
                   <div className="relative bg-black">
+                    {handoff.phase === "open" ? (
+                      <HandoffBanner
+                        handoff={handoff}
+                        controlling={isViewerHoldingTakeover}
+                        busy={busyAction !== null}
+                        canTakeControl={isOwnDesktop || data.canTakeover}
+                        declineNote={declineNote}
+                        onDeclineNote={setDeclineNote}
+                        onTakeControl={takeControlFromHandoff}
+                        onDone={() => void settleHandoff("done")}
+                        onDecline={() => void settleHandoff("declined")}
+                        alerts={alertPermission}
+                        onEnableAlerts={() => {
+                          if (typeof Notification === "undefined") return
+                          void Notification.requestPermission().then(
+                            (result) => {
+                              setAlertPermission(result)
+                            }
+                          )
+                        }}
+                      />
+                    ) : null}
                     <iframe
+                      ref={vncFrameRef}
                       src={desktop.vncUrl}
                       title="Kompyutah Cloud Desktop"
                       allow="clipboard-read; clipboard-write"
@@ -1092,7 +1220,27 @@ export function DesktopConsole({
                   />
                 </>
               ) : (
-                <div className="halftone-bg flex h-[min(46svh,720px)] min-h-[220px] flex-col items-center justify-center bg-[var(--bg-paper)]/65 px-6 text-center sm:h-[min(68vh,720px)] sm:min-h-[480px]">
+                <div className="halftone-bg relative flex h-[min(46svh,720px)] min-h-[220px] flex-col items-center justify-center bg-[var(--bg-paper)]/65 px-6 text-center sm:h-[min(68vh,720px)] sm:min-h-[480px]">
+                  {handoff.phase === "open" ? (
+                    <HandoffBanner
+                      handoff={handoff}
+                      controlling={isViewerHoldingTakeover}
+                      busy={busyAction !== null}
+                      canTakeControl={isOwnDesktop || data.canTakeover}
+                      declineNote={declineNote}
+                      onDeclineNote={setDeclineNote}
+                      onTakeControl={takeControlFromHandoff}
+                      onDone={() => void settleHandoff("done")}
+                      onDecline={() => void settleHandoff("declined")}
+                      alerts={alertPermission}
+                      onEnableAlerts={() => {
+                        if (typeof Notification === "undefined") return
+                        void Notification.requestPermission().then((result) => {
+                          setAlertPermission(result)
+                        })
+                      }}
+                    />
+                  ) : null}
                   <h1 className="max-w-md text-balance text-xl font-semibold tracking-tight text-[var(--fg-ink)]">
                     {status === "paused"
                       ? `${isOwnDesktop ? "your" : `${data.owner.name}'s`} desktop is paused`
@@ -1570,6 +1718,7 @@ function AuditRowItem({
   entry: AuditLogDto
   mounted: boolean
 }) {
+  const card = presentHandoffAudit(entry)
   const timeLabel = mounted
     ? new Date(entry.createdAt).toLocaleTimeString([], {
         hour: "2-digit",
@@ -1581,6 +1730,31 @@ function AuditRowItem({
   const action = entry.tool.startsWith(`${entry.actor}.`)
     ? entry.tool
     : `${entry.actor}.${entry.tool}`
+
+  if (card.card) {
+    return (
+      <li className="py-1.5">
+        <div className="rounded-md border border-[var(--accent-pen)]/50 bg-[var(--bg-surface)] px-2.5 py-2">
+          <div className="flex items-baseline justify-between gap-2 font-mono text-[11px]">
+            <span className="font-medium text-[var(--fg-ink)]">
+              {card.title}
+            </span>
+            <time className="shrink-0 text-[10px] text-[var(--fg-muted)] tabular-nums">
+              {timeLabel}
+            </time>
+          </div>
+          <p className="mt-1 font-mono text-[11px] text-[var(--fg-muted)]">
+            {card.detail}
+          </p>
+          {card.durationLabel ? (
+            <p className="mt-1 font-mono text-[10px] text-[var(--fg-ink)]">
+              held {card.durationLabel}
+            </p>
+          ) : null}
+        </div>
+      </li>
+    )
+  }
 
   return (
     <li className="grid grid-cols-[4.25rem_minmax(0,1fr)] gap-3">
