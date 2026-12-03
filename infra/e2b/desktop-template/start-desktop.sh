@@ -1,6 +1,17 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+if [ "$(id -u)" -eq 0 ]; then
+  mkdir -p /home/agent /tmp/runtime-agent
+  chown agent:agent /home/agent /tmp/runtime-agent
+  if [ "${KOMPYUTAH_GUEST:-}" = "microsandbox" ]; then
+    mkdir -p /tmp/.X11-unix
+    chmod 1777 /tmp/.X11-unix
+    chown agent:agent /tmp/.X11-unix
+  fi
+  exec runuser -u agent -- /usr/local/bin/start-desktop.sh
+fi
+
 export DISPLAY="${DISPLAY:-:99}"
 export HOME="${HOME:-/home/agent}"
 export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/tmp/runtime-agent}"
@@ -25,6 +36,15 @@ if [ ! -f "$MISE_CONFIG_DIR/config.toml" ] && [ -f /usr/share/kompyutah/mise/con
   cp /usr/share/kompyutah/mise/config.toml "$MISE_CONFIG_DIR/config.toml"
 fi
 
+ready_tries=30
+at_spi_tries=30
+if [ "${KOMPYUTAH_GUEST:-}" = "microsandbox" ]; then
+  mkdir -p /tmp/.X11-unix
+  chmod 1777 /tmp/.X11-unix
+  ready_tries=100
+  at_spi_tries=50
+fi
+
 # Clean stale X11, D-Bus, and Chromium locks after sandbox resume/restart
 rm -f \
   /tmp/.X99-lock \
@@ -37,24 +57,40 @@ rm -f \
 Xvfb "$DISPLAY" -screen 0 1440x900x24 -ac +extension GLX +render -noreset >/tmp/xvfb.log 2>&1 &
 XVFB_PID=$!
 
-for _ in $(seq 1 30); do
+for _ in $(seq 1 "$ready_tries"); do
   if [ -S /tmp/.X11-unix/X99 ]; then
     break
   fi
   sleep 0.1
 done
 
+if [ "${KOMPYUTAH_GUEST:-}" = "microsandbox" ] && [ ! -S /tmp/.X11-unix/X99 ]; then
+  echo "Xvfb did not create ${DISPLAY}" >&2
+  cat /tmp/xvfb.log >&2 || true
+  exit 1
+fi
+
 dbus-daemon --session --address="unix:path=$XDG_RUNTIME_DIR/bus" --nofork >/tmp/dbus.log 2>&1 &
 DBUS_PID=$!
 
-for _ in $(seq 1 30); do
+for _ in $(seq 1 "$ready_tries"); do
   if [ -S "$XDG_RUNTIME_DIR/bus" ]; then
     break
   fi
   sleep 0.1
 done
 
+if [ "${KOMPYUTAH_GUEST:-}" = "microsandbox" ] && [ ! -S "$XDG_RUNTIME_DIR/bus" ]; then
+  echo "D-Bus session bus did not start" >&2
+  cat /tmp/dbus.log >&2 || true
+  exit 1
+fi
+
 export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
+
+if [ "${KOMPYUTAH_GUEST:-}" = "microsandbox" ]; then
+  chmod 777 "$XDG_RUNTIME_DIR/bus" || true
+fi
 
 gsettings set org.gnome.desktop.interface toolkit-accessibility true 2>/dev/null || true
 
@@ -70,7 +106,7 @@ if [ -n "$AT_SPI_LAUNCHER" ]; then
 fi
 
 AT_SPI_BUS_ADDRESS=""
-for _ in $(seq 1 30); do
+for _ in $(seq 1 "$at_spi_tries"); do
   addr="$(dbus-send --session --print-reply=literal --dest=org.a11y.Bus /org/a11y/bus org.a11y.Bus.GetAddress 2>/dev/null | tr -d '[:space:]' || true)"
   if [ -n "$addr" ]; then
     AT_SPI_BUS_ADDRESS="$addr"
@@ -101,6 +137,9 @@ done
   printf 'export MISE_CACHE_DIR=%q\n' "$MISE_CACHE_DIR"
   printf 'export MISE_YES=%q\n' "$MISE_YES"
   printf 'export PATH=%q\n' "$PATH"
+  if [ -n "${KOMPYUTAH_GUEST:-}" ]; then
+    printf 'export KOMPYUTAH_GUEST=%q\n' "$KOMPYUTAH_GUEST"
+  fi
 } >/tmp/kompyutah-session.env.tmp
 mv /tmp/kompyutah-session.env.tmp /tmp/kompyutah-session.env
 

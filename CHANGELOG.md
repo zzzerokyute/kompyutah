@@ -43,6 +43,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Desktop microsandbox ikut tampilan Paper/Ink**: Image `kompyutah-desktop:local` di-build dari `infra/e2b/desktop-template/e2b.Dockerfile` target `microsandbox`. Wallpaper, Quickshell, font, ikon Papirus, dan tema Openbox datang dari stage yang sama dengan E2B. Direktori `infra/microsandbox/desktop` dihapus.
+  - **Alasan**: Dockerfile bookworm terpisah membuat desktop microsandbox tetap openbox polos, sementara E2B sudah Paper/Ink. Dua sumber akan belah lagi.
+  - **Progress**: Selesai. `KOMPYUTAH_GUEST=microsandbox` menambah Chrome `--no-sandbox --disable-gpu`, tunggu Xvfb/dbus yang gagal kalau socket tidak muncul, dan `/tmp/.X11-unix` mode 1777. Desktop jalan sebagai user container, root atau `agent`, supaya bus sesi dan `agent-desktop` satu uid. `MISE_INSTALL_PATH` ikut proses `sh`, bukan `curl`, supaya `mise` masuk `/usr/local/bin/mise`. Kontrak MCP tetap (CDP `127.0.0.1:9222`, `agent-browser`, `agent-desktop`, mise, VNC 5900, noVNC 6080). Desktop yang sudah ada harus dibuat ulang setelah `msb image load`.
+
 - **Take control pindah ke bar bawah dan default watch-only**: Semua penonton desktop (termasuk pemilik) sekarang mulai dalam mode `Watching` dengan VNC `view_only=true` dan overlay pengunci input. Klik `Take control` di bar pil bawah membuka akses input pengguna sekaligus menjeda mutasi agent.
   - **Alasan**: Sebelumnya tombol `take over` di bilah atas hanya mengunci agent tanpa benar-benar mengunci/membuka kontrol input pengguna di desktop, dan posisinya lebih natural sebagai kontrol mengambang di bawah layar desktop.
   - **Progress**: Komponen `DesktopControlBar` baru, lock/unlock `readOnly` di server (`service.ts`, `index.ts`, `desktop.server.ts`), dan integrasi di `DesktopConsole` sudah selesai dan lolos typecheck/lint.
