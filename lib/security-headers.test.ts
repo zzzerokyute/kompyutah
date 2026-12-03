@@ -55,8 +55,42 @@ test("loopback VNC host does not widen production frame-src", () => {
 })
 
 test("the proxied noVNC document can be framed by this origin", () => {
-  const policy = vncDocumentContentSecurityPolicy()
+  const policy = vncDocumentContentSecurityPolicy(
+    "https://nightly.kompyutah.com"
+  )
   assert.match(policy, /frame-ancestors 'self'/)
-  assert.match(policy, /connect-src 'self'/)
+  assert.match(
+    policy,
+    /connect-src 'self' wss:\/\/nightly\.kompyutah\.com(?:;|$)/
+  )
+  assert.match(
+    policy,
+    /script-src 'self' 'sha256-\/9PPJp0RDtPobChVxkPiMU\+aOqJaic\/KxxORSdYVFHE='(?:;|$)/
+  )
+  assert.doesNotMatch(policy, /script-src[^;]*unsafe-inline/)
+  assert.match(policy, /style-src 'self'(?:;|$)/)
+  assert.doesNotMatch(policy, /style-src[^;]*unsafe-inline/)
+  assert.match(policy, /img-src 'self' blob: data:(?:;|$)/)
+  assert.match(policy, /font-src 'self'(?:;|$)/)
+  assert.match(policy, /default-src 'self'(?:;|$)/)
   assert.doesNotMatch(policy, /frame-ancestors 'none'/)
+})
+
+test("an http noVNC page allows ws on that host only", () => {
+  const policy = vncDocumentContentSecurityPolicy("http://127.0.0.1:3000")
+  assert.match(policy, /connect-src 'self' ws:\/\/127\.0\.0\.1:3000(?:;|$)/)
+  assert.doesNotMatch(policy, /wss:/)
+})
+
+test("the app CSP stays strict and does not carry the noVNC script hash", () => {
+  const policy = contentSecurityPolicy({
+    dev: false,
+    httpsSite: true,
+    origin: "https://nightly.kompyutah.com",
+  })
+  assert.match(policy, /script-src 'self' 'unsafe-inline'/)
+  assert.match(policy, /connect-src 'self' https:\/\/nightly\.kompyutah\.com/)
+  assert.match(policy, /frame-ancestors 'none'/)
+  assert.doesNotMatch(policy, /sha256-/)
+  assert.doesNotMatch(policy, /wss:/)
 })
