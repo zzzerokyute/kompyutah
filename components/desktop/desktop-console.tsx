@@ -831,7 +831,7 @@ export function DesktopConsole({
         ) : null}
 
         {data.pendingHelp.length > 0 ? (
-          <div className="os-window mb-5 px-4 py-3 text-xs text-[var(--fg-ink)]">
+          <div className="os-window mb-5 space-y-1 px-4 py-3 text-xs text-[var(--fg-ink)]">
             {data.pendingHelp.map((item) => (
               <p key={item.id}>
                 Waiting on {helpKindLabel(item.kind)} at {item.host}. Take over
