@@ -43,6 +43,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Link X di footer**: `x (twitter)` mengarah ke `https://x.com/0xkyute`.
+  - **Alasan**: Akun X yang dipakai sekarang `@0xkyute`, bukan `@kompyutah`.
+  - **Progress**: Selesai di `components/marketing/shell.tsx`. Labelnya tetap `x (twitter)`.
+
 - **Hero dan link GitHub**: Tiga tombol hero duduk satu baris (`open your desktop`, `watch it work`, `install mcp`). `install mcp` mengarah ke `/docs`. Caption di bawah tombol jadi satu baris. Footer dan ikon GitHub di pricing memakai `https://github.com/zzzerokyute` lewat `GITHUB_URL`.
   - **Alasan**: Caption di bawah masing-masing tombol lebih lebar dari tombolnya, jadi dua kalimat nempel jadi satu baris putus. Baris "one mcp endpoint" mengambang di bawahnya. Link GitHub masih ke username `ayasena`.
   - **Progress**: Selesai di `components/marketing/hero.tsx`, `components/marketing/shell.tsx`, `components/marketing/pricing.tsx`, dan `lib/github-url.ts`.
