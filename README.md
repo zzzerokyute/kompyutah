@@ -199,6 +199,8 @@ See [.env.example](.env.example) for defaults.
 | ---------------------------------------------------------------- | ---------------- | -------------------------------------------------------------------------------------------- |
 | `DATABASE_URL`                                                   | Yes              | PostgreSQL connection string                                                                 |
 | `NEXT_PUBLIC_APP_URL`                                            | Yes              | Public web app URL (`http://localhost:3000` in dev)                                          |
+| `NEXT_PUBLIC_POSTHOG_KEY`                                        | No               | PostHog project token. Empty disables analytics. Inlined at build time, so a change needs a rebuild |
+| `NEXT_PUBLIC_POSTHOG_HOST`                                       | No               | PostHog ingest host. Defaults to `https://us.i.posthog.com`. Inlined at build time          |
 | `BETTER_AUTH_URL`                                                | Yes              | Base URL serving `/api/auth`                                                                 |
 | `BETTER_AUTH_SECRET`                                             | Yes              | 32+ byte signing secret (`openssl rand -base64 32`)                                          |
 | `TWITTER_CLIENT_ID` / `TWITTER_CLIENT_SECRET`                    | No               | X (Twitter) OAuth 2.0 credentials                                                            |
