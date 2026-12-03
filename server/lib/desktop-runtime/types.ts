@@ -1,4 +1,4 @@
-export const DESKTOP_RUNTIMES = ["e2b"] as const
+export const DESKTOP_RUNTIMES = ["e2b", "microsandbox"] as const
 export type DesktopRuntimeKind = (typeof DESKTOP_RUNTIMES)[number]
 
 export type DesktopSandboxRef = { sandboxId: string; domain?: string }
@@ -25,7 +25,10 @@ export function parseDesktopRuntime(
   raw: string | undefined
 ): DesktopRuntimeKind {
   const trimmed = (raw ?? "").trim()
-  if (!trimmed || trimmed === "e2b") {
+  if (!trimmed || trimmed === "microsandbox") {
+    return "microsandbox"
+  }
+  if (trimmed === "e2b") {
     return "e2b"
   }
   throw new DesktopRuntimeError(
