@@ -43,6 +43,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **microsandbox guest RAM stays 1536 MiB**: `MICROSANDBOX_DESKTOP_MEMORY_MIB` was not raised to 2048.
+  - **Reason**: A container with `--memory=1536m --memory-swap=1536m`, Chrome on example.com, and Quickshell alive peaked at 360 MiB in the cgroup (`376967168` bytes). `OOMKilled` was false. That number is far below 1536, so the default was not raised.
+  - **Progress**: Done. The default in `server/env.ts`, `.env.example`, and the README stays 1536.
+
 - **The microsandbox desktop follows the Paper/Ink look**: The `kompyutah-desktop:local` image is built from `infra/e2b/desktop-template/e2b.Dockerfile` target `microsandbox`. The wallpaper, Quickshell, fonts, Papirus icons, and Openbox theme come from the same stage as E2B. The `infra/microsandbox/desktop` directory was removed.
   - **Reason**: A separate bookworm Dockerfile left the microsandbox desktop on plain Openbox, while E2B already had Paper/Ink. Two sources would split again.
   - **Progress**: Done. `KOMPYUTAH_GUEST=microsandbox` adds Chrome `--no-sandbox --disable-gpu`, waits for Xvfb and dbus and fails if the socket does not appear, and sets `/tmp/.X11-unix` to mode 1777. The desktop runs as the container user, root or `agent`, so the session bus and `agent-desktop` share one uid. `MISE_INSTALL_PATH` is applied by the `sh` process, not by `curl`, so `mise` lands in `/usr/local/bin/mise`. The MCP contract stays the same (CDP `127.0.0.1:9222`, `agent-browser`, `agent-desktop`, mise, VNC 5900, noVNC 6080). An existing desktop has to be created again after `msb image load`.
