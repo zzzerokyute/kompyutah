@@ -3,16 +3,22 @@ import test from "node:test"
 
 import type * as HeadersModule from "./security-headers"
 
-const { contentSecurityPolicy, microsandboxFrameSources, securityHeaders } =
-  (await import(
-    new URL("./security-headers.ts", import.meta.url).href
-  )) as typeof HeadersModule
+const {
+  contentSecurityPolicy,
+  microsandboxFrameSources,
+  securityHeaders,
+  vncDocumentContentSecurityPolicy,
+} = (await import(
+  new URL("./security-headers.ts", import.meta.url).href
+)) as typeof HeadersModule
 
-test("microsandboxFrameSources allows the noVNC host on any port", () => {
-  assert.deepEqual(microsandboxFrameSources("127.0.0.1"), [
-    "http://127.0.0.1:*",
-    "https://127.0.0.1:*",
+test("microsandboxFrameSources allows a direct host and skips loopback", () => {
+  assert.deepEqual(microsandboxFrameSources("desktop.internal"), [
+    "http://desktop.internal:*",
+    "https://desktop.internal:*",
   ])
+  assert.deepEqual(microsandboxFrameSources("127.0.0.1"), [])
+  assert.deepEqual(microsandboxFrameSources("localhost"), [])
   assert.deepEqual(microsandboxFrameSources("  "), [])
   assert.deepEqual(microsandboxFrameSources("http://evil"), [])
 })
@@ -34,4 +40,23 @@ test("production CSP frames the microsandbox VNC host", () => {
   )
   const csp = headers.find((header) => header.key === "Content-Security-Policy")
   assert.match(csp?.value ?? "", /https:\/\/desktop\.internal:\*/)
+})
+
+test("loopback VNC host does not widen production frame-src", () => {
+  const headers = securityHeaders(
+    {
+      BETTER_AUTH_URL: "https://kompyutah.example",
+      MICROSANDBOX_VNC_HOST: "127.0.0.1",
+    },
+    "production"
+  )
+  const csp = headers.find((header) => header.key === "Content-Security-Policy")
+  assert.doesNotMatch(csp?.value ?? "", /127\.0\.0\.1/)
+})
+
+test("the proxied noVNC document can be framed by this origin", () => {
+  const policy = vncDocumentContentSecurityPolicy()
+  assert.match(policy, /frame-ancestors 'self'/)
+  assert.match(policy, /connect-src 'self'/)
+  assert.doesNotMatch(policy, /frame-ancestors 'none'/)
 })

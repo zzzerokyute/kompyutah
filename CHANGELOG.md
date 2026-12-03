@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **noVNC through the app origin**: `/desktop` loads noVNC from `/api/desktop/vnc/<desktopId>/vnc.html`. Its WebSocket is same-origin to `/api/desktop/vnc/<desktopId>/websockify`, then piped to `127.0.0.1` on ports `20000`–`20999`. It needs a Better Auth session and must pass `authorizeDesktopStream`. E2B keeps its own URL. `MICROSANDBOX_VNC_BIND` stays `127.0.0.1`.
+  - **Reason**: On Coolify, behind Traefik and a Cloudflare tunnel, a remote browser cannot open the noVNC port inside the container. Host networking and a public VNC port are not used.
+  - **Progress**: Done. A `MICROSANDBOX_VNC_HOST` that is not loopback still uses a direct iframe for local development.
+
 - **microsandbox is the default desktop**: An empty or unset `DESKTOP_RUNTIME` boots the OCI image from `infra/microsandbox/desktop` (Xvfb, Chrome CDP at `127.0.0.1:9222`, noVNC on guest port `6080`). The host publishes ports in `20000`–`20999`. `DESKTOP_RUNTIME=e2b` still selects E2B. The app still runs without `E2B_API_URL` and `E2B_API_KEY`.
   - **Reason**: The E2B stack is heavy to deploy on Coolify. The desktop, takeover, and `submit_code` have to run on a CachyOS host that only has `/dev/kvm`.
   - **Progress**: The guest image matches the E2B contract used by the MCP tools: `agent-browser`, `agent-desktop` (AT-SPI/D-Bus), `xdotool`, `scrot`, ImageMagick, `xfce4-terminal`, `pcmanfm`, `git`, `python3`, `jq`, headed Chrome at `127.0.0.1:9222`, and mise (`node@24`, `pnpm`, `bun`, `glow`, `uv`, `ripgrep`) because `desktop_shell` refuses other package managers. On Coolify, use `--device /dev/kvm --network host`, a volume at `MSB_HOME=/var/lib/microsandbox`, then `msb image load` once. One desktop uses `MICROSANDBOX_DESKTOP_MEMORY_MIB` (default 1536, plan about 2 GiB together with Chrome).
