@@ -43,6 +43,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **X link in the footer**: `x (twitter)` points at `https://x.com/0xkyute`.
+  - **Reason**: The X account in use is `@0xkyute`, not `@kompyutah`.
+  - **Progress**: Done in `components/marketing/shell.tsx`. The label stays `x (twitter)`.
+
 - **Hero and GitHub link**: The three hero buttons sit on one row (`open your desktop`, `watch it work`, `install mcp`). `install mcp` points at `/docs`. The caption under the buttons is one line. The footer and the GitHub icon on pricing use `https://github.com/zzzerokyute` through `GITHUB_URL`.
   - **Reason**: The caption under each button was wider than the button, so two sentences stuck together into one broken line. The "one mcp endpoint" line floated under that. The GitHub link still pointed at the username `zzzerokyute`.
   - **Progress**: Done in `components/marketing/hero.tsx`, `components/marketing/shell.tsx`, `components/marketing/pricing.tsx`, and `lib/github-url.ts`.
