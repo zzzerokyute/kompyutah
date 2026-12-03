@@ -20,17 +20,9 @@ import {
   resolvePendingHelp,
 } from "@/server/lib/human-help-db"
 import {
-  E2BError,
-  buildVncUrl,
-  createSandbox,
-  createSandboxSnapshot,
-  deleteSandboxSnapshot,
-  getSandbox,
-  isE2BConfigured,
-  killSandbox,
-  pauseSandbox,
-  resumeSandbox,
-} from "@/server/lib/e2b"
+  DesktopRuntimeError,
+  getDesktopRuntime,
+} from "@/server/lib/desktop-runtime"
 import {
   isStripeConfigured,
   resolveOrgEntitlement,
@@ -280,14 +272,15 @@ async function emitDesktopState(row: DesktopRow): Promise<DesktopRecordDto> {
 }
 
 async function syncSandboxStatus(current: DesktopRow): Promise<DesktopRow> {
-  if (!current.sandboxId || !isE2BConfigured()) {
+  const runtime = getDesktopRuntime()
+  if (!current.sandboxId || !runtime.isConfigured()) {
     return current
   }
   try {
-    const live = await getSandbox(current.sandboxId)
+    const live = await runtime.get(current.sandboxId)
     const nextStatus: DesktopStatus = live ? live.state : "stopped"
     const nextVncUrl = live
-      ? (buildVncUrl(live.sandboxId) ?? current.vncUrl)
+      ? (runtime.vncUrl(live.sandboxId) ?? current.vncUrl)
       : null
 
     if (nextStatus !== current.status || nextVncUrl !== current.vncUrl) {
@@ -313,7 +306,7 @@ async function buildOwnerDesktopResponse(
   userId: string,
   activeOrganizationId?: string | null
 ): Promise<DesktopResponse> {
-  const runtimeConfigured = isE2BConfigured()
+  const runtimeConfigured = getDesktopRuntime().isConfigured()
   const stripeConfigured = isStripeConfigured()
   const [entitlement, owner] = await Promise.all([
     resolveUserEntitlements(userId, activeOrganizationId),
@@ -397,14 +390,9 @@ export async function startOrResumeDesktop(
       message: string
     }
 > {
-  if (!isE2BConfigured()) {
-    return {
-      ok: false,
-      status: 503,
-      code: "E2B_NOT_CONFIGURED",
-      message:
-        "E2B runtime is not configured. Set E2B_API_URL and E2B_API_KEY (see infra/e2b/README.md).",
-    }
+  const runtime = getDesktopRuntime()
+  if (!runtime.isConfigured()) {
+    return { ok: false, ...runtime.notConfigured }
   }
 
   const entitlement = await resolveUserEntitlements(
@@ -445,9 +433,9 @@ export async function startOrResumeDesktop(
     let actionLabel = "attached running desktop"
 
     if (sandboxId) {
-      const live = await getSandbox(sandboxId)
+      const live = await runtime.get(sandboxId)
       if (!live) {
-        const created = await createSandbox({
+        const created = await runtime.create({
           templateId: row.templateId,
           userId,
           timeoutSeconds,
@@ -456,13 +444,13 @@ export async function startOrResumeDesktop(
         domain = created.domain
         actionLabel = `provisioned desktop (${sandboxId})`
       } else if (live.state === "paused") {
-        const resumed = await resumeSandbox(sandboxId, timeoutSeconds)
+        const resumed = await runtime.resume(sandboxId, timeoutSeconds)
         sandboxId = resumed.sandboxId
         domain = resumed.domain
         actionLabel = `resumed desktop (${sandboxId})`
       }
     } else {
-      const created = await createSandbox({
+      const created = await runtime.create({
         templateId: row.templateId,
         userId,
         timeoutSeconds,
@@ -472,7 +460,7 @@ export async function startOrResumeDesktop(
       actionLabel = `provisioned desktop (${sandboxId})`
     }
 
-    const vncUrl = buildVncUrl(sandboxId, domain) ?? row.vncUrl
+    const vncUrl = runtime.vncUrl(sandboxId, domain) ?? row.vncUrl
 
     const [updated] = await db
       .update(desktop)
@@ -511,7 +499,8 @@ export async function startOrResumeDesktop(
 
     const message =
       error instanceof Error ? error.message : "Failed to reach E2B runtime"
-    const code = error instanceof E2BError ? error.code : "E2B_UNAVAILABLE"
+    const code =
+      error instanceof DesktopRuntimeError ? error.code : "E2B_UNAVAILABLE"
 
     await recordAuditEvent({
       desktopId: row.id,
@@ -546,14 +535,9 @@ export async function pauseDesktop(
       message: string
     }
 > {
-  if (!isE2BConfigured()) {
-    return {
-      ok: false,
-      status: 503,
-      code: "E2B_NOT_CONFIGURED",
-      message:
-        "E2B runtime is not configured. Set E2B_API_URL and E2B_API_KEY (see infra/e2b/README.md).",
-    }
+  const runtime = getDesktopRuntime()
+  if (!runtime.isConfigured()) {
+    return { ok: false, ...runtime.notConfigured }
   }
 
   const [row] = await db
@@ -572,7 +556,7 @@ export async function pauseDesktop(
   }
 
   try {
-    await pauseSandbox(row.sandboxId)
+    await runtime.pause(row.sandboxId)
 
     const [updated] = await db
       .update(desktop)
@@ -603,7 +587,8 @@ export async function pauseDesktop(
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "Failed to pause desktop"
-    const code = error instanceof E2BError ? error.code : "E2B_UNAVAILABLE"
+    const code =
+      error instanceof DesktopRuntimeError ? error.code : "E2B_UNAVAILABLE"
 
     return {
       ok: false,
@@ -626,14 +611,9 @@ export async function terminateDesktop(
       message: string
     }
 > {
-  if (!isE2BConfigured()) {
-    return {
-      ok: false,
-      status: 503,
-      code: "E2B_NOT_CONFIGURED",
-      message:
-        "E2B runtime is not configured. Set E2B_API_URL and E2B_API_KEY (see infra/e2b/README.md).",
-    }
+  const runtime = getDesktopRuntime()
+  if (!runtime.isConfigured()) {
+    return { ok: false, ...runtime.notConfigured }
   }
 
   const [row] = await db
@@ -654,7 +634,7 @@ export async function terminateDesktop(
   const previousSandboxId = row.sandboxId
 
   try {
-    await killSandbox(previousSandboxId)
+    await runtime.kill(previousSandboxId)
 
     const [updated] = await db
       .update(desktop)
@@ -689,7 +669,8 @@ export async function terminateDesktop(
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "Failed to terminate desktop"
-    const code = error instanceof E2BError ? error.code : "E2B_UNAVAILABLE"
+    const code =
+      error instanceof DesktopRuntimeError ? error.code : "E2B_UNAVAILABLE"
 
     return {
       ok: false,
@@ -815,14 +796,9 @@ export async function createDesktopSnapshot(
       message: string
     }
 > {
-  if (!isE2BConfigured()) {
-    return {
-      ok: false,
-      status: 503,
-      code: "E2B_NOT_CONFIGURED",
-      message:
-        "E2B runtime is not configured. Set E2B_API_URL and E2B_API_KEY (see infra/e2b/README.md).",
-    }
+  const runtime = getDesktopRuntime()
+  if (!runtime.isConfigured()) {
+    return { ok: false, ...runtime.notConfigured }
   }
 
   const [row] = await db
@@ -857,7 +833,7 @@ export async function createDesktopSnapshot(
   const mode = input.mode === "filesystem" ? "filesystem" : "full"
 
   try {
-    const created = await createSandboxSnapshot(row.sandboxId, {
+    const created = await runtime.snapshot(row.sandboxId, {
       name: `kompyutah-${row.id.slice(0, 8)}-${Date.now()}`,
       mode,
     })
@@ -902,7 +878,8 @@ export async function createDesktopSnapshot(
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "Failed to create snapshot"
-    const code = error instanceof E2BError ? error.code : "E2B_SNAPSHOT_FAILED"
+    const code =
+      error instanceof DesktopRuntimeError ? error.code : "E2B_SNAPSHOT_FAILED"
 
     await recordAuditEvent({
       desktopId: row.id,
@@ -936,14 +913,9 @@ export async function restoreDesktopSnapshot(
       message: string
     }
 > {
-  if (!isE2BConfigured()) {
-    return {
-      ok: false,
-      status: 503,
-      code: "E2B_NOT_CONFIGURED",
-      message:
-        "E2B runtime is not configured. Set E2B_API_URL and E2B_API_KEY (see infra/e2b/README.md).",
-    }
+  const runtime = getDesktopRuntime()
+  if (!runtime.isConfigured()) {
+    return { ok: false, ...runtime.notConfigured }
   }
 
   const [snap] = await db
@@ -988,16 +960,17 @@ export async function restoreDesktopSnapshot(
 
   try {
     if (row.sandboxId) {
-      await killSandbox(row.sandboxId).catch(() => {})
+      await runtime.kill(row.sandboxId).catch(() => {})
     }
 
-    const created = await createSandbox({
+    const created = await runtime.create({
       templateId: snap.e2bSnapshotId,
       userId,
       timeoutSeconds: entitlement.limits.sandboxTimeoutSeconds,
     })
 
-    const vncUrl = buildVncUrl(created.sandboxId, created.domain) ?? row.vncUrl
+    const vncUrl =
+      runtime.vncUrl(created.sandboxId, created.domain) ?? row.vncUrl
 
     const [updated] = await db
       .update(desktop)
@@ -1030,7 +1003,8 @@ export async function restoreDesktopSnapshot(
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "Failed to restore snapshot"
-    const code = error instanceof E2BError ? error.code : "E2B_RESTORE_FAILED"
+    const code =
+      error instanceof DesktopRuntimeError ? error.code : "E2B_RESTORE_FAILED"
 
     await recordAuditEvent({
       desktopId: row.id,
@@ -1077,8 +1051,9 @@ export async function deleteDesktopSnapshot(
     }
   }
 
-  if (isE2BConfigured()) {
-    await deleteSandboxSnapshot(snap.e2bSnapshotId).catch(() => false)
+  const runtime = getDesktopRuntime()
+  if (runtime.isConfigured()) {
+    await runtime.deleteSnapshot(snap.e2bSnapshotId).catch(() => false)
   }
 
   await db.delete(desktopSnapshot).where(eq(desktopSnapshot.id, snap.id))
@@ -1322,7 +1297,7 @@ export async function getTeamMemberDesktop(
         auditLogs: [],
         snapshots: [],
         entitlement,
-        runtimeConfigured: isE2BConfigured(),
+        runtimeConfigured: getDesktopRuntime().isConfigured(),
         stripeConfigured: isStripeConfigured(),
         mcpUrl: "",
         owner,
@@ -1356,7 +1331,7 @@ export async function getTeamMemberDesktop(
       auditLogs,
       snapshots,
       entitlement,
-      runtimeConfigured: isE2BConfigured(),
+      runtimeConfigured: getDesktopRuntime().isConfigured(),
       stripeConfigured: isStripeConfigured(),
       mcpUrl: "",
       owner,
