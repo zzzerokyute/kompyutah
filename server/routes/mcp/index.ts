@@ -325,7 +325,7 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
 
   const codeState =
     userId && new TextEncoder().encode(env.BETTER_AUTH_SECRET).byteLength >= 32
-      ? createRequestStateCodec<{ requestId: string; userId: string }>({
+      ? createRequestStateCodec<{ requestId: string }>({
           key: env.BETTER_AUTH_SECRET,
           ttlSeconds: 600,
           bind: () => userId,
@@ -1078,11 +1078,8 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
         }
       }
 
-      const echoed = ctx.mcpReq.requestState<{
-        requestId: string
-        userId: string
-      }>()
-      const echoedId = echoed?.userId === userId ? echoed.requestId : null
+      const echoed = ctx.mcpReq.requestState<{ requestId: string }>()
+      const echoedId = echoed?.requestId ?? null
       let saved: {
         request: { id: string; kind: typeof kind; pageUrl: string }
         desktopId: string
@@ -1148,7 +1145,7 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
         ],
       }
       const codeSchema = z.object({
-        code: z.string().regex(/^[A-Za-z0-9-]{4,32}$/),
+        code: z.string().min(4).max(32).describe("Sign-in code"),
       })
       const view = inputResponse(ctx.mcpReq.inputResponses, "code")
       const accepted = acceptedContent(
@@ -1180,7 +1177,7 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
             }),
           },
           requestState: await codeState.mint(
-            { requestId: saved.request.id, userId },
+            { requestId: saved.request.id },
             ctx
           ),
         })
