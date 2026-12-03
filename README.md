@@ -195,22 +195,23 @@ Connect any MCP-compatible client to your deployment's `/mcp` endpoint:
 
 See [.env.example](.env.example) for defaults.
 
-| Variable                                                         | Required         | Description                                                                                  |
-| ---------------------------------------------------------------- | ---------------- | -------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`                                                   | Yes              | PostgreSQL connection string                                                                 |
-| `NEXT_PUBLIC_APP_URL`                                            | Yes              | Public web app URL (`http://localhost:3000` in dev)                                          |
-| `NEXT_PUBLIC_POSTHOG_KEY`                                        | No               | PostHog project token. Empty disables analytics. Inlined at build time, so a change needs a rebuild |
-| `NEXT_PUBLIC_POSTHOG_HOST`                                       | No               | PostHog ingest host. Defaults to `https://us.i.posthog.com`. Inlined at build time          |
-| `BETTER_AUTH_URL`                                                | Yes              | Base URL serving `/api/auth`                                                                 |
-| `BETTER_AUTH_SECRET`                                             | Yes              | 32+ byte signing secret (`openssl rand -base64 32`)                                          |
-| `TWITTER_CLIENT_ID` / `TWITTER_CLIENT_SECRET`                    | No               | X (Twitter) OAuth 2.0 credentials                                                            |
-| `E2B_API_URL` / `E2B_API_KEY` / `E2B_SANDBOX_URL`                | For VMs          | E2B Embed API endpoint, key, and sandbox routing URL                                         |
-| `E2B_DESKTOP_TEMPLATE`                                           | For VMs          | Desktop template name (`kompyutah-desktop`)                                                  |
-| `DESKTOP_RUNTIME`                                                | No               | `microsandbox` (default) or `e2b`                                                            |
-| `MICROSANDBOX_DESKTOP_IMAGE`                                     | For microsandbox | OCI image, default `kompyutah-desktop:local`                                                 |
-| `MICROSANDBOX_DESKTOP_MEMORY_MIB`                                | No               | Guest RAM in MiB, default `1536` (about 2 GiB with Chrome)                                   |
-| `MICROSANDBOX_VNC_HOST`                                          | No               | Optional. Non-loopback host for a direct local noVNC iframe. `127.0.0.1` uses the app origin |
-| `STRIPE_SECRET_KEY` / `STRIPE_WEBHOOK_SECRET` / `STRIPE_PRICE_*` | For billing      | Stripe checkout, webhooks, and Personal/Team price IDs                                       |
+| Variable                                                         | Required         | Description                                                                                                                                                              |
+| ---------------------------------------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `DATABASE_URL`                                                   | Yes              | PostgreSQL connection string                                                                                                                                             |
+| `NEXT_PUBLIC_APP_URL`                                            | Yes              | Public web app URL (`http://localhost:3000` in dev)                                                                                                                      |
+| `NEXT_PUBLIC_POSTHOG_KEY`                                        | No               | PostHog project token. Empty disables analytics. Inlined at build time, so a change needs a rebuild                                                                      |
+| `NEXT_PUBLIC_POSTHOG_HOST`                                       | No               | PostHog ingest host. Defaults to `https://us.i.posthog.com`. A managed proxy such as `https://t.kompyutah.com` is valid. Inlined at build time                           |
+| `NEXT_PUBLIC_POSTHOG_UI_HOST`                                    | No               | PostHog app UI for the toolbar. Defaults to `https://us.posthog.com`, or `https://eu.posthog.com` when the API host is `https://eu.i.posthog.com`. Inlined at build time |
+| `BETTER_AUTH_URL`                                                | Yes              | Base URL serving `/api/auth`                                                                                                                                             |
+| `BETTER_AUTH_SECRET`                                             | Yes              | 32+ byte signing secret (`openssl rand -base64 32`)                                                                                                                      |
+| `TWITTER_CLIENT_ID` / `TWITTER_CLIENT_SECRET`                    | No               | X (Twitter) OAuth 2.0 credentials                                                                                                                                        |
+| `E2B_API_URL` / `E2B_API_KEY` / `E2B_SANDBOX_URL`                | For VMs          | E2B Embed API endpoint, key, and sandbox routing URL                                                                                                                     |
+| `E2B_DESKTOP_TEMPLATE`                                           | For VMs          | Desktop template name (`kompyutah-desktop`)                                                                                                                              |
+| `DESKTOP_RUNTIME`                                                | No               | `microsandbox` (default) or `e2b`                                                                                                                                        |
+| `MICROSANDBOX_DESKTOP_IMAGE`                                     | For microsandbox | OCI image, default `kompyutah-desktop:local`                                                                                                                             |
+| `MICROSANDBOX_DESKTOP_MEMORY_MIB`                                | No               | Guest RAM in MiB, default `1536` (about 2 GiB with Chrome)                                                                                                               |
+| `MICROSANDBOX_VNC_HOST`                                          | No               | Optional. Non-loopback host for a direct local noVNC iframe. `127.0.0.1` uses the app origin                                                                             |
+| `STRIPE_SECRET_KEY` / `STRIPE_WEBHOOK_SECRET` / `STRIPE_PRICE_*` | For billing      | Stripe checkout, webhooks, and Personal/Team price IDs                                                                                                                   |
 
 ## Desktop Infrastructure (E2B)
 

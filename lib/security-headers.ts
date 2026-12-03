@@ -13,11 +13,29 @@ const POSTHOG_ASSET_HOSTS: Record<string, string> = {
 export type PostHogPublicEnv = {
   NEXT_PUBLIC_POSTHOG_KEY?: string
   NEXT_PUBLIC_POSTHOG_HOST?: string
+  NEXT_PUBLIC_POSTHOG_UI_HOST?: string
 }
 
 export type PostHogClientConfig =
   | { enabled: false }
-  | { enabled: true; key: string; apiHost: string }
+  | { enabled: true; key: string; apiHost: string; uiHost: string }
+
+const POSTHOG_UI_HOSTS = {
+  us: "https://us.posthog.com",
+  eu: "https://eu.posthog.com",
+} as const
+
+function readOptionalOrigin(raw: string | undefined): string | undefined {
+  const trimmed = raw?.trim()
+  if (!trimmed) return undefined
+  try {
+    const url = new URL(trimmed)
+    if (url.protocol !== "https:" && url.protocol !== "http:") return undefined
+    return url.origin
+  } catch {
+    return undefined
+  }
+}
 
 export type PostHogCspSources = {
   scriptSrc: string[]
@@ -30,19 +48,18 @@ export function readPostHogClientConfig(
   const key = env.NEXT_PUBLIC_POSTHOG_KEY?.trim()
   if (!key) return { enabled: false }
 
-  const rawHost = env.NEXT_PUBLIC_POSTHOG_HOST?.trim() || DEFAULT_POSTHOG_HOST
-  let apiHost: string
-  try {
-    const url = new URL(rawHost)
-    if (url.protocol !== "https:" && url.protocol !== "http:") {
-      return { enabled: false }
-    }
-    apiHost = url.origin
-  } catch {
-    return { enabled: false }
-  }
+  const apiHost = env.NEXT_PUBLIC_POSTHOG_HOST?.trim()
+    ? readOptionalOrigin(env.NEXT_PUBLIC_POSTHOG_HOST)
+    : DEFAULT_POSTHOG_HOST
+  if (!apiHost) return { enabled: false }
 
-  return { enabled: true, key, apiHost }
+  const uiHost =
+    readOptionalOrigin(env.NEXT_PUBLIC_POSTHOG_UI_HOST) ??
+    (apiHost === "https://eu.i.posthog.com"
+      ? POSTHOG_UI_HOSTS.eu
+      : POSTHOG_UI_HOSTS.us)
+
+  return { enabled: true, key, apiHost, uiHost }
 }
 
 export function posthogCspSources(env: PostHogPublicEnv): PostHogCspSources {

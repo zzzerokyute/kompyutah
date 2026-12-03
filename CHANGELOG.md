@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Dual MIT or Apache-2.0 license, plus a contributing guide**: `LICENSE-MIT` and `LICENSE-APACHE` replace the proprietary statement in the README. `CONTRIBUTING.md` records setup, the commands from `package.json`, and the pull request rules (a changelog with Reason and Progress, base branch `devel`). The README links to https://kompyutah.com and names noVNC, microsandbox, and MCP as the default desktop. `.gitignore` still ignores `.env*` and now also ignores private-key filenames.
+  - **Reason**: The repository owner approved the dual license so the code can be used under MIT or Apache-2.0. The contributing guide is there so someone who clones the repo can run it.
+  - **Progress**: Done. The Apache-2.0 text is copied from https://www.apache.org/licenses/LICENSE-2.0.txt. The MIT copyright is `Copyright (c) 2026 Kompyutah`, the same name and year as the site footer. `pnpm install`, `pnpm typecheck`, `pnpm lint`, and `pnpm build` passed on the earlier docs commit. The build still finished when Postgres was down, and logged `ECONNREFUSED` while seeding OAuth. `docker compose` and `pnpm dev` were not run because Docker is not installed in that environment.
+
 - **PostHog `ui_host` when ingest goes through a proxy**: `posthog.init` sends `ui_host` so the toolbar and links open the PostHog app, not the API host. The UI host is `https://eu.posthog.com` only when the API host is exactly `https://eu.i.posthog.com`. Otherwise it is `https://us.posthog.com`, including the proxy `https://t.kompyutah.com`. `NEXT_PUBLIC_POSTHOG_UI_HOST` overrides that when the value is a valid `http` or `https` URL. A broken value is ignored. The CSP still allows the proxy origin in `script-src` and `connect-src` because the proxy also serves `/static`. The default asset host is not added when that origin is not in the map.
   - **Reason**: The deploy will set `NEXT_PUBLIC_POSTHOG_HOST=https://t.kompyutah.com`. Without `ui_host`, the toolbar points at the proxy. Without the proxy origin in the CSP, the script and the ingest request are blocked.
   - **Progress**: Done. `NEXT_PUBLIC_*` values are still inlined at build time.
@@ -74,6 +78,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - **Progress**: 15 commits added, no conflicts, clean work tree after the merge.
 
 ### Changed
+
+- **Favicon follows the header cat**: `app/favicon.ico` is replaced with the `LogoMark` silhouette (16, 32, and 48). `MarkIcon` for the app icon and the Apple touch icon uses the same path.
+  - **Reason**: The browser uses `app/favicon.ico` first. That file was still the old icon, so the tab did not follow the header cat even after `app/icon.tsx` changed.
+  - **Progress**: Done. The shape is filled with ink so it stays readable at 16px.
 
 - **microsandbox guest RAM stays 1536 MiB**: `MICROSANDBOX_DESKTOP_MEMORY_MIB` was not raised to 2048.
   - **Reason**: A container with `--memory=1536m --memory-swap=1536m`, Chrome on example.com, and Quickshell alive peaked at 360 MiB in the cgroup (`376967168` bytes). `OOMKilled` was false. That number is far below 1536, so the default was not raised.
