@@ -3,6 +3,7 @@ import { createMcpHandler, McpServer } from "@modelcontextprotocol/server"
 import { eq } from "drizzle-orm"
 import { z } from "zod"
 
+import { env as publicEnv } from "@/env"
 import { auth, mcpResourceUrl } from "@/server/auth"
 import { db } from "@/server/db"
 import { desktop } from "@/server/db/schema"
@@ -13,6 +14,18 @@ import {
   shellQuote,
   validateShellCommandForMise,
 } from "@/server/lib/agent-tools"
+import {
+  boundReason,
+  buildRequestHumanPayload,
+  captureLocation,
+  isHelpLockExempt,
+  mutationGate,
+} from "@/server/lib/human-help"
+import {
+  countPendingHelp,
+  ensureDesktopRow,
+  saveHelpRequest,
+} from "@/server/lib/human-help-db"
 import {
   captureSandboxScreenshot,
   readSandboxFile,
@@ -29,37 +42,16 @@ import {
   startOrResumeDesktop,
 } from "@/server/routes/desktop/service"
 
-async function resolveTargetDesktop(
+async function rejectIfOverDailyQuota(
   userId: string,
   tool: string,
-  summary: string,
-  requireWriteControl: boolean
-): Promise<
-  | { ok: true; desktopId: string; sandboxId: string }
-  | { ok: false; message: string }
-> {
+  summary: string
+): Promise<string | null> {
   const [existing] = await db
-    .select()
+    .select({ id: desktop.id })
     .from(desktop)
     .where(eq(desktop.userId, userId))
     .limit(1)
-
-  if (requireWriteControl && existing?.takeoverActive) {
-    await recordAuditEvent({
-      desktopId: existing.id,
-      userId,
-      actor: "agent",
-      tool,
-      summary: `blocked (${summary}): human takeover active`,
-      status: "blocked",
-    })
-    return {
-      ok: false,
-      message:
-        "Human takeover is active on this desktop. Wait until the user releases control in /desktop.",
-    }
-  }
-
   const entitlement = await resolveUserEntitlements(userId)
   if (
     entitlement.limits.dailyMcpCallsLimit !== null &&
@@ -75,10 +67,78 @@ async function resolveTargetDesktop(
         status: "blocked",
       })
     }
-    return {
-      ok: false,
-      message: `Daily free-tier limit reached (${entitlement.usage.mcpCallsToday}/${entitlement.limits.dailyMcpCallsLimit} MCP tool calls today). Upgrade to Personal ($19/mo, 7-day free trial) or Team ($39/seat/mo) at /settings/billing.`,
+    return `Daily free-tier limit reached (${entitlement.usage.mcpCallsToday}/${entitlement.limits.dailyMcpCallsLimit} MCP tool calls today). Upgrade to Personal ($19/mo, 7-day free trial) or Team ($39/seat/mo) at /settings/billing.`
+  }
+  return null
+}
+
+async function readOpenPage(sandboxId: string): Promise<{
+  pageUrl: string
+  tabKey: string
+}> {
+  try {
+    const urlCmd = buildBrowserCommand({ action: "get", kind: "url" })
+    const urlResult = await runSandboxCommand(sandboxId, urlCmd.command, {
+      timeoutMs: 15_000,
+    })
+    if (urlResult.exitCode !== 0) return { pageUrl: "", tabKey: "" }
+    const tabsCmd = buildBrowserCommand({ action: "tabs" })
+    const tabsResult = await runSandboxCommand(sandboxId, tabsCmd.command, {
+      timeoutMs: 15_000,
+    })
+    return captureLocation(
+      urlResult.stdout,
+      tabsResult.exitCode === 0 ? tabsResult.stdout : ""
+    )
+  } catch {
+    return { pageUrl: "", tabKey: "" }
+  }
+}
+
+async function resolveTargetDesktop(
+  userId: string,
+  tool: string,
+  summary: string,
+  requireWriteControl: boolean
+): Promise<
+  | { ok: true; desktopId: string; sandboxId: string }
+  | { ok: false; message: string }
+> {
+  const [existing] = await db
+    .select()
+    .from(desktop)
+    .where(eq(desktop.userId, userId))
+    .limit(1)
+
+  if (requireWriteControl && existing) {
+    const pendingHelp =
+      existing.takeoverActive || isHelpLockExempt(tool)
+        ? 0
+        : await countPendingHelp(existing.id)
+    const gate = mutationGate({
+      tool,
+      writes: true,
+      takeoverActive: existing.takeoverActive,
+      pendingHelp,
+    })
+    if (!gate.allow) {
+      await recordAuditEvent({
+        desktopId: existing.id,
+        userId,
+        actor: "agent",
+        tool,
+        summary: existing.takeoverActive
+          ? `blocked (${summary}): human takeover active`
+          : `blocked (${summary}): human help pending`,
+        status: "blocked",
+      })
+      return { ok: false, message: gate.message }
     }
+  }
+
+  const quotaMessage = await rejectIfOverDailyQuota(userId, tool, summary)
+  if (quotaMessage) {
+    return { ok: false, message: quotaMessage }
   }
 
   if (existing && existing.status === "running" && existing.sandboxId) {
@@ -904,6 +964,74 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
         timeoutMs: 30_000,
         emptyOutputMessage: `Completed UI ${input.action}.`,
       })
+  )
+
+  server.registerTool(
+    "request_human",
+    {
+      title: "Ask the human for help",
+      description:
+        "Ask the user to finish a 2FA, captcha, SSO, push, or passkey challenge on this desktop. Relay the returned message unchanged. Do not guess, do not click resend, and do not sign in again. reason is stored for audit and is not shown to the user.",
+      inputSchema: z.object({
+        reason: z.string().max(2000),
+        kind: z.enum(["2fa", "captcha", "sso", "push", "passkey"]),
+      }),
+    },
+    async ({ reason, kind }) => {
+      if (!userId) {
+        return {
+          isError: true,
+          content: [{ type: "text", text: "Missing authenticated user ID." }],
+        }
+      }
+
+      const quota = await rejectIfOverDailyQuota(
+        userId,
+        "request_human",
+        "request human help"
+      )
+      if (quota) {
+        return {
+          isError: true,
+          content: [{ type: "text", text: quota }],
+        }
+      }
+
+      const row = await ensureDesktopRow(userId)
+      const location =
+        row.status === "running" && row.sandboxId
+          ? await readOpenPage(row.sandboxId)
+          : { pageUrl: "", tabKey: "" }
+      const saved = await saveHelpRequest({
+        userId,
+        kind,
+        reason: boundReason(reason),
+        pageUrl: location.pageUrl,
+        tabKey: location.tabKey,
+      })
+      if (saved.created && saved.auditSummary) {
+        await recordAuditEvent({
+          desktopId: saved.desktopId,
+          userId,
+          actor: "agent",
+          tool: "human.help.request",
+          summary: saved.auditSummary,
+        })
+      }
+
+      const payload = buildRequestHumanPayload({
+        id: saved.request.id,
+        kind: saved.request.kind,
+        pageUrl: saved.request.pageUrl,
+        desktopUrl: new URL(
+          "/desktop",
+          publicEnv.NEXT_PUBLIC_APP_URL
+        ).toString(),
+      })
+      return {
+        content: [{ type: "text", text: JSON.stringify(payload, null, 2) }],
+      }
+    }
   )
 
   return server
