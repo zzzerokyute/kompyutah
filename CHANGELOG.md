@@ -23,6 +23,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - **Alasan**: Repo privat. Tidak ada menit Actions untuk runner GitHub-hosted.
   - **Progress**: Selesai. File workflow dan bagian README. Desktop yang sudah ada harus dibuat ulang setelah image baru dimuat.
 
+- **Favicon kucing isi**: Ikon app dan Apple touch icon memakai siluet kucing yang sama dengan logo header, diisi tinta supaya tetap kebaca di 16px. Mata dilubangi, senyum tetap garis kertas.
+  - **Alasan**: Garis tipis logo header hilang begitu diperkecil jadi favicon.
+  - **Progress**: Selesai.
+
 - **noVNC lewat origin aplikasi**: `/desktop` memuat noVNC dari `/api/desktop/vnc/<desktopId>/vnc.html`. WebSocket-nya same-origin ke `/api/desktop/vnc/<desktopId>/websockify`, lalu di-pipe ke `127.0.0.1` port `20000`–`20999`. Butuh sesi Better Auth dan lolos `authorizeDesktopStream`. E2B tetap URL-nya sendiri. `MICROSANDBOX_VNC_BIND` tetap `127.0.0.1`.
   - **Alasan**: Di Coolify di belakang Traefik dan tunnel Cloudflare, browser remote tidak bisa membuka port noVNC di dalam container. Host networking dan port VNC publik tidak dipakai.
   - **Progress**: Selesai. `MICROSANDBOX_VNC_HOST` yang bukan loopback tetap iframe langsung untuk dev lokal.
