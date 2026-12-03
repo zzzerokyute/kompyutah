@@ -14,6 +14,7 @@ import {
   readSandboxFile,
   resumeSandbox,
   runSandboxCommand,
+  runSandboxCommandWithStdin,
   writeSandboxFile,
 } from "./e2b-client"
 import { DesktopRuntimeError, type DesktopRuntime } from "./types"
@@ -54,7 +55,14 @@ export const e2bDesktopRuntime: DesktopRuntime = {
     wrap(() => createSandboxSnapshot(sandboxId, options)),
   deleteSnapshot: (snapshotId) => wrap(() => deleteSandboxSnapshot(snapshotId)),
   run: (sandboxId, command, options) =>
-    wrap(() => runSandboxCommand(sandboxId, command, options)),
+    wrap(() =>
+      options?.stdin === undefined
+        ? runSandboxCommand(sandboxId, command, options)
+        : runSandboxCommandWithStdin(sandboxId, command, options.stdin, {
+            timeoutMs: options.timeoutMs,
+            envs: options.envs,
+          })
+    ),
   readFile: (sandboxId, path) => wrap(() => readSandboxFile(sandboxId, path)),
   writeFile: (sandboxId, path, content) =>
     wrap(() => writeSandboxFile(sandboxId, path, content)),

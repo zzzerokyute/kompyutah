@@ -46,7 +46,6 @@ import {
   setHelpStatus,
 } from "@/server/lib/human-help-db"
 import { getDesktopRuntime } from "@/server/lib/desktop-runtime"
-import { runSandboxCommandWithStdin } from "@/server/lib/desktop-runtime/e2b-client"
 import {
   buildTypeCodeCommand,
   interpretTypeResult,
@@ -1321,11 +1320,11 @@ async function submitHelpCode(input: {
   if (plan.typeCode) {
     let typed: "typed" | "page-mismatch" | "no-field" | "failed" = "failed"
     try {
-      const result = await runSandboxCommandWithStdin(
+      const result = await desktopRuntime.run(
         target.sandboxId,
         buildTypeCodeCommand(),
-        plan.typeCode,
         {
+          stdin: plan.typeCode,
           timeoutMs: 20_000,
           envs: { KOMPYUTAH_PAGE_URL: loaded.request.pageUrl },
         }
