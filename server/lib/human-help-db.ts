@@ -162,3 +162,68 @@ export async function saveHelpRequest(input: {
     desktopId: row.id,
   }
 }
+
+export async function loadHelpContext(
+  userId: string,
+  requestId: string
+): Promise<{
+  desktop: DesktopHandle | null
+  request: HelpRequest | null
+  pending: HelpRequest[]
+}> {
+  const [existing] = await db
+    .select()
+    .from(desktop)
+    .where(eq(desktop.userId, userId))
+    .limit(1)
+  if (!existing) {
+    return { desktop: null, request: null, pending: [] }
+  }
+  const pending = await listHelpRequests(existing.id, "pending")
+  const [row] = await db
+    .select()
+    .from(humanHelpRequest)
+    .where(
+      and(
+        eq(humanHelpRequest.id, requestId),
+        eq(humanHelpRequest.desktopId, existing.id)
+      )
+    )
+    .limit(1)
+  return {
+    desktop: {
+      id: existing.id,
+      sandboxId: existing.sandboxId,
+      status: existing.status,
+    },
+    request: row ? toRequest(row) : null,
+    pending,
+  }
+}
+
+export async function setHelpStatus(
+  id: string,
+  status: HelpStatus
+): Promise<void> {
+  await db
+    .update(humanHelpRequest)
+    .set({ status })
+    .where(eq(humanHelpRequest.id, id))
+}
+
+export async function resolvePendingHelp(
+  desktopId: string
+): Promise<HelpRequest[]> {
+  const pending = await listHelpRequests(desktopId, "pending")
+  if (pending.length === 0) return []
+  await db
+    .update(humanHelpRequest)
+    .set({ status: "resolved" })
+    .where(
+      and(
+        eq(humanHelpRequest.desktopId, desktopId),
+        eq(humanHelpRequest.status, "pending")
+      )
+    )
+  return pending
+}

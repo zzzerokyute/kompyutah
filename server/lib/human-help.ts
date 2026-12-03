@@ -267,3 +267,195 @@ export function planHelpRequest(input: {
     auditSummary: auditSummaryForHelpRequest(input.kind, pageUrl),
   }
 }
+
+export const CODE_SUBMITTED_AUDIT = "code submitted"
+
+export const STALE_CODE_MESSAGE =
+  "The page changed. Request a fresh code with request_human."
+
+export const QUEUE_WAIT_MESSAGE =
+  "An earlier help request is still pending. Wait for it before sending a code."
+
+const CODE_PATTERN = /^[A-Za-z0-9-]{4,32}$/
+
+export function boundCode(code: string): string | null {
+  const trimmed = code.trim()
+  if (!CODE_PATTERN.test(trimmed)) return null
+  return trimmed
+}
+
+export function samePage(stored: PageLocation, current: PageLocation): boolean {
+  const storedUrl = canonicalPageUrl(stored.pageUrl) ?? ""
+  const currentUrl = canonicalPageUrl(current.pageUrl) ?? ""
+  if (!storedUrl || !currentUrl) return false
+  const storedTab = stored.tabKey.trim() || "unspecified"
+  const currentTab = current.tabKey.trim() || "unspecified"
+  return storedUrl === currentUrl && storedTab === currentTab
+}
+
+export function resolvedHelpAudit(kind: HelpKind, pageUrl: string): string {
+  return `help resolved kind=${kind} host=${siteHost(pageUrl)}`
+}
+
+export type SubmitPlan = {
+  typeCode: string | null
+  nextStatus: HelpStatus | null
+  auditSummary: string | null
+  message: string
+  isError: boolean
+}
+
+export function decideSubmit(input: {
+  request: HelpRequest | null
+  pending: readonly HelpRequest[]
+  current: PageLocation
+  code: string
+}): SubmitPlan {
+  if (!input.request || input.request.status !== "pending") {
+    const status = input.request?.status
+    return {
+      typeCode: null,
+      nextStatus: null,
+      auditSummary: null,
+      isError: true,
+      message:
+        status === "resolved"
+          ? "This help request is already resolved."
+          : status === "expired"
+            ? "This help request expired. Call request_human again."
+            : "Unknown help request. Call request_human again.",
+    }
+  }
+
+  const head = pendingInOrder(input.pending)[0]
+  if (!head || head.id !== input.request.id) {
+    return {
+      typeCode: null,
+      nextStatus: null,
+      auditSummary: null,
+      isError: true,
+      message: QUEUE_WAIT_MESSAGE,
+    }
+  }
+
+  if (input.request.kind !== "2fa") {
+    return {
+      typeCode: null,
+      nextStatus: null,
+      auditSummary: null,
+      isError: true,
+      message:
+        "This help request is not a sign-in code. Finish it from /desktop.",
+    }
+  }
+
+  const code = boundCode(input.code)
+  if (!code) {
+    return {
+      typeCode: null,
+      nextStatus: null,
+      auditSummary: "code submit rejected",
+      isError: true,
+      message: "That code cannot be typed. Ask the user for a new one.",
+    }
+  }
+
+  if (
+    !samePage(
+      { pageUrl: input.request.pageUrl, tabKey: input.request.tabKey },
+      input.current
+    )
+  ) {
+    return {
+      typeCode: null,
+      nextStatus: "expired",
+      auditSummary: "code submit rejected: page changed",
+      isError: true,
+      message: STALE_CODE_MESSAGE,
+    }
+  }
+
+  return {
+    typeCode: code,
+    nextStatus: null,
+    auditSummary: null,
+    isError: false,
+    message: "",
+  }
+}
+
+export function planAfterType(
+  result: "typed" | "page-mismatch" | "no-field" | "failed"
+): SubmitPlan {
+  if (result === "typed") {
+    return {
+      typeCode: null,
+      nextStatus: "resolved",
+      auditSummary: CODE_SUBMITTED_AUDIT,
+      isError: false,
+      message: "Code submitted on the same page.",
+    }
+  }
+  if (result === "page-mismatch") {
+    return {
+      typeCode: null,
+      nextStatus: "expired",
+      auditSummary: "code submit rejected: page changed",
+      isError: true,
+      message: STALE_CODE_MESSAGE,
+    }
+  }
+  return {
+    typeCode: null,
+    nextStatus: null,
+    auditSummary: "code submit failed",
+    isError: true,
+    message:
+      "The code was not typed. Do not retry or resend. Call request_human if the page changed.",
+  }
+}
+
+export function scrubCode(text: string, code: string): string | null {
+  if (code && text.includes(code)) return null
+  return text
+}
+
+export function decideStatus(input: {
+  request: HelpRequest | null
+  current: PageLocation | null
+}):
+  | { ok: false; message: string }
+  | {
+      ok: true
+      requestId: string
+      status: HelpStatus
+      nextStatus: HelpStatus | null
+    } {
+  if (!input.request) {
+    return {
+      ok: false,
+      message: "Unknown help request. Call request_human again.",
+    }
+  }
+  if (
+    input.request.status === "pending" &&
+    input.current &&
+    !samePage(
+      { pageUrl: input.request.pageUrl, tabKey: input.request.tabKey },
+      input.current
+    )
+  ) {
+    return {
+      ok: true,
+      requestId: input.request.id,
+      status: "expired",
+      nextStatus: "expired",
+    }
+  }
+  return {
+    ok: true,
+    requestId: input.request.id,
+    status: input.request.status,
+    nextStatus: null,
+  }
+}
