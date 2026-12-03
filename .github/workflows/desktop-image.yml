@@ -43,13 +43,12 @@ jobs:
 
       - name: Find nightly app container
         run: |
-          name="$(docker ps --filter "name=${FILTER}" --format '{{.Names}}' | head -1)"
+          names="$(docker ps --filter "name=${FILTER}" --format '{{.Names}}')"
+          name="${names%%$'\n'*}"
           if [ -z "$name" ]; then
-            echo "No running container matched name filter '${FILTER}'." >&2
-            echo "Set the Actions variable NIGHTLY_APP_CONTAINER_FILTER to the nightly app container name." >&2
+            echo "No running container matched name filter ${FILTER}." >&2
             exit 1
           fi
-          echo "Found nightly app container ${name}"
           printf '%s\n' "$name" > "$RUNNER_TEMP/nightly-container"
 
       - name: Load image into the nightly container
@@ -60,27 +59,29 @@ jobs:
             /app/node_modules/.bin/msb image load \
             -i "/tmp/${TAR_NAME}" \
             -t "$IMAGE"
+          docker exec "$container" rm -f "/tmp/${TAR_NAME}"
 
       - name: List loaded images
         run: |
           container="$(cat "$RUNNER_TEMP/nightly-container")"
           docker exec "$container" /app/node_modules/.bin/msb image ls
 
+      - name: Prune dangling images
+        run: docker image prune -f
+
       - name: Remove the tar inside the container
         if: always()
         run: |
           record="$RUNNER_TEMP/nightly-container"
           if [ ! -f "$record" ]; then
-            echo "No container name was recorded. Skipping in-container tar cleanup."
             exit 0
           fi
           container="$(cat "$record")"
+          if [ -z "$container" ]; then
+            exit 0
+          fi
           docker exec "$container" rm -f "/tmp/${TAR_NAME}"
 
       - name: Remove the tar on the runner
         if: always()
         run: rm -f "$RUNNER_TEMP/$TAR_NAME"
-
-      - name: Prune dangling images
-        if: always()
-        run: docker image prune -f

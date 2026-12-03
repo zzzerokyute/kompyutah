@@ -9,9 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **Workflow muat image desktop di runner sendiri**: `.github/workflows/desktop-image.yml` membangun target `microsandbox` jadi `kompyutah-desktop:local`, lalu `msb image load` di container nightly. Runner-nya self-hosted berlabel `kompyutah-host`, dengan socket Docker host. Desktop yang sudah ada harus dibuat ulang setelah image baru masuk.
-  - **Alasan**: Repo privat. Build ini tidak boleh memakai runner GitHub-hosted supaya tidak kena tagihan Actions.
-  - **Progress**: Selesai. Workflow, bagian README runner, dan catatan recreate desktop.
+- **Workflow self-hosted memuat `kompyutah-desktop:local` ke container nightly**: `.github/workflows/desktop-image.yml` membangun target `microsandbox` di runner `kompyutah-host`, lalu `msb image load` di container nightly.
+  - **Alasan**: Repo privat. Tidak ada menit Actions untuk runner GitHub-hosted.
+  - **Progress**: Selesai. File workflow dan bagian README. Desktop yang sudah ada harus dibuat ulang setelah image baru dimuat.
 
 - **noVNC lewat origin aplikasi**: `/desktop` memuat noVNC dari `/api/desktop/vnc/<desktopId>/vnc.html`. WebSocket-nya same-origin ke `/api/desktop/vnc/<desktopId>/websockify`, lalu di-pipe ke `127.0.0.1` port `20000`–`20999`. Butuh sesi Better Auth dan lolos `authorizeDesktopStream`. E2B tetap URL-nya sendiri. `MICROSANDBOX_VNC_BIND` tetap `127.0.0.1`.
   - **Alasan**: Di Coolify di belakang Traefik dan tunnel Cloudflare, browser remote tidak bisa membuka port noVNC di dalam container. Host networking dan port VNC publik tidak dipakai.
