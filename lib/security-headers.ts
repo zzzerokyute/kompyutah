@@ -81,14 +81,22 @@ export function microsandboxFrameSources(host?: string): string[] {
   return [`http://${trimmed}:*`, `https://${trimmed}:*`]
 }
 
-export function vncDocumentContentSecurityPolicy(): string {
+const NOVNC_16_INLINE_MODULE_HASH =
+  "'sha256-/9PPJp0RDtPobChVxkPiMU+aOqJaic/KxxORSdYVFHE='"
+
+export function vncDocumentContentSecurityPolicy(pageOrigin: string): string {
+  const page = new URL(pageOrigin)
+  if (page.protocol !== "https:" && page.protocol !== "http:") {
+    throw new Error("noVNC page origin must use http or https")
+  }
+  const socketScheme = page.protocol === "https:" ? "wss:" : "ws:"
   return [
     "default-src 'self'",
-    "script-src 'self'",
-    "style-src 'self' 'unsafe-inline'",
+    `script-src 'self' ${NOVNC_16_INLINE_MODULE_HASH}`,
+    "style-src 'self'",
     "img-src 'self' blob: data:",
     "font-src 'self'",
-    "connect-src 'self'",
+    `connect-src 'self' ${socketScheme}//${page.host}`,
     "frame-ancestors 'self'",
     "base-uri 'self'",
     "form-action 'self'",
