@@ -9,11 +9,15 @@ import test from "node:test"
 import { WebSocket, WebSocketServer } from "ws"
 
 import type * as UpgradeModule from "./upgrade-handler"
+import type * as UrlModule from "./url"
 import type { VncProxyDecision } from "./gate"
 
 const { handleVncUpgrade } = (await import(
   new URL("./upgrade-handler.ts", import.meta.url).href
 )) as typeof UpgradeModule
+const { toBrowserVncUrl } = (await import(
+  new URL("./url.ts", import.meta.url).href
+)) as typeof UrlModule
 
 const denied: VncProxyDecision = {
   ok: false,
@@ -141,6 +145,75 @@ test("the owner upgrade pipes a binary frame to the local websockify port", asyn
       client.once("message", (data) => {
         resolve(Buffer.from(data as Buffer))
       })
+    })
+    client.send(payload, { binary: true })
+    assert.deepEqual(await echoed, payload)
+    assert.deepEqual(dialed, [allowed.upstreamPort])
+  } finally {
+    client.close()
+    await new Promise<void>((resolve) => server.close(() => resolve()))
+    await new Promise<void>((resolve) => echo.close(() => resolve()))
+  }
+})
+
+function novnc16Path(pageHref: string): string {
+  const page = new URL(pageHref)
+  const path = page.searchParams.get("path") ?? "websockify"
+  const ws = new URL(path, page.href)
+  return `${ws.pathname}${ws.search}`
+}
+
+test("the websocket noVNC opens from the page reaches websockify when the session cookie is present", async () => {
+  const page = toBrowserVncUrl({
+    storedUrl: "http://127.0.0.1:20592/vnc.html?autoconnect=true&resize=scale",
+    desktopId: "owner",
+    origin: "https://nightly.kompyutah.com",
+    viewOnly: true,
+  })
+  assert.ok(page)
+
+  const echo = new WebSocketServer({ host: "127.0.0.1", port: 0 })
+  await new Promise<void>((resolve) => echo.on("listening", () => resolve()))
+  const echoPort = (echo.address() as AddressInfo).port
+  echo.on("connection", (socket, request) => {
+    assert.equal(request.url?.split("?")[0], "/websockify")
+    socket.on("message", (data, isBinary) => {
+      socket.send(data, { binary: isBinary })
+    })
+  })
+
+  const dialed: number[] = []
+  const server = createServer()
+  server.on("upgrade", (req, socket, head) => {
+    void handleVncUpgrade(req, socket, head, {
+      authorize: async (_desktopId, headers) => {
+        if (headers.get("cookie") !== "better-auth.session_token=live") {
+          return unauthenticated
+        }
+        return allowed
+      },
+      openUpstream: (port) => {
+        dialed.push(port)
+        return new WebSocket(`ws://127.0.0.1:${echoPort}/websockify`, "binary")
+      },
+    }).then((handled) => {
+      if (!handled) socket.end()
+    })
+  })
+  const port = await listen(server)
+  const client = new WebSocket(
+    `ws://127.0.0.1:${port}${novnc16Path(page)}`,
+    "binary",
+    { headers: { cookie: "better-auth.session_token=live" } }
+  )
+  try {
+    await new Promise<void>((resolve, reject) => {
+      client.once("open", () => resolve())
+      client.once("error", reject)
+    })
+    const payload = Buffer.from([9, 8, 7])
+    const echoed = new Promise<Buffer>((resolve) => {
+      client.once("message", (data) => resolve(Buffer.from(data as Buffer)))
     })
     client.send(payload, { binary: true })
     assert.deepEqual(await echoed, payload)

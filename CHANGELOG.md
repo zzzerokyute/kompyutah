@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **noVNC di `/desktop` nyambung ke websockify**: `path` di URL iframe sekarang absolut (`/api/desktop/vnc/<desktopId>/websockify`).
+  - **Alasan**: noVNC 1.6 (paket Debian Trixie) memakai host kosong, lalu `new URL(path, location.href)`. Path relatif menempel di folder `vnc.html`, jadi browser membuka `/api/desktop/vnc/<id>/api/desktop/vnc/<id>/websockify`. Hook upgrade tidak mengenali path itu. Next 16 menutup socket karena route `/api` cocok, dan x11vnc tidak pernah melihat klien. Halaman HTTP tetap 200, jadi viewer berhenti di titik loading dengan status `running · watching`.
+  - **Progress**: Selesai. Bukan konfigurasi Traefik atau Cloudflare. Upgrade tanpa sesi ke path yang benar tetap 401.
+
 ### Added
 
 - **Workflow self-hosted memuat `kompyutah-desktop:local` ke container nightly**: `.github/workflows/desktop-image.yml` membangun target `microsandbox` di runner `kompyutah-host`, lalu `msb image load` di container nightly.
