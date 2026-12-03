@@ -34,6 +34,7 @@ import {
   detectHumanChallenge,
   isHelpLockExempt,
   mutationGate,
+  observationPause,
   planAfterType,
   scrubCode,
   withChallengeHint,
@@ -41,6 +42,7 @@ import {
 import {
   countPendingHelp,
   ensureDesktopRow,
+  listHelpRequests,
   loadHelpContext,
   saveHelpRequest,
   setHelpStatus,
@@ -177,6 +179,18 @@ async function resolveTargetDesktop(
   const quotaMessage = await rejectIfOverDailyQuota(userId, tool, summary)
   if (quotaMessage) {
     return { ok: false, message: quotaMessage }
+  }
+
+  if (existing?.takeoverActive) {
+    const pending = await listHelpRequests(existing.id, "pending")
+    const pause = observationPause({
+      tool,
+      takeoverActive: true,
+      pendingKinds: pending.map((row) => row.kind),
+    })
+    if (pause.pause) {
+      return { ok: false, message: pause.message }
+    }
   }
 
   if (existing && existing.status === "running" && existing.sandboxId) {
@@ -1048,7 +1062,7 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
     {
       title: "Ask the human for help",
       description:
-        "Ask the user to finish a 2FA, captcha, SSO, push, or passkey challenge on this desktop. Relay the returned message unchanged. Do not guess, do not click resend, and do not sign in again. reason is stored for audit and is not shown to the user.",
+        "Ask the user to finish a 2FA, captcha, SSO, push, or passkey challenge on this desktop. Relay the returned message unchanged. Do not guess, do not click resend, and do not sign in again. reason is shown on /desktop after URLs are stripped, and stored for audit.",
       inputSchema: z.object({
         reason: z.string().max(2000),
         kind: z.enum(["2fa", "captcha", "sso", "push", "passkey"]),
@@ -1187,7 +1201,7 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
     {
       title: "Check a human help request",
       description:
-        "Return pending, resolved, or expired for one help request. The call returns immediately. Poll again. Do not guess, resend, or sign in again while it is pending.",
+        "Return pending, resolved, declined, or expired for one help request. A declined request may include a note from the user. The call returns immediately. Poll again. Do not guess, resend, or sign in again while it is pending.",
       inputSchema: z.object({
         requestId: z.string().min(1).max(80),
       }),
@@ -1231,7 +1245,14 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
           {
             type: "text",
             text: JSON.stringify(
-              { requestId: decision.requestId, status: decision.status },
+              {
+                requestId: decision.requestId,
+                status: decision.status,
+                ...(decision.status === "declined" &&
+                loaded.request?.resolutionNote
+                  ? { note: loaded.request.resolutionNote }
+                  : {}),
+              },
               null,
               2
             ),

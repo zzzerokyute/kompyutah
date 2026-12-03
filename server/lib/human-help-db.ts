@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto"
-import { and, eq } from "drizzle-orm"
+import { and, desc, eq } from "drizzle-orm"
 
 import { db } from "@/server/db"
-import { desktop, humanHelpRequest } from "@/server/db/schema"
+import { desktop, desktopAuditLog, humanHelpRequest } from "@/server/db/schema"
 import { emitDesktopEvent } from "@/server/lib/desktop-events"
 import { configuredDesktopTemplateId } from "@/server/lib/desktop-runtime"
 import {
@@ -21,7 +21,12 @@ type DesktopHandle = {
 }
 
 function parseStatus(value: string): HelpStatus | null {
-  if (value === "pending" || value === "resolved" || value === "expired") {
+  if (
+    value === "pending" ||
+    value === "resolved" ||
+    value === "expired" ||
+    value === "declined"
+  ) {
     return value
   }
   return null
@@ -41,6 +46,7 @@ function toRequest(
     pageUrl: row.pageUrl,
     tabKey: row.tabKey,
     status,
+    resolutionNote: row.resolutionNote,
     createdAt: row.createdAt,
   }
 }
@@ -118,13 +124,55 @@ export async function countPendingHelp(desktopId: string): Promise<number> {
   return pending.length
 }
 
+async function recentHelpAudits(desktopId: string) {
+  return db
+    .select({
+      tool: desktopAuditLog.tool,
+      summary: desktopAuditLog.summary,
+      createdAt: desktopAuditLog.createdAt,
+    })
+    .from(desktopAuditLog)
+    .where(eq(desktopAuditLog.desktopId, desktopId))
+    .orderBy(desc(desktopAuditLog.createdAt))
+    .limit(40)
+}
+
 async function publishPendingHelp(desktopId: string): Promise<void> {
   const pending = await listHelpRequests(desktopId, "pending")
+  const audits = await recentHelpAudits(desktopId)
   emitDesktopEvent({
     type: "help",
     desktopId,
-    pending: publicHelpNotices(pending),
+    pending: publicHelpNotices(pending, audits),
   })
+}
+
+export async function noticesForDesktop(desktopId: string) {
+  const pending = await listHelpRequests(desktopId, "pending")
+  const audits = await recentHelpAudits(desktopId)
+  return publicHelpNotices(pending, audits)
+}
+
+export async function settleHelpRow(input: {
+  id: string
+  desktopId: string
+  status: "resolved" | "declined"
+  note: string | null
+}): Promise<HelpRequest | null> {
+  const [row] = await db
+    .update(humanHelpRequest)
+    .set({ status: input.status, resolutionNote: input.note })
+    .where(
+      and(
+        eq(humanHelpRequest.id, input.id),
+        eq(humanHelpRequest.desktopId, input.desktopId),
+        eq(humanHelpRequest.status, "pending")
+      )
+    )
+    .returning()
+  if (!row) return null
+  await publishPendingHelp(row.desktopId)
+  return toRequest(row)
 }
 
 export async function saveHelpRequest(input: {

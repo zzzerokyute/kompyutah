@@ -19,6 +19,7 @@ const {
   detectHumanChallenge,
   decideSubmit,
   mutationGate,
+  observationPause,
   withChallengeHint,
   pendingInOrder,
   planAfterType,
@@ -48,6 +49,7 @@ function request(overrides: Partial<HelpRequest> = {}): HelpRequest {
     pageUrl: "https://accounts.google.com/signin/challenge?token=SECRET",
     tabKey: "index:1",
     status: "pending",
+    resolutionNote: null,
     createdAt: new Date("2026-12-03T00:00:00.000Z"),
     ...overrides,
   }
@@ -414,20 +416,79 @@ test("a challenge hint names request_human and does not copy the page", () => {
   )
 })
 
-test("a desktop notice names kind and host and drops the reason and the path", () => {
+test("a desktop notice shows a cleaned reason and the last action, not the page path", () => {
   const row = request({
-    reason: INJECTION,
+    reason: "log in to GitHub (2FA)",
     pageUrl: "https://accounts.example/signin/challenge?token=SECRET",
   })
-  const [notice] = publicHelpNotices([row])
-  assert.deepEqual(notice, {
-    id: row.id,
-    kind: "2fa",
-    host: "accounts.example",
-  })
+  const [notice] = publicHelpNotices(
+    [row],
+    [
+      {
+        tool: "desktop_browser",
+        summary: "open https://github.com/login",
+        createdAt: new Date("2026-12-02T23:59:00.000Z"),
+      },
+      {
+        tool: "human.help.request",
+        summary: "help requested",
+        createdAt: new Date("2026-12-03T00:00:00.000Z"),
+      },
+    ]
+  )
+  assert.equal(notice?.reason, "log in to GitHub (2FA)")
+  assert.equal(notice?.host, "accounts.example")
+  assert.equal(notice?.activity, "open https://github.com/login")
+  assert.equal(notice?.expiresAt, null)
   assert.equal(JSON.stringify(notice).includes("SECRET"), false)
-  assert.equal(JSON.stringify(notice).includes(INJECTION), false)
   assert.equal(JSON.stringify(notice).includes("/signin"), false)
+})
+
+test("a notice strips urls out of the agent reason", () => {
+  const [notice] = publicHelpNotices([
+    request({
+      reason: INJECTION,
+      pageUrl: "https://accounts.example/signin/challenge?token=SECRET",
+    }),
+  ])
+  assert.equal(notice?.reason?.includes("http"), false)
+  assert.equal(JSON.stringify(notice).includes("evil.example"), false)
+  assert.equal(JSON.stringify(notice).includes("SECRET"), false)
+})
+
+test("display screenshots and browser reads pause only during a secret takeover", () => {
+  assert.equal(
+    observationPause({
+      tool: "desktop_screenshot",
+      takeoverActive: true,
+      pendingKinds: ["2fa"],
+    }).pause,
+    true
+  )
+  assert.equal(
+    observationPause({
+      tool: "desktop_browser",
+      takeoverActive: true,
+      pendingKinds: ["captcha"],
+    }).pause,
+    false
+  )
+  assert.equal(
+    observationPause({
+      tool: "desktop_screenshot",
+      takeoverActive: false,
+      pendingKinds: ["2fa"],
+    }).pause,
+    false
+  )
+  assert.equal(
+    observationPause({
+      tool: "desktop_shell",
+      takeoverActive: true,
+      pendingKinds: ["sso"],
+    }).pause,
+    false
+  )
 })
 
 test("form elicitation is detected only when the client advertises a form", () => {
