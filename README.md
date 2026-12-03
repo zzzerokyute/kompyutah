@@ -65,7 +65,7 @@ components/     Marketing collage, desktop console, Better Auth UI, shadcn/ui pr
 server/         Elysia v2 API, Better Auth, Drizzle schema & migrations, MCP server, E2B client
 lib/            Auth client, Eden client, plans, MCP client guides, server helpers
 infra/e2b/      Pinned E2B Embed Compose stack and kompyutah-desktop Dockerfile/runtime scripts
-infra/microsandbox/  OCI desktop image for DESKTOP_RUNTIME=microsandbox
+infra/microsandbox/  Load guide for the microsandbox target of the E2B desktop image
 scripts/        Template build (build-desktop-template.sh) and E2B Embed sync (fetch-e2b-embed.sh)
 PRODUCT.md      Product thesis, user flows, and design principles
 CHANGELOG.md    Required on every PR (reason + progress)
@@ -234,7 +234,7 @@ The microVM runtime lives in [infra/e2b/compose.yaml](infra/e2b/compose.yaml) (s
 
 ## Desktop on microsandbox
 
-microsandbox is the default desktop runtime. `DESKTOP_RUNTIME=e2b` selects the E2B embed stack. With the default, the app does not read `E2B_API_URL` or `E2B_API_KEY`. The image is Xvfb, headed Chrome on CDP `127.0.0.1:9222`, noVNC, and the guest CLIs the MCP server runs (`agent-browser`, `agent-desktop`, `xdotool`, mise). Each desktop uses `MICROSANDBOX_DESKTOP_MEMORY_MIB` (default 1536). Leave about 2 GiB of host RAM per desktop once Chrome is open.
+microsandbox is the default desktop runtime. `DESKTOP_RUNTIME=e2b` selects the E2B embed stack. With the default, the app does not read `E2B_API_URL` or `E2B_API_KEY`. The guest image is the `microsandbox` target of `infra/e2b/desktop-template/e2b.Dockerfile`. It has the Paper/Ink wallpaper, Quickshell, headed Chrome on CDP `127.0.0.1:9222`, noVNC, and the guest CLIs the MCP server runs (`agent-browser`, `agent-desktop`, `xdotool`, mise). Build and load steps are in [infra/microsandbox/README.md](infra/microsandbox/README.md). Each desktop uses `MICROSANDBOX_DESKTOP_MEMORY_MIB` (default 1536). Leave about 2 GiB of host RAM per desktop once Chrome is open.
 
 The Next.js process starts the microVMs. On Coolify the app container needs:
 

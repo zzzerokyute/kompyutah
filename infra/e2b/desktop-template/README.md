@@ -15,6 +15,10 @@ Persistent Linux GUI desktop image (`kompyutah-desktop`) for Kompyutah microVMs,
 - **Dev Environment (`mise`)**: `/usr/local/bin/mise` enforced for runtime and CLI tool installation, with `/home/agent/.config/mise/config.toml` pre-installing `node@24`, `pnpm`, `bun`, `glow`, `uv`, and `ripgrep`
 - **Persistent Home**: `/home/agent/workspace` and `/home/agent/notes`
 
+## Microsandbox image
+
+`docker build --target microsandbox -f e2b.Dockerfile -t kompyutah-desktop:local .` from this directory is the microsandbox guest. That target sets `KOMPYUTAH_GUEST=microsandbox` and `USER root`. The same `start-desktop.sh` also runs when the container user is `agent`. A build with no `--target` stays the E2B image, because the `e2b` stage is last. Load steps for `msb` are in [infra/microsandbox/README.md](../../microsandbox/README.md).
+
 ## Build & Register Template
 
 Ensure your E2B Embed stack (`infra/e2b/`) is running and `.env` has `E2B_API_KEY` (and `E2B_API_URL` if pointing at local Embed):

@@ -1,4 +1,4 @@
-FROM debian:trixie
+FROM debian:trixie AS desktop
 
 ARG AGENT_BROWSER_VERSION=latest
 ARG AGENT_DESKTOP_VERSION=v1.3.1
@@ -172,9 +172,16 @@ RUN chmod +x /usr/local/bin/kompyutah-theme /usr/local/bin/kompyutah-ensure-brow
   && su - agent -c "/usr/local/bin/kompyutah-theme paper" \
   && su - agent -c "mise trust --all && mise install && mise reshim && node --version && pnpm --version && bun --version && glow --version && uv --version && rg --version"
 
-USER agent
 WORKDIR /home/agent/workspace
 
 EXPOSE 6080
 
 CMD ["/usr/local/bin/start-desktop.sh"]
+
+FROM desktop AS microsandbox
+ENV KOMPYUTAH_GUEST=microsandbox
+USER root
+
+# Stay last so `docker build` and `e2b template create` publish the agent image, with no KOMPYUTAH_GUEST.
+FROM desktop AS e2b
+USER agent
