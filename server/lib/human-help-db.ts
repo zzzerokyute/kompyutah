@@ -4,7 +4,7 @@ import { and, eq } from "drizzle-orm"
 import { db } from "@/server/db"
 import { desktop, humanHelpRequest } from "@/server/db/schema"
 import { emitDesktopEvent } from "@/server/lib/desktop-events"
-import { env } from "@/server/env"
+import { configuredDesktopTemplateId } from "@/server/lib/desktop-runtime"
 import {
   type HelpKind,
   type HelpRequest,
@@ -64,7 +64,7 @@ export async function ensureDesktopRow(userId: string): Promise<DesktopHandle> {
     .values({
       id: randomUUID(),
       userId,
-      templateId: env.E2B_DESKTOP_TEMPLATE,
+      templateId: configuredDesktopTemplateId(),
       status: "stopped",
     })
     .onConflictDoNothing({ target: desktop.userId })
