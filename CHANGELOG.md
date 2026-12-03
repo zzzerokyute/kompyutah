@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Petunjuk halaman 2FA/captcha/SSO**: Hasil screenshot dan navigasi browser menambahkan kalimat untuk memanggil `request_human` kalau URL atau HTML terlihat seperti OTP, captcha, atau SSO. Instruksi MCP dan deskripsi tool melarang tebak, resend, dan login ulang. Tidak ada kunci otomatis.
+  - **Alasan**: Agent sering mengklik resend atau login ulang saat mentok, dan tidak ada sinyal server bahwa `request_human` adalah langkah yang benar.
+  - **Progress**: Deteksi advisory dan teks instruksi selesai. Elicitation dan banner `/desktop` belum.
+
 - **Agent bisa kirim kode atau cek status bantuan**: `submit_code` mengetik kode 2FA hanya kalau URL dan tab yang tersimpan masih terbuka, dan hanya untuk permintaan paling lama. `check_human_status` mengembalikan `pending`, `resolved`, atau `expired` tanpa menunggu. Lepas kontrol di `/desktop` menyelesaikan permintaan yang masih pending. Audit cuma menulis `code submitted`, bukan kode itu sendiri.
   - **Alasan**: Kode yang diketik ke tab yang sudah berganti, atau yang masuk ke log, bisa salah sasaran dan bocor.
   - **Progress**: Selesai untuk `submit_code`, `check_human_status`, dan resolusi saat human release. Petunjuk deteksi halaman dan elicitation belum.

@@ -18,12 +18,15 @@ import {
   boundReason,
   buildRequestHumanPayload,
   captureLocation,
+  challengeHint,
   decideStatus,
   decideSubmit,
+  detectHumanChallenge,
   isHelpLockExempt,
   mutationGate,
   planAfterType,
   scrubCode,
+  withChallengeHint,
 } from "@/server/lib/human-help"
 import {
   countPendingHelp,
@@ -53,6 +56,9 @@ import {
   startOrResumeDesktop,
 } from "@/server/routes/desktop/service"
 
+const HUMAN_HELP_RULE =
+  " When a page is blocked by 2FA, a captcha, SSO, a push approval, or a passkey, do not guess, do not click resend, and do not sign in again. Call request_human and wait."
+
 async function rejectIfOverDailyQuota(
   userId: string,
   tool: string,
@@ -81,6 +87,21 @@ async function rejectIfOverDailyQuota(
     return `Daily free-tier limit reached (${entitlement.usage.mcpCallsToday}/${entitlement.limits.dailyMcpCallsLimit} MCP tool calls today). Upgrade to Personal ($19/mo, 7-day free trial) or Team ($39/seat/mo) at /settings/billing.`
   }
   return null
+}
+
+async function challengeKindForDesktop(sandboxId: string) {
+  const location = await readOpenPage(sandboxId)
+  let sample = ""
+  try {
+    const htmlCmd = buildBrowserCommand({ action: "get", kind: "html" })
+    const html = await runSandboxCommand(sandboxId, htmlCmd.command, {
+      timeoutMs: 15_000,
+    })
+    if (html.exitCode === 0) sample = html.stdout.slice(0, 20_000)
+  } catch {
+    sample = ""
+  }
+  return detectHumanChallenge({ url: location.pageUrl, text: sample })
 }
 
 async function readOpenPage(sandboxId: string): Promise<{
@@ -191,6 +212,8 @@ async function runAgentCliTool(options: {
   build: () => BuiltAgentCommand
   timeoutMs: number
   emptyOutputMessage: string
+  hintUrl?: string
+  annotateChallenge?: boolean
 }) {
   if (!options.userId) {
     return {
@@ -245,16 +268,24 @@ async function runAgentCliTool(options: {
         : `${built.summary} (exit ${result.exitCode})`,
       status: ok ? "ok" : "error",
     })
+    const body = ok
+      ? result.stdout || options.emptyOutputMessage
+      : result.stderr ||
+        result.stdout ||
+        `${options.tool} exited with ${result.exitCode}`
+    const text =
+      ok && options.annotateChallenge
+        ? withChallengeHint(
+            body,
+            detectHumanChallenge({ url: options.hintUrl, text: body })
+          )
+        : body
     return {
       isError: !ok,
       content: [
         {
           type: "text" as const,
-          text: ok
-            ? result.stdout || options.emptyOutputMessage
-            : result.stderr ||
-              result.stdout ||
-              `${options.tool} exited with ${result.exitCode}`,
+          text,
         },
       ],
     }
@@ -289,7 +320,8 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
     },
     {
       instructions:
-        "This persistent cloud desktop enforces mise for development environments and CLI tools. Default tools (node@24, pnpm, bun, glow, uv, ripgrep) are pre-installed via /home/agent/.config/mise/config.toml. Always install or switch runtimes and tools with mise (e.g. `mise use -g glow` or `mise install`) rather than apt, apt-get, dpkg, brew, nvm, fnm, or volta.",
+        "This persistent cloud desktop enforces mise for development environments and CLI tools. Default tools (node@24, pnpm, bun, glow, uv, ripgrep) are pre-installed via /home/agent/.config/mise/config.toml. Always install or switch runtimes and tools with mise (e.g. `mise use -g glow` or `mise install`) rather than apt, apt-get, dpkg, brew, nvm, fnm, or volta." +
+        HUMAN_HELP_RULE,
     }
   )
 
@@ -359,6 +391,7 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
 
       try {
         const base64Png = await captureSandboxScreenshot(target.sandboxId)
+        const kind = await challengeKindForDesktop(target.sandboxId)
         await recordAuditEvent({
           desktopId: target.desktopId,
           userId,
@@ -369,10 +402,13 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
         return {
           content: [
             {
-              type: "image",
+              type: "image" as const,
               data: base64Png,
               mimeType: "image/png",
             },
+            ...(kind
+              ? [{ type: "text" as const, text: challengeHint(kind) }]
+              : []),
           ],
         }
       } catch (error) {
@@ -399,7 +435,8 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
     {
       title: "Click Mouse",
       description:
-        "Move the mouse to (x, y) on DISPLAY=:99 and click. Blocked while human takeover is active.",
+        "Move the mouse to (x, y) on DISPLAY=:99 and click. Blocked while human takeover is active." +
+        HUMAN_HELP_RULE,
       inputSchema: z.object({
         x: z.number().int().min(0),
         y: z.number().int().min(0),
@@ -479,7 +516,8 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
     {
       title: "Type Text",
       description:
-        "Type text into the focused window on DISPLAY=:99, optionally pressing Return. Blocked while human takeover is active.",
+        "Type text into the focused window on DISPLAY=:99, optionally pressing Return. Blocked while human takeover is active." +
+        HUMAN_HELP_RULE,
       inputSchema: z.object({
         text: z.string().min(1),
         pressEnter: z.boolean().optional(),
@@ -556,7 +594,8 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
     {
       title: "Run Shell Command",
       description:
-        "Execute a shell command inside the user's persistent cloud desktop with DISPLAY=:99. mise is active and enforced for installing dev runtimes/tools (node@24, pnpm, bun, glow, uv, ripgrep pre-installed in ~/.config/mise/config.toml; use `mise use -g <tool>`). Blocked while human takeover is active.",
+        "Execute a shell command inside the user's persistent cloud desktop with DISPLAY=:99. mise is active and enforced for installing dev runtimes/tools (node@24, pnpm, bun, glow, uv, ripgrep pre-installed in ~/.config/mise/config.toml; use `mise use -g <tool>`). Blocked while human takeover is active." +
+        HUMAN_HELP_RULE,
       inputSchema: z.object({
         command: z.string().min(1),
       }),
@@ -878,7 +917,8 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
     {
       title: "Control Persistent Browser",
       description:
-        "Drive the persistent headed Chromium on DISPLAY=:99 over CDP using agent-browser accessibility snapshots and short element refs (@e1). The human watches live over noVNC and shares the same cookies and tabs. Mutating actions are blocked during human takeover, while read actions (snapshot, tabs, get) still work.",
+        "Drive the persistent headed Chromium on DISPLAY=:99 over CDP using agent-browser accessibility snapshots and short element refs (@e1). The human watches live over noVNC and shares the same cookies and tabs. Mutating actions are blocked during human takeover, while read actions (snapshot, tabs, get) still work." +
+        HUMAN_HELP_RULE,
       inputSchema: z.object({
         action: z.enum([
           "snapshot",
@@ -922,6 +962,15 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
         build: () => buildBrowserCommand(input),
         timeoutMs: 45_000,
         emptyOutputMessage: `Completed browser ${input.action}.`,
+        hintUrl: input.action === "open" ? input.url : undefined,
+        annotateChallenge:
+          input.action === "snapshot" ||
+          input.action === "get" ||
+          input.action === "open" ||
+          input.action === "reload" ||
+          input.action === "back" ||
+          input.action === "forward" ||
+          input.action === "tabs",
       })
   )
 
@@ -930,7 +979,8 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
     {
       title: "Control Desktop UI (AT-SPI)",
       description:
-        "Inspect and operate Linux GUI windows on DISPLAY=:99 via agent-desktop AT-SPI accessibility trees using snapshot-scoped refs (@s...:eN). Read actions (status, list_apps, list_windows, snapshot, find, get) work during human takeover; mutating actions are blocked during human takeover.",
+        "Inspect and operate Linux GUI windows on DISPLAY=:99 via agent-desktop AT-SPI accessibility trees using snapshot-scoped refs (@s...:eN). Read actions (status, list_apps, list_windows, snapshot, find, get) work during human takeover; mutating actions are blocked during human takeover." +
+        HUMAN_HELP_RULE,
       inputSchema: z.object({
         action: z.enum([
           "status",
