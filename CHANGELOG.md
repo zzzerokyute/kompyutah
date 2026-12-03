@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Self-hosted workflow loads `kompyutah-desktop:local` into the nightly container**: `.github/workflows/desktop-image.yml` builds the `microsandbox` target on the `kompyutah-host` runner, then runs `msb image load` in the nightly container.
+  - **Reason**: The repository was private. There are no Actions minutes for a GitHub-hosted runner.
+  - **Progress**: Done. The workflow file and the README section. An existing desktop has to be created again after the new image is loaded.
+
 - **noVNC through the app origin**: `/desktop` loads noVNC from `/api/desktop/vnc/<desktopId>/vnc.html`. Its WebSocket is same-origin to `/api/desktop/vnc/<desktopId>/websockify`, then piped to `127.0.0.1` on ports `20000`–`20999`. It needs a Better Auth session and must pass `authorizeDesktopStream`. E2B keeps its own URL. `MICROSANDBOX_VNC_BIND` stays `127.0.0.1`.
   - **Reason**: On Coolify, behind Traefik and a Cloudflare tunnel, a remote browser cannot open the noVNC port inside the container. Host networking and a public VNC port are not used.
   - **Progress**: Done. A `MICROSANDBOX_VNC_HOST` that is not loopback still uses a direct iframe for local development.

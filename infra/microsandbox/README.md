@@ -56,6 +56,18 @@ docker exec -e MSB_HOME=/var/lib/microsandbox <app-container> \
 
 An existing desktop does not pick up a newly loaded image. Create uses `pullPolicy` `if-missing`, and the sandbox disk stays on the old rootfs. After `msb image load`, remove that desktop and create it again.
 
+## Load the image from Actions
+
+Run `.github/workflows/desktop-image.yml` from the Actions tab, or push a change under `infra/e2b/desktop-template/` to `devel`. The workflow runs only on a repository-scoped self-hosted runner labeled `kompyutah-host`.
+
+That runner is a container on the deploy host. The host Docker socket is mounted, so `docker` commands use the host daemon. Mounting the host Docker socket gives root-equivalent access to the host.
+
+The job builds the `microsandbox` target of `infra/e2b/desktop-template/e2b.Dockerfile`. `docker save` writes that image to a tar. `msb image load` runs inside the nightly app container. The container name filter is the Actions variable `NIGHTLY_APP_CONTAINER_FILTER`. When that variable is empty, the filter is `g57crpqxgmnmwbr4qgwpkpu0`.
+
+`msb image load` updates the image cache. Existing desktop microVMs keep their old disk. Recreate those desktops after a new image loads.
+
+The `docker build` in the Coolify section above stays the manual command. This section is the Actions path. It uses `infra/e2b/desktop-template/e2b.Dockerfile`.
+
 There is no registry push in this repo. A later deploy can replace the `docker save` step with `msb image pull <registry-ref>` into the same `MSB_HOME` when that image is published.
 
 ## Manual check
