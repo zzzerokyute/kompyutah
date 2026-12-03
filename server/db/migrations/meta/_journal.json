@@ -36,6 +36,13 @@
       "when": 1796276321292,
       "tag": "0004_human_help_request",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796300000000,
+      "tag": "0005_human_help_resolution_note",
+      "breakpoints": true
     }
   ]
 }

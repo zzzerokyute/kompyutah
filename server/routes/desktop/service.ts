@@ -13,10 +13,17 @@ import {
   user,
 } from "@/server/db/schema"
 import { emitDesktopEvent } from "@/server/lib/desktop-events"
-import { publicHelpNotices, resolvedHelpAudit } from "@/server/lib/human-help"
+import {
+  boundReason,
+  declinedHelpAudit,
+  formatHeldDuration,
+  resolvedHelpAudit,
+} from "@/server/lib/human-help"
 import {
   listHelpRequests,
+  noticesForDesktop,
   resolvePendingHelp,
+  settleHelpRow,
 } from "@/server/lib/human-help-db"
 import {
   configuredDesktopTemplateId,
@@ -229,7 +236,7 @@ export async function recordAuditEvent(input: {
 }
 
 async function pendingHelpFor(desktopId: string) {
-  return publicHelpNotices(await listHelpRequests(desktopId, "pending"))
+  return noticesForDesktop(desktopId)
 }
 
 async function noteHelpResolved(
@@ -243,7 +250,11 @@ async function noteHelpResolved(
       userId,
       actor: "human",
       tool: "human.help.resolved",
-      summary: resolvedHelpAudit(request.kind, request.pageUrl),
+      summary: resolvedHelpAudit(
+        request.kind,
+        request.pageUrl,
+        formatHeldDuration(Date.now() - request.createdAt.getTime())
+      ),
     })
   }
 }
@@ -726,6 +737,145 @@ export async function setTakeoverState(
   await emitDesktopState(row)
 
   return buildOwnerDesktopResponse(row, userId, activeOrganizationId)
+}
+
+export async function settleDesktopHelp(input: {
+  actorUserId: string
+  ownerUserId: string
+  organizationId?: string | null
+  requestId: string
+  outcome: "done" | "declined"
+  note?: string | null
+}): Promise<
+  | { ok: true; data: DesktopResponse }
+  | {
+      ok: false
+      status: 400 | 402 | 403 | 404
+      code: string
+      message: string
+    }
+> {
+  const ownerUserId = input.ownerUserId
+  let row: DesktopRow | undefined
+  if (input.actorUserId === ownerUserId) {
+    const [existing] = await db
+      .select()
+      .from(desktop)
+      .where(eq(desktop.userId, ownerUserId))
+      .limit(1)
+    row = existing
+  } else {
+    if (!input.organizationId) {
+      return {
+        ok: false,
+        status: 400,
+        code: "NO_ACTIVE_ORGANIZATION",
+        message: "Select or create an organization first.",
+      }
+    }
+    const view = await getTeamMemberDesktop(
+      input.actorUserId,
+      input.organizationId,
+      ownerUserId
+    )
+    if (!view.ok) return view
+    if (!view.data.canTakeover) {
+      return {
+        ok: false,
+        status: 403,
+        code: "FORBIDDEN",
+        message: "You cannot resolve help on this desktop.",
+      }
+    }
+    const [existing] = await db
+      .select()
+      .from(desktop)
+      .where(eq(desktop.userId, ownerUserId))
+      .limit(1)
+    row = existing
+  }
+
+  if (!row) {
+    return {
+      ok: false,
+      status: 404,
+      code: "HELP_NOT_FOUND",
+      message: "No desktop help request matches that id.",
+    }
+  }
+
+  const requests = await listHelpRequests(row.id)
+  const target = requests.find((item) => item.id === input.requestId)
+  if (!target) {
+    return {
+      ok: false,
+      status: 404,
+      code: "HELP_NOT_FOUND",
+      message: "No desktop help request matches that id.",
+    }
+  }
+
+  if (target.status === "pending") {
+    const note =
+      input.outcome === "declined" ? boundReason(input.note ?? "") : null
+    const settled = await settleHelpRow({
+      id: target.id,
+      desktopId: row.id,
+      status: input.outcome === "done" ? "resolved" : "declined",
+      note,
+    })
+    if (settled) {
+      const held = formatHeldDuration(Date.now() - target.createdAt.getTime())
+      await recordAuditEvent({
+        desktopId: row.id,
+        userId: input.actorUserId,
+        actor: "human",
+        tool:
+          input.outcome === "done"
+            ? "human.help.resolved"
+            : "human.help.declined",
+        summary:
+          input.outcome === "done"
+            ? resolvedHelpAudit(target.kind, target.pageUrl, held)
+            : declinedHelpAudit(target.kind, target.pageUrl, held, note),
+      })
+    }
+  }
+
+  if (row.takeoverActive && row.takeoverByUserId === input.actorUserId) {
+    const [released] = await db
+      .update(desktop)
+      .set({ takeoverActive: false, takeoverByUserId: null })
+      .where(eq(desktop.id, row.id))
+      .returning()
+    if (released) row = released
+    await recordAuditEvent({
+      desktopId: row.id,
+      userId: input.actorUserId,
+      actor: "human",
+      tool: "human.release",
+      summary: "human released control — agent ready",
+    })
+    await emitDesktopState(row)
+  }
+
+  if (input.actorUserId === ownerUserId) {
+    return {
+      ok: true,
+      data: await buildOwnerDesktopResponse(
+        row,
+        input.actorUserId,
+        input.organizationId
+      ),
+    }
+  }
+  const again = await getTeamMemberDesktop(
+    input.actorUserId,
+    input.organizationId ?? "",
+    ownerUserId
+  )
+  if (!again.ok) return again
+  return { ok: true, data: again.data }
 }
 
 export async function setDesktopSharing(

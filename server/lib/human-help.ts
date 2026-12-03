@@ -2,7 +2,7 @@ export const HELP_KINDS = ["2fa", "captcha", "sso", "push", "passkey"] as const
 
 export type HelpKind = (typeof HELP_KINDS)[number]
 
-export type HelpStatus = "pending" | "resolved" | "expired"
+export type HelpStatus = "pending" | "resolved" | "expired" | "declined"
 
 export type HelpRequest = {
   id: string
@@ -13,6 +13,7 @@ export type HelpRequest = {
   pageUrl: string
   tabKey: string
   status: HelpStatus
+  resolutionNote: string | null
   createdAt: Date
 }
 
@@ -162,19 +163,93 @@ export function siteHost(pageUrl: string): string {
   }
 }
 
+const SECRET_HELP_KINDS = new Set<HelpKind>(["2fa", "passkey", "sso"])
+
+const OBSERVATION_TOOLS = new Set([
+  "desktop_screenshot",
+  "desktop_browser",
+  "desktop_ui",
+])
+
+export function isSecretHelpKind(kind: HelpKind): boolean {
+  return SECRET_HELP_KINDS.has(kind)
+}
+
+export const OBSERVATION_PAUSED_MESSAGE =
+  "Watching is paused while a person is at the desktop for a sign-in. Hand the desktop back to look again."
+
+export function observationPause(input: {
+  tool: string
+  takeoverActive: boolean
+  pendingKinds: readonly HelpKind[]
+}): { pause: true; message: string } | { pause: false } {
+  if (!input.takeoverActive) return { pause: false }
+  if (!OBSERVATION_TOOLS.has(input.tool)) return { pause: false }
+  if (!input.pendingKinds.some((kind) => isSecretHelpKind(kind))) {
+    return { pause: false }
+  }
+  return { pause: true, message: OBSERVATION_PAUSED_MESSAGE }
+}
+
+export function displayReason(reason: string | null): string | null {
+  if (!reason) return null
+  const stripped = reason
+    .replace(/https?:\/\/\S+/gi, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 180)
+  return stripped || null
+}
+
+export type HelpAuditHint = {
+  tool: string
+  summary: string
+  createdAt: Date
+}
+
+export function activityForHelp(
+  requestCreatedAt: Date,
+  audits: readonly HelpAuditHint[]
+): string | null {
+  const prior = audits
+    .filter((row) => row.createdAt.getTime() <= requestCreatedAt.getTime())
+    .filter((row) => !row.tool.startsWith("human.help"))
+    .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+  const summary = prior[0]?.summary.replace(/\s+/g, " ").trim()
+  if (!summary) return null
+  return summary.slice(0, 180)
+}
+
+export function formatHeldDuration(ms: number): string {
+  const seconds = Math.max(0, Math.round(ms / 1000))
+  if (seconds < 60) return `${seconds}s`
+  const minutes = Math.floor(seconds / 60)
+  const rest = seconds % 60
+  return rest ? `${minutes}m ${rest}s` : `${minutes}m`
+}
+
 export type PublicHelpNotice = {
   id: string
   kind: HelpKind
   host: string
+  reason: string | null
+  activity: string | null
+  createdAt: string
+  expiresAt: string | null
 }
 
 export function publicHelpNotices(
-  rows: readonly HelpRequest[]
+  rows: readonly HelpRequest[],
+  audits: readonly HelpAuditHint[] = []
 ): PublicHelpNotice[] {
   return pendingInOrder(rows).map((row) => ({
     id: row.id,
     kind: row.kind,
     host: siteHost(row.pageUrl),
+    reason: displayReason(row.reason),
+    activity: activityForHelp(row.createdAt, audits),
+    createdAt: row.createdAt.toISOString(),
+    expiresAt: null,
   }))
 }
 
@@ -348,6 +423,7 @@ export function planHelpRequest(input: {
     pageUrl,
     tabKey,
     status: "pending",
+    resolutionNote: null,
     createdAt: input.now,
   }
   return {
@@ -382,8 +458,25 @@ export function samePage(stored: PageLocation, current: PageLocation): boolean {
   return storedUrl === currentUrl && storedTab === currentTab
 }
 
-export function resolvedHelpAudit(kind: HelpKind, pageUrl: string): string {
-  return `help resolved kind=${kind} host=${siteHost(pageUrl)}`
+export function resolvedHelpAudit(
+  kind: HelpKind,
+  pageUrl: string,
+  held?: string | null
+): string {
+  const line = `help resolved kind=${kind} host=${siteHost(pageUrl)}`
+  return held ? `${line} duration=${held}` : line
+}
+
+export function declinedHelpAudit(
+  kind: HelpKind,
+  pageUrl: string,
+  held: string | null,
+  note: string | null
+): string {
+  const line = `help declined kind=${kind} host=${siteHost(pageUrl)}`
+  const withHeld = held ? `${line} duration=${held}` : line
+  const clean = note?.replace(/\s+/g, " ").trim().slice(0, 180)
+  return clean ? `${withHeld} note=${clean}` : withHeld
 }
 
 export type SubmitPlan = {
@@ -410,9 +503,11 @@ export function decideSubmit(input: {
       message:
         status === "resolved"
           ? "This help request is already resolved."
-          : status === "expired"
-            ? "This help request expired. Call request_human again."
-            : "Unknown help request. Call request_human again.",
+          : status === "declined"
+            ? "The user declined this help request."
+            : status === "expired"
+              ? "This help request expired. Call request_human again."
+              : "Unknown help request. Call request_human again.",
     }
   }
 

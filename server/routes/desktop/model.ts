@@ -209,6 +209,16 @@ export const PendingHelpSchema = t.Object({
     t.Literal("passkey"),
   ]),
   host: t.String(),
+  reason: t.Union([t.String(), t.Null()]),
+  activity: t.Union([t.String(), t.Null()]),
+  createdAt: t.String(),
+  expiresAt: t.Union([t.String(), t.Null()]),
+})
+
+export const SettleHelpBody = t.Object({
+  requestId: t.String(),
+  outcome: t.Union([t.Literal("done"), t.Literal("declined")]),
+  note: t.Optional(t.String()),
 })
 
 export const DesktopResponseSchema = t.Object({
@@ -238,7 +248,15 @@ export type DesktopResponse = {
   viewerRole: ViewerRole
   readOnly: boolean
   canTakeover: boolean
-  pendingHelp: { id: string; kind: HelpKindNotice; host: string }[]
+  pendingHelp: {
+    id: string
+    kind: HelpKindNotice
+    host: string
+    reason: string | null
+    activity: string | null
+    createdAt: string
+    expiresAt: string | null
+  }[]
 }
 
 type HelpKindNotice = "2fa" | "captcha" | "sso" | "push" | "passkey"
