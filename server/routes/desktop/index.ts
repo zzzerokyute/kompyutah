@@ -501,6 +501,11 @@ export const desktopRoutes = new Elysia({ prefix: "/desktop" })
 
             if (event.type === "snapshots") {
               sendRaw(formatSseEvent("snapshots", event.snapshots))
+              return
+            }
+
+            if (event.type === "help") {
+              sendRaw(formatSseEvent("help", event.pending))
             }
           })
 

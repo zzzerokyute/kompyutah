@@ -52,6 +52,35 @@ export const desktopAuditLog = pgTable(
   ]
 )
 
+export const humanHelpRequest = pgTable(
+  "human_help_request",
+  {
+    id: text("id").primaryKey(),
+    desktopId: text("desktop_id")
+      .notNull()
+      .references(() => desktop.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull(),
+    reason: text("reason"),
+    pageUrl: text("page_url").notNull(),
+    tabKey: text("tab_key").notNull(),
+    status: text("status").default("pending").notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at")
+      .defaultNow()
+      .$onUpdate(() => /* @__PURE__ */ new Date())
+      .notNull(),
+  },
+  (table) => [
+    index("human_help_request_desktopId_status_idx").on(
+      table.desktopId,
+      table.status
+    ),
+  ]
+)
+
 export const desktopSnapshot = pgTable(
   "desktop_snapshot",
   {
@@ -88,6 +117,7 @@ export const desktopRelations = relations(desktop, ({ one, many }) => ({
   }),
   auditLogs: many(desktopAuditLog),
   snapshots: many(desktopSnapshot),
+  helpRequests: many(humanHelpRequest),
 }))
 
 export const desktopAuditLogRelations = relations(
@@ -99,6 +129,20 @@ export const desktopAuditLogRelations = relations(
     }),
     user: one(user, {
       fields: [desktopAuditLog.userId],
+      references: [user.id],
+    }),
+  })
+)
+
+export const humanHelpRequestRelations = relations(
+  humanHelpRequest,
+  ({ one }) => ({
+    desktop: one(desktop, {
+      fields: [humanHelpRequest.desktopId],
+      references: [desktop.id],
+    }),
+    user: one(user, {
+      fields: [humanHelpRequest.userId],
       references: [user.id],
     }),
   })

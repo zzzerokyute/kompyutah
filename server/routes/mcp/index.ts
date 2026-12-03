@@ -1,9 +1,19 @@
 import { requireMcpAuth } from "@better-auth/mcp"
-import { createMcpHandler, McpServer } from "@modelcontextprotocol/server"
+import {
+  type ServerContext,
+  acceptedContent,
+  createMcpHandler,
+  createRequestStateCodec,
+  inputRequired,
+  inputResponse,
+  McpServer,
+} from "@modelcontextprotocol/server"
 import { eq } from "drizzle-orm"
 import { z } from "zod"
 
+import { env as publicEnv } from "@/env"
 import { auth, mcpResourceUrl } from "@/server/auth"
+import { env } from "@/server/env"
 import { db } from "@/server/db"
 import { desktop } from "@/server/db/schema"
 import {
@@ -14,11 +24,38 @@ import {
   validateShellCommandForMise,
 } from "@/server/lib/agent-tools"
 import {
+  boundReason,
+  buildRequestHumanPayload,
+  captureLocation,
+  challengeHint,
+  clientSupportsFormElicitation,
+  decideStatus,
+  decideSubmit,
+  detectHumanChallenge,
+  isHelpLockExempt,
+  mutationGate,
+  planAfterType,
+  scrubCode,
+  withChallengeHint,
+} from "@/server/lib/human-help"
+import {
+  countPendingHelp,
+  ensureDesktopRow,
+  loadHelpContext,
+  saveHelpRequest,
+  setHelpStatus,
+} from "@/server/lib/human-help-db"
+import {
   captureSandboxScreenshot,
   readSandboxFile,
   runSandboxCommand,
+  runSandboxCommandWithStdin,
   writeSandboxFile,
 } from "@/server/lib/e2b"
+import {
+  buildTypeCodeCommand,
+  interpretTypeResult,
+} from "@/server/lib/type-help-code"
 import { resolveUserEntitlements } from "@/server/lib/entitlements"
 import {
   createDesktopSnapshot,
@@ -28,6 +65,77 @@ import {
   restoreDesktopSnapshot,
   startOrResumeDesktop,
 } from "@/server/routes/desktop/service"
+
+const HUMAN_HELP_RULE =
+  " When a page is blocked by 2FA, a captcha, SSO, a push approval, or a passkey, do not guess, do not click resend, and do not sign in again. Call request_human and wait."
+
+async function rejectIfOverDailyQuota(
+  userId: string,
+  tool: string,
+  summary: string
+): Promise<string | null> {
+  const [existing] = await db
+    .select({ id: desktop.id })
+    .from(desktop)
+    .where(eq(desktop.userId, userId))
+    .limit(1)
+  const entitlement = await resolveUserEntitlements(userId)
+  if (
+    entitlement.limits.dailyMcpCallsLimit !== null &&
+    entitlement.usage.mcpCallsToday >= entitlement.limits.dailyMcpCallsLimit
+  ) {
+    if (existing) {
+      await recordAuditEvent({
+        desktopId: existing.id,
+        userId,
+        actor: "agent",
+        tool,
+        summary: `blocked (${summary}): daily free-tier limit (${entitlement.usage.mcpCallsToday}/${entitlement.limits.dailyMcpCallsLimit}) reached`,
+        status: "blocked",
+      })
+    }
+    return `Daily free-tier limit reached (${entitlement.usage.mcpCallsToday}/${entitlement.limits.dailyMcpCallsLimit} MCP tool calls today). Upgrade to Personal ($19/mo, 7-day free trial) or Team ($39/seat/mo) at /settings/billing.`
+  }
+  return null
+}
+
+async function challengeKindForDesktop(sandboxId: string) {
+  const location = await readOpenPage(sandboxId)
+  let sample = ""
+  try {
+    const htmlCmd = buildBrowserCommand({ action: "get", kind: "html" })
+    const html = await runSandboxCommand(sandboxId, htmlCmd.command, {
+      timeoutMs: 15_000,
+    })
+    if (html.exitCode === 0) sample = html.stdout.slice(0, 20_000)
+  } catch {
+    sample = ""
+  }
+  return detectHumanChallenge({ url: location.pageUrl, text: sample })
+}
+
+async function readOpenPage(sandboxId: string): Promise<{
+  pageUrl: string
+  tabKey: string
+}> {
+  try {
+    const urlCmd = buildBrowserCommand({ action: "get", kind: "url" })
+    const urlResult = await runSandboxCommand(sandboxId, urlCmd.command, {
+      timeoutMs: 15_000,
+    })
+    if (urlResult.exitCode !== 0) return { pageUrl: "", tabKey: "" }
+    const tabsCmd = buildBrowserCommand({ action: "tabs" })
+    const tabsResult = await runSandboxCommand(sandboxId, tabsCmd.command, {
+      timeoutMs: 15_000,
+    })
+    return captureLocation(
+      urlResult.stdout,
+      tabsResult.exitCode === 0 ? tabsResult.stdout : ""
+    )
+  } catch {
+    return { pageUrl: "", tabKey: "" }
+  }
+}
 
 async function resolveTargetDesktop(
   userId: string,
@@ -44,41 +152,35 @@ async function resolveTargetDesktop(
     .where(eq(desktop.userId, userId))
     .limit(1)
 
-  if (requireWriteControl && existing?.takeoverActive) {
-    await recordAuditEvent({
-      desktopId: existing.id,
-      userId,
-      actor: "agent",
+  if (requireWriteControl && existing) {
+    const pendingHelp =
+      existing.takeoverActive || isHelpLockExempt(tool)
+        ? 0
+        : await countPendingHelp(existing.id)
+    const gate = mutationGate({
       tool,
-      summary: `blocked (${summary}): human takeover active`,
-      status: "blocked",
+      writes: true,
+      takeoverActive: existing.takeoverActive,
+      pendingHelp,
     })
-    return {
-      ok: false,
-      message:
-        "Human takeover is active on this desktop. Wait until the user releases control in /desktop.",
-    }
-  }
-
-  const entitlement = await resolveUserEntitlements(userId)
-  if (
-    entitlement.limits.dailyMcpCallsLimit !== null &&
-    entitlement.usage.mcpCallsToday >= entitlement.limits.dailyMcpCallsLimit
-  ) {
-    if (existing) {
+    if (!gate.allow) {
       await recordAuditEvent({
         desktopId: existing.id,
         userId,
         actor: "agent",
         tool,
-        summary: `blocked (${summary}): daily free-tier limit (${entitlement.usage.mcpCallsToday}/${entitlement.limits.dailyMcpCallsLimit}) reached`,
+        summary: existing.takeoverActive
+          ? `blocked (${summary}): human takeover active`
+          : `blocked (${summary}): human help pending`,
         status: "blocked",
       })
+      return { ok: false, message: gate.message }
     }
-    return {
-      ok: false,
-      message: `Daily free-tier limit reached (${entitlement.usage.mcpCallsToday}/${entitlement.limits.dailyMcpCallsLimit} MCP tool calls today). Upgrade to Personal ($19/mo, 7-day free trial) or Team ($39/seat/mo) at /settings/billing.`,
-    }
+  }
+
+  const quotaMessage = await rejectIfOverDailyQuota(userId, tool, summary)
+  if (quotaMessage) {
+    return { ok: false, message: quotaMessage }
   }
 
   if (existing && existing.status === "running" && existing.sandboxId) {
@@ -120,6 +222,8 @@ async function runAgentCliTool(options: {
   build: () => BuiltAgentCommand
   timeoutMs: number
   emptyOutputMessage: string
+  hintUrl?: string
+  annotateChallenge?: boolean
 }) {
   if (!options.userId) {
     return {
@@ -174,16 +278,24 @@ async function runAgentCliTool(options: {
         : `${built.summary} (exit ${result.exitCode})`,
       status: ok ? "ok" : "error",
     })
+    const body = ok
+      ? result.stdout || options.emptyOutputMessage
+      : result.stderr ||
+        result.stdout ||
+        `${options.tool} exited with ${result.exitCode}`
+    const text =
+      ok && options.annotateChallenge
+        ? withChallengeHint(
+            body,
+            detectHumanChallenge({ url: options.hintUrl, text: body })
+          )
+        : body
     return {
       isError: !ok,
       content: [
         {
           type: "text" as const,
-          text: ok
-            ? result.stdout || options.emptyOutputMessage
-            : result.stderr ||
-              result.stdout ||
-              `${options.tool} exited with ${result.exitCode}`,
+          text,
         },
       ],
     }
@@ -211,6 +323,15 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
       ? ctx.authInfo.extra.userId
       : ""
 
+  const codeState =
+    userId && new TextEncoder().encode(env.BETTER_AUTH_SECRET).byteLength >= 32
+      ? createRequestStateCodec<{ requestId: string }>({
+          key: env.BETTER_AUTH_SECRET,
+          ttlSeconds: 600,
+          bind: () => userId,
+        })
+      : null
+
   const server = new McpServer(
     {
       name: "kompyutah",
@@ -218,7 +339,9 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
     },
     {
       instructions:
-        "This persistent cloud desktop enforces mise for development environments and CLI tools. Default tools (node@24, pnpm, bun, glow, uv, ripgrep) are pre-installed via /home/agent/.config/mise/config.toml. Always install or switch runtimes and tools with mise (e.g. `mise use -g glow` or `mise install`) rather than apt, apt-get, dpkg, brew, nvm, fnm, or volta.",
+        "This persistent cloud desktop enforces mise for development environments and CLI tools. Default tools (node@24, pnpm, bun, glow, uv, ripgrep) are pre-installed via /home/agent/.config/mise/config.toml. Always install or switch runtimes and tools with mise (e.g. `mise use -g glow` or `mise install`) rather than apt, apt-get, dpkg, brew, nvm, fnm, or volta." +
+        HUMAN_HELP_RULE,
+      requestState: codeState ? { verify: codeState.verify } : undefined,
     }
   )
 
@@ -288,6 +411,7 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
 
       try {
         const base64Png = await captureSandboxScreenshot(target.sandboxId)
+        const kind = await challengeKindForDesktop(target.sandboxId)
         await recordAuditEvent({
           desktopId: target.desktopId,
           userId,
@@ -298,10 +422,13 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
         return {
           content: [
             {
-              type: "image",
+              type: "image" as const,
               data: base64Png,
               mimeType: "image/png",
             },
+            ...(kind
+              ? [{ type: "text" as const, text: challengeHint(kind) }]
+              : []),
           ],
         }
       } catch (error) {
@@ -328,7 +455,8 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
     {
       title: "Click Mouse",
       description:
-        "Move the mouse to (x, y) on DISPLAY=:99 and click. Blocked while human takeover is active.",
+        "Move the mouse to (x, y) on DISPLAY=:99 and click. Blocked while human takeover is active." +
+        HUMAN_HELP_RULE,
       inputSchema: z.object({
         x: z.number().int().min(0),
         y: z.number().int().min(0),
@@ -408,7 +536,8 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
     {
       title: "Type Text",
       description:
-        "Type text into the focused window on DISPLAY=:99, optionally pressing Return. Blocked while human takeover is active.",
+        "Type text into the focused window on DISPLAY=:99, optionally pressing Return. Blocked while human takeover is active." +
+        HUMAN_HELP_RULE,
       inputSchema: z.object({
         text: z.string().min(1),
         pressEnter: z.boolean().optional(),
@@ -485,7 +614,8 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
     {
       title: "Run Shell Command",
       description:
-        "Execute a shell command inside the user's persistent cloud desktop with DISPLAY=:99. mise is active and enforced for installing dev runtimes/tools (node@24, pnpm, bun, glow, uv, ripgrep pre-installed in ~/.config/mise/config.toml; use `mise use -g <tool>`). Blocked while human takeover is active.",
+        "Execute a shell command inside the user's persistent cloud desktop with DISPLAY=:99. mise is active and enforced for installing dev runtimes/tools (node@24, pnpm, bun, glow, uv, ripgrep pre-installed in ~/.config/mise/config.toml; use `mise use -g <tool>`). Blocked while human takeover is active." +
+        HUMAN_HELP_RULE,
       inputSchema: z.object({
         command: z.string().min(1),
       }),
@@ -807,7 +937,8 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
     {
       title: "Control Persistent Browser",
       description:
-        "Drive the persistent headed Chromium on DISPLAY=:99 over CDP using agent-browser accessibility snapshots and short element refs (@e1). The human watches live over noVNC and shares the same cookies and tabs. Mutating actions are blocked during human takeover, while read actions (snapshot, tabs, get) still work.",
+        "Drive the persistent headed Chromium on DISPLAY=:99 over CDP using agent-browser accessibility snapshots and short element refs (@e1). The human watches live over noVNC and shares the same cookies and tabs. Mutating actions are blocked during human takeover, while read actions (snapshot, tabs, get) still work." +
+        HUMAN_HELP_RULE,
       inputSchema: z.object({
         action: z.enum([
           "snapshot",
@@ -851,6 +982,15 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
         build: () => buildBrowserCommand(input),
         timeoutMs: 45_000,
         emptyOutputMessage: `Completed browser ${input.action}.`,
+        hintUrl: input.action === "open" ? input.url : undefined,
+        annotateChallenge:
+          input.action === "snapshot" ||
+          input.action === "get" ||
+          input.action === "open" ||
+          input.action === "reload" ||
+          input.action === "back" ||
+          input.action === "forward" ||
+          input.action === "tabs",
       })
   )
 
@@ -859,7 +999,8 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
     {
       title: "Control Desktop UI (AT-SPI)",
       description:
-        "Inspect and operate Linux GUI windows on DISPLAY=:99 via agent-desktop AT-SPI accessibility trees using snapshot-scoped refs (@s...:eN). Read actions (status, list_apps, list_windows, snapshot, find, get) work during human takeover; mutating actions are blocked during human takeover.",
+        "Inspect and operate Linux GUI windows on DISPLAY=:99 via agent-desktop AT-SPI accessibility trees using snapshot-scoped refs (@s...:eN). Read actions (status, list_apps, list_windows, snapshot, find, get) work during human takeover; mutating actions are blocked during human takeover." +
+        HUMAN_HELP_RULE,
       inputSchema: z.object({
         action: z.enum([
           "status",
@@ -906,8 +1047,333 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
       })
   )
 
+  server.registerTool(
+    "request_human",
+    {
+      title: "Ask the human for help",
+      description:
+        "Ask the user to finish a 2FA, captcha, SSO, push, or passkey challenge on this desktop. Relay the returned message unchanged. Do not guess, do not click resend, and do not sign in again. reason is stored for audit and is not shown to the user.",
+      inputSchema: z.object({
+        reason: z.string().max(2000),
+        kind: z.enum(["2fa", "captcha", "sso", "push", "passkey"]),
+      }),
+    },
+    async ({ reason, kind }, ctx: ServerContext) => {
+      if (!userId) {
+        return {
+          isError: true,
+          content: [{ type: "text", text: "Missing authenticated user ID." }],
+        }
+      }
+
+      const quota = await rejectIfOverDailyQuota(
+        userId,
+        "request_human",
+        "request human help"
+      )
+      if (quota) {
+        return {
+          isError: true,
+          content: [{ type: "text", text: quota }],
+        }
+      }
+
+      const echoed = ctx.mcpReq.requestState<{ requestId: string }>()
+      const echoedId = echoed?.requestId ?? null
+      let saved: {
+        request: { id: string; kind: typeof kind; pageUrl: string }
+        desktopId: string
+        created: boolean
+        auditSummary: string | null
+      }
+      if (echoedId) {
+        const loaded = await loadHelpContext(userId, echoedId)
+        if (!loaded.request || !loaded.desktop) {
+          return {
+            isError: true,
+            content: [
+              {
+                type: "text",
+                text: "Unknown help request. Call request_human again.",
+              },
+            ],
+          }
+        }
+        saved = {
+          request: loaded.request,
+          desktopId: loaded.desktop.id,
+          created: false,
+          auditSummary: null,
+        }
+      } else {
+        const row = await ensureDesktopRow(userId)
+        const location =
+          row.status === "running" && row.sandboxId
+            ? await readOpenPage(row.sandboxId)
+            : { pageUrl: "", tabKey: "" }
+        const created = await saveHelpRequest({
+          userId,
+          kind,
+          reason: boundReason(reason),
+          pageUrl: location.pageUrl,
+          tabKey: location.tabKey,
+        })
+        saved = created
+        if (created.created && created.auditSummary) {
+          await recordAuditEvent({
+            desktopId: created.desktopId,
+            userId,
+            actor: "agent",
+            tool: "human.help.request",
+            summary: created.auditSummary,
+          })
+        }
+      }
+
+      const payload = buildRequestHumanPayload({
+        id: saved.request.id,
+        kind: saved.request.kind,
+        pageUrl: saved.request.pageUrl,
+        desktopUrl: new URL(
+          "/desktop",
+          publicEnv.NEXT_PUBLIC_APP_URL
+        ).toString(),
+      })
+      const template = {
+        content: [
+          { type: "text" as const, text: JSON.stringify(payload, null, 2) },
+        ],
+      }
+      const codeSchema = z.object({
+        code: z.string().min(4).max(32).describe("Sign-in code"),
+      })
+      const view = inputResponse(ctx.mcpReq.inputResponses, "code")
+      const accepted = acceptedContent(
+        ctx.mcpReq.inputResponses,
+        "code",
+        codeSchema
+      )
+      if (saved.request.kind === "2fa" && accepted?.code) {
+        const loaded = await loadHelpContext(userId, saved.request.id)
+        return submitHelpCode({
+          userId,
+          requestId: saved.request.id,
+          code: accepted.code,
+          loaded,
+        })
+      }
+      if (view.kind === "elicit") return template
+      if (
+        saved.request.kind === "2fa" &&
+        codeState &&
+        clientSupportsFormElicitation(server.server.getClientCapabilities()) &&
+        view.kind === "missing"
+      ) {
+        return inputRequired({
+          inputRequests: {
+            code: inputRequired.elicit({
+              message: payload.message,
+              requestedSchema: codeSchema,
+            }),
+          },
+          requestState: await codeState.mint(
+            { requestId: saved.request.id },
+            ctx
+          ),
+        })
+      }
+      return template
+    }
+  )
+
+  server.registerTool(
+    "check_human_status",
+    {
+      title: "Check a human help request",
+      description:
+        "Return pending, resolved, or expired for one help request. The call returns immediately. Poll again. Do not guess, resend, or sign in again while it is pending.",
+      inputSchema: z.object({
+        requestId: z.string().min(1).max(80),
+      }),
+    },
+    async ({ requestId }) => {
+      if (!userId) {
+        return {
+          isError: true,
+          content: [{ type: "text", text: "Missing authenticated user ID." }],
+        }
+      }
+      const quota = await rejectIfOverDailyQuota(
+        userId,
+        "check_human_status",
+        "check human status"
+      )
+      if (quota) {
+        return { isError: true, content: [{ type: "text", text: quota }] }
+      }
+      const loaded = await loadHelpContext(userId, requestId)
+      const probed =
+        loaded.desktop?.status === "running" && loaded.desktop.sandboxId
+          ? await readOpenPage(loaded.desktop.sandboxId)
+          : null
+      const current = probed?.pageUrl ? probed : null
+      const decision = decideStatus({
+        request: loaded.request,
+        current,
+      })
+      if (!decision.ok) {
+        return {
+          isError: true,
+          content: [{ type: "text", text: decision.message }],
+        }
+      }
+      if (decision.nextStatus) {
+        await setHelpStatus(decision.requestId, decision.nextStatus)
+      }
+      return {
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify(
+              { requestId: decision.requestId, status: decision.status },
+              null,
+              2
+            ),
+          },
+        ],
+      }
+    }
+  )
+
+  server.registerTool(
+    "submit_code",
+    {
+      title: "Submit a verification code",
+      description:
+        "Type a 2FA code for one pending request_human id, and only when that same page and tab are still open. The code is not written to the audit log. Do not retry, resend, or sign in again.",
+      inputSchema: z.object({
+        requestId: z.string().min(1).max(80),
+        code: z.string().min(1).max(64),
+      }),
+    },
+    async ({ requestId, code }) => {
+      if (!userId) {
+        return {
+          isError: true,
+          content: [{ type: "text", text: "Missing authenticated user ID." }],
+        }
+      }
+      const loaded = await loadHelpContext(userId, requestId)
+      return submitHelpCode({ userId, requestId, code, loaded })
+    }
+  )
+
   return server
 })
+
+async function submitHelpCode(input: {
+  userId: string
+  requestId: string
+  code: string
+  loaded: Awaited<ReturnType<typeof loadHelpContext>>
+}) {
+  const { userId, requestId, code, loaded } = input
+  if (!loaded.request) {
+    return {
+      isError: true,
+      content: [
+        {
+          type: "text" as const,
+          text: "Unknown help request. Call request_human again.",
+        },
+      ],
+    }
+  }
+  const target = await resolveTargetDesktop(
+    userId,
+    "submit_code",
+    "submit code",
+    true
+  )
+  if (!target.ok) {
+    return {
+      isError: true,
+      content: [
+        { type: "text" as const, text: scrubbed(target.message, code) },
+      ],
+    }
+  }
+  const current = await readOpenPage(target.sandboxId)
+  if (!current.pageUrl) {
+    return {
+      isError: true,
+      content: [
+        {
+          type: "text" as const,
+          text: "The page could not be read. Do not retry or resend. Call check_human_status.",
+        },
+      ],
+    }
+  }
+  let plan = decideSubmit({
+    request: loaded.request,
+    pending: loaded.pending,
+    current,
+    code,
+  })
+  if (plan.typeCode) {
+    let typed: "typed" | "page-mismatch" | "no-field" | "failed" = "failed"
+    try {
+      const result = await runSandboxCommandWithStdin(
+        target.sandboxId,
+        buildTypeCodeCommand(),
+        plan.typeCode,
+        {
+          timeoutMs: 20_000,
+          envs: { KOMPYUTAH_PAGE_URL: loaded.request.pageUrl },
+        }
+      )
+      typed = interpretTypeResult(result.exitCode, result.stderr)
+    } catch {
+      typed = "failed"
+    }
+    plan = planAfterType(typed)
+  }
+  if (plan.nextStatus) {
+    await setHelpStatus(requestId, plan.nextStatus)
+  }
+  const summary = plan.auditSummary ? scrubCode(plan.auditSummary, code) : null
+  if (summary) {
+    await recordAuditEvent({
+      desktopId: target.desktopId,
+      userId,
+      actor: "agent",
+      tool: "human.help.code",
+      summary,
+      status: plan.isError ? "error" : "ok",
+    })
+  } else if (plan.auditSummary) {
+    await recordAuditEvent({
+      desktopId: target.desktopId,
+      userId,
+      actor: "agent",
+      tool: "human.help.code",
+      summary: "code submit failed",
+      status: "error",
+    })
+  }
+  return {
+    isError: plan.isError,
+    content: [{ type: "text" as const, text: scrubbed(plan.message, code) }],
+  }
+}
+
+function scrubbed(text: string, code: string): string {
+  return (
+    scrubCode(text, code) ??
+    "The code was not typed. Do not retry or resend. Call request_human if the page changed."
+  )
+}
 
 export const handleMcpRequest = requireMcpAuth(
   auth,

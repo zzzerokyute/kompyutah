@@ -29,6 +29,13 @@
       "when": 1796069576384,
       "tag": "0003_neat_rick_jones",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796276321292,
+      "tag": "0004_human_help_request",
+      "breakpoints": true
     }
   ]
 }

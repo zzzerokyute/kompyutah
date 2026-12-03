@@ -9,6 +9,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Codes through elicitation and a banner on /desktop**: When the MCP client advertises form elicitation, `request_human` for 2FA asks for the code through a form with a template message. A refusal returns the same message. `/desktop` shows a banner with the challenge kind and the host while the request is pending.
+  - **Reason**: The user has to see that the desktop is waiting, and a client that supports elicitation can enter the code without copying text from the page.
+  - **Progress**: Elicitation and the banner are done. Email or push notification is not done yet.
+
+- **Hints on 2FA, captcha, and SSO pages**: Screenshot and browser navigation results add a sentence that says to call `request_human` when the URL or HTML looks like OTP, a captcha, or SSO. The MCP instructions and tool descriptions forbid guessing, resending, and signing in again. There is no automatic lock.
+  - **Reason**: The agent often clicks resend or signs in again when it is stuck, and the server had no signal that `request_human` is the right step.
+  - **Progress**: Advisory detection and the instruction text are done. Elicitation and the `/desktop` banner are not done yet.
+
+- **The agent can submit a code or check help status**: `submit_code` types a 2FA code only when the stored URL and tab are still open, and only for the oldest request. `check_human_status` returns `pending`, `resolved`, or `expired` without waiting. Releasing control on `/desktop` completes a request that is still pending. The audit log writes only `code submitted`, not the code itself.
+  - **Reason**: A code typed into a tab that has already changed, or a code written into a log, can hit the wrong target and leak.
+  - **Progress**: Done for `submit_code`, `check_human_status`, and resolution when the human releases control. Page-detection hints and elicitation are not done yet.
+
+- **The agent can ask a person for help**: The MCP tool `request_human` stores a help queue per desktop (`2fa`, `captcha`, `sso`, `push`, `passkey`) plus the URL and tab at request time. While a request is pending, tools that change the desktop are rejected with a wait message. The message relayed to the user comes from a server template (host, kind, `/desktop` link, and for 2FA the option to send a code).
+  - **Reason**: An agent that hits 2FA, a captcha, or SSO had no clean way to ask a person to take over. Free text from the agent or the page must not reach the user, because that is a prompt-injection path.
+  - **Progress**: The model, the `human_help_request` migration, the `request_human` tool, and the queue lock are done. `submit_code` and `check_human_status` do not type or change status yet.
+
 - **Sync with the latest remote**: Fetched and fast-forward-merged `origin/devel` (commit `8151973`) into the local `devel` branch.
   - **Reason**: Bring the local tree in line with the latest commits on the remote so later work starts from that tree.
   - **Progress**: 15 commits added, no conflicts, clean work tree after the merge.
