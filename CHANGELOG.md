@@ -23,6 +23,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - **Reason**: The repository was private. There are no Actions minutes for a GitHub-hosted runner.
   - **Progress**: Done. The workflow file and the README section. An existing desktop has to be created again after the new image is loaded.
 
+- **Filled cat favicon**: The app icon and the Apple touch icon use the same cat silhouette as the header logo, filled with ink so it stays readable at 16px. The eyes are cut out. The smile stays a paper line.
+  - **Reason**: The thin lines of the header logo disappear when they are scaled down to a favicon.
+  - **Progress**: Done.
+
 - **noVNC through the app origin**: `/desktop` loads noVNC from `/api/desktop/vnc/<desktopId>/vnc.html`. Its WebSocket is same-origin to `/api/desktop/vnc/<desktopId>/websockify`, then piped to `127.0.0.1` on ports `20000`–`20999`. It needs a Better Auth session and must pass `authorizeDesktopStream`. E2B keeps its own URL. `MICROSANDBOX_VNC_BIND` stays `127.0.0.1`.
   - **Reason**: On Coolify, behind Traefik and a Cloudflare tunnel, a remote browser cannot open the noVNC port inside the container. Host networking and a public VNC port are not used.
   - **Progress**: Done. A `MICROSANDBOX_VNC_HOST` that is not loopback still uses a direct iframe for local development.
