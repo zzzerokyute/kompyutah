@@ -11,6 +11,7 @@ export const env = cleanEnv(process.env, {
   TWITTER_CLIENT_ID: str({ default: "" }),
   TWITTER_CLIENT_SECRET: str({ default: "" }),
   DATABASE_URL: url(),
+  DESKTOP_RUNTIME: str({ choices: ["e2b"], default: "e2b" }),
   E2B_API_URL: str({ default: "" }),
   E2B_API_KEY: str({ default: "" }),
   E2B_SANDBOX_URL: str({ default: "" }),
