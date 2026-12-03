@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Kode lewat elicitation dan banner di /desktop**: Kalau klien MCP mengumumkan elicitation form, `request_human` untuk 2FA meminta kode lewat form dengan pesan template. Penolakan kembali ke pesan yang sama. `/desktop` menampilkan banner jenis tantangan dan host selama permintaan masih pending.
+  - **Alasan**: Pengguna harus melihat bahwa desktop menunggu, dan klien yang mendukung elicitation bisa memasukkan kode tanpa menyalin teks halaman.
+  - **Progress**: Elicitation dan banner selesai. Notifikasi email atau push belum.
+
 - **Petunjuk halaman 2FA/captcha/SSO**: Hasil screenshot dan navigasi browser menambahkan kalimat untuk memanggil `request_human` kalau URL atau HTML terlihat seperti OTP, captcha, atau SSO. Instruksi MCP dan deskripsi tool melarang tebak, resend, dan login ulang. Tidak ada kunci otomatis.
   - **Alasan**: Agent sering mengklik resend atau login ulang saat mentok, dan tidak ada sinyal server bahwa `request_human` adalah langkah yang benar.
   - **Progress**: Deteksi advisory dan teks instruksi selesai. Elicitation dan banner `/desktop` belum.

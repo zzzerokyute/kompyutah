@@ -14,6 +14,7 @@ const {
   buildRequestHumanPayload,
   captureLocation,
   challengeHint,
+  clientSupportsFormElicitation,
   decideStatus,
   detectHumanChallenge,
   decideSubmit,
@@ -22,6 +23,7 @@ const {
   pendingInOrder,
   planAfterType,
   planHelpRequest,
+  publicHelpNotices,
   renderHelpMessage,
   resolvedHelpAudit,
   scrubCode,
@@ -409,5 +411,35 @@ test("a challenge hint names request_human and does not copy the page", () => {
       pendingHelp: 0,
     }).allow,
     true
+  )
+})
+
+test("a desktop notice names kind and host and drops the reason and the path", () => {
+  const row = request({
+    reason: INJECTION,
+    pageUrl: "https://accounts.example/signin/challenge?token=SECRET",
+  })
+  const [notice] = publicHelpNotices([row])
+  assert.deepEqual(notice, {
+    id: row.id,
+    kind: "2fa",
+    host: "accounts.example",
+  })
+  assert.equal(JSON.stringify(notice).includes("SECRET"), false)
+  assert.equal(JSON.stringify(notice).includes(INJECTION), false)
+  assert.equal(JSON.stringify(notice).includes("/signin"), false)
+})
+
+test("form elicitation is detected only when the client advertises a form", () => {
+  assert.equal(clientSupportsFormElicitation(undefined), false)
+  assert.equal(clientSupportsFormElicitation({}), false)
+  assert.equal(clientSupportsFormElicitation({ elicitation: {} }), true)
+  assert.equal(
+    clientSupportsFormElicitation({ elicitation: { form: {} } }),
+    true
+  )
+  assert.equal(
+    clientSupportsFormElicitation({ elicitation: { url: {} } }),
+    false
   )
 })
