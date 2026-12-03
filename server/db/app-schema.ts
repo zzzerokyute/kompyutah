@@ -67,6 +67,7 @@ export const humanHelpRequest = pgTable(
     pageUrl: text("page_url").notNull(),
     tabKey: text("tab_key").notNull(),
     status: text("status").default("pending").notNull(),
+    resolutionNote: text("resolution_note"),
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at")
       .defaultNow()
