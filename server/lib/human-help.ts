@@ -1,0 +1,269 @@
+export const HELP_KINDS = ["2fa", "captcha", "sso", "push", "passkey"] as const
+
+export type HelpKind = (typeof HELP_KINDS)[number]
+
+export type HelpStatus = "pending" | "resolved" | "expired"
+
+export type HelpRequest = {
+  id: string
+  desktopId: string
+  userId: string
+  kind: HelpKind
+  reason: string | null
+  pageUrl: string
+  tabKey: string
+  status: HelpStatus
+  createdAt: Date
+}
+
+export type PageLocation = {
+  pageUrl: string
+  tabKey: string
+}
+
+export const TAKEOVER_BLOCK_MESSAGE =
+  "Human takeover is active on this desktop. Wait until the user releases control in /desktop."
+
+export const HELP_WAIT_MESSAGE =
+  "A human help request is pending. Wait for the user. Do not retry, resend, or re-login. Call check_human_status."
+
+const HELP_LOCK_EXEMPT_TOOLS = new Set([
+  "request_human",
+  "check_human_status",
+  "submit_code",
+])
+
+const KIND_LABEL: Record<HelpKind, string> = {
+  "2fa": "a sign-in code",
+  captcha: "a captcha",
+  sso: "a single sign-on prompt",
+  push: "a push approval",
+  passkey: "a passkey prompt",
+}
+
+const REASON_MAX = 500
+
+export function isHelpKind(value: string): value is HelpKind {
+  return (HELP_KINDS as readonly string[]).includes(value)
+}
+
+export function isHelpLockExempt(tool: string): boolean {
+  return HELP_LOCK_EXEMPT_TOOLS.has(tool)
+}
+
+export function mutationGate(input: {
+  tool: string
+  writes: boolean
+  takeoverActive: boolean
+  pendingHelp: number
+}): { allow: true } | { allow: false; message: string } {
+  if (!input.writes) return { allow: true }
+  if (input.takeoverActive) {
+    return { allow: false, message: TAKEOVER_BLOCK_MESSAGE }
+  }
+  if (input.pendingHelp > 0 && !isHelpLockExempt(input.tool)) {
+    return { allow: false, message: HELP_WAIT_MESSAGE }
+  }
+  return { allow: true }
+}
+
+export function boundReason(reason: string): string | null {
+  const trimmed = reason.replace(/\s+/g, " ").trim()
+  if (!trimmed) return null
+  return trimmed.slice(0, REASON_MAX)
+}
+
+export function canonicalPageUrl(raw: string): string | null {
+  const trimmed = raw.trim()
+  if (!/^https?:\/\/\S+$/i.test(trimmed)) return null
+  try {
+    const url = new URL(trimmed)
+    if (url.protocol !== "http:" && url.protocol !== "https:") return null
+    url.hash = ""
+    url.username = ""
+    url.password = ""
+    url.hostname = url.hostname.toLowerCase()
+    if (
+      (url.protocol === "http:" && url.port === "80") ||
+      (url.protocol === "https:" && url.port === "443")
+    ) {
+      url.port = ""
+    }
+    return url.toString()
+  } catch {
+    return null
+  }
+}
+
+export function siteHost(pageUrl: string): string {
+  const canonical = canonicalPageUrl(pageUrl)
+  if (!canonical) return "this desktop"
+  try {
+    return new URL(canonical).hostname
+  } catch {
+    return "this desktop"
+  }
+}
+
+function tabKeyFromJson(trimmed: string): string | null {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(trimmed)
+  } catch {
+    return null
+  }
+  const rows = Array.isArray(parsed)
+    ? parsed
+    : parsed &&
+        typeof parsed === "object" &&
+        Array.isArray((parsed as { tabs?: unknown }).tabs)
+      ? (parsed as { tabs: unknown[] }).tabs
+      : null
+  if (!rows) return null
+  for (const row of rows) {
+    if (!row || typeof row !== "object") continue
+    const record = row as Record<string, unknown>
+    const active = Boolean(record.active || record.current || record.selected)
+    if (!active) continue
+    if (typeof record.index === "number" && Number.isInteger(record.index)) {
+      return `index:${record.index}`
+    }
+    if (typeof record.id === "string" && record.id.trim()) {
+      return `id:${record.id.trim()}`
+    }
+    if (typeof record.targetId === "string" && record.targetId.trim()) {
+      return `id:${record.targetId.trim()}`
+    }
+  }
+  return null
+}
+
+function tabKeyFromText(trimmed: string): string | null {
+  const lines = trimmed.split(/\r?\n/).map((line) => line.trim())
+  const activeLine =
+    lines.find((line) => /\((?:active|current)\)/i.test(line)) ??
+    lines.find((line) => line.startsWith("→")) ??
+    lines.find((line) => line.startsWith("*")) ??
+    null
+  if (!activeLine) return null
+  const bracket = activeLine.match(/\[(\d+)\]/)
+  if (bracket) return `index:${bracket[1]}`
+  const leading = activeLine.match(/^(?:[*→]\s*)?(\d+)\b/)
+  if (leading) return `index:${leading[1]}`
+  return null
+}
+
+export function parseActiveTabKey(tabsStdout: string): string | null {
+  const trimmed = tabsStdout.trim()
+  if (!trimmed) return null
+  return tabKeyFromJson(trimmed) ?? tabKeyFromText(trimmed)
+}
+
+export function captureLocation(
+  urlStdout: string,
+  tabsStdout: string
+): PageLocation {
+  const pageUrl = canonicalPageUrl(urlStdout) ?? ""
+  const tabKey = parseActiveTabKey(tabsStdout) ?? (pageUrl ? "unspecified" : "")
+  return { pageUrl, tabKey }
+}
+
+export function renderHelpMessage(input: {
+  kind: HelpKind
+  pageUrl: string
+  desktopUrl: string
+}): string {
+  const host = siteHost(input.pageUrl)
+  const lines = [
+    `This desktop is waiting on ${KIND_LABEL[input.kind]} at ${host}.`,
+    `Open ${input.desktopUrl} to take over the desktop and finish it.`,
+  ]
+  if (input.kind === "2fa") {
+    lines.push(
+      "You can also reply with the code and the agent will type it on this same page."
+    )
+  }
+  lines.push(
+    "The agent will wait. It will not resend, retry, or sign in again."
+  )
+  return lines.join("\n")
+}
+
+export function auditSummaryForHelpRequest(
+  kind: HelpKind,
+  pageUrl: string
+): string {
+  return `help requested kind=${kind} host=${siteHost(pageUrl)}`
+}
+
+export function buildRequestHumanPayload(input: {
+  id: string
+  kind: HelpKind
+  pageUrl: string
+  desktopUrl: string
+}): { requestId: string; status: "pending"; message: string } {
+  return {
+    requestId: input.id,
+    status: "pending",
+    message: renderHelpMessage(input),
+  }
+}
+
+export function pendingInOrder(rows: readonly HelpRequest[]): HelpRequest[] {
+  return rows
+    .filter((row) => row.status === "pending")
+    .slice()
+    .sort((a, b) => {
+      const delta = a.createdAt.getTime() - b.createdAt.getTime()
+      if (delta !== 0) return delta
+      if (a.id < b.id) return -1
+      if (a.id > b.id) return 1
+      return 0
+    })
+}
+
+function locationKey(pageUrl: string, tabKey: string): string {
+  const page = canonicalPageUrl(pageUrl) ?? ""
+  const tab = tabKey.trim() || (page ? "unspecified" : "")
+  return `${page}\n${tab}`
+}
+
+export function planHelpRequest(input: {
+  desktopId: string
+  userId: string
+  kind: HelpKind
+  reason: string | null
+  pageUrl: string
+  tabKey: string
+  pending: readonly HelpRequest[]
+  now: Date
+  newId: string
+}): { request: HelpRequest; created: boolean; auditSummary: string | null } {
+  const pageUrl = canonicalPageUrl(input.pageUrl) ?? ""
+  const tabKey = input.tabKey.trim() || (pageUrl ? "unspecified" : "")
+  const key = locationKey(pageUrl, tabKey)
+  const existing = pendingInOrder(input.pending).find(
+    (row) =>
+      row.kind === input.kind && locationKey(row.pageUrl, row.tabKey) === key
+  )
+  if (existing) {
+    return { request: existing, created: false, auditSummary: null }
+  }
+
+  const request: HelpRequest = {
+    id: input.newId,
+    desktopId: input.desktopId,
+    userId: input.userId,
+    kind: input.kind,
+    reason: input.reason,
+    pageUrl,
+    tabKey,
+    status: "pending",
+    createdAt: input.now,
+  }
+  return {
+    request,
+    created: true,
+    auditSummary: auditSummaryForHelpRequest(input.kind, pageUrl),
+  }
+}

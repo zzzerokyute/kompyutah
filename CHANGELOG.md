@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Agent bisa minta bantuan manusia**: Tool MCP `request_human` menyimpan antrean bantuan per desktop (`2fa`, `captcha`, `sso`, `push`, `passkey`) plus URL dan tab saat diminta. Selama ada permintaan pending, tool yang mengubah desktop ditolak dengan pesan tunggu. Pesan yang di-relay ke user berasal dari template server (host, jenis, link `/desktop`, dan untuk 2FA opsi kirim kode).
+  - **Alasan**: Agent yang ketemu 2FA, captcha, atau SSO tidak punya cara bersih untuk minta orang mengambil alih. Teks bebas dari agent atau halaman tidak boleh ikut ke user, karena itu jalur prompt injection.
+  - **Progress**: Model, migrasi `human_help_request`, tool `request_human`, dan kunci antrean selesai. `submit_code` dan `check_human_status` belum mengetik atau mengubah status.
+
 - **Sync remote dengan yg terbaru**: Fetched and fast‑forward‑merged `origin/devel` (commit `8151973`) into the local `devel` branch.
   - **Alasan**: Menyelaraskan kode lokal dengan perubahan terbaru di repositori remote sehingga fitur dan perbaikan terbaru tersedia untuk pengembangan selanjutnya.
   - **Progress**: 15 commit ditambahkan, tidak ada konflik, pohon kerja bersih setelah merge.
