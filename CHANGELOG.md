@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **noVNC lewat origin aplikasi**: `/desktop` memuat noVNC dari `/api/desktop/vnc/<desktopId>/vnc.html`. WebSocket-nya same-origin ke `/api/desktop/vnc/<desktopId>/websockify`, lalu di-pipe ke `127.0.0.1` port `20000`–`20999`. Butuh sesi Better Auth dan lolos `authorizeDesktopStream`. E2B tetap URL-nya sendiri. `MICROSANDBOX_VNC_BIND` tetap `127.0.0.1`.
+  - **Alasan**: Di Coolify di belakang Traefik dan tunnel Cloudflare, browser remote tidak bisa membuka port noVNC di dalam container. Host networking dan port VNC publik tidak dipakai.
+  - **Progress**: Selesai. `MICROSANDBOX_VNC_HOST` yang bukan loopback tetap iframe langsung untuk dev lokal.
+
 - **Desktop default-nya microsandbox**: `DESKTOP_RUNTIME` kosong atau tidak di-set mem-boot image OCI `infra/microsandbox/desktop` (Xvfb, Chrome CDP `127.0.0.1:9222`, noVNC di port tamu `6080`). Host mempublikasikan port di `20000`–`20999`. `DESKTOP_RUNTIME=e2b` tetap memilih E2B. Tanpa `E2B_API_URL` dan `E2B_API_KEY` aplikasi tetap jalan.
   - **Alasan**: Stack E2B berat untuk di-deploy di Coolify. Desktop, takeover, dan `submit_code` harus bisa jalan di host CachyOS yang cuma punya `/dev/kvm`.
   - **Progress**: Image tamu menyamai kontrak E2B yang dipakai tool MCP: `agent-browser`, `agent-desktop` (AT-SPI/D-Bus), `xdotool`, `scrot`, ImageMagick, `xfce4-terminal`, `pcmanfm`, `git`, `python3`, `jq`, Chrome headed di `127.0.0.1:9222`, dan mise (`node@24`, `pnpm`, `bun`, `glow`, `uv`, `ripgrep`) karena `desktop_shell` menolak paket manager lain. Coolify: `--device /dev/kvm --network host`, volume `MSB_HOME=/var/lib/microsandbox`, lalu `msb image load` sekali. Satu desktop memakai `MICROSANDBOX_DESKTOP_MEMORY_MIB` (default 1536, sediakan sekitar 2 GiB bersama Chrome).
