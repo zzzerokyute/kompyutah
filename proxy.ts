@@ -12,6 +12,8 @@ export function proxy(request: NextRequest) {
   for (const header of framingHeaders(
     {
       NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL,
+      NEXT_PUBLIC_POSTHOG_KEY: process.env.NEXT_PUBLIC_POSTHOG_KEY,
+      NEXT_PUBLIC_POSTHOG_HOST: process.env.NEXT_PUBLIC_POSTHOG_HOST,
       BETTER_AUTH_URL: process.env.BETTER_AUTH_URL,
       E2B_SANDBOX_URL: process.env.E2B_SANDBOX_URL,
       MICROSANDBOX_VNC_HOST: process.env.MICROSANDBOX_VNC_HOST,
