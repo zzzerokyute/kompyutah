@@ -1,5 +1,8 @@
 import { Elysia, t } from "elysia"
 
+import { authorizeVncProxy } from "@/server/lib/desktop-vnc/access"
+import { proxyVncAsset } from "@/server/lib/desktop-vnc/http"
+import { parseVncHttpPath } from "@/server/lib/desktop-vnc/url"
 import { subscribeDesktopEvents } from "@/server/lib/desktop-events"
 import { requireAuth } from "@/server/lib/require-auth"
 
@@ -549,3 +552,20 @@ export const desktopRoutes = new Elysia({ prefix: "/desktop" })
       })
     }
   )
+  .get("/vnc/*", { auth: true }, async ({ request, status }) => {
+    const parsed = parseVncHttpPath(new URL(request.url).pathname)
+    if (!parsed) {
+      return status(404, {
+        code: "VNC_ASSET_NOT_FOUND",
+        message: "Not found.",
+      })
+    }
+    const decision = await authorizeVncProxy(parsed.desktopId, request.headers)
+    if (!decision.ok) {
+      return status(decision.status, {
+        code: decision.code,
+        message: decision.message,
+      })
+    }
+    return proxyVncAsset(request, decision.upstreamPort, parsed.asset)
+  })
