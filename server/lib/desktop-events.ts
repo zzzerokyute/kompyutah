@@ -2,6 +2,7 @@ import "server-only"
 
 import { EventEmitter } from "node:events"
 
+import type { PublicHelpNotice } from "@/server/lib/human-help"
 import type {
   AuditLogDto,
   DesktopRecordDto,
@@ -12,6 +13,7 @@ export type DesktopStreamEvent =
   | { type: "audit"; desktopId: string; entry: AuditLogDto }
   | { type: "desktop"; desktopId: string; desktop: DesktopRecordDto }
   | { type: "snapshots"; desktopId: string; snapshots: SnapshotDto[] }
+  | { type: "help"; desktopId: string; pending: PublicHelpNotice[] }
 
 const globalForEvents = globalThis as typeof globalThis & {
   __kompyutahDesktopEvents?: EventEmitter

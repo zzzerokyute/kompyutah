@@ -417,6 +417,43 @@ export async function runSandboxCommand(
   }
 }
 
+export async function runSandboxCommandWithStdin(
+  sandboxId: string,
+  command: string,
+  stdin: string,
+  options?: { timeoutMs?: number; envs?: Record<string, string> }
+): Promise<{ stdout: string; stderr: string; exitCode: number }> {
+  const sandbox = await connectSandbox(sandboxId)
+  try {
+    const handle = await sandbox.commands.run(
+      wrapWithDesktopSessionEnv(command),
+      {
+        background: true,
+        stdin: true,
+        envs: { DISPLAY: ":99", ...options?.envs },
+        timeoutMs: options?.timeoutMs ?? 30_000,
+      }
+    )
+    await handle.sendStdin(stdin)
+    await handle.closeStdin()
+    const result = await handle.wait()
+    return {
+      stdout: result.stdout,
+      stderr: result.stderr,
+      exitCode: result.exitCode,
+    }
+  } catch (error) {
+    if (error instanceof CommandExitError) {
+      return {
+        stdout: error.stdout,
+        stderr: error.stderr,
+        exitCode: error.exitCode,
+      }
+    }
+    throw new Error("sandbox command failed")
+  }
+}
+
 export async function readSandboxFile(
   sandboxId: string,
   path: string

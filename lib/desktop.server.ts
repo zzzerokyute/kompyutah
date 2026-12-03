@@ -53,6 +53,7 @@ function buildFallbackDesktop(
     viewerRole: "owner",
     readOnly: true,
     canTakeover: true,
+    pendingHelp: [],
   }
 }
 
