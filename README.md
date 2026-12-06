@@ -2,7 +2,7 @@
 
 <img src="public/art/readme-banner.png" alt="Kompyutah — persistent cloud desktop for your AI agent" width="100%" />
 
-![Status: Proprietary](https://img.shields.io/badge/Status-Proprietary-12151B?style=flat-square)
+![License: MIT OR Apache-2.0](https://img.shields.io/badge/License-MIT_OR_Apache--2.0-blue?style=flat-square)
 ![Next.js 16](https://img.shields.io/badge/Next.js-16-000000?style=flat-square)
 ![React 19](https://img.shields.io/badge/React-19-149ECA?style=flat-square)
 ![Elysia v2](https://img.shields.io/badge/Elysia-v2-3B82F6?style=flat-square)
@@ -276,6 +276,9 @@ Pre-commit hooks (Husky + `lint-staged`) automatically run `oxlint` and `oxfmt` 
 
 ## License
 
-**Proprietary. All rights reserved.**
+Kompyutah is dual licensed. You may use it under either license.
 
-This project is not open source. It is not MIT, Apache-2.0, or another open-source license. Copying, distribution, and public redistribution need permission from the copyright holder.
+- [MIT License](LICENSE-MIT)
+- [Apache License 2.0](LICENSE-APACHE)
+
+`LICENSE-MIT` names the copyright holder as Kompyutah, 2026, the same name and year as the site footer. `LICENSE-APACHE` is the Apache License 2.0 text. Packages you install keep their own licenses.
