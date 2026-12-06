@@ -21,6 +21,14 @@
 # misc
 .DS_Store
 *.pem
+*.key
+id_rsa
+id_rsa.*
+id_ed25519
+id_ed25519.*
+**/credentials.json
+**/*service-account*.json
+**/*serviceAccount*.json
 
 # debug
 npm-debug.log*
@@ -28,9 +36,11 @@ yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 
-# env files (can opt-in for committing if needed)
+# env files
 .env*
 !.env.example
+# Public E2B image pins. compose.yaml in infra/e2b requires this file beside it.
+# The tracked file names images and versions. It does not hold API tokens.
 !infra/e2b/.env
 
 # vercel
