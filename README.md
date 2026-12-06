@@ -2,7 +2,7 @@
 
 <img src="public/art/readme-banner.png" alt="Kompyutah — persistent cloud desktop for your AI agent" width="100%" />
 
-![Status: Private & Proprietary](https://img.shields.io/badge/Status-Private_Proprietary-12151B?style=flat-square)
+![License: MIT OR Apache-2.0](https://img.shields.io/badge/License-MIT_OR_Apache--2.0-blue?style=flat-square)
 ![Next.js 16](https://img.shields.io/badge/Next.js-16-000000?style=flat-square)
 ![React 19](https://img.shields.io/badge/React-19-149ECA?style=flat-square)
 ![Elysia v2](https://img.shields.io/badge/Elysia-v2-3B82F6?style=flat-square)
@@ -13,10 +13,11 @@
 # Kompyutah
 
 <p>
-  <b>A persistent cloud desktop for your AI agent</b> — one Firecracker microVM per user, controlled over a single authenticated MCP endpoint and watched or taken over live in the browser via VNC.
+  <b>A persistent cloud desktop for your AI agent.</b> The browser watches and takes over a Linux GUI through noVNC. Agents drive that desktop through one authenticated MCP endpoint. The default runtime is microsandbox. <code>DESKTOP_RUNTIME=e2b</code> boots the same guest on E2B Firecracker.
 </p>
 
 <p>
+  <a href="https://kompyutah.com">kompyutah.com</a> ·
   <a href="#overview">Overview</a> ·
   <a href="#architecture">Architecture</a> ·
   <a href="#app-surfaces">App</a> ·
@@ -266,14 +267,18 @@ Pre-commit hooks (Husky + `lint-staged`) automatically run `oxlint` and `oxfmt` 
 
 ## Documentation
 
+- [CONTRIBUTING.md](CONTRIBUTING.md) — Local setup, scripts, and pull request rules
 - [PRODUCT.md](PRODUCT.md) — Product thesis, user flows, and design principles
-- [CHANGELOG.md](CHANGELOG.md) — Required before a PR. Each entry needs a reason and progress
+- [CHANGELOG.md](CHANGELOG.md) — Required before a PR. Each entry needs a Reason and a Progress line
 - [infra/e2b/README.md](infra/e2b/README.md) — Self-hosted E2B Embed setup notes
 - [infra/e2b/desktop-template/README.md](infra/e2b/desktop-template/README.md) — `kompyutah-desktop` image stack and build guide
 - [AGENTS.md](AGENTS.md) — Next.js notes for coding agents
 
-## License & Access
+## License
 
-**Proprietary — All Rights Reserved.**
+Kompyutah is dual licensed. You may use it under either license.
 
-This repository is private and **not open source**. Unauthorized copying, distribution, or public redistribution of any part of this codebase is prohibited.
+- [MIT License](LICENSE-MIT)
+- [Apache License 2.0](LICENSE-APACHE)
+
+`LICENSE-MIT` names the copyright holder as Kompyutah, 2026, the same name and year as the site footer. `LICENSE-APACHE` is the Apache License 2.0 text. Packages you install keep their own licenses.

@@ -9,179 +9,188 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **PostHog `ui_host` saat ingest lewat proxy**: `posthog.init` mengirim `ui_host` supaya toolbar dan tautan membuka app PostHog, bukan host API. Host UI `https://eu.posthog.com` hanya kalau API host persis `https://eu.i.posthog.com`. Selain itu `https://us.posthog.com`, termasuk proxy `https://t.kompyutah.com`. `NEXT_PUBLIC_POSTHOG_UI_HOST` menimpa asal URL `http` atau `https` yang valid. Nilai rusak diabaikan. CSP tetap memakai origin proxy di `script-src` dan `connect-src` karena proxy juga mengirim `/static`. Host asset bawaan tidak ditambahkan kalau origin tidak ada di peta.
-  - **Alasan**: Deploy akan set `NEXT_PUBLIC_POSTHOG_HOST=https://t.kompyutah.com`. Tanpa `ui_host`, toolbar mengarah ke proxy. Tanpa origin proxy di CSP, skrip dan ingest diblokir.
-  - **Progress**: Selesai. `NEXT_PUBLIC_*` tetap di-inline saat build.
+- **Changelog and agent notes in English**: `CHANGELOG.md` and the changelog section of `AGENTS.md` are English. Entry labels are **Reason** and **Progress**.
+  - **Reason**: Readers outside this repository need the history in English.
+  - **Progress**: Done. A search of the tree found Indonesian only in those files and in the `CONTRIBUTING.md` label.
 
-- **PostHog di klien, mati kalau key kosong**: `posthog-js` di-init dari `instrumentation-client.ts` hanya kalau `NEXT_PUBLIC_POSTHOG_KEY` terisi. Host dari `NEXT_PUBLIC_POSTHOG_HOST`, default `https://us.i.posthog.com`. Pageview mengikuti default SDK `2026-08-30` (`history_change`). User yang login di-identify pakai id Better Auth, tanpa email. Sign-out dan sesi yang sudah identified lalu kosong memanggil `reset`. Path dokumen `/api/desktop/vnc/` tidak di-init. CSP aplikasi menambah host ingest dan asset PostHog di `connect-src` dan `script-src` hanya saat key terisi. CSP noVNC tidak berubah.
-  - **Alasan**: Butuh analytics produk yang tidak mengirim apa-apa dan tidak melonggarkan CSP selama env belum di-set. Dokumen noVNC punya CSP sendiri dan tidak boleh memuat skrip PostHog.
-  - **Progress**: Selesai. `NEXT_PUBLIC_*` di-inline saat build, jadi ganti key atau host butuh rebuild.
+- **Dual MIT or Apache-2.0 license, plus a contributing guide**: `LICENSE-MIT` and `LICENSE-APACHE` replace the proprietary statement in the README. `CONTRIBUTING.md` records setup, the commands from `package.json`, and the pull request rules (a changelog with Reason and Progress, base branch `devel`). The README links to https://kompyutah.com and names noVNC, microsandbox, and MCP as the default desktop. `.gitignore` still ignores `.env*` and now also ignores private-key filenames.
+  - **Reason**: The repository owner approved the dual license so the code can be used under MIT or Apache-2.0. The contributing guide is there so someone who clones the repo can run it.
+  - **Progress**: Done. The Apache-2.0 text is copied from https://www.apache.org/licenses/LICENSE-2.0.txt. The MIT copyright is `Copyright (c) 2026 Kompyutah`, the same name and year as the site footer. `pnpm install`, `pnpm typecheck`, `pnpm lint`, and `pnpm build` passed on the earlier docs commit. The build still finished when Postgres was down, and logged `ECONNREFUSED` while seeding OAuth. `docker compose` and `pnpm dev` were not run because Docker is not installed in that environment.
 
-- **Handoff di `/desktop`**: Selama `request_human` masih terbuka, bingkai desktop beraksen dan bar handoff di chrome, di atas VNC tanpa menutup layar. Banner menampilkan alasan yang sudah dibersihkan dari URL, aksi terakhir kalau ada, dan batas waktu kalau notice membawa `expiresAt`. `Take control` memakai toggle yang sama lalu fokus ke iframe. `Done, hand back` dan `Can't do this` memanggil `POST /api/desktop/help/resolve` (atau rute tim yang setara), melepas takeover milik penonton, dan menulis audit. Status `declined` plus catatan opsional kembali lewat `check_human_status`. Untuk 2FA, passkey, dan SSO, screenshot serta baca browser/UI berhenti hanya setelah orang memegang kontrol. Tab tersembunyi yang sudah mengizinkan notifikasi menampilkan Notification. Judul tab jadi `⏸ needs you · …` dan kembali setelah selesai. Toast `Agent resumed` muncul saat antrean kosong. Baris `human.help.*` di audit tape jadi kartu, dengan durasi untuk yang selesai.
-  - **Alasan**: Banner teks di atas halaman tidak menjelaskan apa yang diminta agent, dan melepaskan kontrol adalah satu-satunya cara menyelesaikan bantuan. Orang yang tab-nya tertutup tidak melihat permintaan itu.
-  - **Progress**: Selesai. Tidak ada batas waktu otomatis di server, jadi banner menyembunyikan baris timeout sampai `expiresAt` terisi. Izin notifikasi hanya diminta dari tombol di banner.
+- **PostHog `ui_host` when ingest goes through a proxy**: `posthog.init` sends `ui_host` so the toolbar and links open the PostHog app, not the API host. The UI host is `https://eu.posthog.com` only when the API host is exactly `https://eu.i.posthog.com`. Otherwise it is `https://us.posthog.com`, including the proxy `https://t.kompyutah.com`. `NEXT_PUBLIC_POSTHOG_UI_HOST` overrides that when the value is a valid `http` or `https` URL. A broken value is ignored. The CSP still allows the proxy origin in `script-src` and `connect-src` because the proxy also serves `/static`. The default asset host is not added when that origin is not in the map.
+  - **Reason**: The deploy will set `NEXT_PUBLIC_POSTHOG_HOST=https://t.kompyutah.com`. Without `ui_host`, the toolbar points at the proxy. Without the proxy origin in the CSP, the script and the ingest request are blocked.
+  - **Progress**: Done. `NEXT_PUBLIC_*` values are still inlined at build time.
+
+- **PostHog in the client, off when the key is empty**: `posthog-js` is initialized from `instrumentation-client.ts` only when `NEXT_PUBLIC_POSTHOG_KEY` is set. The host comes from `NEXT_PUBLIC_POSTHOG_HOST`, default `https://us.i.posthog.com`. Pageviews follow the SDK default of `2026-08-30` (`history_change`). A signed-in user is identified with the Better Auth id, without an email. Sign-out, and a session that was identified and then becomes empty, calls `reset`. The `/api/desktop/vnc/` document path is not initialized. The app CSP adds the PostHog ingest and asset hosts to `connect-src` and `script-src` only when the key is set. The noVNC CSP does not change.
+  - **Reason**: Product analytics should send nothing and should not loosen the CSP until the env is set. The noVNC document has its own CSP and must not load the PostHog script.
+  - **Progress**: Done. `NEXT_PUBLIC_*` values are inlined at build time, so changing the key or the host needs a rebuild.
+
+- **Handoff on `/desktop`**: While `request_human` is open, the desktop frame is accented and the handoff bar sits in the chrome, above the VNC view, without covering the screen. The banner shows the reason after URLs are stripped, the last action when there is one, and the deadline when the notice carries `expiresAt`. `Take control` uses the same toggle and then focuses the iframe. `Done, hand back` and `Can't do this` call `POST /api/desktop/help/resolve` (or the matching team route), release the viewer's takeover, and write an audit entry. A `declined` status plus an optional note comes back through `check_human_status`. For 2FA, passkey, and SSO, screenshots and browser or UI reads stop only after a person holds control. A hidden tab that has already allowed notifications shows a Notification. The tab title becomes `⏸ needs you · …` and returns when the request is finished. An `Agent resumed` toast appears when the queue is empty. `human.help.*` rows on the audit tape become cards, with a duration for the ones that finished.
+  - **Reason**: A text banner above the page did not say what the agent asked for, and releasing control was the only way to finish the help request. A person whose tab is in the background does not see that request.
+  - **Progress**: Done. There is no automatic timeout on the server, so the banner hides the timeout line until `expiresAt` is set. Notification permission is requested only from the button on the banner.
 
 ### Fixed
 
-- **Banner handoff tidak menutup layar**: Bar handoff duduk di chrome, di atas iframe, satu baris alasan terpotong plus satu baris aksi. Layar VNC tetap penuh.
-  - **Alasan**: Banner absolut menutup setengah desktop, termasuk dialog passkey yang harus diklik.
-  - **Progress**: Selesai.
+- **Handoff banner does not cover the screen**: The handoff bar sits in the chrome, above the iframe, with one truncated reason line and one action line. The VNC screen stays full.
+  - **Reason**: An absolutely positioned banner covered half of the desktop, including the passkey dialog that has to be clicked.
+  - **Progress**: Done.
 
-- **noVNC di `/desktop` boleh menjalankan skrip inline `vnc.html`**: respons `/api/desktop/vnc/<id>/` memakai CSP sendiri. `script-src` memuat `'self'` plus hash sha256 skrip modul inline noVNC 1.6.0-2 (Debian Trixie), jadi impor `app/`, `core/`, dan `vendor/` lolos. `style-src`, `img-src`, `font-src`, dan `default-src` tetap `'self'` (gambar juga `blob:` dan `data:`). `connect-src` memuat `'self'` dan `wss://` atau `ws://` host halaman itu. CSS, ikon, font Orbitron, dan bell same-origin ikut `'self'`. CSP aplikasi lain tidak berubah.
-  - **Alasan**: Safari menolak skrip di `vnc.html:51` karena CSP jalur itu hanya `script-src 'self'`. noVNC tidak pernah boot, jadi tidak ada permintaan websockify.
-  - **Progress**: Selesai.
+- **noVNC on `/desktop` may run the inline `vnc.html` script**: the `/api/desktop/vnc/<id>/` response uses its own CSP. `script-src` allows `'self'` plus the sha256 hash of the inline module script in noVNC 1.6.0-2 (Debian Trixie), so imports of `app/`, `core/`, and `vendor/` succeed. `style-src`, `img-src`, `font-src`, and `default-src` stay `'self'` (images also allow `blob:` and `data:`). `connect-src` allows `'self'` and `wss://` or `ws://` for that page's host. Same-origin CSS, icons, the Orbitron font, and the bell sound stay under `'self'`. The rest of the app CSP does not change.
+  - **Reason**: Safari refused the script at `vnc.html:51` because that path's CSP was only `script-src 'self'`. noVNC never booted, so there was no websockify request.
+  - **Progress**: Done.
 
-- **noVNC di `/desktop` nyambung ke websockify**: `path` di URL iframe sekarang absolut (`/api/desktop/vnc/<desktopId>/websockify`).
-  - **Alasan**: noVNC 1.6 (paket Debian Trixie) memakai host kosong, lalu `new URL(path, location.href)`. Path relatif menempel di folder `vnc.html`, jadi browser membuka `/api/desktop/vnc/<id>/api/desktop/vnc/<id>/websockify`. Hook upgrade tidak mengenali path itu. Next 16 menutup socket karena route `/api` cocok, dan x11vnc tidak pernah melihat klien. Halaman HTTP tetap 200, jadi viewer berhenti di titik loading dengan status `running · watching`.
-  - **Progress**: Selesai. Bukan konfigurasi Traefik atau Cloudflare. Upgrade tanpa sesi ke path yang benar tetap 401.
+- **noVNC on `/desktop` connects to websockify**: the `path` in the iframe URL is now absolute (`/api/desktop/vnc/<desktopId>/websockify`).
+  - **Reason**: noVNC 1.6 (the Debian Trixie package) uses an empty host, then `new URL(path, location.href)`. A relative path attaches to the `vnc.html` folder, so the browser opens `/api/desktop/vnc/<id>/api/desktop/vnc/<id>/websockify`. The upgrade hook does not recognize that path. Next 16 closes the socket because the `/api` route matches, and x11vnc never sees the client. The HTTP page stays 200, so the viewer stops on the loading screen with status `running · watching`.
+  - **Progress**: Done. This was not a Traefik or Cloudflare setting. An upgrade to the correct path without a session is still 401.
 
 ### Added
 
-- **Workflow self-hosted memuat `kompyutah-desktop:local` ke container nightly**: `.github/workflows/desktop-image.yml` membangun target `microsandbox` di runner `kompyutah-host`, lalu `msb image load` di container nightly.
-  - **Alasan**: Repo privat. Tidak ada menit Actions untuk runner GitHub-hosted.
-  - **Progress**: Selesai. File workflow dan bagian README. Desktop yang sudah ada harus dibuat ulang setelah image baru dimuat.
+- **Self-hosted workflow loads `kompyutah-desktop:local` into the nightly container**: `.github/workflows/desktop-image.yml` builds the `microsandbox` target on the `kompyutah-host` runner, then runs `msb image load` in the nightly container.
+  - **Reason**: The repository was private. There are no Actions minutes for a GitHub-hosted runner.
+  - **Progress**: Done. The workflow file and the README section. An existing desktop has to be created again after the new image is loaded.
 
-- **Favicon kucing isi**: Ikon app dan Apple touch icon memakai siluet kucing yang sama dengan logo header, diisi tinta supaya tetap kebaca di 16px. Mata dilubangi, senyum tetap garis kertas.
-  - **Alasan**: Garis tipis logo header hilang begitu diperkecil jadi favicon.
-  - **Progress**: Selesai.
+- **Filled cat favicon**: The app icon and the Apple touch icon use the same cat silhouette as the header logo, filled with ink so it stays readable at 16px. The eyes are cut out. The smile stays a paper line.
+  - **Reason**: The thin lines of the header logo disappear when they are scaled down to a favicon.
+  - **Progress**: Done.
 
-- **noVNC lewat origin aplikasi**: `/desktop` memuat noVNC dari `/api/desktop/vnc/<desktopId>/vnc.html`. WebSocket-nya same-origin ke `/api/desktop/vnc/<desktopId>/websockify`, lalu di-pipe ke `127.0.0.1` port `20000`–`20999`. Butuh sesi Better Auth dan lolos `authorizeDesktopStream`. E2B tetap URL-nya sendiri. `MICROSANDBOX_VNC_BIND` tetap `127.0.0.1`.
-  - **Alasan**: Di Coolify di belakang Traefik dan tunnel Cloudflare, browser remote tidak bisa membuka port noVNC di dalam container. Host networking dan port VNC publik tidak dipakai.
-  - **Progress**: Selesai. `MICROSANDBOX_VNC_HOST` yang bukan loopback tetap iframe langsung untuk dev lokal.
+- **noVNC through the app origin**: `/desktop` loads noVNC from `/api/desktop/vnc/<desktopId>/vnc.html`. Its WebSocket is same-origin to `/api/desktop/vnc/<desktopId>/websockify`, then piped to `127.0.0.1` on ports `20000`–`20999`. It needs a Better Auth session and must pass `authorizeDesktopStream`. E2B keeps its own URL. `MICROSANDBOX_VNC_BIND` stays `127.0.0.1`.
+  - **Reason**: On Coolify, behind Traefik and a Cloudflare tunnel, a remote browser cannot open the noVNC port inside the container. Host networking and a public VNC port are not used.
+  - **Progress**: Done. A `MICROSANDBOX_VNC_HOST` that is not loopback still uses a direct iframe for local development.
 
-- **Desktop default-nya microsandbox**: `DESKTOP_RUNTIME` kosong atau tidak di-set mem-boot image OCI `infra/microsandbox/desktop` (Xvfb, Chrome CDP `127.0.0.1:9222`, noVNC di port tamu `6080`). Host mempublikasikan port di `20000`–`20999`. `DESKTOP_RUNTIME=e2b` tetap memilih E2B. Tanpa `E2B_API_URL` dan `E2B_API_KEY` aplikasi tetap jalan.
-  - **Alasan**: Stack E2B berat untuk di-deploy di Coolify. Desktop, takeover, dan `submit_code` harus bisa jalan di host CachyOS yang cuma punya `/dev/kvm`.
-  - **Progress**: Image tamu menyamai kontrak E2B yang dipakai tool MCP: `agent-browser`, `agent-desktop` (AT-SPI/D-Bus), `xdotool`, `scrot`, ImageMagick, `xfce4-terminal`, `pcmanfm`, `git`, `python3`, `jq`, Chrome headed di `127.0.0.1:9222`, dan mise (`node@24`, `pnpm`, `bun`, `glow`, `uv`, `ripgrep`) karena `desktop_shell` menolak paket manager lain. Coolify: `--device /dev/kvm --network host`, volume `MSB_HOME=/var/lib/microsandbox`, lalu `msb image load` sekali. Satu desktop memakai `MICROSANDBOX_DESKTOP_MEMORY_MIB` (default 1536, sediakan sekitar 2 GiB bersama Chrome).
+- **microsandbox is the default desktop**: An empty or unset `DESKTOP_RUNTIME` boots the OCI image from `infra/microsandbox/desktop` (Xvfb, Chrome CDP at `127.0.0.1:9222`, noVNC on guest port `6080`). The host publishes ports in `20000`–`20999`. `DESKTOP_RUNTIME=e2b` still selects E2B. The app still runs without `E2B_API_URL` and `E2B_API_KEY`.
+  - **Reason**: The E2B stack is heavy to deploy on Coolify. The desktop, takeover, and `submit_code` have to run on a CachyOS host that only has `/dev/kvm`.
+  - **Progress**: The guest image matches the E2B contract used by the MCP tools: `agent-browser`, `agent-desktop` (AT-SPI/D-Bus), `xdotool`, `scrot`, ImageMagick, `xfce4-terminal`, `pcmanfm`, `git`, `python3`, `jq`, headed Chrome at `127.0.0.1:9222`, and mise (`node@24`, `pnpm`, `bun`, `glow`, `uv`, `ripgrep`) because `desktop_shell` refuses other package managers. On Coolify, use `--device /dev/kvm --network host`, a volume at `MSB_HOME=/var/lib/microsandbox`, then `msb image load` once. One desktop uses `MICROSANDBOX_DESKTOP_MEMORY_MIB` (default 1536, plan about 2 GiB together with Chrome).
 
-- **Antarmuka `DesktopRuntime` untuk desktop**: Panggilan desktop lewat `getDesktopRuntime()` dengan adapter E2B. Di langkah antarmuka default masih `e2b` dan perilaku desktop tetap sama.
-  - **Alasan**: Satu batas runtime supaya PR berikutnya bisa menambah backend tanpa menyentuh rute desktop/MCP lagi.
-  - **Progress**: Tipe, parser, adapter E2B, dan pemindahan klien E2B selesai. `run` membawa stdin untuk `submit_code`.
+- **`DesktopRuntime` interface for the desktop**: Desktop calls go through `getDesktopRuntime()` with the E2B adapter. At this interface step the default was still `e2b` and desktop behavior stayed the same.
+  - **Reason**: One runtime boundary so a later pull request can add a backend without touching the desktop and MCP routes again.
+  - **Progress**: The types, parser, E2B adapter, and the move of the E2B client are done. `run` carries stdin for `submit_code`.
 
-- **Kode lewat elicitation dan banner di /desktop**: Kalau klien MCP mengumumkan elicitation form, `request_human` untuk 2FA meminta kode lewat form dengan pesan template. Penolakan kembali ke pesan yang sama. `/desktop` menampilkan banner jenis tantangan dan host selama permintaan masih pending.
-  - **Alasan**: Pengguna harus melihat bahwa desktop menunggu, dan klien yang mendukung elicitation bisa memasukkan kode tanpa menyalin teks halaman.
-  - **Progress**: Elicitation dan banner selesai. Notifikasi email atau push belum.
+- **Codes through elicitation and a banner on /desktop**: When the MCP client advertises form elicitation, `request_human` for 2FA asks for the code through a form with a template message. A refusal returns the same message. `/desktop` shows a banner with the challenge kind and the host while the request is pending.
+  - **Reason**: The user has to see that the desktop is waiting, and a client that supports elicitation can enter the code without copying text from the page.
+  - **Progress**: Elicitation and the banner are done. Email or push notification is not done yet.
 
-- **Petunjuk halaman 2FA/captcha/SSO**: Hasil screenshot dan navigasi browser menambahkan kalimat untuk memanggil `request_human` kalau URL atau HTML terlihat seperti OTP, captcha, atau SSO. Instruksi MCP dan deskripsi tool melarang tebak, resend, dan login ulang. Tidak ada kunci otomatis.
-  - **Alasan**: Agent sering mengklik resend atau login ulang saat mentok, dan tidak ada sinyal server bahwa `request_human` adalah langkah yang benar.
-  - **Progress**: Deteksi advisory dan teks instruksi selesai. Elicitation dan banner `/desktop` belum.
+- **Hints on 2FA, captcha, and SSO pages**: Screenshot and browser navigation results add a sentence that says to call `request_human` when the URL or HTML looks like OTP, a captcha, or SSO. The MCP instructions and tool descriptions forbid guessing, resending, and signing in again. There is no automatic lock.
+  - **Reason**: The agent often clicks resend or signs in again when it is stuck, and the server had no signal that `request_human` is the right step.
+  - **Progress**: Advisory detection and the instruction text are done. Elicitation and the `/desktop` banner are not done yet.
 
-- **Agent bisa kirim kode atau cek status bantuan**: `submit_code` mengetik kode 2FA hanya kalau URL dan tab yang tersimpan masih terbuka, dan hanya untuk permintaan paling lama. `check_human_status` mengembalikan `pending`, `resolved`, atau `expired` tanpa menunggu. Lepas kontrol di `/desktop` menyelesaikan permintaan yang masih pending. Audit cuma menulis `code submitted`, bukan kode itu sendiri.
-  - **Alasan**: Kode yang diketik ke tab yang sudah berganti, atau yang masuk ke log, bisa salah sasaran dan bocor.
-  - **Progress**: Selesai untuk `submit_code`, `check_human_status`, dan resolusi saat human release. Petunjuk deteksi halaman dan elicitation belum.
+- **The agent can submit a code or check help status**: `submit_code` types a 2FA code only when the stored URL and tab are still open, and only for the oldest request. `check_human_status` returns `pending`, `resolved`, or `expired` without waiting. Releasing control on `/desktop` completes a request that is still pending. The audit log writes only `code submitted`, not the code itself.
+  - **Reason**: A code typed into a tab that has already changed, or a code written into a log, can hit the wrong target and leak.
+  - **Progress**: Done for `submit_code`, `check_human_status`, and resolution when the human releases control. Page-detection hints and elicitation are not done yet.
 
-- **Agent bisa minta bantuan manusia**: Tool MCP `request_human` menyimpan antrean bantuan per desktop (`2fa`, `captcha`, `sso`, `push`, `passkey`) plus URL dan tab saat diminta. Selama ada permintaan pending, tool yang mengubah desktop ditolak dengan pesan tunggu. Pesan yang di-relay ke user berasal dari template server (host, jenis, link `/desktop`, dan untuk 2FA opsi kirim kode).
-  - **Alasan**: Agent yang ketemu 2FA, captcha, atau SSO tidak punya cara bersih untuk minta orang mengambil alih. Teks bebas dari agent atau halaman tidak boleh ikut ke user, karena itu jalur prompt injection.
-  - **Progress**: Model, migrasi `human_help_request`, tool `request_human`, dan kunci antrean selesai. `submit_code` dan `check_human_status` belum mengetik atau mengubah status.
+- **The agent can ask a person for help**: The MCP tool `request_human` stores a help queue per desktop (`2fa`, `captcha`, `sso`, `push`, `passkey`) plus the URL and tab at request time. While a request is pending, tools that change the desktop are rejected with a wait message. The message relayed to the user comes from a server template (host, kind, `/desktop` link, and for 2FA the option to send a code).
+  - **Reason**: An agent that hits 2FA, a captcha, or SSO had no clean way to ask a person to take over. Free text from the agent or the page must not reach the user, because that is a prompt-injection path.
+  - **Progress**: The model, the `human_help_request` migration, the `request_human` tool, and the queue lock are done. `submit_code` and `check_human_status` do not type or change status yet.
 
-- **Sync remote dengan yg terbaru**: Fetched and fast‑forward‑merged `origin/devel` (commit `8151973`) into the local `devel` branch.
-  - **Alasan**: Menyelaraskan kode lokal dengan perubahan terbaru di repositori remote sehingga fitur dan perbaikan terbaru tersedia untuk pengembangan selanjutnya.
-  - **Progress**: 15 commit ditambahkan, tidak ada konflik, pohon kerja bersih setelah merge.
+- **Sync with the latest remote**: Fetched and fast-forward-merged `origin/devel` (commit `8151973`) into the local `devel` branch.
+  - **Reason**: Bring the local tree in line with the latest commits on the remote so later work starts from that tree.
+  - **Progress**: 15 commits added, no conflicts, clean work tree after the merge.
 
 ### Changed
 
-- **Favicon mengikuti kucing header**: `app/favicon.ico` diganti dengan siluet `LogoMark` (16, 32, dan 48). `MarkIcon` untuk ikon app dan Apple touch icon memakai path yang sama.
-  - **Alasan**: Browser memakai `app/favicon.ico` dulu. File itu masih ikon lama, jadi tab tidak ikut kucing header walaupun `app/icon.tsx` sudah berubah.
-  - **Progress**: Selesai. Bentuknya diisi tinta supaya tetap kebaca di 16px.
+- **Favicon follows the header cat**: `app/favicon.ico` is replaced with the `LogoMark` silhouette (16, 32, and 48). `MarkIcon` for the app icon and the Apple touch icon uses the same path.
+  - **Reason**: The browser uses `app/favicon.ico` first. That file was still the old icon, so the tab did not follow the header cat even after `app/icon.tsx` changed.
+  - **Progress**: Done. The shape is filled with ink so it stays readable at 16px.
 
-- **RAM tamu microsandbox tetap 1536 MiB**: `MICROSANDBOX_DESKTOP_MEMORY_MIB` tidak naik ke 2048.
-  - **Alasan**: Container `--memory=1536m --memory-swap=1536m` dengan Chrome di example.com dan Quickshell hidup punya puncak cgroup 360 MiB (`376967168` byte). `OOMKilled` false. Angka itu jauh di bawah 1536, jadi default tidak dinaikkan.
-  - **Progress**: Selesai. Default di `server/env.ts`, `.env.example`, dan README tetap 1536.
+- **microsandbox guest RAM stays 1536 MiB**: `MICROSANDBOX_DESKTOP_MEMORY_MIB` was not raised to 2048.
+  - **Reason**: A container with `--memory=1536m --memory-swap=1536m`, Chrome on example.com, and Quickshell alive peaked at 360 MiB in the cgroup (`376967168` bytes). `OOMKilled` was false. That number is far below 1536, so the default was not raised.
+  - **Progress**: Done. The default in `server/env.ts`, `.env.example`, and the README stays 1536.
 
-- **Desktop microsandbox ikut tampilan Paper/Ink**: Image `kompyutah-desktop:local` di-build dari `infra/e2b/desktop-template/e2b.Dockerfile` target `microsandbox`. Wallpaper, Quickshell, font, ikon Papirus, dan tema Openbox datang dari stage yang sama dengan E2B. Direktori `infra/microsandbox/desktop` dihapus.
-  - **Alasan**: Dockerfile bookworm terpisah membuat desktop microsandbox tetap openbox polos, sementara E2B sudah Paper/Ink. Dua sumber akan belah lagi.
-  - **Progress**: Selesai. `KOMPYUTAH_GUEST=microsandbox` menambah Chrome `--no-sandbox --disable-gpu`, tunggu Xvfb/dbus yang gagal kalau socket tidak muncul, dan `/tmp/.X11-unix` mode 1777. Desktop jalan sebagai user container, root atau `agent`, supaya bus sesi dan `agent-desktop` satu uid. `MISE_INSTALL_PATH` ikut proses `sh`, bukan `curl`, supaya `mise` masuk `/usr/local/bin/mise`. Kontrak MCP tetap (CDP `127.0.0.1:9222`, `agent-browser`, `agent-desktop`, mise, VNC 5900, noVNC 6080). Desktop yang sudah ada harus dibuat ulang setelah `msb image load`.
-- **Link X di footer**: `x (twitter)` mengarah ke `https://x.com/0xkyute`.
-  - **Alasan**: Akun X yang dipakai sekarang `@0xkyute`, bukan `@kompyutah`.
-  - **Progress**: Selesai di `components/marketing/shell.tsx`. Labelnya tetap `x (twitter)`.
+- **The microsandbox desktop follows the Paper/Ink look**: The `kompyutah-desktop:local` image is built from `infra/e2b/desktop-template/e2b.Dockerfile` target `microsandbox`. The wallpaper, Quickshell, fonts, Papirus icons, and Openbox theme come from the same stage as E2B. The `infra/microsandbox/desktop` directory was removed.
+  - **Reason**: A separate bookworm Dockerfile left the microsandbox desktop on plain Openbox, while E2B already had Paper/Ink. Two sources would split again.
+  - **Progress**: Done. `KOMPYUTAH_GUEST=microsandbox` adds Chrome `--no-sandbox --disable-gpu`, waits for Xvfb and dbus and fails if the socket does not appear, and sets `/tmp/.X11-unix` to mode 1777. The desktop runs as the container user, root or `agent`, so the session bus and `agent-desktop` share one uid. `MISE_INSTALL_PATH` is applied by the `sh` process, not by `curl`, so `mise` lands in `/usr/local/bin/mise`. The MCP contract stays the same (CDP `127.0.0.1:9222`, `agent-browser`, `agent-desktop`, mise, VNC 5900, noVNC 6080). An existing desktop has to be created again after `msb image load`.
 
-- **Hero dan link GitHub**: Tiga tombol hero duduk satu baris (`open your desktop`, `watch it work`, `install mcp`). `install mcp` mengarah ke `/docs`. Caption di bawah tombol jadi satu baris. Footer dan ikon GitHub di pricing memakai `https://github.com/zzzerokyute` lewat `GITHUB_URL`.
-  - **Alasan**: Caption di bawah masing-masing tombol lebih lebar dari tombolnya, jadi dua kalimat nempel jadi satu baris putus. Baris "one mcp endpoint" mengambang di bawahnya. Link GitHub masih ke username `ayasena`.
-  - **Progress**: Selesai di `components/marketing/hero.tsx`, `components/marketing/shell.tsx`, `components/marketing/pricing.tsx`, dan `lib/github-url.ts`.
+- **X link in the footer**: `x (twitter)` points at `https://x.com/0xkyute`.
+  - **Reason**: The X account in use is `@0xkyute`, not `@kompyutah`.
+  - **Progress**: Done in `components/marketing/shell.tsx`. The label stays `x (twitter)`.
 
-- **Take control pindah ke bar bawah dan default watch-only**: Semua penonton desktop (termasuk pemilik) sekarang mulai dalam mode `Watching` dengan VNC `view_only=true` dan overlay pengunci input. Klik `Take control` di bar pil bawah membuka akses input pengguna sekaligus menjeda mutasi agent.
-  - **Alasan**: Sebelumnya tombol `take over` di bilah atas hanya mengunci agent tanpa benar-benar mengunci/membuka kontrol input pengguna di desktop, dan posisinya lebih natural sebagai kontrol mengambang di bawah layar desktop.
-  - **Progress**: Komponen `DesktopControlBar` baru, lock/unlock `readOnly` di server (`service.ts`, `index.ts`, `desktop.server.ts`), dan integrasi di `DesktopConsole` sudah selesai dan lolos typecheck/lint.
+- **Hero and GitHub link**: The three hero buttons sit on one row (`open your desktop`, `watch it work`, `install mcp`). `install mcp` points at `/docs`. The caption under the buttons is one line. The footer and the GitHub icon on pricing use `https://github.com/zzzerokyute` through `GITHUB_URL`.
+  - **Reason**: The caption under each button was wider than the button, so two sentences stuck together into one broken line. The "one mcp endpoint" line floated under that. The GitHub link still pointed at the username `ayasena`.
+  - **Progress**: Done in `components/marketing/hero.tsx`, `components/marketing/shell.tsx`, `components/marketing/pricing.tsx`, and `lib/github-url.ts`.
 
-- **Tombol settings tidak nyatu ke kertas**: Daftar seksi duduk di permukaan putih. Bar yang pegang tombol simpan pakai chrome, bukan wash yang sama dengan halaman.
-  - **Alasan**: Footer shadcn `bg-muted/50` dan nav transparan jatuh ke `--bg-paper`. Tombolnya kelihatan tidak ada.
-  - **Progress**: Kulit `/settings` saja. Form tidak diubah.
+- **Take control moves to the bottom bar, and the default is watch-only**: Every desktop viewer, including the owner, now starts in `Watching` with VNC `view_only=true` and an overlay that locks input. `Take control` on the bottom pill bar opens user input and pauses agent mutations at the same time.
+  - **Reason**: The old `take over` button in the top bar only locked the agent. It did not lock or unlock the user's input on the desktop, and the control sits more naturally under the desktop screen.
+  - **Progress**: New `DesktopControlBar` component, server lock and unlock of `readOnly` (`service.ts`, `index.ts`, `desktop.server.ts`), and the `DesktopConsole` integration are done and passed typecheck and lint.
 
-- **Notice runtime bisa ditutup**: Banner "Desktop runtime is not configured" punya tombol tutup. Tutupnya ingat sampai tab ditutup.
-  - **Alasan**: Notice itu menghalangi desktop kalau runtime memang belum dipasang.
-  - **Progress**: Banner `/desktop` saja. Isi pesannya tidak berubah.
+- **Settings buttons no longer blend into the paper**: The section list sits on a white surface. The bar that holds the save button uses chrome, not the same wash as the page.
+  - **Reason**: The shadcn footer `bg-muted/50` and the transparent nav fell through to `--bg-paper`. The buttons looked missing.
+  - **Progress**: `/settings` skin only. The form was not changed.
 
-- **HP masuk settings lewat daftar**: Item settings di menu profil membuka daftar seksi dulu, bukan form akun. Link settings di header PC tetap ke akun.
-  - **Alasan**: Di HP form akun menyembunyikan seksi lain. Orang perlu lihat you dan workspace sebelum masuk.
-  - **Progress**: Query `menu=1` dari menu HP. Layout PC tidak berubah.
+- **The runtime notice can be closed**: The "Desktop runtime is not configured" banner has a close button. The closed state lasts until the tab is closed.
+  - **Reason**: That notice blocks the desktop when the runtime is not installed yet.
+  - **Progress**: The `/desktop` banner only. The message text did not change.
 
-- **Settings satu pintu per lebar layar**: Di `/desktop`, PC tetap link `settings` di header. HP tidak punya gear; `settings` ada di menu profil. `teams` hilang dari header (org sudah di settings). Sign out pindah ke bawah menu profil, di PC dan HP.
-  - **Alasan**: Label yang sama di header dan menu bikin dua pintu. Gear plus profil di HP dobel lagi. Teams cuma jalan lain ke settings.
-  - **Progress**: Header `/desktop` dan baris menu di switcher. Halaman settings dan org tidak diubah.
+- **Phones enter settings through the list**: The settings item in the profile menu opens the section list first, not the account form. The settings link in the desktop header still goes to the account.
+  - **Reason**: On a phone the account form hides the other sections. A person needs to see you and workspace before going in.
+  - **Progress**: Query `menu=1` from the phone menu. The desktop layout did not change.
 
-- **Satu pintu settings**: Header tetap pintu settings. Menu profil/workspace tidak lagi punya link settings kedua. Di telepon, daftar seksi menggantikan form, bukan menumpuk di bawah header.
-  - **Alasan**: Dua tombol settings di header bikin arah dobel. Menu seksi yang nempel di atas form bikin HP bertumpuk.
-  - **Progress**: Header `/desktop` dan `/settings`, plus nav settings di lebar kecil. Form tidak dirombak.
+- **One settings door per screen width**: On `/desktop`, desktop width keeps the `settings` link in the header. Phones have no gear. `settings` is in the profile menu. `teams` is gone from the header (the org is already in settings). Sign out sits at the bottom of the profile menu, on desktop and on phones.
+  - **Reason**: The same label in the header and the menu made two doors. A gear plus a profile on a phone doubled that again. Teams was only another path to settings.
+  - **Progress**: The `/desktop` header and the menu rows in the switcher. The settings and org pages were not changed.
 
-- **Settings jadi meja, bukan brosur**: Grid marketing dilepas dari `/settings`. Nav vertikal (you / workspace), kolom form `max-w-2xl`, judul seksi kembali tinta 14px, kartu tanpa bayangan jendela.
-  - **Alasan**: Tab horizontal yang wrap, judul 11px mono, dan form meregang di `max-w-7xl` di atas grid bikin settings kelihatan aneh. Jendela milik desktop, bukan form akun.
-  - **Progress**: Kulit `/settings` saja. Form, plugin, dan `/organization` tidak dirombak.
+- **One settings door**: The header stays the settings door. The profile and workspace menu no longer has a second settings link. On a phone, the section list replaces the form. It does not stack under the header.
+  - **Reason**: Two settings buttons in the header pointed two ways. A section menu stuck above the form stacked the phone layout.
+  - **Progress**: The `/desktop` and `/settings` headers, plus the settings nav at a narrow width. The form was not rebuilt.
 
-- **README ikut kode sekarang**: Halaman, plan, API desktop/billing, SSE, dan syarat Postgres hidup. `docker-compose` disebut kalau plugin Compose tidak ada.
-  - **Alasan**: README berhenti di gambaran awal. Setup gagal diam-diam kalau database mati (`Failed to get session`).
-  - **Progress**: `README.md` saja. Infra E2B tetap di README-nya sendiri.
+- **Settings is a desk, not a brochure**: The marketing grid is removed from `/settings`. Vertical nav (you / workspace), a form column at `max-w-2xl`, section titles back to 14px ink, cards without a window shadow.
+  - **Reason**: Wrapping horizontal tabs, 11px mono titles, and a form stretched to `max-w-7xl` over the grid made settings look wrong. The window belongs to the desktop, not to the account form.
+  - **Progress**: `/settings` skin only. The form, plugins, and `/organization` were not rebuilt.
 
-- **Menu settings ikut desktop**: Tab pill diganti teks, sama kayak nav desktop. Header dan lebar halaman ikut `max-w-7xl`. Kartu settings jadi jendela kertas, judul seksinya mono kecil.
-  - **Alasan**: Settings masih kelihatan kayak komponen shadcn di atas grid, sementara desktop sudah teks dan jendela.
-  - **Progress**: Nav dan kulit `/settings`. Form di dalamnya tidak dirombak satu-satu. Menu organization belum disentuh.
+- **README matches the current code**: Pages, plans, the desktop and billing API, SSE, and the requirement that Postgres is up. `docker-compose` is named when the Compose plugin is missing.
+  - **Reason**: The README had stopped at the first sketch. Setup fails quietly when the database is down (`Failed to get session`).
+  - **Progress**: `README.md` only. The E2B infra keeps its own README.
 
-- **Rail muat satu layar**: Audit cuma 3 baris terakhir. Checkpoint cuma yang terbaru, plus form save. Machine dan `mcp.json` dilipat, ringkasannya tetap kebaca. Tidak ada scrollbar di dalam lembar.
-  - **Alasan**: Slider di rail bikin desktop terasa sempit. NN/g dan Carbon: jangan sembunyikan yang sedang ditonton, lipat yang sekunder. Tabs malah nyembunyiin judulnya.
-  - **Progress**: Visual rail `/desktop`. Data tidak berubah. Buka "earlier" tetap memanjangkan halaman, bukan slider dalam.
+- **Settings menu follows the desktop**: Pill tabs are replaced with text, the same as the desktop nav. The header and page width follow `max-w-7xl`. Settings cards become paper windows, and section titles are small mono.
+  - **Reason**: Settings still looked like shadcn components on a grid, while the desktop was already text and windows.
+  - **Progress**: Nav and skin of `/settings`. The form inside was not rebuilt piece by piece. The organization menu was not touched yet.
 
-- **Rail duduk di satu lembar**: Catatan kanan dibungkus satu `os-window`, biar grid kertas tidak motong teks. `mcp.json` jadi sumur di dalam lembar, bukan jendela kedua.
-  - **Alasan**: Background halaman itu grid. Teks polos di atas garis kelihatan aneh. Empat jendela juga aneh. Satu permukaan yang nutup grid sudah cukup.
-  - **Progress**: Visual rail `/desktop`.
+- **The rail fits one screen**: Audit shows only the last 3 lines. Checkpoints show only the latest, plus the save form. Machine and `mcp.json` are folded, and their summaries stay readable. There is no scrollbar inside the sheet.
+  - **Reason**: A slider in the rail made the desktop feel narrow. NN/g and Carbon say not to hide what is being watched, and to fold what is secondary. Tabs hid the titles instead.
+  - **Progress**: Visual rail on `/desktop`. The data did not change. Opening "earlier" still lengthens the page. It is not an inner slider.
 
-- **Rail ikut pola docs, bukan landing hero**: Catatan (audit, checkpoint, machine) satu kolom dengan garis tipis. Yang berbingkai cuma `mcp.json`, sama kayak snippet di landing. Garis tape nyambung, bukan putus per baris.
-  - **Alasan**: Inspo docs (Ollama, DigitalOcean, CircleCI) naruh copy di objek kode, dan rail-nya cuma teks. Empat heading setara tetap aneh walaupun kotaknya sudah dibuang. Granola dan grid kartu docs ditolak.
-  - **Progress**: Visual rail `/desktop`. Data tidak berubah.
+- **The rail sits on one sheet**: The right-hand notes are wrapped in one `os-window`, so the paper grid does not cut through the text. `mcp.json` is a well inside the sheet, not a second window.
+  - **Reason**: The page background is a grid. Plain text on the lines looked wrong. Four windows also looked wrong. One surface that covers the grid is enough.
+  - **Progress**: Visual rail on `/desktop`.
 
-- **Rail desktop bukan tumpukan jendela**: Audit, checkpoint, machine, dan mcp duduk di kertas. Yang berbingkai cuma layar. Tape nunjukin jam di kiri, aksi di kanan. `human.human.takeover` jadi `human.takeover`.
-  - **Alasan**: Empat `os-window` sama beratnya dengan desktop, jadi info yang sebenarnya sederhana kelihatan kayak empat aplikasi.
-  - **Progress**: Visual rail `/desktop` saja. Isi datanya tidak berubah.
+- **The rail follows the docs pattern, not the landing hero**: Notes (audit, checkpoint, machine) are one column with a thin rule. The only framed piece is `mcp.json`, the same as a snippet on the landing page. The tape line is continuous, not broken per row.
+  - **Reason**: Docs references (Ollama, DigitalOcean, CircleCI) put copy on the code object, and their rail is only text. Four equal headings still looked wrong after the boxes were removed. Granola and a docs card grid were rejected.
+  - **Progress**: Visual rail on `/desktop`. The data did not change.
 
-- **Dashboard desktop dirapikan**: Titlebar layar cuma lampu, alamat, status, dan take over. Pause, refresh, pop out, dan terminate pindah ke bar di bawahnya. Terminate nempel kanan. Rail machine jadi baris, bukan daftar longgar.
-  - **Alasan**: Chrome jendela numpuk enam tombol, jadi layar bukan yang pertama kebaca. Status lock dobel dengan header.
-  - **Progress**: Visual `/desktop` saja. Logika dan API tidak berubah. Belum dicek di browser.
+- **The desktop rail is not a stack of windows**: Audit, checkpoint, machine, and mcp sit on the paper. The only framed piece is the screen. The tape shows the time on the left and the action on the right. `human.human.takeover` becomes `human.takeover`.
+  - **Reason**: Four `os-window` frames weighed the same as the desktop, so simple information looked like four applications.
+  - **Progress**: Visual rail on `/desktop` only. The data did not change.
 
-- **Header produk satu baris**: Desktop, settings, dan org pakai bar yang sama dengan landing (`h-9`, blur, teks). Switcher org mengecil biar muat. Plan, teams, dan settings tidak numpuk jadi ikon.
-  - **Alasan**: Bar 36px ketiban logo org 32px, pill, dan lima kontrol seberat. Kelihatan sesak, bukan rapi.
-  - **Progress**: Selesai di desktop, settings, dan org. Landing tidak diubah.
+- **Desktop dashboard cleaned up**: The screen titlebar has only the lights, the address, the status, and take over. Pause, refresh, pop out, and terminate move to the bar under it. Terminate sits on the right. The machine rail is a row, not a loose list.
+  - **Reason**: The window chrome stacked six buttons, so the screen was not the first thing read. The lock status duplicated the header.
+  - **Progress**: Visual `/desktop` only. Logic and the API did not change. Not checked in a browser yet.
 
-- **Header produk dikeratkan**: Tinggi `h-9` naik ke `h-11`, bg paper `/85` + blur jadi `/95` tanpa backdrop-blur, dan ditambah `shadow-sm` di bawah bar. Logo `tracking-tight` jadi `tracking-tighter`.
-  - **Alasan**: Bar 36px terlalu sempit untuk kontrol sentuhan, blur kaca hiasan tanpa arah, dan tidak ada kedalaman di bawah bar lengket. Lebih tinggi, lebih solid, ada bayangan offset+blur.
-  - **Progress**: Selesai di `components/product-header.tsx`, dipakai desktop, settings, dan org.
+- **Product header on one line**: Desktop, settings, and org use the same bar as the landing page (`h-9`, blur, text). The org switcher shrinks so it fits. Plan, teams, and settings do not pile up into icons.
+  - **Reason**: A 36px bar was covered by a 32px org logo, a pill, and five heavy controls. It looked cramped.
+  - **Progress**: Done on desktop, settings, and org. The landing page was not changed.
 
-- **Modal terminate pakai kulit os-window**: Diganti shadcn `AlertDialog` (bg-red-500, text-muted-foreground, variant destructive) dengan dialog custom pakai `os-window`, `--fg-ink`, `--fg-muted`, `--accent-crimson`, dan tombol `paperPill`. Overlay bg-black/20 + backdrop-blur, close di luar kotak, input konfirmasi pakai border crimson.
-  - **Alasan**: Modal terminate kelihatan seperti komponen shadcn generik (merah standar, abu-abu, tanpa bingkai jendela), bukan bagian dari dunia desain kompyutah (kertas, cobalt, crimson, os-window chrome).
-  - **Progress**: Selesai di `components/desktop/desktop-console.tsx`. Hapus import `AlertDialog` + `AlertTriangle` yang tidak dipakai lagi.
+- **Product header tightened**: Height goes from `h-9` to `h-11`. The paper background goes from `/85` plus blur to `/95` without backdrop-blur, and `shadow-sm` is added under the bar. The logo goes from `tracking-tight` to `tracking-tighter`.
+  - **Reason**: A 36px bar was too short for touch controls, the glass blur had no purpose, and the sticky bar had no depth under it. Taller, more solid, with an offset and blur shadow.
+  - **Progress**: Done in `components/product-header.tsx`, used by desktop, settings, and org.
 
-- **Menu akun ikut kertas, bukan popover shadcn**: Token kertas/ink dipasang di `html[data-ink]` biar menu dan dialog yang di-portal ke `body` tidak jatuh ke palet shadcn. Panelnya jendela kertas (`os-window`), settings jadi tautan cobalt, create organization satu baris dengan lingkaran plus. Bukan font mono 11px ditimpa di atas baris avatar.
-  - **Alasan**: Dropdown mount di luar `data-marketing`, jadi `--fg-ink` dan `.os-window` tidak kena. Tampilan jadi putih/abu shadcn di atas kertas.
-  - **Progress**: `marketing.css`, `theme-provider.tsx` (`data-ink` di `<html>`), `organization-switcher.tsx`. Refresh sekali kalau menu masih warna lama.
+- **Terminate modal uses the os-window skin**: The shadcn `AlertDialog` (bg-red-500, text-muted-foreground, destructive variant) is replaced with a custom dialog that uses `os-window`, `--fg-ink`, `--fg-muted`, `--accent-crimson`, and a `paperPill` button. The overlay is bg-black/20 plus backdrop-blur, close is outside the box, and the confirm input uses a crimson border.
+  - **Reason**: The terminate modal looked like a generic shadcn component (standard red, gray, no window frame), not part of the Kompyutah design (paper, cobalt, crimson, os-window chrome).
+  - **Progress**: Done in `components/desktop/desktop-console.tsx`. Removed the unused `AlertDialog` and `AlertTriangle` imports.
 
-- **Peringatan script next-themes**: Di client, tag anti-kedip `next-themes` dikasih `type="application/json"` biar React 19 tidak menganggapnya skrip yang harus dijalankan. Di server tetap skrip biasa.
-  - **Alasan**: Next 16 + React 19 selalu log error di `ThemeProvider` karena `next-themes` 0.4.6 merender `<script>` di dalam komponen. Temanya tetap jalan; ini cuma noise.
-  - **Progress**: `components/theme-provider.tsx`. Belum dicek overlay dev setelah refresh.
+- **Account menu follows the paper, not the shadcn popover**: Paper and ink tokens are set on `html[data-ink]` so menus and dialogs portaled to `body` do not fall back to the shadcn palette. The panel is a paper window (`os-window`), settings is a cobalt link, and create organization is one row with a plus circle. It is not 11px mono type laid over the avatar row.
+  - **Reason**: The dropdown mounts outside `data-marketing`, so `--fg-ink` and `.os-window` did not apply. The result was shadcn white and gray on top of the paper.
+  - **Progress**: `marketing.css`, `theme-provider.tsx` (`data-ink` on `<html>`), `organization-switcher.tsx`. Refresh once if the menu is still the old color.
 
-- **Toggle ink di produk**: Tombol sun/moon yang sama dengan landing dipasang di header desktop dan settings. `data-ink` baru di-set setelah mount, biar SSR tidak mismatch.
-  - **Alasan**: Hydration error di `/desktop` (`data-ink` server `paper`, client `ink`), dan toggle gelap/terang tidak ada di chrome produk.
-  - **Progress**: Selesai di desktop, settings, dan org. Landing tetap pakai toggle lokalnya sendiri.
+- **next-themes script warning**: On the client, the `next-themes` anti-flash tag is given `type="application/json"` so React 19 does not treat it as a script that must run. On the server it stays a normal script.
+  - **Reason**: Next 16 and React 19 always log an error in `ThemeProvider` because `next-themes` 0.4.6 renders a `<script>` inside a component. The theme still works. The log is noise.
+  - **Progress**: `components/theme-provider.tsx`. The dev overlay after refresh was not checked yet.
 
-- **Desktop + settings ikut sistem landing**: `/desktop`, settings, dan org pakai canvas `data-marketing` (kertas, `os-window`, titlebar, `btn-aqua` / `btn-paper`, token yang sama). Bukan palet mesin gelap terpisah.
-  - **Alasan**: UI produk melenceng dari landing — hex sendiri, jendela hitam, pill yang bukan sistem.
-  - **Progress**: Chrome desktop dan shell settings/org/auth diselaraskan. Isi komponen Better Auth belum dirombak satu-satu; token shadcn di dalam canvas ikut kertas/cobalt. Landing page tidak diubah.
+- **Ink toggle in the product**: The same sun and moon button as the landing page is placed in the desktop and settings headers. `data-ink` is set only after mount, so SSR does not mismatch.
+  - **Reason**: Hydration error on `/desktop` (`data-ink` was `paper` on the server and `ink` on the client), and the light and dark toggle was missing from the product chrome.
+  - **Progress**: Done on desktop, settings, and org. The landing page still uses its own local toggle.
 
-- **Landing page spacing**: Tightened spacing across Hero, Sandbox, Storyboard, Workflows, Pricing, FAQ.
-  - **Alasan**: Review landing page find spacing issues — Sandbox top cramped, Storyboard rows too airy, Workflow cards cramped, FAQ first item open by default, Pricing CTA too small for mobile, Hero tagline mepet di bawah tombol.
-  - **Progress**: `sandbox.tsx` `pt-2`→`pt-6`, `storyboard.tsx` `space-y-16 lg:space-y-24`→`space-y-12 lg:space-y-16`, `workflows-grid.tsx` `gap-4`→`gap-6`, `faq.tsx` default `openIndex` 0→null, `pricing.tsx` CTA `px-6 py-2 text-sm`→`px-8 py-2.5 text-base`, `hero.tsx` tagline `mt-4`→`mt-8`.
+- **Desktop and settings follow the landing system**: `/desktop`, settings, and org use the `data-marketing` canvas (paper, `os-window`, titlebar, `btn-aqua` / `btn-paper`, the same tokens). They do not use a separate dark machine palette.
+  - **Reason**: The product UI had drifted from the landing page. It had its own hex values, a black window, and pills that were not the system.
+  - **Progress**: Desktop chrome and the settings, org, and auth shells are aligned. The contents of the Better Auth components were not rebuilt one by one. shadcn tokens inside the canvas follow paper and cobalt. The landing page was not changed.
+
+- **Landing page spacing**: Tightened spacing across Hero, Sandbox, Storyboard, Workflows, Pricing, and FAQ.
+  - **Reason**: A landing-page review found spacing issues. The Sandbox top was cramped, Storyboard rows were too airy, Workflow cards were cramped, the FAQ opened its first item by default, the Pricing call to action was too small on a phone, and the Hero tagline sat against the buttons.
+  - **Progress**: `sandbox.tsx` `pt-2` to `pt-6`, `storyboard.tsx` `space-y-16 lg:space-y-24` to `space-y-12 lg:space-y-16`, `workflows-grid.tsx` `gap-4` to `gap-6`, `faq.tsx` default `openIndex` from 0 to null, `pricing.tsx` call to action `px-6 py-2 text-sm` to `px-8 py-2.5 text-base`, `hero.tsx` tagline `mt-4` to `mt-8`.
