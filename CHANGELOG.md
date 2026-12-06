@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Dokumen kontribusi, tanpa ganti lisensi**: `CONTRIBUTING.md` mencatat setup, perintah dari `package.json`, dan aturan PR (changelog dengan alasan dan progress, base branch `devel`). README menautkan https://kompyutah.com, menyebut noVNC, microsandbox, dan MCP sebagai desktop default, dan mempertahankan bagian License yang sudah ada (proprietary, all rights reserved). `.gitignore` tetap mengabaikan `.env*` dan menambah nama file kunci privat.
+  - **Alasan**: README sudah menyatakan proyek ini bukan open source. Menaruh MIT atau Apache-2.0 akan bertentangan dengan pernyataan itu. Dokumen kontribusi dan tautan situs tetap perlu supaya orang yang dapat akses repo tahu cara menjalankan dan batas lisensinya.
+  - **Progress**: Selesai. `pnpm install`, `pnpm typecheck`, `pnpm lint`, dan `pnpm build` lulus. Build tetap selesai walaupun Postgres tidak jalan, dengan log `ECONNREFUSED` saat seed OAuth. `docker compose` dan `pnpm dev` tidak dijalankan karena Docker tidak terpasang.
+
 - **PostHog `ui_host` saat ingest lewat proxy**: `posthog.init` mengirim `ui_host` supaya toolbar dan tautan membuka app PostHog, bukan host API. Host UI `https://eu.posthog.com` hanya kalau API host persis `https://eu.i.posthog.com`. Selain itu `https://us.posthog.com`, termasuk proxy `https://t.kompyutah.com`. `NEXT_PUBLIC_POSTHOG_UI_HOST` menimpa asal URL `http` atau `https` yang valid. Nilai rusak diabaikan. CSP tetap memakai origin proxy di `script-src` dan `connect-src` karena proxy juga mengirim `/static`. Host asset bawaan tidak ditambahkan kalau origin tidak ada di peta.
   - **Alasan**: Deploy akan set `NEXT_PUBLIC_POSTHOG_HOST=https://t.kompyutah.com`. Tanpa `ui_host`, toolbar mengarah ke proxy. Tanpa origin proxy di CSP, skrip dan ingest diblokir.
   - **Progress**: Selesai. `NEXT_PUBLIC_*` tetap di-inline saat build.
