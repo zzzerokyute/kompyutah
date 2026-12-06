@@ -72,4 +72,4 @@ Do not commit `.env` or private keys. `.env.example` is the template. `infra/e2b
 
 ## License
 
-The README license is proprietary, all rights reserved. This repository does not grant an open-source license. A pull request does not change that unless the copyright holder says so in the README.
+This repository is dual licensed under the MIT License (`LICENSE-MIT`) and the Apache License 2.0 (`LICENSE-APACHE`). You may use it under either one. The README links both files.

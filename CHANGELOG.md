@@ -9,9 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **Contributing guide, no license change**: `CONTRIBUTING.md` records setup, the commands from `package.json`, and the pull request rules (a changelog with Reason and Progress, base branch `devel`). The README links to https://kompyutah.com, names noVNC, microsandbox, and MCP as the default desktop, and keeps the existing License section (proprietary, all rights reserved). `.gitignore` still ignores `.env*` and now also ignores private-key filenames.
-  - **Reason**: The README already states that this project is not open source. Adding MIT or Apache-2.0 would contradict that statement. The contributing guide and the site link are still needed so someone with access to the repo knows how to run it and where the license limits are.
-  - **Progress**: Done. `pnpm install`, `pnpm typecheck`, `pnpm lint`, and `pnpm build` passed. The build still finished when Postgres was down, and logged `ECONNREFUSED` while seeding OAuth. `docker compose` and `pnpm dev` were not run because Docker is not installed.
+- **Changelog and agent notes in English**: `CHANGELOG.md` and the changelog section of `AGENTS.md` are English. Entry labels are **Reason** and **Progress**.
+  - **Reason**: Readers outside this repository need the history in English.
+  - **Progress**: Done. A search of the tree found non-English text only in those files and in the `CONTRIBUTING.md` label.
 
 - **Dual MIT or Apache-2.0 license, plus a contributing guide**: `LICENSE-MIT` and `LICENSE-APACHE` replace the proprietary statement in the README. `CONTRIBUTING.md` records setup, the commands from `package.json`, and the pull request rules (a changelog with Reason and Progress, base branch `devel`). The README links to https://kompyutah.com and names noVNC, microsandbox, and MCP as the default desktop. `.gitignore` still ignores `.env*` and now also ignores private-key filenames.
   - **Reason**: The repository owner approved the dual license so the code can be used under MIT or Apache-2.0. The contributing guide is there so someone who clones the repo can run it.
