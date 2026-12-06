@@ -8,13 +8,13 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 <!-- END:nextjs-agent-rules -->
 
-## Changelog Wajib
+## Changelog required
 
-Setiap perubahan di repo ini harus dicatat di `CHANGELOG.md` sebelum bikin PR. Setiap entri changelog butuh:
+Every change in this repository must be recorded in `CHANGELOG.md` before you open a pull request. Each changelog entry needs:
 
-- **Alasan**: kenapa berubah (biar reviewer nggak nyesel)
-- **Progress**: apa yang baru, statusnya (udah selesai atau masih progress)
+- **Reason**: why it changed
+- **Progress**: what is new, and whether it is done or still in progress
 
-Lihat format yang udah ada di `CHANGELOG.md` sebagai contoh.
+Follow the format already in `CHANGELOG.md`.
 
-Tanpa changelog, PR nggak boleh di-merge. Ini buat semua agent yang kerja di repo ini, bukan cuma gw.
+A pull request without a changelog entry must not be merged. This applies to every agent working in this repository.
