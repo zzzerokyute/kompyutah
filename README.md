@@ -269,7 +269,7 @@ Pre-commit hooks (Husky + `lint-staged`) automatically run `oxlint` and `oxfmt` 
 
 - [CONTRIBUTING.md](CONTRIBUTING.md) — Local setup, scripts, and pull request rules
 - [PRODUCT.md](PRODUCT.md) — Product thesis, user flows, and design principles
-- [CHANGELOG.md](CHANGELOG.md) — Required before a PR. Each entry needs a reason and progress
+- [CHANGELOG.md](CHANGELOG.md) — Required before a PR. Each entry needs a Reason and a Progress line
 - [infra/e2b/README.md](infra/e2b/README.md) — Self-hosted E2B Embed setup notes
 - [infra/e2b/desktop-template/README.md](infra/e2b/desktop-template/README.md) — `kompyutah-desktop` image stack and build guide
 - [AGENTS.md](AGENTS.md) — Next.js notes for coding agents
