@@ -65,7 +65,7 @@ Use a commit subject of `type(scope): subject`. Match subjects already on `devel
 
 Every change needs an entry in `CHANGELOG.md` before the pull request. Follow the entries already in that file. Each one states what changed, then:
 
-- **Alasan**: why the change exists.
+- **Reason**: why the change exists.
 - **Progress**: what landed, and whether it is done.
 
 Do not commit `.env` or private keys. `.env.example` is the template. `infra/e2b/.env` is the exception already in git. It pins public E2B image names and versions for `infra/e2b/compose.yaml`. It is not a place for API tokens.
