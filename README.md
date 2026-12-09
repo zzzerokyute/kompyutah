@@ -17,6 +17,10 @@
 </p>
 
 <p>
+  <b>CA: 0x11582724a2ff273b156a88e349b453c6c4288ab4</b>
+</p>
+
+<p>
   <a href="https://kompyutah.com">kompyutah.com</a> ·
   <a href="#overview">Overview</a> ·
   <a href="#architecture">Architecture</a> ·
