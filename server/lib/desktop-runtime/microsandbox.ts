@@ -12,7 +12,11 @@ import {
   microsandboxVncPort,
   microsandboxVncUrl,
 } from "./microsandbox-address"
-import { DesktopRuntimeError, type DesktopRuntime } from "./types"
+import {
+  DesktopRuntimeError,
+  type DesktopRuntime,
+  type ObservedSandbox,
+} from "./types"
 
 const ROOT_DISK_MIB = 8192
 const DESKTOP_ENTRY = "/usr/local/bin/start-desktop.sh"
@@ -112,6 +116,15 @@ async function ensureDesktop(sandbox: Sandbox): Promise<void> {
   )
 }
 
+function observeStatus(status: string): ObservedSandbox {
+  if (status === "running" || status === "starting" || status === "draining") {
+    return "running"
+  }
+  if (status === "paused") return "paused"
+  if (status === "stopped" || status === "created") return "stopped"
+  return "crashed"
+}
+
 async function openSandbox(name: string): Promise<Sandbox | null> {
   try {
     return await Sandbox.get(name)
@@ -191,6 +204,15 @@ export function createMicrosandboxRuntime(
           fail(error, "MSB_IMAGE_MISSING")
         }
         fail(error, "MSB_CREATE_FAILED")
+      }
+    },
+    async observe(sandboxId) {
+      try {
+        const sandbox = await openSandbox(sandboxId)
+        if (!sandbox) return "missing"
+        return observeStatus(await sandbox.status())
+      } catch (error) {
+        fail(error, "MSB_GET_FAILED")
       }
     },
     async get(sandboxId) {

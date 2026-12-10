@@ -1238,7 +1238,7 @@ export function DesktopConsole({
                     {status === "paused"
                       ? `${isOwnDesktop ? "your" : `${data.owner.name}'s`} desktop is paused`
                       : status === "error"
-                        ? "desktop encountered an error"
+                        ? "this desktop's vm is not running"
                         : isRunning
                           ? "desktop running, stream unavailable"
                           : isOwnDesktop
@@ -1248,11 +1248,13 @@ export function DesktopConsole({
                   <p className="mt-2 max-w-md text-pretty text-sm leading-relaxed text-[var(--fg-muted)]">
                     {status === "paused"
                       ? "files, browser cookies, and working memory are preserved on disk."
-                      : isRunning
-                        ? "the desktop is running, but its display stream URL is unavailable right now."
-                        : isOwnDesktop
-                          ? "boot a dedicated cloud desktop for your ai agent. connect it via mcp and inspect every action live here."
-                          : "wait for this teammate to start their desktop to watch their VNC stream."}
+                      : status === "error"
+                        ? "the vm crashed or disappeared. open the desktop to start it again. snapshots are kept."
+                        : isRunning
+                          ? "the desktop is running, but its display stream URL is unavailable right now."
+                          : isOwnDesktop
+                            ? "boot a dedicated cloud desktop for your ai agent. connect it via mcp and inspect every action live here."
+                            : "wait for this teammate to start their desktop to watch their VNC stream."}
                   </p>
 
                   {isOwnDesktop && !isRunning ? (

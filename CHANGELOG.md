@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Status desktop mengikuti VM yang benar-benar ada**: Saat proses Node naik, dan setiap `DESKTOP_RECONCILE_MS` (default 60 detik, `0` hanya sekali saat start), setiap baris `desktop` dibanding ke microsandbox atau E2B. VM `running` tetap `running`. VM yang berhenti tapi record-nya masih ada jadi `paused`. VM `crashed`, hilang, atau baris `running`/`paused` tanpa sandbox jadi `error` dan VNC dikosongkan. Buka lagi lewat start yang sudah ada. Reconcile hanya menulis `status` dan `vnc_url`. Tidak menghapus user, desktop, atau snapshot, dan tidak mengubah `last_active_at`.
+  - **Alasan**: Setelah host reboot, banyak baris tetap `running` padahal sandbox-nya `Crashed`, jadi UI menampilkan desktop mati.
+  - **Progress**: Selesai. Aman dijalankan berulang.
+
 ### Added
 
 - **Changelog and agent notes in English**: `CHANGELOG.md` and the changelog section of `AGENTS.md` are English. Entry labels are **Reason** and **Progress**.
