@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Email sign-up closed, email sign-in kept**: `emailAndPassword` stays on with `disableSignUp: true` and `requireEmailVerification: false`, so an unverified email account can still `POST /api/auth/sign-in/email`. `POST /api/auth/sign-up/email`, password reset, and email verification reply 404 before Better Auth. The UI puts X on top, then an email form for existing accounts, with no sign-up or forgot-password link. Implicit account linking is off, `trustedProviders` is empty, and a local email must be verified before X attaches to the same user. No rows are deleted.
+  - **Reason**: There is no mailer, so new email accounts and resets cannot be completed. The 15 existing email accounts must still be able to sign in.
+  - **Progress**: Done. An X login whose email matches an unverified email account does not take over that account.
+
 ### Added
 
 - **Limit on desktops alive at once**: `start` refuses a new boot when the number of other `running`/`starting` rows has already reached `DESKTOP_MAX_RUNNING` (default 7, `0` turns the count off). A desktop whose VM is already `running` may still attach. On microsandbox, a boot is also refused when `MemAvailable` is below the VM size plus `DESKTOP_MEMORY_HEADROOM_MIB` (default 2048, `0` turns it off). The 503 `DESKTOP_AT_CAPACITY` response carries the same message to the UI and MCP. No new row is written when a boot is refused.
