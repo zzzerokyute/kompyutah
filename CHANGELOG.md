@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Auto-pause saat desktop idle**: Desktop `running` tanpa aktivitas human atau agent selama `DESKTOP_IDLE_MS` (default 20 menit, `0` mematikan) di-pause lewat jalur pause yang sama, dengan audit `desktop.idle_pause` actor `system`. `last_active_at` kosong dihitung idle. Timestamp tidak diubah oleh pause ini.
+  - **Alasan**: Banyak desktop tetap `running` berjam-jam dan menahan RAM.
+  - **Progress**: Selesai. Berjalan di tick reconcile yang sama, setelah status diselaraskan.
+
 ### Fixed
 
 - **Aktivitas agent memperbarui `last_active_at`**: Audit `actor` `agent` atau `human` menulis `desktop.last_active_at`. Audit `system` tidak. Semua tool MCP yang sudah menulis audit agent ikut terhitung, termasuk yang diblokir.

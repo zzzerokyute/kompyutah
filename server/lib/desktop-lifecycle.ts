@@ -3,6 +3,16 @@ import type { DesktopStatus } from "@/server/routes/desktop/model"
 
 export type MemoryReleaseStep = "stop" | "resume-then-stop" | "none"
 
+export function desktopIsIdle(
+  lastActiveAt: Date | null,
+  now: Date,
+  idleMs: number
+): boolean {
+  if (idleMs <= 0) return false
+  if (!lastActiveAt) return true
+  return now.getTime() - lastActiveAt.getTime() >= idleMs
+}
+
 export function activityTouchesDesktop(
   actor: "agent" | "human" | "system"
 ): boolean {
