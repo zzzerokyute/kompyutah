@@ -135,6 +135,26 @@ async function openSandbox(name: string): Promise<Sandbox | null> {
   }
 }
 
+const PAUSE_STOP_TIMEOUT_MS = 30_000
+
+async function stopKeepingDisk(sandbox: Sandbox): Promise<void> {
+  await sandbox.requestStop()
+  try {
+    await sandbox.stopWithTimeout(PAUSE_STOP_TIMEOUT_MS)
+  } catch (error) {
+    const status = await sandbox.status()
+    if (
+      status === "stopped" ||
+      status === "crashed" ||
+      status === "created" ||
+      status === "draining"
+    ) {
+      return
+    }
+    throw error
+  }
+}
+
 async function settledStatus(sandbox: Sandbox): Promise<string> {
   for (let attempt = 0; attempt < 60; attempt += 1) {
     const status = await sandbox.status()
@@ -225,7 +245,11 @@ export function createMicrosandboxRuntime(
           await ensureDesktop(sandbox)
           return { sandboxId, state: "running" }
         }
-        if (status === "paused" || status === "stopped") {
+        if (
+          status === "paused" ||
+          status === "stopped" ||
+          status === "crashed"
+        ) {
           return { sandboxId, state: "paused" }
         }
         return null
@@ -259,7 +283,7 @@ export function createMicrosandboxRuntime(
         if (step !== "none") {
           const current = observeStatus(await sandbox.status())
           if (current !== "stopped" && current !== "missing") {
-            await sandbox.stop()
+            await stopKeepingDisk(sandbox)
           }
         }
       } catch (error) {

@@ -33,6 +33,7 @@ import {
   desktopIsIdle,
   parseMemAvailableMib,
   reconcileDesktopStatus,
+  shouldStopDuringReconcile,
 } from "@/server/lib/desktop-lifecycle"
 import { env } from "@/server/env"
 import {
@@ -65,6 +66,7 @@ type AuditRow = typeof desktopAuditLog.$inferSelect
 type SnapshotRow = typeof desktopSnapshot.$inferSelect
 
 function normalizeStatus(value: string): DesktopStatus {
+  if (value === "pausing") return "paused"
   if (
     value === "stopped" ||
     value === "starting" ||
@@ -295,7 +297,7 @@ async function syncSandboxStatus(current: DesktopRow): Promise<DesktopRow> {
   if (current.sandboxId) {
     try {
       observed = await runtime.observe(current.sandboxId)
-      if (observed === "paused" && runtime.kind === "microsandbox") {
+      if (shouldStopDuringReconcile(observed, runtime.kind)) {
         await runtime.pause(current.sandboxId)
         observed = await runtime.observe(current.sandboxId)
       }
@@ -673,6 +675,21 @@ export async function pauseDesktop(
     }
   }
 
+  const [marked] = await db
+    .update(desktop)
+    .set({ status: "pausing", vncUrl: null })
+    .where(eq(desktop.id, row.id))
+    .returning()
+  if (!marked) {
+    return {
+      ok: false,
+      status: 404,
+      code: "DESKTOP_NOT_FOUND",
+      message: "No active desktop to pause.",
+    }
+  }
+  await emitDesktopState(marked)
+
   try {
     await runtime.pause(row.sandboxId)
 
@@ -681,6 +698,7 @@ export async function pauseDesktop(
       .update(desktop)
       .set({
         status: "paused",
+        vncUrl: null,
         ...(actor === "human" ? { lastActiveAt: new Date() } : {}),
       })
       .where(eq(desktop.id, row.id))
@@ -710,6 +728,25 @@ export async function pauseDesktop(
       error instanceof DesktopRuntimeError
         ? error.code
         : "DESKTOP_RUNTIME_UNAVAILABLE"
+
+    try {
+      const observed = await runtime.observe(row.sandboxId)
+      if (
+        observed === "stopped" ||
+        observed === "crashed" ||
+        observed === "paused" ||
+        observed === "missing"
+      ) {
+        const [settled] = await db
+          .update(desktop)
+          .set({ status: "paused", vncUrl: null })
+          .where(eq(desktop.id, row.id))
+          .returning()
+        if (settled) await emitDesktopState(settled)
+      }
+    } catch {
+      // Leave `pausing` so the next reconcile can map a crashed stop to paused.
+    }
 
     return {
       ok: false,
