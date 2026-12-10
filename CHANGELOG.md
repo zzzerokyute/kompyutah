@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Alamat kontrak di hero**: Chip "CA" di bawah tombol hero menampilkan `TOKEN_CONTRACT_ADDRESS`. Layar sempit memotong tengah alamat. Layar `sm` ke atas menampilkan alamat penuh. Tombol salin dan klik pada alamat menyalin string yang sama. Label tombol berubah jadi "Copied" selama dua detik.
+  - **Alasan**: Pengunjung perlu melihat dan menyalin alamat kontrak tanpa meninggalkan hero.
+  - **Progress**: Selesai.
+
 - **PostHog `ui_host` saat ingest lewat proxy**: `posthog.init` mengirim `ui_host` supaya toolbar dan tautan membuka app PostHog, bukan host API. Host UI `https://eu.posthog.com` hanya kalau API host persis `https://eu.i.posthog.com`. Selain itu `https://us.posthog.com`, termasuk proxy `https://t.kompyutah.com`. `NEXT_PUBLIC_POSTHOG_UI_HOST` menimpa asal URL `http` atau `https` yang valid. Nilai rusak diabaikan. CSP tetap memakai origin proxy di `script-src` dan `connect-src` karena proxy juga mengirim `/static`. Host asset bawaan tidak ditambahkan kalau origin tidak ada di peta.
   - **Alasan**: Deploy akan set `NEXT_PUBLIC_POSTHOG_HOST=https://t.kompyutah.com`. Tanpa `ui_host`, toolbar mengarah ke proxy. Tanpa origin proxy di CSP, skrip dan ingest diblokir.
   - **Progress**: Selesai. `NEXT_PUBLIC_*` tetap di-inline saat build.
