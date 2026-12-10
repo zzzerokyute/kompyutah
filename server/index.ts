@@ -12,7 +12,8 @@ const forwardAuth = ({ request }: { request: Request }) => {
     return new Response(
       JSON.stringify({
         code: "EMAIL_PASSWORD_DISABLED",
-        message: "Email sign-in is disabled. Continue with X.",
+        message:
+          "Email sign-up is closed. Sign in with X, or with an existing email account.",
       }),
       {
         status: 404,

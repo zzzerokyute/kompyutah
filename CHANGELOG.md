@@ -9,9 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- **Sign-in through X only**: `emailAndPassword.enabled` on the server is `false`, and `POST /api/auth/sign-in/email`, `sign-up/email`, and the password reset/change and email verification routes reply 404 before Better Auth. The sign-in UI shows only X. Existing `user` and `account` rows are not deleted and there is no data migration.
-  - **Reason**: Email login exists, but no email is sent, and 15 email accounts are unverified.
-  - **Progress**: Done for the new path. An account that only has an email can no longer sign in. Options not taken: leave those rows, link X to the same user, or ask them to sign up again through X (the old desktop stays with the old user id).
+- **Email sign-up closed, email sign-in kept**: `emailAndPassword` stays on with `disableSignUp: true` and `requireEmailVerification: false`, so an unverified email account can still `POST /api/auth/sign-in/email`. `POST /api/auth/sign-up/email`, password reset, and email verification reply 404 before Better Auth. The UI puts X on top, then an email form for existing accounts, with no sign-up or forgot-password link. Implicit account linking is off, `trustedProviders` is empty, and a local email must be verified before X attaches to the same user. No rows are deleted.
+  - **Reason**: There is no mailer, so new email accounts and resets cannot be completed. The 15 existing email accounts must still be able to sign in.
+  - **Progress**: Done. An X login whose email matches an unverified email account does not take over that account.
 
 ### Added
 
