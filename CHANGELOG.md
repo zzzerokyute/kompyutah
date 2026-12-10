@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - **Reason**: Readers outside this repository need the history in English.
   - **Progress**: Done. A search of the tree found non-English text only in those files and in the `CONTRIBUTING.md` label.
 
+- **Contract address in the hero**: A "CA" chip under the hero buttons shows `TOKEN_CONTRACT_ADDRESS`. Narrow screens truncate the middle of the address. From the `sm` breakpoint up, the chip shows the full address. The copy button and a click on the address copy that same string. The button label changes to "Copied" for two seconds.
+  - **Reason**: Visitors need to see and copy the contract address without leaving the hero.
+  - **Progress**: Done.
+
 - **Dual MIT or Apache-2.0 license, plus a contributing guide**: `LICENSE-MIT` and `LICENSE-APACHE` replace the proprietary statement in the README. `CONTRIBUTING.md` records setup, the commands from `package.json`, and the pull request rules (a changelog with Reason and Progress, base branch `devel`). The README links to https://kompyutah.com and names noVNC, microsandbox, and MCP as the default desktop. `.gitignore` still ignores `.env*` and now also ignores private-key filenames.
   - **Reason**: The repository owner approved the dual license so the code can be used under MIT or Apache-2.0. The contributing guide is there so someone who clones the repo can run it.
   - **Progress**: Done. The Apache-2.0 text is copied from https://www.apache.org/licenses/LICENSE-2.0.txt. The MIT copyright is `Copyright (c) 2026 Kompyutah`, the same name and year as the site footer. `pnpm install`, `pnpm typecheck`, `pnpm lint`, and `pnpm build` passed on the earlier docs commit. The build still finished when Postgres was down, and logged `ECONNREFUSED` while seeding OAuth. `docker compose` and `pnpm dev` were not run because Docker is not installed in that environment.
