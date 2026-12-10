@@ -6,6 +6,7 @@ import { notFound, redirect } from "next/navigation"
 
 import { SettingsScreen } from "@/components/auth-screen"
 import { getQueryClient } from "@/lib/query-client"
+import { SETTINGS_BILLING_ENABLED } from "@/lib/settings-billing"
 import { auth } from "@/server/auth"
 
 const settingsPaths = new Set<string>([
@@ -24,6 +25,10 @@ export default async function SettingsPage({
   const { path } = await params
   const { menu } = await searchParams
   const openMenu = menu === "1"
+
+  if (path === "billing" && !SETTINGS_BILLING_ENABLED) {
+    redirect("/settings/account")
+  }
 
   if (!settingsPaths.has(path)) {
     notFound()

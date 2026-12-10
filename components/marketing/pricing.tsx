@@ -5,6 +5,7 @@ import Link from "next/link"
 
 import { useMarketingSession } from "@/components/marketing/shell"
 import { GITHUB_URL } from "@/lib/github-url"
+import { settingsBillingPath } from "@/lib/settings-billing"
 
 type Plan = {
   id: string
@@ -64,7 +65,7 @@ const PLANS: readonly Plan[] = [
     cta: "start personal desktop",
     href: "/auth/sign-up",
     signedInCta: "manage personal plan",
-    signedInHref: "/settings/billing",
+    signedInHref: settingsBillingPath,
     primary: true,
     locked: true,
   },

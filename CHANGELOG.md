@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Billing settings off**: `SETTINGS_BILLING_ENABLED` is `false`. The settings nav omits Billing, and `/settings/billing` redirects to `/settings/account`. Desktop upgrade links and the signed-in personal pricing link no longer point at that path. MCP and snapshot limit messages drop the `/settings/billing` URL. Organization billing stays.
+  - **Alasan**: The billing feature is not ready, so the settings page should not offer it.
+  - **Progress**: Selesai. Set the constant to `true` to bring the page and those links back.
+
 - **Alamat kontrak di hero**: Chip "CA" di bawah tombol hero menampilkan `TOKEN_CONTRACT_ADDRESS`. Layar sempit memotong tengah alamat. Layar `sm` ke atas menampilkan alamat penuh. Tombol salin dan klik pada alamat menyalin string yang sama. Label tombol berubah jadi "Copied" selama dua detik.
   - **Alasan**: Pengunjung perlu melihat dan menyalin alamat kontrak tanpa meninggalkan hero.
   - **Progress**: Selesai.
