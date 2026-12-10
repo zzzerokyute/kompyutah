@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Limit on desktops alive at once**: `start` refuses a new boot when the number of other `running`/`starting` rows has already reached `DESKTOP_MAX_RUNNING` (default 7, `0` turns the count off). A desktop whose VM is already `running` may still attach. On microsandbox, a boot is also refused when `MemAvailable` is below the VM size plus `DESKTOP_MEMORY_HEADROOM_MIB` (default 2048, `0` turns it off). The 503 `DESKTOP_AT_CAPACITY` response carries the same message to the UI and MCP. No new row is written when a boot is refused.
+  - **Reason**: Sign-ups could start more than ten VMs until the host ran out of memory.
+  - **Progress**: Done. Two simultaneous starts can still pass the count before one of them writes `starting`.
+
 - **Auto-pause when a desktop is idle**: A `running` desktop with no human or agent activity for `DESKTOP_IDLE_MS` (default 20 minutes, `0` turns it off) is paused through the same pause path, with the audit entry `desktop.idle_pause` and actor `system`. An empty `last_active_at` counts as idle. This pause does not change the timestamp.
   - **Reason**: Many desktops stayed `running` for hours and held on to RAM.
   - **Progress**: Done. Runs on the same reconcile tick, after the status is aligned.
