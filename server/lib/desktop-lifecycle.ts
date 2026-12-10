@@ -1,6 +1,8 @@
 import type { ObservedSandbox } from "@/server/lib/desktop-runtime/types"
 import type { DesktopStatus } from "@/server/routes/desktop/model"
 
+export type ReconciledDesktopStatus = DesktopStatus | "pausing"
+
 export type MemoryReleaseStep = "stop" | "resume-then-stop" | "none"
 
 export function parseMemAvailableMib(meminfo: string): number | null {
@@ -65,15 +67,28 @@ export function memoryReleaseSteps(
   return "none"
 }
 
+export function pauseWasRequested(dbStatus: string): boolean {
+  return dbStatus === "paused" || dbStatus === "pausing"
+}
+
+/** Reconcile only reads the runtime. Idle pause is the path that stops a VM. */
+export function shouldStopDuringReconcile(
+  _observed: ObservedSandbox | null,
+  _runtimeKind: string
+): boolean {
+  return false
+}
+
 export function reconcileDesktopStatus(input: {
   dbStatus: string
   hasSandboxId: boolean
   observed: ObservedSandbox | null
-}): { status: DesktopStatus; clearVnc: boolean } {
+}): { status: ReconciledDesktopStatus; clearVnc: boolean } {
   if (!input.hasSandboxId) {
     if (
       input.dbStatus === "running" ||
       input.dbStatus === "paused" ||
+      input.dbStatus === "pausing" ||
       input.dbStatus === "starting"
     ) {
       return { status: "error", clearVnc: true }
@@ -83,8 +98,16 @@ export function reconcileDesktopStatus(input: {
   }
 
   const observed = input.observed ?? "missing"
-  if (observed === "running") return { status: "running", clearVnc: false }
+  if (observed === "running") {
+    if (input.dbStatus === "pausing") {
+      return { status: "pausing", clearVnc: true }
+    }
+    return { status: "running", clearVnc: false }
+  }
   if (observed === "paused" || observed === "stopped") {
+    return { status: "paused", clearVnc: true }
+  }
+  if (observed === "crashed" && pauseWasRequested(input.dbStatus)) {
     return { status: "paused", clearVnc: true }
   }
   return { status: "error", clearVnc: true }

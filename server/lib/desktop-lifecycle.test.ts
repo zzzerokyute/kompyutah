@@ -10,6 +10,7 @@ const {
   memoryReleaseSteps,
   parseMemAvailableMib,
   reconcileDesktopStatus,
+  shouldStopDuringReconcile,
 } = (await import(
   new URL("./desktop-lifecycle.ts", import.meta.url).href
 )) as typeof LifecycleModule
@@ -39,6 +40,43 @@ test("a running row with a crashed or missing vm becomes error and can be opened
     }),
     { status: "error", clearVnc: true }
   )
+})
+
+test("a pause the app asked for stays paused when microsandbox reports crashed", () => {
+  for (const dbStatus of ["paused", "pausing"] as const) {
+    for (const observed of ["crashed", "stopped"] as const) {
+      assert.deepEqual(
+        reconcileDesktopStatus({
+          dbStatus,
+          hasSandboxId: true,
+          observed,
+        }),
+        { status: "paused", clearVnc: true }
+      )
+    }
+  }
+  assert.deepEqual(
+    reconcileDesktopStatus({
+      dbStatus: "pausing",
+      hasSandboxId: true,
+      observed: "running",
+    }),
+    { status: "pausing", clearVnc: true }
+  )
+})
+
+test("reconcile never stops or pauses a sandbox", () => {
+  for (const observed of [
+    "running",
+    "paused",
+    "stopped",
+    "crashed",
+    "missing",
+    null,
+  ] as const) {
+    assert.equal(shouldStopDuringReconcile(observed, "microsandbox"), false)
+    assert.equal(shouldStopDuringReconcile(observed, "e2b"), false)
+  }
 })
 
 test("a live vm stays running and a stopped-but-kept vm stays paused", () => {
@@ -118,6 +156,15 @@ test("a running desktop pauses after the idle window, and a fresh agent action r
   assert.equal(
     desktopIsIdle(new Date("2026-12-10T16:20:00Z"), now, idleMs),
     false
+  )
+  const incident = new Date("2026-12-10T19:24:12Z")
+  assert.equal(
+    desktopIsIdle(new Date("2026-12-10T19:08:12Z"), incident, idleMs),
+    false
+  )
+  assert.equal(
+    desktopIsIdle(new Date("2026-12-10T19:04:12Z"), incident, idleMs),
+    true
   )
   assert.equal(desktopIsIdle(null, now, idleMs), true)
   assert.equal(desktopIsIdle(null, now, 0), false)
