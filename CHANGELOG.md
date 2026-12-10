@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - **Reason**: Readers outside this repository need the history in English.
   - **Progress**: Done. A search of the tree found non-English text only in those files and in the `CONTRIBUTING.md` label.
 
+- **Billing settings off**: `SETTINGS_BILLING_ENABLED` is `false`. The settings nav omits Billing, and `/settings/billing` redirects to `/settings/account`. Desktop upgrade links and the signed-in personal pricing link no longer point at that path. MCP and snapshot limit messages drop the `/settings/billing` URL. Organization billing stays.
+  - **Reason**: The billing feature is not ready, so the settings page should not offer it.
+  - **Progress**: Done. Set the constant to `true` to bring the page and those links back.
+
 - **Contract address in the hero**: A "CA" chip under the hero buttons shows `TOKEN_CONTRACT_ADDRESS`. Narrow screens truncate the middle of the address. From the `sm` breakpoint up, the chip shows the full address. The copy button and a click on the address copy that same string. The button label changes to "Copied" for two seconds.
   - **Reason**: Visitors need to see and copy the contract address without leaving the hero.
   - **Progress**: Done.

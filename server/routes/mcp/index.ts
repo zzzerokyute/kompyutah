@@ -12,6 +12,7 @@ import { eq } from "drizzle-orm"
 import { z } from "zod"
 
 import { env as publicEnv } from "@/env"
+import { SETTINGS_BILLING_ENABLED } from "@/lib/settings-billing"
 import { auth, mcpResourceUrl } from "@/server/auth"
 import { env } from "@/server/env"
 import { db } from "@/server/db"
@@ -92,7 +93,10 @@ async function rejectIfOverDailyQuota(
         status: "blocked",
       })
     }
-    return `Daily free-tier limit reached (${entitlement.usage.mcpCallsToday}/${entitlement.limits.dailyMcpCallsLimit} MCP tool calls today). Upgrade to Personal ($19/mo, 7-day free trial) or Team ($39/seat/mo) at /settings/billing.`
+    const upgrade = SETTINGS_BILLING_ENABLED
+      ? " Upgrade to Personal ($19/mo, 7-day free trial) or Team ($39/seat/mo) at /settings/billing."
+      : ""
+    return `Daily free-tier limit reached (${entitlement.usage.mcpCallsToday}/${entitlement.limits.dailyMcpCallsLimit} MCP tool calls today).${upgrade}`
   }
   return null
 }

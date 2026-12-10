@@ -10,6 +10,7 @@ import {
   OrganizationBillingSettings,
   UserBillingSettings
 } from "@/components/auth/billing/billing-settings"
+import { SETTINGS_BILLING_ENABLED } from "@/lib/settings-billing"
 
 const billingLabel = (label: string) =>
   createElement(
@@ -27,13 +28,15 @@ export const billingPlugin = createAuthPlugin(
       ...core,
       ...(core.user
         ? {
-            settingsTabs: [
-              {
-                view: "billing" as const,
-                label: billingLabel(core.localization.billing),
-                component: UserBillingSettings
-              }
-            ]
+            settingsTabs: SETTINGS_BILLING_ENABLED
+              ? [
+                  {
+                    view: "billing" as const,
+                    label: billingLabel(core.localization.billing),
+                    component: UserBillingSettings
+                  }
+                ]
+              : []
           }
         : {}),
       ...(core.organization

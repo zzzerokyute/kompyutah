@@ -3,6 +3,7 @@ import { and, asc, desc, eq, gt, gte, inArray } from "drizzle-orm"
 
 import { env as publicEnv } from "@/env"
 import { mcpEndpoint } from "@/lib/mcp-path"
+import { SETTINGS_BILLING_ENABLED } from "@/lib/settings-billing"
 import { db } from "@/server/db"
 import {
   desktop,
@@ -971,7 +972,7 @@ export async function createDesktopSnapshot(
       ok: false,
       status: 402,
       code: "PLAN_LIMIT_REACHED",
-      message: `Snapshot limit reached (${entitlement.usage.snapshotCount}/${entitlement.limits.maxSnapshots} on ${entitlement.planName}). Upgrade at /settings/billing or delete an older checkpoint.`,
+      message: `Snapshot limit reached (${entitlement.usage.snapshotCount}/${entitlement.limits.maxSnapshots} on ${entitlement.planName}). ${SETTINGS_BILLING_ENABLED ? "Upgrade at /settings/billing or delete" : "Delete"} an older checkpoint.`,
     }
   }
 
