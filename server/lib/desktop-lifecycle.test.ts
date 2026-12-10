@@ -3,9 +3,10 @@ import test from "node:test"
 
 import type * as LifecycleModule from "./desktop-lifecycle"
 
-const { memoryReleaseSteps, reconcileDesktopStatus } = (await import(
-  new URL("./desktop-lifecycle.ts", import.meta.url).href
-)) as typeof LifecycleModule
+const { activityTouchesDesktop, memoryReleaseSteps, reconcileDesktopStatus } =
+  (await import(
+    new URL("./desktop-lifecycle.ts", import.meta.url).href
+  )) as typeof LifecycleModule
 
 test("a running row with a crashed or missing vm becomes error and can be opened again", () => {
   assert.deepEqual(
@@ -59,6 +60,12 @@ test("a live vm stays running and a stopped-but-kept vm stays paused", () => {
     }),
     { status: "paused", clearVnc: true }
   )
+})
+
+test("agent and human desktop actions count as activity, system bookkeeping does not", () => {
+  assert.equal(activityTouchesDesktop("agent"), true)
+  assert.equal(activityTouchesDesktop("human"), true)
+  assert.equal(activityTouchesDesktop("system"), false)
 })
 
 test("pause frees a resident vm by stopping it, including a legacy resident pause", () => {

@@ -26,7 +26,10 @@ import {
   resolvePendingHelp,
   settleHelpRow,
 } from "@/server/lib/human-help-db"
-import { reconcileDesktopStatus } from "@/server/lib/desktop-lifecycle"
+import {
+  activityTouchesDesktop,
+  reconcileDesktopStatus,
+} from "@/server/lib/desktop-lifecycle"
 import {
   configuredDesktopTemplateId,
   DesktopRuntimeError,
@@ -235,6 +238,12 @@ export async function recordAuditEvent(input: {
     desktopId: input.desktopId,
     entry,
   })
+  if (activityTouchesDesktop(input.actor)) {
+    await db
+      .update(desktop)
+      .set({ lastActiveAt: new Date() })
+      .where(eq(desktop.id, input.desktopId))
+  }
   return entry
 }
 
