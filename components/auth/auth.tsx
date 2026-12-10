@@ -33,7 +33,8 @@ const PASSWORD_ONLY_VIEWS = new Set([
   "signUp",
   "forgotPassword",
   "resetPassword",
-  "resetLinkSent"
+  "resetLinkSent",
+  "verifyEmail"
 ])
 
 const AUTH_VIEWS: Partial<Record<AuthView, ComponentType<AuthProps>>> = {
@@ -87,8 +88,9 @@ export function Auth({
   // forgotPassword, resetPassword) have no meaning. Redirect them to signIn,
   // where a plugin's `fallbackViews.auth.signIn` (e.g. magic link) takes
   // over as the primary entry point.
-  const shouldRedirectToSignIn =
-    !emailAndPassword.enabled && authView && PASSWORD_ONLY_VIEWS.has(authView)
+  const shouldRedirectToSignIn = Boolean(
+    authView && PASSWORD_ONLY_VIEWS.has(authView)
+  )
 
   useEffect(() => {
     if (shouldRedirectToSignIn) {

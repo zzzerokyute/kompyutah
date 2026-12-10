@@ -9,9 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- **Masuk hanya lewat X**: `emailAndPassword.enabled` di server adalah `false`, dan `POST /api/auth/sign-in/email`, `sign-up/email`, serta rute reset/ubah password dan verifikasi email membalas 404 sebelum Better Auth. UI sign-in hanya menampilkan X. Baris `user` dan `account` yang sudah ada tidak dihapus dan tidak ada migrasi data.
-  - **Alasan**: Login email ada, tetapi tidak ada pengiriman email, dan 15 akun email tidak terverifikasi.
-  - **Progress**: Selesai untuk jalur baru. Akun yang hanya punya email tidak bisa masuk lagi. Opsi yang belum dijalankan: biarkan baris itu, tautkan X ke user yang sama, atau minta mereka daftar ulang lewat X (desktop lama tetap milik user id lama).
+- **Daftar email ditutup, masuk email tetap**: `emailAndPassword` tetap nyala dengan `disableSignUp: true` dan `requireEmailVerification: false`, jadi akun email yang belum terverifikasi masih bisa `POST /api/auth/sign-in/email`. `POST /api/auth/sign-up/email`, reset password, dan verifikasi email membalas 404 sebelum Better Auth. UI menaruh X di atas, lalu form email untuk akun yang sudah ada, tanpa tautan daftar atau lupa password. Implicit account linking dimatikan, `trustedProviders` kosong, dan email lokal harus terverifikasi sebelum X menempel ke user yang sama. Tidak ada penghapusan baris.
+  - **Alasan**: Tidak ada mailer, jadi akun email baru dan reset tidak bisa diselesaikan. 15 akun email yang sudah ada harus tetap bisa masuk.
+  - **Progress**: Selesai. X yang email-nya sama dengan akun email yang belum terverifikasi tidak mengambil alih akun itu.
 
 ### Added
 
