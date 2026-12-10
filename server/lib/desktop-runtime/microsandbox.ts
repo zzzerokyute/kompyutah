@@ -12,6 +12,7 @@ import {
   microsandboxVncPort,
   microsandboxVncUrl,
 } from "./microsandbox-address"
+import { memoryReleaseSteps } from "../desktop-lifecycle"
 import {
   DesktopRuntimeError,
   type DesktopRuntime,
@@ -219,11 +220,15 @@ export function createMicrosandboxRuntime(
       try {
         const sandbox = await openSandbox(sandboxId)
         if (!sandbox) return null
-        const status = await sandbox.status()
-        if (status === "paused") return { sandboxId, state: "paused" }
-        if (status !== "running") return null
-        await ensureDesktop(sandbox)
-        return { sandboxId, state: "running" }
+        const status = observeStatus(await sandbox.status())
+        if (status === "running") {
+          await ensureDesktop(sandbox)
+          return { sandboxId, state: "running" }
+        }
+        if (status === "paused" || status === "stopped") {
+          return { sandboxId, state: "paused" }
+        }
+        return null
       } catch (error) {
         fail(error, "MSB_GET_FAILED")
       }
@@ -246,7 +251,17 @@ export function createMicrosandboxRuntime(
             "MSB_NOT_FOUND"
           )
         }
-        await sandbox.pause()
+        const step = memoryReleaseSteps(observeStatus(await sandbox.status()))
+        if (step === "resume-then-stop") {
+          await sandbox.resume()
+          await settledStatus(sandbox)
+        }
+        if (step !== "none") {
+          const current = observeStatus(await sandbox.status())
+          if (current !== "stopped" && current !== "missing") {
+            await sandbox.stop()
+          }
+        }
       } catch (error) {
         fail(error, "MSB_PAUSE_FAILED")
       }
