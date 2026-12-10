@@ -44,7 +44,7 @@ Running computer-use agents on a personal laptop exposes local files and fights 
 - **Persistent Linux GUI Desktop**: Dedicated Ubuntu 24.04 microVM (`Xvfb` `DISPLAY=:99`, `openbox`, headed Chrome for Testing on CDP `127.0.0.1:9222`, persistent `/home/agent`) that pauses when idle and resumes with sessions and files intact.
 - **Single Authenticated MCP Endpoint (`/mcp`)**: OAuth-protected via `@better-auth/mcp`, exposing browser (CDP), native UI (AT-SPI), coordinate GUI, shell, file, and VM snapshot tools. `/api/mcp` still answers as an alias.
 - **Live Browser VNC & Human Takeover (`/desktop`)**: Real-time `noVNC` stream with an active takeover lock that pauses incoming MCP mutations while a human steps in for 2FA, SSO, or CAPTCHAs, while recording an audit trail.
-- **Auth, Organizations & Billing**: Better Auth (email/password and X/Twitter OAuth, organizations, account settings) backed by PostgreSQL 17 + Drizzle ORM, plus Stripe billing (`Free`, `Personal`, and `Team`).
+- **Auth, Organizations & Billing**: Better Auth (X/Twitter OAuth only, organizations, account settings) backed by PostgreSQL 17 + Drizzle ORM, plus Stripe billing (`Free`, `Personal`, and `Team`). Email and password sign-in is disabled.
 - **Team watch & handoff**: Org members can watch a shared desktop. Takeover handoff is a Team-plan control. Owners can mark a desktop private.
 - **Checkpoints & live audit**: Save, restore, and delete VM snapshots. `/desktop` follows desktop state, audit, and snapshots over SSE.
 

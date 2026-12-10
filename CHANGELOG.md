@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Masuk hanya lewat X**: `emailAndPassword.enabled` di server adalah `false`, dan `POST /api/auth/sign-in/email`, `sign-up/email`, serta rute reset/ubah password dan verifikasi email membalas 404 sebelum Better Auth. UI sign-in hanya menampilkan X. Baris `user` dan `account` yang sudah ada tidak dihapus dan tidak ada migrasi data.
+  - **Alasan**: Login email ada, tetapi tidak ada pengiriman email, dan 15 akun email tidak terverifikasi.
+  - **Progress**: Selesai untuk jalur baru. Akun yang hanya punya email tidak bisa masuk lagi. Opsi yang belum dijalankan: biarkan baris itu, tautkan X ke user yang sama, atau minta mereka daftar ulang lewat X (desktop lama tetap milik user id lama).
+
 ### Added
 
 - **Batas desktop yang hidup bersamaan**: `start` menolak boot baru kalau jumlah baris `running`/`starting` lain sudah mencapai `DESKTOP_MAX_RUNNING` (default 7, `0` mematikan hitungan). Desktop yang VM-nya sudah `running` tetap boleh attach. Di microsandbox, boot juga ditolak kalau `MemAvailable` di bawah ukuran VM plus `DESKTOP_MEMORY_HEADROOM_MIB` (default 2048, `0` mematikan). Respons 503 `DESKTOP_AT_CAPACITY` dengan pesan yang sama ke UI dan MCP. Tidak ada baris baru yang ditulis saat ditolak.

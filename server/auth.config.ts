@@ -52,7 +52,8 @@ export function createAuth(
     basePath: authBasePath,
     trustedOrigins,
     emailAndPassword: {
-      enabled: true,
+      enabled: false,
+      disableSignUp: true,
     },
     socialProviders: {
       twitter: {

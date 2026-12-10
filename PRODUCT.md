@@ -66,7 +66,7 @@ Open any browser tab to view `DISPLAY=:99` over VNC in real time:
 
 ## Primary User Flows
 
-1. **Sign up & authenticate**: User signs in via email/password or X (Twitter) OAuth through Better Auth (`/auth/sign-in`).
+1. **Sign up & authenticate**: User signs in via X (Twitter) OAuth through Better Auth (`/auth/sign-in`). Email and password sign-up and sign-in are disabled.
 2. **Provision or resume desktop**: On first launch, Kompyutah boots the user's personal desktop VM from the base GUI template; subsequent visits resume the paused machine with prior workspace state intact.
 3. **Connect an AI client**: User copies their personal `mcp.json` snippet and pastes it into their MCP client. No local agent install is required.
 4. **Watch & step in over VNC**: User watches the agent execute tasks in `/desktop` via the browser VNC frame, clicks **take over** whenever human input is needed (e.g., approving a login), and releases control back to the agent.
@@ -92,7 +92,7 @@ Aligned with the current repository structure:
   - Auth routes under `app/auth/[path]/` and account settings under `app/settings/[path]/`.
 - **API & Auth (`server/`)**
   - Elysia v2 mounted at `/api` (`server/index.ts`), forwarding `/api/auth/*` to Better Auth.
-  - Better Auth configured in `server/auth.config.ts` (email/password + Twitter/X OAuth) backed by PostgreSQL 17 (`compose.yaml`) and Drizzle ORM (`server/db/schema.ts`).
+  - Better Auth configured in `server/auth.config.ts` (Twitter/X OAuth; email/password disabled) backed by PostgreSQL 17 (`compose.yaml`) and Drizzle ORM (`server/db/schema.ts`).
 - **Desktop Runtime (`infra/e2b/`)**
   - Self-hosted E2B Embed stack (`infra/e2b/compose.yaml`, `infra/e2b/README.md`) running Firecracker microVMs on a Linux host with `/dev/kvm`.
   - Supports pause/resume VM persistence, custom base templates (`base-template`), client proxy routing, and logs/metrics via Vector and ClickHouse.
