@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Agent activity updates `last_active_at`**: An audit entry with actor `agent` or `human` writes `desktop.last_active_at`. An entry with actor `system` does not. Every MCP tool that already writes an agent audit entry counts, including blocked ones.
+  - **Reason**: `last_active_at` only moved when a person opened or changed the desktop, so agent sessions looked idle.
+  - **Progress**: Done.
+
 - **Pause frees VM RAM**: microsandbox `pause` no longer calls resident pause. A running VM is `stop`ped. A VM that is already resident-paused is resumed briefly and then stopped. The sandbox record stays, the DB status is `paused`, and resume starts the same sandbox. Reconcile also stops any resident pause left behind. E2B keeps its built-in pause.
   - **Reason**: Production pause left the VM process alive (~1 GiB per desktop).
   - **Progress**: Done. Guest memory state is not kept; the sandbox disk stays.
