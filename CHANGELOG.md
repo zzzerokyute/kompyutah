@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Coolify installs use pnpm 10.34.6**: `package.json` sets `packageManager` to `pnpm@10.34.6` and `license` to `MIT OR Apache-2.0`. The lockfile is unchanged.
+  - **Reason**: Dependabot's overrides live in `pnpm-workspace.yaml`. pnpm 10 writes them into `pnpm-lock.yaml`, and pnpm 9 does not read that workspace file, so `pnpm install --frozen-lockfile` fails with `ERR_PNPM_LOCKFILE_CONFIG_MISMATCH`. With no `packageManager` field, Railpack selects pnpm 9 from `lockfileVersion` 9.0 (9.15.9 on Railpack 0.46.1), including when Coolify sets Node 24. Current Railpack installs pnpm from that field through Mise, not Corepack. Corepack is only used when `packageManager` names npm or Yarn. This repo has no Railpack, Nixpacks, or app Dockerfile that pins another pnpm.
+  - **Progress**: Done. `corepack pnpm install --frozen-lockfile` with pnpm 10.34.6 succeeds. `pnpm typecheck` passes. `node --experimental-strip-types --import ./scripts/register-ts-hooks.mjs --test` passes (81 tests). Railpack 0.46.1 plans Mise `pnpm = "10.34.6"` and `pnpm install --frozen-lockfile`. The same planner without this field selects pnpm 9.15.9 from lockfile version 9. `railpack build` was not run because Docker is not installed here.
+
 ### Changed
 
 - **Daftar email ditutup, masuk email tetap**: `emailAndPassword` tetap nyala dengan `disableSignUp: true` dan `requireEmailVerification: false`, jadi akun email yang belum terverifikasi masih bisa `POST /api/auth/sign-in/email`. `POST /api/auth/sign-up/email`, reset password, dan verifikasi email membalas 404 sebelum Better Auth. UI menaruh X di atas, lalu form email untuk akun yang sudah ada, tanpa tautan daftar atau lupa password. Implicit account linking dimatikan, `trustedProviders` kosong, dan email lokal harus terverifikasi sebelum X menempel ke user yang sama. Tidak ada penghapusan baris.
