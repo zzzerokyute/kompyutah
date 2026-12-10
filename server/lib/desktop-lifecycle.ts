@@ -3,6 +3,12 @@ import type { DesktopStatus } from "@/server/routes/desktop/model"
 
 export type MemoryReleaseStep = "stop" | "resume-then-stop" | "none"
 
+export function activityTouchesDesktop(
+  actor: "agent" | "human" | "system"
+): boolean {
+  return actor === "agent" || actor === "human"
+}
+
 export function memoryReleaseSteps(
   observed: ObservedSandbox
 ): MemoryReleaseStep {

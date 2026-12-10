@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Aktivitas agent memperbarui `last_active_at`**: Audit `actor` `agent` atau `human` menulis `desktop.last_active_at`. Audit `system` tidak. Semua tool MCP yang sudah menulis audit agent ikut terhitung, termasuk yang diblokir.
+  - **Alasan**: `last_active_at` hanya bergerak saat manusia membuka atau mengubah desktop, jadi sesi agent terlihat idle.
+  - **Progress**: Selesai.
+
 - **Pause melepas RAM VM**: `pause` microsandbox tidak lagi memanggil resident pause. VM yang sedang jalan di-`stop`. VM yang sudah resident-pause di-resume sebentar lalu di-stop. Record sandbox tetap, status DB `paused`, dan resume men-start sandbox yang sama. Reconcile juga menghentikan resident pause yang tertinggal. E2B tetap pause bawaannya.
   - **Alasan**: Pause produksi membiarkan proses VM hidup (~1 GiB tiap desktop).
   - **Progress**: Selesai. State memori tamu tidak ikut; disk sandbox tetap.
