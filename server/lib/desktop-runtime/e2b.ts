@@ -45,6 +45,12 @@ export const e2bDesktopRuntime: DesktopRuntime = {
   },
   create: (input) => wrap(() => createSandbox(input)),
   get: (sandboxId) => wrap(() => getSandbox(sandboxId)),
+  observe: (sandboxId) =>
+    wrap(async () => {
+      const live = await getSandbox(sandboxId)
+      if (!live) return "missing"
+      return live.state === "paused" ? "paused" : "running"
+    }),
   resume: (sandboxId, timeoutSeconds) =>
     wrap(() => resumeSandbox(sandboxId, timeoutSeconds)),
   pause: (sandboxId) => wrap(() => pauseSandbox(sandboxId)),

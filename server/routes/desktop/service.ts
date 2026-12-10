@@ -26,11 +26,13 @@ import {
   resolvePendingHelp,
   settleHelpRow,
 } from "@/server/lib/human-help-db"
+import { reconcileDesktopStatus } from "@/server/lib/desktop-lifecycle"
 import {
   configuredDesktopTemplateId,
   DesktopRuntimeError,
   getDesktopRuntime,
 } from "@/server/lib/desktop-runtime"
+import type { ObservedSandbox } from "@/server/lib/desktop-runtime"
 import { toBrowserVncUrl } from "@/server/lib/desktop-vnc/url"
 import {
   isStripeConfigured,
@@ -273,32 +275,56 @@ async function emitDesktopState(row: DesktopRow): Promise<DesktopRecordDto> {
 
 async function syncSandboxStatus(current: DesktopRow): Promise<DesktopRow> {
   const runtime = getDesktopRuntime()
-  if (!current.sandboxId || !runtime.isConfigured()) {
+  if (!runtime.isConfigured()) return current
+
+  let observed: ObservedSandbox | null = null
+  if (current.sandboxId) {
+    try {
+      observed = await runtime.observe(current.sandboxId)
+    } catch {
+      return current
+    }
+  }
+
+  const next = reconcileDesktopStatus({
+    dbStatus: current.status,
+    hasSandboxId: Boolean(current.sandboxId),
+    observed,
+  })
+  const nextVncUrl =
+    next.clearVnc || !current.sandboxId
+      ? null
+      : (runtime.vncUrl(current.sandboxId) ?? current.vncUrl)
+
+  if (next.status === current.status && nextVncUrl === current.vncUrl) {
     return current
   }
-  try {
-    const live = await runtime.get(current.sandboxId)
-    const nextStatus: DesktopStatus = live ? live.state : "stopped"
-    const nextVncUrl = live
-      ? (runtime.vncUrl(live.sandboxId) ?? current.vncUrl)
-      : null
 
-    if (nextStatus !== current.status || nextVncUrl !== current.vncUrl) {
-      const [synced] = await db
-        .update(desktop)
-        .set({
-          status: nextStatus,
-          vncUrl: nextVncUrl,
-          ...(live ? { lastActiveAt: new Date() } : {}),
-        })
-        .where(eq(desktop.id, current.id))
-        .returning()
-      if (synced) return synced
-    }
-  } catch {
-    // Keep cached DB status when runtime polling fails transiently
+  const [synced] = await db
+    .update(desktop)
+    .set({
+      status: next.status,
+      vncUrl: nextVncUrl,
+    })
+    .where(eq(desktop.id, current.id))
+    .returning()
+  if (!synced) return current
+  await emitDesktopState(synced)
+  return synced
+}
+
+export async function reconcileDesktops(): Promise<{
+  checked: number
+  updated: number
+}> {
+  const rows = await db.select().from(desktop)
+  let updated = 0
+  for (const row of rows) {
+    const before = row.status
+    const synced = await syncSandboxStatus(row)
+    if (synced.status !== before || synced.vncUrl !== row.vncUrl) updated += 1
   }
-  return current
+  return { checked: rows.length, updated }
 }
 
 async function buildOwnerDesktopResponse(
