@@ -41,6 +41,13 @@ const INITIAL_Z_ORDER: Record<ArtifactId, number> = {
 const HERO_VIDEO_ID = "NjOtI-vY_6k"
 const PLAYER_ORIGIN = "https://www.youtube-nocookie.com"
 
+export const TOKEN_CONTRACT_ADDRESS =
+  "0x11582724a2ff273b156a88e349b453c6c4288ab4"
+
+function shortContractAddress(address: string) {
+  return `${address.slice(0, 6)}…${address.slice(-5)}`
+}
+
 function heroSrc() {
   const params = new URLSearchParams({
     autoplay: "1",
@@ -225,6 +232,7 @@ export function Hero({
   endpoint: string
 }) {
   const [copied, setCopied] = useState(false)
+  const [addressCopied, setAddressCopied] = useState(false)
   const [positions, setPositions] =
     useState<Record<ArtifactId, Offset>>(INITIAL_POSITIONS)
   const [zOrder, setZOrder] =
@@ -254,6 +262,16 @@ export function Hero({
     setPositions(INITIAL_POSITIONS)
     setZOrder(INITIAL_Z_ORDER)
     topZRef.current = 25
+  }
+
+  async function copyContractAddress() {
+    try {
+      await navigator.clipboard.writeText(TOKEN_CONTRACT_ADDRESS)
+      setAddressCopied(true)
+      window.setTimeout(() => setAddressCopied(false), 2000)
+    } catch {
+      toast("Copy manually", TOKEN_CONTRACT_ADDRESS)
+    }
   }
 
   async function copyMcpConfig() {
@@ -499,6 +517,39 @@ export function Hero({
                 >
                   <span>install mcp</span>
                 </Link>
+              </div>
+              <div className="inline-flex max-w-full items-stretch overflow-hidden rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] shadow-[inset_0_1px_0_rgba(255,255,255,0.65),0_2px_5px_rgba(22,27,34,0.07)]">
+                <button
+                  type="button"
+                  onClick={copyContractAddress}
+                  className="inline-flex min-w-0 cursor-pointer items-center gap-2 px-3 py-1.5"
+                  aria-label="Copy contract address"
+                >
+                  <span className="shrink-0 text-[10px] font-semibold tracking-widest text-[var(--fg-muted)] uppercase">
+                    CA
+                  </span>
+                  <span className="font-mono text-[11px] whitespace-nowrap text-[var(--fg-ink)] sm:hidden">
+                    {shortContractAddress(TOKEN_CONTRACT_ADDRESS)}
+                  </span>
+                  <span className="hidden font-mono text-[11px] whitespace-nowrap text-[var(--fg-ink)] sm:inline">
+                    {TOKEN_CONTRACT_ADDRESS}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={copyContractAddress}
+                  aria-label={
+                    addressCopied ? "Copied" : "Copy contract address"
+                  }
+                  className="inline-flex shrink-0 cursor-pointer items-center gap-1 border-l border-[var(--border-subtle)] px-2.5 font-mono text-[11px] text-[var(--fg-muted)] transition-colors hover:bg-[var(--bg-chrome)] hover:text-[var(--fg-ink)]"
+                >
+                  {addressCopied ? (
+                    <Check className="size-3 text-[#28c840]" aria-hidden />
+                  ) : (
+                    <Copy className="size-3" aria-hidden />
+                  )}
+                  <span>{addressCopied ? "Copied" : "Copy"}</span>
+                </button>
               </div>
               <p className="max-w-sm text-balance font-mono text-[11px] leading-relaxed text-[var(--fg-muted)]">
                 free to try · no card needed · live vnc in the browser
