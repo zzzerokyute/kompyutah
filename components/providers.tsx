@@ -37,7 +37,7 @@ export function Providers({ children }: { children: ReactNode }) {
         ]}
         socialProviders={["twitter"]}
         redirectTo="/desktop"
-        emailAndPassword={{ requireEmailVerification: false }}
+        emailAndPassword={{ enabled: false }}
         navigate={({ to, replace }) =>
           replace ? router.replace(to) : router.push(to)
         }

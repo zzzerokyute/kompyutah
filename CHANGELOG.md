@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Sign-in through X only**: `emailAndPassword.enabled` on the server is `false`, and `POST /api/auth/sign-in/email`, `sign-up/email`, and the password reset/change and email verification routes reply 404 before Better Auth. The sign-in UI shows only X. Existing `user` and `account` rows are not deleted and there is no data migration.
+  - **Reason**: Email login exists, but no email is sent, and 15 email accounts are unverified.
+  - **Progress**: Done for the new path. An account that only has an email can no longer sign in. Options not taken: leave those rows, link X to the same user, or ask them to sign up again through X (the old desktop stays with the old user id).
+
 ### Added
 
 - **Limit on desktops alive at once**: `start` refuses a new boot when the number of other `running`/`starting` rows has already reached `DESKTOP_MAX_RUNNING` (default 7, `0` turns the count off). A desktop whose VM is already `running` may still attach. On microsandbox, a boot is also refused when `MemAvailable` is below the VM size plus `DESKTOP_MEMORY_HEADROOM_MIB` (default 2048, `0` turns it off). The 503 `DESKTOP_AT_CAPACITY` response carries the same message to the UI and MCP. No new row is written when a boot is refused.

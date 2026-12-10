@@ -25,10 +25,9 @@ export default function PrivacyPage() {
         </p>
         <ul>
           <li>
-            <strong>Account &amp; authentication data:</strong> your email
-            address, display name, and authentication identifiers managed via
-            Better Auth (including X / Twitter OAuth profile identifiers when
-            you choose social sign-in).
+            <strong>Account &amp; authentication data:</strong> the display
+            name, email, and identifiers on the X profile you use to sign in,
+            stored by Better Auth. Email and password sign-up is not offered.
           </li>
           <li>
             <strong>Billing metadata:</strong> subscription status, plan tier,

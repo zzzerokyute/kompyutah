@@ -65,7 +65,7 @@ export function AuthScreen({ path }: { path: string }) {
   return (
     <PaperCanvas>
       <main className="flex min-h-svh items-center justify-center p-6">
-        <Auth path={path} />
+        <Auth path={path} socialPosition="top" />
       </main>
     </PaperCanvas>
   )
