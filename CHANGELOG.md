@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Batas desktop yang hidup bersamaan**: `start` menolak boot baru kalau jumlah baris `running`/`starting` lain sudah mencapai `DESKTOP_MAX_RUNNING` (default 7, `0` mematikan hitungan). Desktop yang VM-nya sudah `running` tetap boleh attach. Di microsandbox, boot juga ditolak kalau `MemAvailable` di bawah ukuran VM plus `DESKTOP_MEMORY_HEADROOM_MIB` (default 2048, `0` mematikan). Respons 503 `DESKTOP_AT_CAPACITY` dengan pesan yang sama ke UI dan MCP. Tidak ada baris baru yang ditulis saat ditolak.
+  - **Alasan**: Signup bisa menaikkan belasan VM sampai host OOM.
+  - **Progress**: Selesai. Dua start bersamaan masih bisa lolos hitungan sebelum salah satunya menulis `starting`.
+
 - **Auto-pause saat desktop idle**: Desktop `running` tanpa aktivitas human atau agent selama `DESKTOP_IDLE_MS` (default 20 menit, `0` mematikan) di-pause lewat jalur pause yang sama, dengan audit `desktop.idle_pause` actor `system`. `last_active_at` kosong dihitung idle. Timestamp tidak diubah oleh pause ini.
   - **Alasan**: Banyak desktop tetap `running` berjam-jam dan menahan RAM.
   - **Progress**: Selesai. Berjalan di tick reconcile yang sama, setelah status diselaraskan.

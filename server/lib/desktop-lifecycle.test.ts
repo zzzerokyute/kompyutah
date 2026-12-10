@@ -5,8 +5,10 @@ import type * as LifecycleModule from "./desktop-lifecycle"
 
 const {
   activityTouchesDesktop,
+  admitRunningDesktop,
   desktopIsIdle,
   memoryReleaseSteps,
+  parseMemAvailableMib,
   reconcileDesktopStatus,
 } = (await import(
   new URL("./desktop-lifecycle.ts", import.meta.url).href
@@ -64,6 +66,46 @@ test("a live vm stays running and a stopped-but-kept vm stays paused", () => {
     }),
     { status: "paused", clearVnc: true }
   )
+})
+
+test("starting a desktop is refused when the host is at the running cap or short on memory", () => {
+  const full = admitRunningDesktop({
+    alreadyRunning: false,
+    otherLive: 7,
+    cap: 7,
+    memAvailableMib: 8000,
+    vmMemoryMib: 1536,
+    headroomMib: 2048,
+  })
+  assert.equal(full.ok, false)
+  if (!full.ok) assert.match(full.message, /already running 7 desktops/)
+
+  const tight = admitRunningDesktop({
+    alreadyRunning: false,
+    otherLive: 1,
+    cap: 7,
+    memAvailableMib: 3000,
+    vmMemoryMib: 1536,
+    headroomMib: 2048,
+  })
+  assert.equal(tight.ok, false)
+  if (!tight.ok) assert.match(tight.message, /Not enough free memory/)
+
+  const attached = admitRunningDesktop({
+    alreadyRunning: true,
+    otherLive: 7,
+    cap: 7,
+    memAvailableMib: 100,
+    vmMemoryMib: 1536,
+    headroomMib: 2048,
+  })
+  assert.equal(attached.ok, true)
+
+  assert.equal(
+    parseMemAvailableMib("MemTotal: 16384 kB\nMemAvailable: 3145728 kB\n"),
+    3072
+  )
+  assert.equal(parseMemAvailableMib("nope"), null)
 })
 
 test("a running desktop pauses after the idle window, and a fresh agent action resets it", () => {
