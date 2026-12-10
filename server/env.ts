@@ -20,6 +20,7 @@ export const env = cleanEnv(process.env, {
   MICROSANDBOX_DESKTOP_CPUS: num({ default: 2 }),
   MICROSANDBOX_VNC_HOST: str({ default: "127.0.0.1" }),
   MICROSANDBOX_VNC_BIND: str({ default: "127.0.0.1" }),
+  DESKTOP_RECONCILE_MS: num({ default: 60_000 }),
   E2B_API_URL: str({ default: "" }),
   E2B_API_KEY: str({ default: "" }),
   E2B_SANDBOX_URL: str({ default: "" }),

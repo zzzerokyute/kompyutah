@@ -3,5 +3,8 @@ export async function register() {
     const { installVncUpgradeHook } =
       await import("./server/lib/desktop-vnc/install")
     installVncUpgradeHook()
+    const { startDesktopMaintenance } =
+      await import("./server/lib/desktop-maintenance")
+    startDesktopMaintenance()
   }
 }

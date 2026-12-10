@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Desktop status follows the VM that actually exists**: When the Node process starts, and every `DESKTOP_RECONCILE_MS` (default 60 seconds, `0` only once at start), each `desktop` row is compared with microsandbox or E2B. A `running` VM stays `running`. A VM that stopped but whose record still exists becomes `paused`. A `crashed` or missing VM, or a `running`/`paused` row without a sandbox, becomes `error` and the VNC URL is cleared. Open it again through the existing start. Reconcile only writes `status` and `vnc_url`. It does not delete users, desktops, or snapshots, and does not change `last_active_at`.
+  - **Reason**: After a host reboot, many rows stayed `running` even though their sandbox was `Crashed`, so the UI showed dead desktops.
+  - **Progress**: Done. Safe to run repeatedly.
+
 ### Added
 
 - **Changelog and agent notes in English**: `CHANGELOG.md` and the changelog section of `AGENTS.md` are English. Entry labels are **Reason** and **Progress**.
