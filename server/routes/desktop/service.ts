@@ -281,6 +281,10 @@ async function syncSandboxStatus(current: DesktopRow): Promise<DesktopRow> {
   if (current.sandboxId) {
     try {
       observed = await runtime.observe(current.sandboxId)
+      if (observed === "paused" && runtime.kind === "microsandbox") {
+        await runtime.pause(current.sandboxId)
+        observed = await runtime.observe(current.sandboxId)
+      }
     } catch {
       return current
     }
