@@ -3,7 +3,7 @@ import test from "node:test"
 
 import type * as LifecycleModule from "./desktop-lifecycle"
 
-const { reconcileDesktopStatus } = (await import(
+const { memoryReleaseSteps, reconcileDesktopStatus } = (await import(
   new URL("./desktop-lifecycle.ts", import.meta.url).href
 )) as typeof LifecycleModule
 
@@ -59,6 +59,14 @@ test("a live vm stays running and a stopped-but-kept vm stays paused", () => {
     }),
     { status: "paused", clearVnc: true }
   )
+})
+
+test("pause frees a resident vm by stopping it, including a legacy resident pause", () => {
+  assert.equal(memoryReleaseSteps("running"), "stop")
+  assert.equal(memoryReleaseSteps("paused"), "resume-then-stop")
+  assert.equal(memoryReleaseSteps("stopped"), "none")
+  assert.equal(memoryReleaseSteps("missing"), "none")
+  assert.equal(memoryReleaseSteps("crashed"), "stop")
 })
 
 test("reconcile is idempotent and does not invent a sandbox for a stopped desktop", () => {

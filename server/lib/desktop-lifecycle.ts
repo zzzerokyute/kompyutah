@@ -1,5 +1,16 @@
-import type { DesktopStatus } from "@/server/routes/desktop/model"
 import type { ObservedSandbox } from "@/server/lib/desktop-runtime/types"
+import type { DesktopStatus } from "@/server/routes/desktop/model"
+
+export type MemoryReleaseStep = "stop" | "resume-then-stop" | "none"
+
+export function memoryReleaseSteps(
+  observed: ObservedSandbox
+): MemoryReleaseStep {
+  if (observed === "running") return "stop"
+  if (observed === "paused") return "resume-then-stop"
+  if (observed === "crashed") return "stop"
+  return "none"
+}
 
 export function reconcileDesktopStatus(input: {
   dbStatus: string

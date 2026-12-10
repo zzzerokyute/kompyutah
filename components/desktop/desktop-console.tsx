@@ -1247,7 +1247,7 @@ export function DesktopConsole({
                   </h1>
                   <p className="mt-2 max-w-md text-pretty text-sm leading-relaxed text-[var(--fg-muted)]">
                     {status === "paused"
-                      ? "files, browser cookies, and working memory are preserved on disk."
+                      ? "the vm is stopped, so it is not holding memory. files stay on disk. resume boots the desktop again."
                       : status === "error"
                         ? "the vm crashed or disappeared. open the desktop to start it again. snapshots are kept."
                         : isRunning
