@@ -3,6 +3,43 @@ import type { DesktopStatus } from "@/server/routes/desktop/model"
 
 export type MemoryReleaseStep = "stop" | "resume-then-stop" | "none"
 
+export function parseMemAvailableMib(meminfo: string): number | null {
+  const match = meminfo.match(/^MemAvailable:\s+(\d+)\s+kB$/m)
+  if (!match) return null
+  const kib = Number(match[1])
+  if (!Number.isFinite(kib)) return null
+  return Math.floor(kib / 1024)
+}
+
+export function admitRunningDesktop(input: {
+  alreadyRunning: boolean
+  otherLive: number
+  cap: number
+  memAvailableMib: number | null
+  vmMemoryMib: number
+  headroomMib: number
+}): { ok: true } | { ok: false; message: string } {
+  if (input.alreadyRunning) return { ok: true }
+  if (input.cap > 0 && input.otherLive >= input.cap) {
+    return {
+      ok: false,
+      message: `This host is already running ${input.cap} desktops. Pause one, then try again.`,
+    }
+  }
+  if (
+    input.headroomMib > 0 &&
+    input.memAvailableMib !== null &&
+    input.memAvailableMib < input.vmMemoryMib + input.headroomMib
+  ) {
+    const need = input.vmMemoryMib + input.headroomMib
+    return {
+      ok: false,
+      message: `Not enough free memory to start a desktop. Need ${need} MiB free, and ${input.memAvailableMib} MiB is available.`,
+    }
+  }
+  return { ok: true }
+}
+
 export function desktopIsIdle(
   lastActiveAt: Date | null,
   now: Date,
