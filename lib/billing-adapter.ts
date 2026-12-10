@@ -12,13 +12,14 @@ import {
 import { authClient } from "@/lib/auth-client"
 import { api } from "@/lib/eden"
 import { BILLING_PLANS_ORG, BILLING_PLANS_USER } from "@/lib/plans"
+import { settingsBillingPath } from "@/lib/settings-billing"
 import type { BillingSummaryResponse } from "@/server/routes/billing"
 
 function scopeAdapter(scope: BillingScope): BillingAdapter {
   const returnPath =
     scope.type === "organization"
       ? "/organization/billing"
-      : "/settings/billing"
+      : settingsBillingPath
 
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- authClient includes stripeClient({ subscription: true }) alongside other Better Auth plugins
   return createStripeBillingAdapter(

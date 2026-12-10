@@ -33,6 +33,10 @@ import {
 } from "@/components/product-header"
 
 import { authClient } from "@/lib/auth-client"
+import {
+  SETTINGS_BILLING_ENABLED,
+  settingsBillingPath,
+} from "@/lib/settings-billing"
 import { api } from "@/lib/eden"
 import {
   handoffAlert,
@@ -186,7 +190,9 @@ export function DesktopConsole({
   const billingHref =
     resolvedOrgId && teamDesktops
       ? "/organization/billing"
-      : "/settings/billing"
+      : SETTINGS_BILLING_ENABLED
+        ? settingsBillingPath
+        : null
 
   useEffect(() => {
     setMounted(true)
@@ -898,12 +904,20 @@ export function DesktopConsole({
           menuSettings="mobile"
           onSignOut={handleSignOut}
         />
-        <Link
-          href={billingHref}
-          className={`${productNavLink} hidden font-mono text-[11px] lg:inline`}
-        >
-          {data.entitlement.planId} · {callsUsageText}
-        </Link>
+        {billingHref ? (
+          <Link
+            href={billingHref}
+            className={`${productNavLink} hidden font-mono text-[11px] lg:inline`}
+          >
+            {data.entitlement.planId} · {callsUsageText}
+          </Link>
+        ) : (
+          <span
+            className={`${productNavLink} hidden font-mono text-[11px] lg:inline`}
+          >
+            {data.entitlement.planId} · {callsUsageText}
+          </span>
+        )}
         <Link
           href="/settings/account"
           className={`${productNavLink} hidden md:inline`}
@@ -1356,13 +1370,18 @@ export function DesktopConsole({
                 ) : null}
                 {isOwnDesktop && atSnapshotLimit ? (
                   <p className="mb-2 text-pretty font-mono text-[11px] text-[var(--accent-crimson)]">
-                    Limit reached on {data.entitlement.planName}.{" "}
-                    <Link
-                      href={billingHref}
-                      className={`underline ${focusRing}`}
-                    >
-                      Upgrade for more checkpoints
-                    </Link>
+                    Limit reached on {data.entitlement.planName}.
+                    {billingHref ? (
+                      <>
+                        {" "}
+                        <Link
+                          href={billingHref}
+                          className={`underline ${focusRing}`}
+                        >
+                          Upgrade for more checkpoints
+                        </Link>
+                      </>
+                    ) : null}
                   </p>
                 ) : null}
                 {data.snapshots.length === 0 ? (
@@ -1418,12 +1437,16 @@ export function DesktopConsole({
                   takeoverActive ? "human" : "agent"
                 }`}
                 aside={
-                  <Link
-                    href={billingHref}
-                    className={`font-mono text-[11px] text-[var(--accent-cobalt)] hover:underline ${focusRing}`}
-                  >
-                    {data.entitlement.planId === "free" ? "upgrade" : "billing"}
-                  </Link>
+                  billingHref ? (
+                    <Link
+                      href={billingHref}
+                      className={`font-mono text-[11px] text-[var(--accent-cobalt)] hover:underline ${focusRing}`}
+                    >
+                      {data.entitlement.planId === "free"
+                        ? "upgrade"
+                        : "billing"}
+                    </Link>
+                  ) : null
                 }
               >
                 <dl className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-x-3 gap-y-1.5 font-mono text-[11px]">
