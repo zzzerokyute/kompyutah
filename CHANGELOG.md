@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Daftar email ditutup, masuk email tetap**: `emailAndPassword` tetap nyala dengan `disableSignUp: true` dan `requireEmailVerification: false`, jadi akun email yang belum terverifikasi masih bisa `POST /api/auth/sign-in/email`. `POST /api/auth/sign-up/email`, reset password, dan verifikasi email membalas 404 sebelum Better Auth. UI menaruh X di atas, lalu form email untuk akun yang sudah ada, tanpa tautan daftar atau lupa password. Implicit account linking dimatikan, `trustedProviders` kosong, dan email lokal harus terverifikasi sebelum X menempel ke user yang sama. Tidak ada penghapusan baris.
+  - **Alasan**: Tidak ada mailer, jadi akun email baru dan reset tidak bisa diselesaikan. 15 akun email yang sudah ada harus tetap bisa masuk.
+  - **Progress**: Selesai. X yang email-nya sama dengan akun email yang belum terverifikasi tidak mengambil alih akun itu.
+
 ### Added
 
 - **Batas desktop yang hidup bersamaan**: `start` menolak boot baru kalau jumlah baris `running`/`starting` lain sudah mencapai `DESKTOP_MAX_RUNNING` (default 7, `0` mematikan hitungan). Desktop yang VM-nya sudah `running` tetap boleh attach. Di microsandbox, boot juga ditolak kalau `MemAvailable` di bawah ukuran VM plus `DESKTOP_MEMORY_HEADROOM_MIB` (default 2048, `0` mematikan). Respons 503 `DESKTOP_AT_CAPACITY` dengan pesan yang sama ke UI dan MCP. Tidak ada baris baru yang ditulis saat ditolak.

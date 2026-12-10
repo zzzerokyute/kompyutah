@@ -53,6 +53,16 @@ export function createAuth(
     trustedOrigins,
     emailAndPassword: {
       enabled: true,
+      disableSignUp: true,
+      requireEmailVerification: false,
+    },
+    account: {
+      accountLinking: {
+        enabled: true,
+        disableImplicitLinking: true,
+        requireLocalEmailVerified: true,
+        trustedProviders: [],
+      },
     },
     socialProviders: {
       twitter: {
