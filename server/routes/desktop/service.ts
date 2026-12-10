@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto"
-import { and, asc, desc, eq, gt, gte, inArray } from "drizzle-orm"
+import { readFileSync } from "node:fs"
+import { and, asc, count, desc, eq, gt, gte, inArray, ne } from "drizzle-orm"
 
 import { env as publicEnv } from "@/env"
 import { mcpEndpoint } from "@/lib/mcp-path"
@@ -28,7 +29,9 @@ import {
 } from "@/server/lib/human-help-db"
 import {
   activityTouchesDesktop,
+  admitRunningDesktop,
   desktopIsIdle,
+  parseMemAvailableMib,
   reconcileDesktopStatus,
 } from "@/server/lib/desktop-lifecycle"
 import { env } from "@/server/env"
@@ -466,6 +469,56 @@ export async function startOrResumeDesktop(
     .from(desktop)
     .where(eq(desktop.userId, userId))
     .limit(1)
+
+  let alreadyRunning = false
+  if (row?.sandboxId) {
+    try {
+      alreadyRunning = (await runtime.observe(row.sandboxId)) === "running"
+    } catch {
+      alreadyRunning = false
+    }
+  }
+
+  if (!alreadyRunning) {
+    const liveWhere = row
+      ? and(
+          inArray(desktop.status, ["running", "starting"]),
+          ne(desktop.id, row.id)
+        )
+      : inArray(desktop.status, ["running", "starting"])
+    const [counted] = await db
+      .select({ n: count() })
+      .from(desktop)
+      .where(liveWhere)
+    let memAvailableMib: number | null = null
+    const headroomMib =
+      runtime.kind === "microsandbox" ? env.DESKTOP_MEMORY_HEADROOM_MIB : 0
+    if (headroomMib > 0) {
+      try {
+        memAvailableMib = parseMemAvailableMib(
+          readFileSync("/proc/meminfo", "utf8")
+        )
+      } catch {
+        memAvailableMib = null
+      }
+    }
+    const admission = admitRunningDesktop({
+      alreadyRunning: false,
+      otherLive: Number(counted?.n ?? 0),
+      cap: env.DESKTOP_MAX_RUNNING,
+      memAvailableMib,
+      vmMemoryMib: env.MICROSANDBOX_DESKTOP_MEMORY_MIB,
+      headroomMib,
+    })
+    if (!admission.ok) {
+      return {
+        ok: false,
+        status: 503,
+        code: "DESKTOP_AT_CAPACITY",
+        message: admission.message,
+      }
+    }
+  }
 
   if (!row) {
     const [inserted] = await db
