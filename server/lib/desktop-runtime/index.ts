@@ -14,6 +14,7 @@ export type {
   DesktopRuntimeKind,
   DesktopSandboxRef,
   DesktopSandboxState,
+  ObservedSandbox,
 } from "./types"
 
 export function configuredDesktopTemplateId(): string {

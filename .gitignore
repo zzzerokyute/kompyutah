@@ -50,5 +50,10 @@ pnpm-debug.log*
 *.tsbuildinfo
 next-env.d.ts
 
+# UI proof screenshots stay out of git. Attach them from agent artifacts.
+*.light.png
+*.dark.png
+/screenshots/
+
 # husky
 .husky/_

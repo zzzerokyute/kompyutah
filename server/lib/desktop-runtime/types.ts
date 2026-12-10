@@ -3,6 +3,12 @@ export type DesktopRuntimeKind = (typeof DESKTOP_RUNTIMES)[number]
 
 export type DesktopSandboxRef = { sandboxId: string; domain?: string }
 export type DesktopSandboxState = "running" | "paused"
+export type ObservedSandbox =
+  | "running"
+  | "paused"
+  | "stopped"
+  | "crashed"
+  | "missing"
 export type DesktopCommandResult = {
   stdout: string
   stderr: string
@@ -50,6 +56,7 @@ export type DesktopRuntime = {
   get(
     sandboxId: string
   ): Promise<{ sandboxId: string; state: DesktopSandboxState } | null>
+  observe(sandboxId: string): Promise<ObservedSandbox>
   resume(sandboxId: string, timeoutSeconds?: number): Promise<DesktopSandboxRef>
   pause(sandboxId: string): Promise<void>
   kill(sandboxId: string): Promise<void>
