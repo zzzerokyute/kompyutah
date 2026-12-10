@@ -28,8 +28,10 @@ import {
 } from "@/server/lib/human-help-db"
 import {
   activityTouchesDesktop,
+  desktopIsIdle,
   reconcileDesktopStatus,
 } from "@/server/lib/desktop-lifecycle"
+import { env } from "@/server/env"
 import {
   configuredDesktopTemplateId,
   DesktopRuntimeError,
@@ -326,6 +328,25 @@ async function syncSandboxStatus(current: DesktopRow): Promise<DesktopRow> {
   return synced
 }
 
+export async function pauseIdleDesktops(now = new Date()): Promise<number> {
+  if (env.DESKTOP_IDLE_MS <= 0) return 0
+  const rows = await db
+    .select()
+    .from(desktop)
+    .where(eq(desktop.status, "running"))
+  let paused = 0
+  for (const row of rows) {
+    if (!desktopIsIdle(row.lastActiveAt, now, env.DESKTOP_IDLE_MS)) continue
+    const result = await pauseDesktop(row.userId, null, {
+      actor: "system",
+      tool: "desktop.idle_pause",
+      summary: "paused desktop after idle",
+    })
+    if (result.ok) paused += 1
+  }
+  return paused
+}
+
 export async function reconcileDesktops(): Promise<{
   checked: number
   updated: number
@@ -568,7 +589,8 @@ export async function startOrResumeDesktop(
 
 export async function pauseDesktop(
   userId: string,
-  activeOrganizationId?: string | null
+  activeOrganizationId?: string | null,
+  options?: { actor?: "human" | "system"; tool?: string; summary?: string }
 ): Promise<
   | { ok: true; data: DesktopResponse }
   | {
@@ -601,11 +623,12 @@ export async function pauseDesktop(
   try {
     await runtime.pause(row.sandboxId)
 
+    const actor = options?.actor ?? "human"
     const [updated] = await db
       .update(desktop)
       .set({
         status: "paused",
-        lastActiveAt: new Date(),
+        ...(actor === "human" ? { lastActiveAt: new Date() } : {}),
       })
       .where(eq(desktop.id, row.id))
       .returning()
@@ -613,9 +636,9 @@ export async function pauseDesktop(
     await recordAuditEvent({
       desktopId: updated.id,
       userId,
-      actor: "human",
-      tool: "desktop.pause",
-      summary: `paused desktop (${row.sandboxId})`,
+      actor,
+      tool: options?.tool ?? "desktop.pause",
+      summary: options?.summary ?? `paused desktop (${row.sandboxId})`,
     })
     await emitDesktopState(updated)
 

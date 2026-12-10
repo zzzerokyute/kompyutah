@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Auto-pause when a desktop is idle**: A `running` desktop with no human or agent activity for `DESKTOP_IDLE_MS` (default 20 minutes, `0` turns it off) is paused through the same pause path, with the audit entry `desktop.idle_pause` and actor `system`. An empty `last_active_at` counts as idle. This pause does not change the timestamp.
+  - **Reason**: Many desktops stayed `running` for hours and held on to RAM.
+  - **Progress**: Done. Runs on the same reconcile tick, after the status is aligned.
+
 ### Fixed
 
 - **Agent activity updates `last_active_at`**: An audit entry with actor `agent` or `human` writes `desktop.last_active_at`. An entry with actor `system` does not. Every MCP tool that already writes an agent audit entry counts, including blocked ones.
