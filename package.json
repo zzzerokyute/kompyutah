@@ -2,6 +2,7 @@
   "name": "kompyutah",
   "version": "0.5.0-preview.1",
   "private": true,
+  "license": "MIT OR Apache-2.0",
   "type": "module",
   "scripts": {
     "dev": "next dev",
@@ -91,5 +92,6 @@
     "*.{json,css,md}": [
       "oxfmt --no-error-on-unmatched-pattern"
     ]
-  }
+  },
+  "packageManager": "pnpm@10.34.6"
 }
