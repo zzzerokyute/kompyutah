@@ -14,6 +14,7 @@ import {
   organization,
   user,
 } from "@/server/db/schema"
+import { decideTeammateDesktopAccess } from "@/server/lib/desktop-access"
 import { emitDesktopEvent } from "@/server/lib/desktop-events"
 import {
   boundReason,
@@ -1430,7 +1431,6 @@ export async function listTeamDesktops(
   }
 
   const viewerRole = parseRole(viewerMembership.role)
-  const viewerIsAdmin = viewerRole === "owner" || viewerRole === "admin"
 
   const [rows, orgEntitlement] = await Promise.all([
     db
@@ -1477,8 +1477,11 @@ export async function listTeamDesktops(
 
   const members: TeamMemberDesktopDto[] = rows.map((row) => {
     const sharedWithOrg = row.sharedWithOrg ?? true
-    const canView =
-      row.userId === viewerUserId || sharedWithOrg || viewerIsAdmin
+    const canView = decideTeammateDesktopAccess({
+      viewerUserId,
+      ownerUserId: row.userId,
+      sharedWithOrg,
+    }).ok
 
     return {
       userId: row.userId,
@@ -1575,7 +1578,14 @@ export async function getTeamMemberDesktop(
     .where(eq(desktop.userId, targetUserId))
     .limit(1)
 
-  if (existing && !existing.sharedWithOrg && !viewerIsAdmin) {
+  if (
+    existing &&
+    !decideTeammateDesktopAccess({
+      viewerUserId,
+      ownerUserId: targetUserId,
+      sharedWithOrg: existing.sharedWithOrg,
+    }).ok
+  ) {
     return {
       ok: false,
       status: 403,
@@ -1733,6 +1743,22 @@ export async function setTeamMemberTakeover(
     .where(eq(desktop.userId, targetUserId))
     .limit(1)
 
+  if (
+    row &&
+    !decideTeammateDesktopAccess({
+      viewerUserId,
+      ownerUserId: targetUserId,
+      sharedWithOrg: row.sharedWithOrg,
+    }).ok
+  ) {
+    return {
+      ok: false,
+      status: 403,
+      code: "DESKTOP_PRIVATE",
+      message: "This teammate's desktop is private.",
+    }
+  }
+
   if (!row) {
     const [inserted] = await db
       .insert(desktop)
@@ -1876,9 +1902,13 @@ export async function authorizeDesktopStream(
     }
   }
 
-  const viewerRole = parseRole(viewerMembership[0].role)
-  const viewerIsAdmin = viewerRole === "owner" || viewerRole === "admin"
-  if (!row.sharedWithOrg && !viewerIsAdmin) {
+  if (
+    !decideTeammateDesktopAccess({
+      viewerUserId,
+      ownerUserId: row.userId,
+      sharedWithOrg: row.sharedWithOrg,
+    }).ok
+  ) {
     return {
       ok: false,
       status: 403,

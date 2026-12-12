@@ -24,6 +24,7 @@ import {
   shellQuote,
   validateShellCommandForMise,
 } from "@/server/lib/agent-tools"
+import { characterAudit } from "@/server/lib/audit-summary"
 import {
   boundReason,
   buildRequestHumanPayload,
@@ -321,7 +322,7 @@ async function runAgentCliTool(options: {
       userId: options.userId,
       actor: "agent",
       tool: options.tool,
-      summary: `${built.summary}: ${message}`,
+      summary: `${built.summary} failed`,
       status: "error",
     })
     return {
@@ -453,7 +454,7 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
           userId,
           actor: "agent",
           tool: "desktop_screenshot",
-          summary: message,
+          summary: "screenshot failed",
           status: "error",
         })
         return {
@@ -565,8 +566,11 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
         }
       }
 
-      const preview = text.length > 40 ? `${text.slice(0, 40)}…` : text
-      const summary = `type "${preview}"${pressEnter ? " + Enter" : ""}`
+      const summary = characterAudit(
+        "type",
+        text.length,
+        pressEnter ? ["enter"] : []
+      )
       const target = await resolveTargetDesktop(
         userId,
         "desktop_type",
@@ -591,7 +595,12 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
           userId,
           actor: "agent",
           tool: "desktop_type",
-          summary: ok ? summary : `${summary} (exit ${result.exitCode})`,
+          summary: ok
+            ? summary
+            : characterAudit("type", text.length, [
+                ...(pressEnter ? ["enter"] : []),
+                `exit ${result.exitCode}`,
+              ]),
           status: ok ? "ok" : "error",
         })
         return {
@@ -612,7 +621,7 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
           userId,
           actor: "agent",
           tool: "desktop_type",
-          summary: message,
+          summary: characterAudit("type", text.length, ["failed"]),
           status: "error",
         })
         return {
@@ -642,7 +651,7 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
         }
       }
 
-      const preview = command.length > 64 ? `${command.slice(0, 64)}…` : command
+      const summary = characterAudit("shell", command.length)
       const miseCheck = validateShellCommandForMise(command)
       if (!miseCheck.ok) {
         const [existing] = await db
@@ -656,7 +665,7 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
             userId,
             actor: "agent",
             tool: "desktop_shell",
-            summary: `blocked (${preview}): ${miseCheck.message}`,
+            summary: characterAudit("shell", command.length, ["blocked"]),
             status: "blocked",
           })
         }
@@ -669,7 +678,7 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
       const target = await resolveTargetDesktop(
         userId,
         "desktop_shell",
-        preview,
+        summary,
         true
       )
       if (!target.ok) {
@@ -686,7 +695,9 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
           userId,
           actor: "agent",
           tool: "desktop_shell",
-          summary: `${preview} (exit ${result.exitCode})`,
+          summary: characterAudit("shell", command.length, [
+            `exit ${result.exitCode}`,
+          ]),
           status: result.exitCode === 0 ? "ok" : "error",
         })
         return {
@@ -706,7 +717,7 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
           userId,
           actor: "agent",
           tool: "desktop_shell",
-          summary: message,
+          summary: characterAudit("shell", command.length, ["failed"]),
           status: "error",
         })
         return {

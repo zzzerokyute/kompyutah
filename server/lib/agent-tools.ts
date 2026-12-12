@@ -252,7 +252,7 @@ export function buildBrowserCommand(
       const key = requireNonEmpty(input.key, "key")
       return {
         command: browserCommand(["press", shellQuote(key)]),
-        summary: `browser press ${truncatePreview(key, 24)}`,
+        summary: `browser press (${key.length} characters)`,
         requireWriteControl: true,
       }
     }
@@ -534,7 +534,7 @@ export function buildUiCommand(input: UiToolInput): BuiltAgentCommand {
       const keys = requireNonEmpty(input.keys, "keys")
       return {
         command: uiCommand(["press", shellQuote(keys)]),
-        summary: `ui press ${truncatePreview(keys, 24)}`,
+        summary: `ui press (${keys.length} characters)`,
         requireWriteControl: true,
       }
     }
