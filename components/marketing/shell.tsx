@@ -18,7 +18,7 @@ import {
   HeroSoundProvider,
 } from "@/components/marketing/hero-sound"
 import { authClient } from "@/lib/auth-client"
-import { GITHUB_URL } from "@/lib/github-url"
+import { CONNECT_LINKS, CONTACT_EMAIL } from "@/lib/official-links"
 
 type Toast = { title: string; message: string } | null
 type PenTone = "sumi" | "crimson" | "pen"
@@ -392,7 +392,7 @@ export function MarketingShell({ children }: { children: React.ReactNode }) {
                       </li>
                       <li>
                         <a
-                          href="mailto:contact@kompyutah.com"
+                          href={`mailto:${CONTACT_EMAIL}`}
                           className="transition-colors hover:text-[var(--fg-ink)]"
                         >
                           support
@@ -414,44 +414,19 @@ export function MarketingShell({ children }: { children: React.ReactNode }) {
                           official links
                         </Link>
                       </li>
-                      <li>
-                        <a
-                          href="https://x.com/getkompyutah"
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="transition-colors hover:text-[var(--fg-ink)]"
-                        >
-                          x (kompyutah)
-                        </a>
-                      </li>
-                      <li>
-                        <a
-                          href="https://x.com/0xkyute"
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="transition-colors hover:text-[var(--fg-ink)]"
-                        >
-                          x (dev)
-                        </a>
-                      </li>
-                      <li>
-                        <a
-                          href={GITHUB_URL}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="transition-colors hover:text-[var(--fg-ink)]"
-                        >
-                          github
-                        </a>
-                      </li>
-                      <li>
-                        <a
-                          href="mailto:contact@kompyutah.com"
-                          className="transition-colors hover:text-[var(--fg-ink)]"
-                        >
-                          email
-                        </a>
-                      </li>
+                      {CONNECT_LINKS.map((item) => (
+                        <li key={item.label}>
+                          <a
+                            href={item.href}
+                            {...(item.external
+                              ? { target: "_blank", rel: "noopener noreferrer" }
+                              : {})}
+                            className="transition-colors hover:text-[var(--fg-ink)]"
+                          >
+                            {item.label}
+                          </a>
+                        </li>
+                      ))}
                     </ul>
                   </div>
 

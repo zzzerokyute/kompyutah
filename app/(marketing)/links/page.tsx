@@ -2,7 +2,7 @@ import { ArrowLeft } from "lucide-react"
 import Link from "next/link"
 
 import { ContractAddressChip } from "@/components/marketing/contract-address-chip"
-import { GITHUB_URL } from "@/lib/github-url"
+import { CONNECT_LINKS } from "@/lib/official-links"
 import { pageMetadata } from "@/lib/site"
 
 export const metadata = pageMetadata({
@@ -11,33 +11,6 @@ export const metadata = pageMetadata({
     "Official Kompyutah accounts, the Robinhood Chain contract, and contact. Any other link, airdrop, eligibility checker, or direct message is fake.",
   path: "/links",
 })
-
-const LINKS = [
-  {
-    label: "x (kompyutah)",
-    note: "official",
-    href: "https://x.com/getkompyutah",
-    external: true,
-  },
-  {
-    label: "x (dev)",
-    note: "dev",
-    href: "https://x.com/0xkyute",
-    external: true,
-  },
-  {
-    label: "github",
-    note: "code",
-    href: GITHUB_URL,
-    external: true,
-  },
-  {
-    label: "email",
-    note: "contact",
-    href: "mailto:contact@kompyutah.com",
-    external: false,
-  },
-] as const
 
 export default function LinksPage() {
   return (
@@ -66,20 +39,20 @@ export default function LinksPage() {
         </header>
 
         <ul className="mt-8 divide-y divide-[var(--border-subtle)] border-y border-[var(--border-subtle)]">
-          {LINKS.map((item) => (
+          {CONNECT_LINKS.map((item) => (
             <li key={item.label}>
               <a
                 href={item.href}
                 {...(item.external
                   ? { target: "_blank", rel: "noopener noreferrer" }
                   : {})}
-                className="flex items-baseline justify-between gap-4 py-3.5 text-sm transition-colors hover:text-[var(--accent-cobalt)]"
+                className="flex flex-col gap-1 py-3.5 text-sm transition-colors hover:text-[var(--accent-cobalt)] sm:flex-row sm:items-baseline sm:justify-between sm:gap-4"
               >
-                <span className="font-medium text-[var(--fg-ink)]">
+                <span className="shrink-0 font-medium text-[var(--fg-ink)]">
                   {item.label}
                 </span>
-                <span className="truncate font-mono text-[11px] text-[var(--fg-muted)]">
-                  {item.note}
+                <span className="min-w-0 font-mono text-[11px] break-all text-[var(--fg-muted)] sm:text-right">
+                  {item.display}
                 </span>
               </a>
             </li>
