@@ -11,13 +11,14 @@ import {
   type MutableRefObject,
 } from "react"
 
+import { AnnouncementBar } from "@/components/marketing/announcement-bar"
 import { FolderWordmark } from "@/components/marketing/folder-wordmark"
 import {
   HeroSoundButton,
   HeroSoundProvider,
 } from "@/components/marketing/hero-sound"
 import { authClient } from "@/lib/auth-client"
-import { GITHUB_URL } from "@/lib/github-url"
+import { CONNECT_LINKS, CONTACT_EMAIL } from "@/lib/official-links"
 
 type Toast = { title: string; message: string } | null
 type PenTone = "sumi" | "crimson" | "pen"
@@ -150,6 +151,8 @@ export function MarketingShell({ children }: { children: React.ReactNode }) {
                 </span>
               </div>
             </div>
+
+            <AnnouncementBar />
 
             <header className="sticky top-0 z-40 h-9 border-b border-[var(--border-subtle)] bg-[var(--bg-paper)]/85 backdrop-blur-md">
               <div className="relative mx-auto flex h-full max-w-7xl items-center justify-between px-4 text-xs sm:px-6">
@@ -389,7 +392,7 @@ export function MarketingShell({ children }: { children: React.ReactNode }) {
                       </li>
                       <li>
                         <a
-                          href="mailto:contact@kompyutah.com"
+                          href={`mailto:${CONTACT_EMAIL}`}
                           className="transition-colors hover:text-[var(--fg-ink)]"
                         >
                           support
@@ -404,43 +407,26 @@ export function MarketingShell({ children }: { children: React.ReactNode }) {
                     </h3>
                     <ul className="space-y-2 text-[var(--fg-muted)]">
                       <li>
-                        <a
-                          href="https://x.com/getkompyutah"
-                          target="_blank"
-                          rel="noopener noreferrer"
+                        <Link
+                          href="/links"
                           className="transition-colors hover:text-[var(--fg-ink)]"
                         >
-                          x (kompyutah)
-                        </a>
+                          official links
+                        </Link>
                       </li>
-                      <li>
-                        <a
-                          href="https://x.com/0xkyute"
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="transition-colors hover:text-[var(--fg-ink)]"
-                        >
-                          x (dev)
-                        </a>
-                      </li>
-                      <li>
-                        <a
-                          href={GITHUB_URL}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="transition-colors hover:text-[var(--fg-ink)]"
-                        >
-                          github
-                        </a>
-                      </li>
-                      <li>
-                        <a
-                          href="mailto:contact@kompyutah.com"
-                          className="transition-colors hover:text-[var(--fg-ink)]"
-                        >
-                          email
-                        </a>
-                      </li>
+                      {CONNECT_LINKS.map((item) => (
+                        <li key={item.label}>
+                          <a
+                            href={item.href}
+                            {...(item.external
+                              ? { target: "_blank", rel: "noopener noreferrer" }
+                              : {})}
+                            className="transition-colors hover:text-[var(--fg-ink)]"
+                          >
+                            {item.label}
+                          </a>
+                        </li>
+                      ))}
                     </ul>
                   </div>
 

@@ -18,6 +18,7 @@ export const SITE_DESCRIPTION =
 export const PUBLIC_PATHS = [
   "/",
   "/docs",
+  "/links",
   "/legal/privacy",
   "/legal/terms",
   "/legal/disclaimer",

@@ -1,6 +1,8 @@
 import "server-only"
 import { cleanEnv, num, str, url } from "envalid"
 
+import { DESKTOP_IDLE_MS_DEFAULT } from "@/lib/desktop-idle"
+
 export const env = cleanEnv(process.env, {
   NODE_ENV: str({
     choices: ["development", "production"],
@@ -21,7 +23,7 @@ export const env = cleanEnv(process.env, {
   MICROSANDBOX_VNC_HOST: str({ default: "127.0.0.1" }),
   MICROSANDBOX_VNC_BIND: str({ default: "127.0.0.1" }),
   DESKTOP_RECONCILE_MS: num({ default: 60_000 }),
-  DESKTOP_IDLE_MS: num({ default: 1_200_000 }),
+  DESKTOP_IDLE_MS: num({ default: DESKTOP_IDLE_MS_DEFAULT }),
   DESKTOP_MAX_RUNNING: num({ default: 7 }),
   DESKTOP_MEMORY_HEADROOM_MIB: num({ default: 2048 }),
   E2B_API_URL: str({ default: "" }),

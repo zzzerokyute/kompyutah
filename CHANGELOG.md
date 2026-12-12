@@ -29,6 +29,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Official-links page and a dismissible announcement**: Marketing pages show a thin bar above the navbar: there is no $KOMP airdrop or eligibility checker, we never DM, and official links go to `/links`. The bar is the CTA cobalt (`--announce-bg` `#2b6ce6`, the aqua button's mid stop) with white text (`--announce-fg` `#ffffff`) in both paper and ink. White on that blue is 4.78:1. Dismiss writes `localStorage` and an inline script sets `data-kompyutah-announce="off"` before paint so a returning visitor does not see the bar flash. The signed-in app does not use the marketing shell, so the bar is not there. `/links` lists the same X, GitHub, and email targets as the footer, each with its handle or URL (`@getkompyutah · x.com/getkompyutah`, `@0xkyute · x.com/0xkyute`, `github.com/zzzerokyute`, `contact@kompyutah.com`), the Robinhood Chain contract `0x11582724a2ff273b156a88e349b453c6c4288ab4` with the hero copy chip, and a note that any other link, airdrop, eligibility checker, or DM is fake. The footer connect column and the hero chip link to `/links`. The page is on the sitemap.
+  - **Reason**: Fake airdrop checkers and DMs were being sent as if they were Kompyutah.
+  - **Progress**: Done.
+
+- **Idle copy uses 20 minutes**: The FAQ and the free plan say 20 minutes, from `DESKTOP_IDLE_MINUTES` (`DESKTOP_IDLE_MS_DEFAULT` / 60_000). `DESKTOP_IDLE_MS` still defaults to `1_200_000`.
+  - **Reason**: The pages said 30 minutes. The server default is 20 minutes.
+  - **Progress**: Done.
+
 - **Limit on desktops alive at once**: `start` refuses a new boot when the number of other `running`/`starting` rows has already reached `DESKTOP_MAX_RUNNING` (default 7, `0` turns the count off). A desktop whose VM is already `running` may still attach. On microsandbox, a boot is also refused when `MemAvailable` is below the VM size plus `DESKTOP_MEMORY_HEADROOM_MIB` (default 2048, `0` turns it off). The 503 `DESKTOP_AT_CAPACITY` response carries the same message to the UI and MCP. No new row is written when a boot is refused.
   - **Reason**: Sign-ups could start more than ten VMs until the host ran out of memory.
   - **Progress**: Done. Two simultaneous starts can still pass the count before one of them writes `starting`.

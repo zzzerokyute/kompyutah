@@ -14,11 +14,42 @@ html[data-ink],
   --accent-cobalt: #2b6ce6;
   --accent-crimson: #d92b2b;
   --accent-pen: #2442d8;
+  /* CTA cobalt and the aqua-button label. Dark mode lifts --accent-cobalt
+     for links on ink; white text fails that lighter blue, so the bar
+     keeps this pair in both themes. */
+  --announce-bg: #2b6ce6;
+  --announce-fg: #ffffff;
   --halftone-dot: rgba(22, 27, 34, 0.08);
   --window-shadow:
     0 1px 2px rgba(22, 27, 34, 0.05), 0 12px 32px -12px rgba(22, 27, 34, 0.14);
   --window-shadow-raised:
     0 2px 6px rgba(22, 27, 34, 0.08), 0 20px 44px -14px rgba(43, 108, 230, 0.22);
+}
+
+html[data-kompyutah-announce="off"] [data-announcement-bar] {
+  display: none;
+}
+
+[data-marketing] .announce-bar {
+  background: var(--announce-bg);
+  color: var(--announce-fg);
+  border-bottom: 1px solid color-mix(in srgb, black 18%, var(--announce-bg));
+}
+
+[data-marketing] .announce-bar a {
+  color: inherit;
+  text-decoration-line: underline;
+  text-decoration-color: var(--announce-fg);
+  text-underline-offset: 2px;
+}
+
+[data-marketing] .announce-bar a:hover {
+  text-decoration-thickness: 2px;
+}
+
+[data-marketing] .announce-bar button:hover {
+  background: color-mix(in srgb, black 12%, var(--announce-bg));
+  color: var(--announce-fg);
 }
 
 [data-marketing] {
@@ -58,6 +89,8 @@ html[data-ink="ink"],
   --accent-cobalt: #5b94ff;
   --accent-crimson: #f25c5c;
   --accent-pen: #7ba4ff;
+  --announce-bg: #2b6ce6;
+  --announce-fg: #ffffff;
   --halftone-dot: rgba(242, 241, 236, 0.09);
   --window-shadow:
     0 1px 2px rgba(0, 0, 0, 0.28), 0 14px 36px -12px rgba(0, 0, 0, 0.52);

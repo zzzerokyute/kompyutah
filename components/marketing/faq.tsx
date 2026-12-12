@@ -3,6 +3,8 @@
 import { Plus, X } from "lucide-react"
 import { useState } from "react"
 
+import { DESKTOP_IDLE_MINUTES } from "@/lib/desktop-idle"
+
 type FaqItem = {
   question: string
   answer: string
@@ -41,8 +43,7 @@ const FAQ_ITEMS: readonly FaqItem[] = [
   },
   {
     question: "is it free to try? what happens if i hit the daily limit?",
-    answer:
-      "yes — the free plan gives you 1 persistent cloud desktop (30-minute idle pause), 30 mcp tool calls per day, 1 snapshot, and live browser vnc with no card required. if you hit the daily limit, your desktop and files stay safe until the counter resets or you upgrade to personal.",
+    answer: `yes — the free plan gives you 1 persistent cloud desktop (${DESKTOP_IDLE_MINUTES}-minute idle pause), 30 mcp tool calls per day, 1 snapshot, and live browser vnc with no card required. if you hit the daily limit, your desktop and files stay safe until the counter resets or you upgrade to personal.`,
   },
   {
     question: "can i cancel anytime?",

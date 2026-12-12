@@ -4,6 +4,7 @@ import { Check } from "lucide-react"
 import Link from "next/link"
 
 import { useMarketingSession } from "@/components/marketing/shell"
+import { DESKTOP_IDLE_MINUTES } from "@/lib/desktop-idle"
 import { GITHUB_URL } from "@/lib/github-url"
 import { settingsBillingPath } from "@/lib/settings-billing"
 
@@ -34,7 +35,7 @@ const PLANS: readonly Plan[] = [
     blurb: "see what a persistent cloud desktop feels like.",
     featuresPrefix: "includes",
     features: [
-      "1 persistent cloud desktop (30-min idle pause)",
+      `1 persistent cloud desktop (${DESKTOP_IDLE_MINUTES}-min idle pause)`,
       "30 MCP tool calls per day",
       "1 instant checkpoint snapshot",
       "Live browser VNC view & instant takeover",
