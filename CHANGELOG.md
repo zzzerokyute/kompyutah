@@ -19,7 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- **Two X links in the footer**: The connect column lists `x (official)` at `https://x.com/getkompyutah`, then `x (dev)` at `https://x.com/0xkyute`.
+- **Two X links in the footer**: The connect column lists `x (kompyutah)` at `https://x.com/getkompyutah`, then `x (dev)` at `https://x.com/0xkyute`.
   - **Reason**: `@getkompyutah` is the product account. `@0xkyute` stays the founder's dev account.
   - **Progress**: Done in `components/marketing/shell.tsx`. Twitter card metadata has no `site` or `creator` handle, and the site JSON-LD has no `sameAs`. README, docs, and legal pages do not link an X account.
 
