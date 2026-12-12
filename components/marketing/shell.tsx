@@ -410,7 +410,7 @@ export function MarketingShell({ children }: { children: React.ReactNode }) {
                           rel="noopener noreferrer"
                           className="transition-colors hover:text-[var(--fg-ink)]"
                         >
-                          x (official)
+                          x (kompyutah)
                         </a>
                       </li>
                       <li>
