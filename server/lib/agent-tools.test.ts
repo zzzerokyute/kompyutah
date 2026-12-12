@@ -90,6 +90,13 @@ test("buildBrowserCommand handles mutating actions with requireWriteControl=true
   const pressed = buildBrowserCommand({ action: "press", key: "Enter" })
   assert.equal(pressed.requireWriteControl, true)
   assert.equal(pressed.command, `${PREFIX} press 'Enter'`)
+  assert.equal(pressed.summary, "browser press (5 characters)")
+
+  const secretPress = buildBrowserCommand({
+    action: "press",
+    key: "correct-horse-battery",
+  })
+  assert.equal(secretPress.summary.includes("correct-horse-battery"), false)
 
   const scrolled = buildBrowserCommand({
     action: "scroll",
@@ -238,6 +245,13 @@ test("buildUiCommand handles mutating actions, --stdin piping, and --headed", ()
     "printf %s 'my-secret-token' | agent-desktop --headed type '@s1:e4' --stdin"
   )
   assert.equal(typed.summary.includes("my-secret-token"), false)
+
+  const pressedKeys = buildUiCommand({
+    action: "press",
+    keys: "my-secret-token",
+  })
+  assert.equal(pressedKeys.summary.includes("my-secret-token"), false)
+  assert.equal(pressedKeys.summary, "ui press (15 characters)")
 
   const setVal = buildUiCommand({
     action: "set_value",
