@@ -405,12 +405,22 @@ export function MarketingShell({ children }: { children: React.ReactNode }) {
                     <ul className="space-y-2 text-[var(--fg-muted)]">
                       <li>
                         <a
+                          href="https://x.com/getkompyutah"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="transition-colors hover:text-[var(--fg-ink)]"
+                        >
+                          x (official)
+                        </a>
+                      </li>
+                      <li>
+                        <a
                           href="https://x.com/0xkyute"
                           target="_blank"
                           rel="noopener noreferrer"
                           className="transition-colors hover:text-[var(--fg-ink)]"
                         >
-                          x (twitter)
+                          x (dev)
                         </a>
                       </li>
                       <li>
