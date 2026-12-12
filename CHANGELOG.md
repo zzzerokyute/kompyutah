@@ -19,6 +19,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Two X links in the footer**: The connect column lists `x (official)` at `https://x.com/getkompyutah`, then `x (dev)` at `https://x.com/0xkyute`.
+  - **Reason**: `@getkompyutah` is the product account. `@0xkyute` stays the founder's dev account.
+  - **Progress**: Done in `components/marketing/shell.tsx`. Twitter card metadata has no `site` or `creator` handle, and the site JSON-LD has no `sameAs`. README, docs, and legal pages do not link an X account.
+
 - **Email sign-up closed, email sign-in kept**: `emailAndPassword` stays on with `disableSignUp: true` and `requireEmailVerification: false`, so an unverified email account can still `POST /api/auth/sign-in/email`. `POST /api/auth/sign-up/email`, password reset, and email verification reply 404 before Better Auth. The UI puts X on top, then an email form for existing accounts, with no sign-up or forgot-password link. Implicit account linking is off, `trustedProviders` is empty, and a local email must be verified before X attaches to the same user. No rows are deleted.
   - **Reason**: There is no mailer, so new email accounts and resets cannot be completed. The 15 existing email accounts must still be able to sign in.
   - **Progress**: Done. An X login whose email matches an unverified email account does not take over that account.
