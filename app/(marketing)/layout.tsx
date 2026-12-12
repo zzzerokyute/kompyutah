@@ -2,6 +2,7 @@ import { Caveat } from "next/font/google"
 
 import { SiteJsonLd } from "@/components/marketing/site-json-ld"
 import { MarketingShell } from "@/components/marketing/shell"
+import { announcementBootScript } from "@/lib/announcement"
 
 import "./marketing.css"
 
@@ -18,6 +19,7 @@ export default function MarketingLayout({
 }) {
   return (
     <div className={caveat.variable}>
+      <script dangerouslySetInnerHTML={{ __html: announcementBootScript }} />
       <SiteJsonLd />
       <MarketingShell>{children}</MarketingShell>
     </div>

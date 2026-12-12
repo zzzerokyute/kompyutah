@@ -21,6 +21,10 @@ html[data-ink],
     0 2px 6px rgba(22, 27, 34, 0.08), 0 20px 44px -14px rgba(43, 108, 230, 0.22);
 }
 
+html[data-kompyutah-announce="off"] [data-announcement-bar] {
+  display: none;
+}
+
 [data-marketing] {
   min-height: 100svh;
   background-color: var(--bg-paper);

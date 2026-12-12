@@ -11,6 +11,7 @@ import {
   type MutableRefObject,
 } from "react"
 
+import { AnnouncementBar } from "@/components/marketing/announcement-bar"
 import { FolderWordmark } from "@/components/marketing/folder-wordmark"
 import {
   HeroSoundButton,
@@ -150,6 +151,8 @@ export function MarketingShell({ children }: { children: React.ReactNode }) {
                 </span>
               </div>
             </div>
+
+            <AnnouncementBar />
 
             <header className="sticky top-0 z-40 h-9 border-b border-[var(--border-subtle)] bg-[var(--bg-paper)]/85 backdrop-blur-md">
               <div className="relative mx-auto flex h-full max-w-7xl items-center justify-between px-4 text-xs sm:px-6">
@@ -403,6 +406,14 @@ export function MarketingShell({ children }: { children: React.ReactNode }) {
                       connect
                     </h3>
                     <ul className="space-y-2 text-[var(--fg-muted)]">
+                      <li>
+                        <Link
+                          href="/links"
+                          className="transition-colors hover:text-[var(--fg-ink)]"
+                        >
+                          official links
+                        </Link>
+                      </li>
                       <li>
                         <a
                           href="https://x.com/getkompyutah"
