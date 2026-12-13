@@ -7,6 +7,7 @@ export type VncProxyDecision =
       upstreamPort: number
       desktopId: string
       inputControl: boolean
+      vncHost: string
     }
   | {
       ok: false
@@ -23,6 +24,7 @@ export function decideVncProxy(input: {
     sandboxId: string | null
     status: string
     vncPort?: number | null
+    vncHost?: string | null
   } | null
   inputControl?: boolean
   stream:
@@ -69,6 +71,16 @@ export function decideVncProxy(input: {
     }
   }
 
+  const vncHost = input.desktop.vncHost?.trim() ?? ""
+  if (vncHost.length === 0) {
+    return {
+      ok: false,
+      status: 409,
+      code: "DESKTOP_HOST_UNKNOWN",
+      message: "Desktop has no VNC host.",
+    }
+  }
+
   const storedPort = input.desktop.vncPort
   const upstreamPort =
     typeof storedPort === "number"
@@ -81,5 +93,6 @@ export function decideVncProxy(input: {
     upstreamPort,
     desktopId: input.desktop.id ?? "",
     inputControl: input.inputControl === true,
+    vncHost,
   }
 }

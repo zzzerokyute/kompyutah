@@ -28,7 +28,7 @@ import {
   user,
 } from "@/server/db/schema"
 import { decideTeammateDesktopAccess } from "@/server/lib/desktop-access"
-import { emitDesktopEvent } from "@/server/lib/desktop-events"
+import { publishDesktopFact } from "@/server/lib/desktop-facts"
 import {
   boundReason,
   declinedHelpAudit,
@@ -58,6 +58,7 @@ import {
   getDesktopRuntime,
 } from "@/server/lib/desktop-runtime"
 import type { ObservedSandbox } from "@/server/lib/desktop-runtime"
+import { realtimePublicOrigin } from "@/lib/realtime-origin"
 import { toBrowserVncUrl } from "@/server/lib/desktop-vnc/url"
 import {
   isStripeConfigured,
@@ -122,6 +123,7 @@ function toDto(
       desktopId: row.id,
       origin: new URL(publicEnv.NEXT_PUBLIC_APP_URL).origin,
       viewOnly: Boolean(options?.viewOnly),
+      socketOrigin: realtimePublicOrigin(),
     }),
     takeoverActive: row.takeoverActive,
     takeoverByUserId: row.takeoverByUserId,
@@ -256,7 +258,7 @@ export async function recordAuditEvent(input: {
     .returning()
 
   const entry = toAuditDto(inserted)
-  emitDesktopEvent({
+  await publishDesktopFact({
     type: "audit",
     desktopId: input.desktopId,
     entry,
@@ -287,7 +289,7 @@ export async function touchDesktopInput(
 async function emitDesktopState(row: DesktopRow): Promise<DesktopRecordDto> {
   const takeoverByName = await resolveTakeoverByName(row.takeoverByUserId)
   const dto = toDto(row, takeoverByName)
-  emitDesktopEvent({
+  await publishDesktopFact({
     type: "desktop",
     desktopId: row.id,
     desktop: dto,
@@ -1200,7 +1202,7 @@ export async function createDesktopSnapshot(
     })
 
     const snapshots = await listSnapshotsForDesktop(row.id)
-    emitDesktopEvent({
+    await publishDesktopFact({
       type: "snapshots",
       desktopId: row.id,
       snapshots,
@@ -1458,7 +1460,7 @@ export async function deleteDesktopSnapshot(
   })
 
   const snapshots = await listSnapshotsForDesktop(snap.desktopId)
-  emitDesktopEvent({
+  await publishDesktopFact({
     type: "snapshots",
     desktopId: snap.desktopId,
     snapshots,

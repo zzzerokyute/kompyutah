@@ -2,6 +2,7 @@ packages:
   - packages/domain
   - packages/contracts
   - apps/host-agent
+  - apps/realtime
 
 allowBuilds:
   core-js: true

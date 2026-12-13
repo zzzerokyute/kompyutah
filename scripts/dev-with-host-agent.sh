@@ -17,6 +17,8 @@ trap 'cleanup; exit 1' INT TERM
 
 HOST_AGENT_RUNTIME="$mode" node --experimental-strip-types --import ./scripts/register-ts-hooks.mjs apps/host-agent/src/main.ts &
 pids="$pids $!"
+node --env-file=.env --conditions=react-server --experimental-strip-types --import ./scripts/register-app.mjs apps/realtime/src/main.ts &
+pids="$pids $!"
 pnpm dev &
 pids="$pids $!"
 

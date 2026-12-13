@@ -59,6 +59,21 @@ test("noVNC 1.6 with an empty host opens the app websockify path", () => {
   assert.equal(ws.pathname, `/api/desktop/vnc/${desktopId}/websockify`)
 })
 
+test("a loopback desktop opens the websocket on the realtime origin", () => {
+  const href = toBrowserVncUrl({
+    storedUrl: "http://127.0.0.1:20021/vnc.html?autoconnect=true&resize=scale",
+    desktopId,
+    origin: "http://localhost:3000",
+    viewOnly: false,
+    socketOrigin: "http://localhost:3001",
+  })
+  const ws = novnc16WebSocketUrl(href ?? "")
+  assert.equal(
+    ws.href,
+    `ws://localhost:3001/api/desktop/vnc/${desktopId}/websockify`
+  )
+})
+
 test("an E2B URL stays on its host and only toggles view_only", () => {
   const stored =
     "https://6080-sbx.e2b.dev/vnc.html?autoconnect=true&resize=scale"

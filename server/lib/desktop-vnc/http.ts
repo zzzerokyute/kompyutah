@@ -1,3 +1,4 @@
+import { realtimePublicOrigin } from "@/lib/realtime-origin"
 import { vncDocumentContentSecurityPolicy } from "@/lib/security-headers"
 
 export async function proxyVncAsset(
@@ -30,7 +31,7 @@ export async function proxyVncAsset(
   headers.set("x-frame-options", "SAMEORIGIN")
   headers.set(
     "content-security-policy",
-    vncDocumentContentSecurityPolicy(incoming.origin)
+    vncDocumentContentSecurityPolicy(incoming.origin, realtimePublicOrigin())
   )
 
   return new Response(method === "HEAD" ? null : upstreamResponse.body, {

@@ -44,11 +44,19 @@ export function resetVncInputActivityForTests(): void {
   lastVncInputAt.clear()
 }
 
+export type VncDialTarget = {
+  host: string
+  port: number
+}
+
+export const FAKE_VNC_FRAME = Buffer.from("kompyutah-fake-vnc")
+
 export type VncUpgradeDeps = {
   authorize: (desktopId: string, headers: Headers) => Promise<VncProxyDecision>
-  openUpstream: (port: number) => WebSocket
+  openUpstream: (target: VncDialTarget) => WebSocket
   noteInput?: (desktopId: string, at: Date) => void
   now?: () => Date
+  vnc?: "dial" | "fake"
 }
 
 export function matchVncWebSocketPath(url: string | undefined): string | null {
@@ -60,8 +68,9 @@ export function matchVncWebSocketPath(url: string | undefined): string | null {
   return match?.[1] ?? null
 }
 
-export function vncUpstreamWebSocketUrl(port: number): string {
-  return `ws://127.0.0.1:${port}/websockify`
+export function vncUpstreamWebSocketUrl(host: string, port: number): string {
+  if (host.length === 0) throw new Error("vnc host is empty")
+  return `ws://${host}:${port}/websockify`
 }
 
 export function headersFromNode(raw: IncomingHttpHeaders): Headers {
@@ -167,15 +176,37 @@ export async function handleVncUpgrade(
       return true
     }
 
+    if (deps.vnc === "fake") {
+      await new Promise<void>((resolve, reject) => {
+        websocketServer.handleUpgrade(req, socket, head, (client) => {
+          try {
+            client.send(FAKE_VNC_FRAME, { binary: true })
+            client.close()
+            resolve()
+          } catch (error) {
+            reject(error)
+          }
+        })
+      })
+      return true
+    }
+
     await new Promise<void>((resolve, reject) => {
       websocketServer.handleUpgrade(req, socket, head, (client) => {
         try {
-          pipeWebSockets(client, deps.openUpstream(decision.upstreamPort), {
-            desktopId: decision.desktopId,
-            inputControl: decision.inputControl,
-            noteInput: deps.noteInput,
-            now: deps.now,
-          })
+          pipeWebSockets(
+            client,
+            deps.openUpstream({
+              host: decision.vncHost,
+              port: decision.upstreamPort,
+            }),
+            {
+              desktopId: decision.desktopId,
+              inputControl: decision.inputControl,
+              noteInput: deps.noteInput,
+              now: deps.now,
+            }
+          )
           resolve()
         } catch (error) {
           reject(error)

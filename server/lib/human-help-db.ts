@@ -3,7 +3,7 @@ import { and, desc, eq } from "drizzle-orm"
 
 import { db } from "@/server/db"
 import { desktop, desktopAuditLog, humanHelpRequest } from "@/server/db/schema"
-import { emitDesktopEvent } from "@/server/lib/desktop-events"
+import { publishDesktopFact } from "@/server/lib/desktop-facts"
 import { configuredDesktopTemplateId } from "@/server/lib/desktop-runtime"
 import {
   type HelpKind,
@@ -140,7 +140,7 @@ async function recentHelpAudits(desktopId: string) {
 async function publishPendingHelp(desktopId: string): Promise<void> {
   const pending = await listHelpRequests(desktopId, "pending")
   const audits = await recentHelpAudits(desktopId)
-  emitDesktopEvent({
+  await publishDesktopFact({
     type: "help",
     desktopId,
     pending: publicHelpNotices(pending, audits),
