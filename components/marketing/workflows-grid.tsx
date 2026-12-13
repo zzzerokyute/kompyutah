@@ -26,7 +26,7 @@ const WORKFLOWS: readonly WorkflowCard[] = [
     handle: "via /mcp",
     title: "analytics & stripe check-ins",
     description:
-      "opens billing and product dashboards on schedule, exports csvs to /home/you/exports/, and summarizes changes.",
+      "opens billing and product dashboards on schedule, exports csvs under $HOME/exports/, and summarizes changes.",
     tags: "desktop_file · scheduled runs",
     tintClass:
       "bg-gradient-to-b from-[#dce6f7] to-[#eaf0fb] dark:from-[#1d293e] dark:to-[#172133]",
@@ -45,11 +45,11 @@ const WORKFLOWS: readonly WorkflowCard[] = [
   {
     id: "devserver",
     client: "mcp shell",
-    handle: "4 vcpu · 8 gb ram",
+    handle: "2 vcpu · 1536 mib",
     title: "long-running builds & tests",
     description:
-      "keeps background dev servers, playwright suites, and compile jobs running in the cloud even when your laptop lid closes.",
-    tags: "desktop_shell · always-on vm",
+      "keeps background dev servers, playwright suites, and compile jobs running in the cloud after the laptop lid closes. those jobs stop when the desktop pauses after 20 minutes idle.",
+    tags: "desktop_shell · pauses when idle",
     tintClass:
       "bg-gradient-to-b from-[#d8eef2] to-[#e8f5f8] dark:from-[#1b3036] dark:to-[#152529]",
   },
@@ -71,7 +71,7 @@ const WORKFLOWS: readonly WorkflowCard[] = [
     title: "persistent research workspace",
     description:
       "accumulates markdown memos, downloaded pdfs, and browser bookmarks in one dedicated home directory across weeks.",
-    tags: "/home/you · durable disk",
+    tags: "$HOME · durable disk",
     tintClass:
       "bg-gradient-to-b from-[#ebe6d3] to-[#f3efe2] dark:from-[#2f2b1f] dark:to-[#242117]",
   },
@@ -103,8 +103,8 @@ const WORKFLOWS: readonly WorkflowCard[] = [
     handle: "shared vnc observation",
     title: "shared team observation",
     description:
-      "lets teammates watch an autonomous run live in their browser, review the chronological audit trail, and step in when needed.",
-    tags: "shared vnc · 90-day audit",
+      "lets teammates watch a shared desktop and review the audit trail. taking control of someone else's desktop needs a team subscription, which is not on sale yet.",
+    tags: "shared vnc · 7-day audit",
     tintClass:
       "bg-gradient-to-b from-[#dcecdf] to-[#e9f4eb] dark:from-[#1d3122] dark:to-[#16261a]",
   },

@@ -22,18 +22,11 @@ export function SiteJsonLd() {
         offers: [
           {
             "@type": "Offer",
-            name: "Personal",
-            price: "19",
-            priceCurrency: "USD",
-            description: "One persistent cloud desktop, billed monthly.",
-          },
-          {
-            "@type": "Offer",
-            name: "Team",
-            price: "39",
+            name: "Free",
+            price: "0",
             priceCurrency: "USD",
             description:
-              "One persistent cloud desktop per seat, billed monthly.",
+              "One cloud desktop on the free plan. Personal and Team billing are not available yet.",
           },
         ],
       },

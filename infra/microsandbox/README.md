@@ -4,7 +4,7 @@ This guest is the default desktop runtime. The image is the `microsandbox` targe
 
 The Next.js server loads the `microsandbox` native module from `node_modules` (`serverExternalPackages` in `next.config.ts`). Do not bundle that addon.
 
-The guest runs Xvfb on `DISPLAY=:99` at 1440x900, Openbox with the Paper/Ink theme, Quickshell (top bar and dock, `QT_QPA_PLATFORM=xcb`, `QT_QUICK_BACKEND=software`), Google Chrome with CDP at `127.0.0.1:9222`, and noVNC on guest port `6080`. The app binds that port on `127.0.0.1` in `20000`–`20999`, derived from the sandbox name. `/desktop` iframes `/api/desktop/vnc/<desktopId>/vnc.html` on the app origin. The browser websocket is `/api/desktop/vnc/<desktopId>/websockify` on the same origin, and the app pipes it to `127.0.0.1`.
+The guest runs Xvfb on `DISPLAY=:99` at 1440x900, Openbox with the Paper/Ink theme, Quickshell (top bar and dock, `QT_QPA_PLATFORM=xcb`, `QT_QUICK_BACKEND=software`), Google Chrome with CDP at `127.0.0.1:9222`, and noVNC on guest port `6080`. The app binds the first free port on `127.0.0.1` from 20000 through 20999 and stores that port on the desktop row. A row with no stored port uses a hash of the sandbox name in that same range. `/desktop` iframes `/api/desktop/vnc/<desktopId>/vnc.html` on the app origin. The browser websocket is `/api/desktop/vnc/<desktopId>/websockify` on the same origin, and the app pipes it to `127.0.0.1`.
 
 Each desktop asks for `MICROSANDBOX_DESKTOP_MEMORY_MIB` mebibytes, default `1536`. A guest capped at 1536 MiB, with Chrome open on example.com and Quickshell running, peaked at 360 MiB and was not killed, so the default stays 1536. Leave extra host RAM for the microVM and the app. The root disk is 8 GiB.
 
@@ -74,7 +74,7 @@ There is no registry push in this repo. A later deploy can replace the `docker s
 
 1. Confirm `/dev/kvm` is readable and writable by the app user.
 2. Build `kompyutah-desktop:local` with `docker build --target microsandbox` of `infra/e2b/desktop-template/e2b.Dockerfile`.
-3. Load the tar with `msb image load -i /tmp/kompyutah-desktop.tar -t kompyutah-desktop:local`.
+3. Save the image with `docker save kompyutah-desktop:local -o /tmp/kompyutah-desktop.tar`, then load it with `msb image load -i /tmp/kompyutah-desktop.tar -t kompyutah-desktop:local`.
 4. Run `node --experimental-strip-types --import ./scripts/register-ts-hooks.mjs scripts/verify-microsandbox-desktop.ts`. The app default is already microsandbox, so this check does not set `DESKTOP_RUNTIME` or any `E2B_*` variable.
-5. Expect CDP `Browser` in the log, `typed` from `submit_code`'s script, the OTP field equal to `482913`, a PNG under `/tmp/kompyutah-msb-desktop.png`, and HTTP 200 from the printed noVNC URL.
+5. Expect CDP `Browser` in the log, `typed` from `submit_code`'s script, the OTP field equal to `482913`, and a PNG at `/tmp/kompyutah-msb-desktop.png`. noVNC listens on the first free host port from 20000 through 20999, returned as `vncPort`. The URL the script prints uses the name hash, so that URL is the listener only when the hash is the port `create` bound.
 6. Open `/desktop` on the dev server. The frame URL is on the app origin (`/api/desktop/vnc/<desktopId>/vnc.html`), not the printed port. Take control still toggles `view_only` on that URL.

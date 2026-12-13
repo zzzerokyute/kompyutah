@@ -41,7 +41,7 @@
 
 Running computer-use agents on a personal laptop exposes local files and fights over the cursor; running them in stateless sandboxes forces re-authentication on every task. Kompyutah gives each user a dedicated, persistent Linux GUI desktop that stays signed in across pauses and connects to any MCP client without a local daemon.
 
-- **Persistent Linux GUI Desktop**: Dedicated Ubuntu 24.04 microVM (`Xvfb` `DISPLAY=:99`, `openbox`, headed Chrome for Testing on CDP `127.0.0.1:9222`, persistent `/home/agent`) that pauses when idle and resumes with sessions and files intact.
+- **Persistent Linux GUI Desktop**: Dedicated Debian Trixie microVM (`debian:trixie`, Xvfb on `DISPLAY=:99`, Openbox, headed Google Chrome Stable on amd64 and Chromium on arm64, CDP at `127.0.0.1:9222`). Files live under `$HOME` (`/home/agent` on the E2B image, `/root` on the microsandbox image). Idle pause stops the microsandbox VM and keeps the sandbox disk. Guest memory is not kept.
 - **Single Authenticated MCP Endpoint (`/mcp`)**: OAuth-protected via `@better-auth/mcp`, exposing browser (CDP), native UI (AT-SPI), coordinate GUI, shell, file, and VM snapshot tools. `/api/mcp` still answers as an alias.
 - **Live Browser VNC & Human Takeover (`/desktop`)**: Real-time `noVNC` stream with an active takeover lock that pauses incoming MCP mutations while a human steps in for 2FA, SSO, or CAPTCHAs, while recording an audit trail.
 - **Auth, Organizations & Billing**: Better Auth (X/Twitter OAuth, plus email sign-in for existing accounts) backed by PostgreSQL 17 + Drizzle ORM, plus Stripe billing (`Free`, `Personal`, and `Team`). New email sign-up, password reset, and email verification are disabled.
@@ -58,8 +58,10 @@ flowchart LR
   Web --> Desk["/api/desktop + SSE /events"]
   Web --> Bill["/api/billing"]
   Web --> DB["PostgreSQL 17 (Drizzle ORM)"]
-  Desk --> E2B["E2B Embed (infra/e2b)"]
-  E2B --> VM["Firecracker Desktop MicroVM (Xvfb, noVNC :6080, Chrome CDP :9222, AT-SPI)"]
+  Desk --> MSB["microsandbox (default)"]
+  Desk --> E2B["E2B Embed when DESKTOP_RUNTIME=e2b"]
+  MSB --> VM["Desktop guest (Xvfb, noVNC :6080, Chrome CDP :9222, AT-SPI)"]
+  E2B --> VM
 ```
 
 ### Repository Layout
@@ -82,7 +84,8 @@ CHANGELOG.md    Required on every PR (reason + progress)
 | --------------------------------------------------------------- | ------------------------------------------------------- |
 | `/`                                                             | Marketing landing                                       |
 | `/docs`                                                         | MCP client setup (Claude, Cursor, Codex, and others)    |
-| `/docs.md`, `/llms.txt`                                         | Same guides as markdown for agents                      |
+| `/docs.md`                                                      | MCP client guides as markdown                           |
+| `/llms.txt`                                                     | Short index that links to `docs.md` and the legal pages |
 | `/legal`, `/legal/terms`, `/legal/privacy`, `/legal/disclaimer` | Legal pages                                             |
 | `/auth/*`                                                       | Sign-in, sign-up, and the rest of the Better Auth views |
 | `/desktop`                                                      | Own desktop, or `?member=` to watch a teammate          |
@@ -102,6 +105,8 @@ Limits live in [lib/plans.ts](lib/plans.ts). Stripe price IDs are optional in de
 | Free     | $0                    | 30              | 1         | 7 days  | watch      | no      |
 | Personal | $19 / mo, 7-day trial | unlimited       | 10        | 30 days | watch      | no      |
 | Team     | $39 / seat / mo       | unlimited       | 25        | 90 days | watch      | yes     |
+
+The Free catalog allows 30 MCP calls per day. `entitlementsForRuntime` clears that cap when `NODE_ENV` is `development`, which is how `pnpm dev` runs.
 
 ## HTTP API
 
@@ -130,17 +135,17 @@ Auth is a session cookie, except MCP which uses OAuth (`@better-auth/mcp`).
 
 All tools are served from `/mcp` via [server/routes/mcp/index.ts](server/routes/mcp/index.ts) and respect the active human-takeover lock. `/api/mcp` still answers as an alias.
 
-| Tool                 | Purpose                                                                  |
-| -------------------- | ------------------------------------------------------------------------ |
-| `desktop_status`     | Inspect desktop runtime state and takeover lock                          |
-| `desktop_browser`    | Drive persistent Chrome via `agent-browser` over CDP (`127.0.0.1:9222`)  |
-| `desktop_ui`         | Inspect and interact with Linux UI elements via `agent-desktop` (AT-SPI) |
-| `desktop_screenshot` | Capture a screenshot of `DISPLAY=:99`                                    |
-| `desktop_click`      | Coordinate pointer click fallback on X11                                 |
-| `desktop_type`       | Keyboard typing and key-combo fallback on X11                            |
-| `desktop_shell`      | Execute shell commands inside the desktop VM                             |
-| `desktop_file`       | Read and write files inside `/home/agent`                                |
-| `desktop_snapshot`   | List, create, and restore VM snapshots                                   |
+| Tool                 | Purpose                                                                                       |
+| -------------------- | --------------------------------------------------------------------------------------------- |
+| `desktop_status`     | Inspect desktop runtime state and takeover lock                                               |
+| `desktop_browser`    | Drive persistent Chrome via `agent-browser` over CDP (`127.0.0.1:9222`)                       |
+| `desktop_ui`         | Inspect and interact with Linux UI elements via `agent-desktop` (AT-SPI)                      |
+| `desktop_screenshot` | Capture a screenshot of `DISPLAY=:99`                                                         |
+| `desktop_click`      | Coordinate pointer click fallback on X11                                                      |
+| `desktop_type`       | Type text into the focused window on `DISPLAY=:99`, and press Return when `pressEnter` is set |
+| `desktop_shell`      | Execute shell commands inside the desktop VM                                                  |
+| `desktop_file`       | Read or write the guest path the caller passes                                                |
+| `desktop_snapshot`   | List, create, and restore VM snapshots                                                        |
 
 Connect any MCP-compatible client to your deployment's `/mcp` endpoint:
 
@@ -158,8 +163,8 @@ Connect any MCP-compatible client to your deployment's `/mcp` endpoint:
 
 ### Prerequisites
 
-- Node.js `20+` and `pnpm`
-- Docker (for local PostgreSQL 17 via [compose.yaml](compose.yaml))
+- Node.js 20.9.0 or newer, and pnpm 10.34.6 (`package.json` and `mise.toml` pin that pnpm version)
+- Docker, for local PostgreSQL 17 via [compose.yaml](compose.yaml), and for the microsandbox guest image when you want a live desktop
 - **For live desktop microVMs**: A Linux host with `/dev/kvm` (or Apple Silicon M3+ on macOS 15+ running a Lima Linux VM with nested virtualization)
 
 ### Local Setup
@@ -200,35 +205,37 @@ Connect any MCP-compatible client to your deployment's `/mcp` endpoint:
 
 See [.env.example](.env.example) for defaults.
 
-| Variable                                                         | Required         | Description                                                                                                                                                              |
-| ---------------------------------------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `DATABASE_URL`                                                   | Yes              | PostgreSQL connection string                                                                                                                                             |
-| `NEXT_PUBLIC_APP_URL`                                            | Yes              | Public web app URL (`http://localhost:3000` in dev)                                                                                                                      |
-| `NEXT_PUBLIC_POSTHOG_KEY`                                        | No               | PostHog project token. Empty disables analytics. Inlined at build time, so a change needs a rebuild                                                                      |
-| `NEXT_PUBLIC_POSTHOG_HOST`                                       | No               | PostHog ingest host. Defaults to `https://us.i.posthog.com`. A managed proxy such as `https://t.kompyutah.com` is valid. Inlined at build time                           |
-| `NEXT_PUBLIC_POSTHOG_UI_HOST`                                    | No               | PostHog app UI for the toolbar. Defaults to `https://us.posthog.com`, or `https://eu.posthog.com` when the API host is `https://eu.i.posthog.com`. Inlined at build time |
-| `BETTER_AUTH_URL`                                                | Yes              | Base URL serving `/api/auth`                                                                                                                                             |
-| `BETTER_AUTH_SECRET`                                             | Yes              | 32+ byte signing secret (`openssl rand -base64 32`)                                                                                                                      |
-| `TWITTER_CLIENT_ID` / `TWITTER_CLIENT_SECRET`                    | No               | X (Twitter) OAuth 2.0 credentials                                                                                                                                        |
-| `E2B_API_URL` / `E2B_API_KEY` / `E2B_SANDBOX_URL`                | For VMs          | E2B Embed API endpoint, key, and sandbox routing URL                                                                                                                     |
-| `E2B_DESKTOP_TEMPLATE`                                           | For VMs          | Desktop template name (`kompyutah-desktop`)                                                                                                                              |
-| `DESKTOP_RUNTIME`                                                | No               | `microsandbox` (default) or `e2b`                                                                                                                                        |
-| `MICROSANDBOX_DESKTOP_IMAGE`                                     | For microsandbox | OCI image, default `kompyutah-desktop:local`                                                                                                                             |
-| `MICROSANDBOX_DESKTOP_MEMORY_MIB`                                | No               | Guest RAM in MiB, default `1536` (about 2 GiB with Chrome)                                                                                                               |
-| `MICROSANDBOX_VNC_HOST`                                          | No               | Optional. Non-loopback host for a direct local noVNC iframe. `127.0.0.1` uses the app origin                                                                             |
-| `STRIPE_SECRET_KEY` / `STRIPE_WEBHOOK_SECRET` / `STRIPE_PRICE_*` | For billing      | Stripe checkout, webhooks, and Personal/Team price IDs                                                                                                                   |
+| Variable                                                         | Required         | Description                                                                                                                                    |
+| ---------------------------------------------------------------- | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`                                                   | Yes              | PostgreSQL connection string                                                                                                                   |
+| `NEXT_PUBLIC_APP_URL`                                            | Yes              | Public web app URL (`http://localhost:3000` in dev)                                                                                            |
+| `NEXT_PUBLIC_POSTHOG_KEY`                                        | No               | PostHog project token. Empty disables analytics. Inlined at build time, so a change needs a rebuild                                            |
+| `NEXT_PUBLIC_POSTHOG_HOST`                                       | No               | PostHog ingest host. Defaults to `https://us.i.posthog.com`. A managed proxy such as `https://t.kompyutah.com` is valid. Inlined at build time |
+| `NEXT_PUBLIC_POSTHOG_UI_HOST`                                    | No               | Declared for `readPostHogClientConfig`. `startPostHog` and `proxy` do not pass it, so `posthog.init` and the CSP headers follow the API host   |
+| `BETTER_AUTH_URL`                                                | Yes              | Base URL serving `/api/auth`                                                                                                                   |
+| `BETTER_AUTH_SECRET`                                             | Yes              | 32+ byte signing secret (`openssl rand -base64 32`)                                                                                            |
+| `TWITTER_CLIENT_ID` / `TWITTER_CLIENT_SECRET`                    | No               | X (Twitter) OAuth 2.0 credentials                                                                                                              |
+| `E2B_API_URL` / `E2B_API_KEY` / `E2B_SANDBOX_URL`                | For E2B          | Used only when `DESKTOP_RUNTIME=e2b`. API endpoint, key, and sandbox routing URL                                                               |
+| `E2B_DESKTOP_TEMPLATE`                                           | For E2B          | Template name when `DESKTOP_RUNTIME=e2b` (`kompyutah-desktop`)                                                                                 |
+| `DESKTOP_RUNTIME`                                                | No               | `microsandbox` (default) or `e2b`                                                                                                              |
+| `MICROSANDBOX_DESKTOP_IMAGE`                                     | For microsandbox | OCI image, default `kompyutah-desktop:local`                                                                                                   |
+| `MICROSANDBOX_DESKTOP_MEMORY_MIB`                                | No               | Guest RAM in MiB, default `1536` (1.5 GiB). Plan about 2 GiB of host RAM per desktop once Chrome is open                                       |
+| `MICROSANDBOX_VNC_HOST`                                          | No               | Optional. Non-loopback host for a direct local noVNC iframe. `127.0.0.1` uses the app origin                                                   |
+| `STRIPE_SECRET_KEY` / `STRIPE_WEBHOOK_SECRET` / `STRIPE_PRICE_*` | For billing      | Stripe checkout, webhooks, and Personal/Team price IDs                                                                                         |
 
 ## Desktop Infrastructure (E2B)
 
-The microVM runtime lives in [infra/e2b/compose.yaml](infra/e2b/compose.yaml) (separate from the root app Postgres [compose.yaml](compose.yaml) — do not merge them).
+The E2B Embed stack lives in [infra/e2b/compose.yaml](infra/e2b/compose.yaml), separate from the root app Postgres [compose.yaml](compose.yaml). Do not merge them. The Embed stack binds host port 5432, so do not run it on the same machine as the app Postgres container. On the machine where Compose runs, the API uses host networking and listens on port 3000.
 
-1. On a Linux host with `/dev/kvm`, start the E2B Embed stack and forward guest port `3000` to host port `13000` (`E2B_API_URL=http://127.0.0.1:13000`):
+1. On a Linux host with `/dev/kvm`, start the stack:
 
    ```bash
    cd infra/e2b && docker compose up -d --wait
    ```
 
-2. Build and register the `kompyutah-desktop` template:
+   `docker compose up` does not publish port 13000. On that Compose machine the API listens on port 3000 and the client proxy listens on port 3002. Do not run this stack on the same machine as `pnpm dev`, because the app also uses port 3000 and the root Postgres container also uses port 5432. Run Embed in a Linux VM, then forward guest port 3000 to host port 13000 and guest port 3002 to host port 13002. Set `DESKTOP_RUNTIME=e2b`, `E2B_API_URL=http://127.0.0.1:13000`, and `E2B_SANDBOX_URL=http://127.0.0.1:13002`. Copy `E2B_API_KEY` from `docker compose exec ready cat /run/e2b/sdk.env`.
+
+2. From the repository root, with `E2B_API_KEY` set in the root `.env`, build and register the `kompyutah-desktop` template. The script exits when that key is empty.
 
    ```bash
    ./scripts/build-desktop-template.sh

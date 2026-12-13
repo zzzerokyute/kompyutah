@@ -85,8 +85,8 @@ export const idleDesktop: DesktopState = {
   browserUrl: "about:blank",
   browser: { kind: "ready" },
   files: baseFiles,
-  lastTool: "mcp.session.attach(display=:99)",
-  auditLog: ["09:12:04 mcp.session.attach(display=:99)"],
+  lastTool: "desktop_status",
+  auditLog: ["09:12:04 desktop_status"],
   lines: [
     {
       id: "boot-note",
@@ -153,14 +153,14 @@ export const sandboxTasks: SandboxTask[] = [
           cursorTop: 32,
           cursorLeft: 62,
           focus: "browser",
-          lastTool: 'mcp.browser.open("https://news.ycombinator.com")',
-          appendAudit: ['mcp.browser.open("https://news.ycombinator.com")'],
+          lastTool: 'desktop_browser open("https://news.ycombinator.com")',
+          appendAudit: ['desktop_browser open("https://news.ycombinator.com")'],
           lines: [
             received("Research & save notes"),
             {
               id: "res-open",
               kind: "shell",
-              text: 'mcp.browser.open("https://news.ycombinator.com")',
+              text: 'desktop_browser open("https://news.ycombinator.com")',
             },
           ],
         },
@@ -183,8 +183,8 @@ export const sandboxTasks: SandboxTask[] = [
           cursorTop: 52,
           cursorLeft: 32,
           focus: "terminal",
-          lastTool: 'mcp.fs.write("/home/you/notes/morning-digest.md")',
-          appendAudit: ['mcp.fs.write("/home/you/notes/morning-digest.md")'],
+          lastTool: 'desktop_file write("$HOME/notes/morning-digest.md")',
+          appendAudit: ['desktop_file write("$HOME/notes/morning-digest.md")'],
           appendLines: [
             {
               id: "res-scan",
@@ -194,7 +194,7 @@ export const sandboxTasks: SandboxTask[] = [
             {
               id: "res-write",
               kind: "shell",
-              text: "cat > /home/you/notes/morning-digest.md",
+              text: "cat > $HOME/notes/morning-digest.md",
             },
           ],
         },
@@ -208,8 +208,8 @@ export const sandboxTasks: SandboxTask[] = [
           cursorTop: 74,
           cursorLeft: 68,
           focus: "files",
-          lastTool: "mcp.screenshot() · saved morning-digest.md",
-          appendAudit: ["mcp.screenshot() · ok"],
+          lastTool: "desktop_screenshot · saved morning-digest.md",
+          appendAudit: ["desktop_screenshot · ok"],
           addFiles: [
             {
               id: "morning-digest",
@@ -222,7 +222,7 @@ export const sandboxTasks: SandboxTask[] = [
             {
               id: "res-complete",
               kind: "strong",
-              text: "✓ saved /home/you/notes/morning-digest.md (persists on disk)",
+              text: "✓ saved $HOME/notes/morning-digest.md (persists on disk)",
             },
           ],
         },
@@ -244,8 +244,8 @@ export const sandboxTasks: SandboxTask[] = [
           cursorTop: 48,
           cursorLeft: 28,
           focus: "terminal",
-          lastTool: 'mcp.shell.exec("git status && pnpm dev")',
-          appendAudit: ['mcp.shell.exec("git status && pnpm dev")'],
+          lastTool: 'desktop_shell("git status && pnpm dev")',
+          appendAudit: ['desktop_shell("git status && pnpm dev")'],
           lines: [
             received("Fix layout & capture diff"),
             {
@@ -270,8 +270,8 @@ export const sandboxTasks: SandboxTask[] = [
             title: "✓ 0px horizontal overflow",
             detail: "verified across 1440px and 390px viewports",
           },
-          lastTool: "mcp.browser.click(412, 184)",
-          appendAudit: ["mcp.browser.click(412, 184)"],
+          lastTool: "desktop_browser click(412, 184)",
+          appendAudit: ["desktop_browser click(412, 184)"],
           appendLines: [
             {
               id: "lay-check",
@@ -281,7 +281,7 @@ export const sandboxTasks: SandboxTask[] = [
             {
               id: "lay-shot",
               kind: "shell",
-              text: "mcp.screenshot --out ~/workspace/after-fix.png",
+              text: "desktop_screenshot",
             },
           ],
         },
@@ -295,8 +295,8 @@ export const sandboxTasks: SandboxTask[] = [
           cursorTop: 74,
           cursorLeft: 66,
           focus: "files",
-          lastTool: "mcp.fs.save(after-fix.png)",
-          appendAudit: ["mcp.fs.save(after-fix.png)"],
+          lastTool: "desktop_file(after-fix.png)",
+          appendAudit: ["desktop_file(after-fix.png)"],
           addFiles: [
             {
               id: "after-fix",
@@ -309,7 +309,7 @@ export const sandboxTasks: SandboxTask[] = [
             {
               id: "lay-done",
               kind: "strong",
-              text: "✓ visual diff saved to /home/you/workspace/after-fix.png",
+              text: "✓ visual diff saved to $HOME/workspace/after-fix.png",
             },
           ],
         },
@@ -331,8 +331,8 @@ export const sandboxTasks: SandboxTask[] = [
           cursorTop: 50,
           cursorLeft: 30,
           focus: "terminal",
-          lastTool: 'mcp.shell.exec("curl -s https://staging.app/health")',
-          appendAudit: ['mcp.shell.exec("curl -s https://staging.app/health")'],
+          lastTool: 'desktop_shell("curl -s https://staging.app/health")',
+          appendAudit: ['desktop_shell("curl -s https://staging.app/health")'],
           lines: [
             received("Check staging deploy"),
             {
@@ -357,8 +357,8 @@ export const sandboxTasks: SandboxTask[] = [
             status: '{"status":"ok","session":"persistent","vnc":"ready"}',
             detail: "signed-in session intact · 4/4 checks passed",
           },
-          lastTool: "mcp.browser.verify(status=200)",
-          appendAudit: ["mcp.browser.verify(status=200)"],
+          lastTool: "desktop_browser(status=200)",
+          appendAudit: ["desktop_browser(status=200)"],
           appendLines: [
             {
               id: "stg-ok",
@@ -377,8 +377,8 @@ export const sandboxTasks: SandboxTask[] = [
           cursorTop: 74,
           cursorLeft: 64,
           focus: "files",
-          lastTool: "mcp.audit.flush(deploy-report.log)",
-          appendAudit: ["mcp.audit.flush(deploy-report.log)"],
+          lastTool: "desktop_shell(deploy-report.log)",
+          appendAudit: ["desktop_shell(deploy-report.log)"],
           addFiles: [
             {
               id: "deploy-log",
