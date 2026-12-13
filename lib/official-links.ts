@@ -22,6 +22,18 @@ export const CONNECT_LINKS = [
     external: true,
   },
   {
+    label: "coinmarketcap",
+    href: "https://dex.coinmarketcap.com/token/robinhood/0x11582724a2ff273b156a88e349b453c6c4288ab4/",
+    display: "dex.coinmarketcap.com/token/robinhood/0x1158…8ab4",
+    external: true,
+  },
+  {
+    label: "coingecko",
+    href: "https://www.coingecko.com/en/coins/kompyutah",
+    display: "coingecko.com/en/coins/kompyutah",
+    external: true,
+  },
+  {
     label: "email",
     href: `mailto:${CONTACT_EMAIL}`,
     display: CONTACT_EMAIL,
