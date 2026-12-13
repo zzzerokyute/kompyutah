@@ -58,5 +58,24 @@ test("the owner of a running desktop is allowed on the sandbox port", () => {
     ok: true,
     sandboxId: "desk-user-a",
     upstreamPort: microsandboxVncPort("desk-user-a"),
+    desktopId: "",
+    inputControl: false,
   })
+})
+
+test("a stored vnc port is used and the hashed port is only the fallback", () => {
+  const stored = decideVncProxy({
+    sessionUserId: "user-a",
+    desktop: { ...ownerDesktop, id: "row-1", vncPort: 20444 },
+    inputControl: true,
+    stream: { ok: true },
+  })
+  assert.deepEqual(stored, {
+    ok: true,
+    sandboxId: "desk-user-a",
+    upstreamPort: 20444,
+    desktopId: "row-1",
+    inputControl: true,
+  })
+  assert.notEqual(20444, microsandboxVncPort("desk-user-a"))
 })

@@ -1,5 +1,12 @@
 import { relations } from "drizzle-orm"
-import { pgTable, text, timestamp, boolean, index } from "drizzle-orm/pg-core"
+import {
+  pgTable,
+  text,
+  timestamp,
+  boolean,
+  integer,
+  index,
+} from "drizzle-orm/pg-core"
 
 import { user } from "./auth-schema"
 
@@ -15,6 +22,7 @@ export const desktop = pgTable(
     templateId: text("template_id").default("base").notNull(),
     status: text("status").default("stopped").notNull(),
     vncUrl: text("vnc_url"),
+    vncPort: integer("vnc_port"),
     takeoverActive: boolean("takeover_active").default(false).notNull(),
     takeoverByUserId: text("takeover_by_user_id").references(() => user.id, {
       onDelete: "set null",

@@ -24,14 +24,14 @@ const MCP_TOOLS = [
 ] as const
 
 const AUDIT_TRAIL = [
-  { time: "09:14:02", event: "mcp.open(url)", tone: "muted" },
-  { time: "09:14:05", event: "mcp.click(412, 228)", tone: "muted" },
+  { time: "09:14:02", event: "desktop_browser open", tone: "muted" },
+  { time: "09:14:05", event: "desktop_browser click", tone: "muted" },
   {
     time: "09:14:09",
-    event: "human.takeover() · paused agent",
+    event: "human.takeover · writes blocked",
     tone: "cobalt",
   },
-  { time: "09:14:18", event: "human.resume()", tone: "green" },
+  { time: "09:14:18", event: "human.release", tone: "green" },
 ] as const
 
 const LAPTOP_PAINS = [
@@ -82,7 +82,7 @@ export function Storyboard({
 
   async function copyEndpoint() {
     try {
-      await navigator.clipboard.writeText(snippet)
+      await navigator.clipboard.writeText(endpoint)
       setCopied(true)
       toast(
         "MCP endpoint copied",
@@ -128,12 +128,9 @@ export function Storyboard({
                   still here tomorrow
                 </h3>
                 <p className="mt-2 text-sm leading-relaxed text-[var(--fg-muted)]">
-                  no re-authenticating on every run. open tabs, cookies, and
-                  working notes remain in your isolated{" "}
-                  <code className="font-mono text-xs text-[var(--fg-ink)]">
-                    /home
-                  </code>{" "}
-                  exactly where your agent left them.
+                  files and the browser profile stay on disk. chromium starts
+                  again at about:blank after idle, and terminal processes are
+                  gone.
                 </p>
               </div>
             </div>
@@ -191,12 +188,12 @@ export function Storyboard({
                       </div>
 
                       <span className="font-note text-lg text-[var(--accent-crimson)]">
-                        paused cleanly on idle
+                        disk kept on idle
                       </span>
                     </div>
 
                     <div className="rounded-lg border border-dashed border-[var(--border-subtle)] bg-[var(--bg-paper)] px-3.5 py-2.5 font-mono text-[11px] text-[var(--fg-muted)]">
-                      /home/you · 4 vCPU · 8 GB RAM · X11 DISPLAY=:99
+                      $HOME · 2 vCPU · 1536 MiB RAM · 8 GiB disk · DISPLAY=:99
                     </div>
                   </div>
                 </div>

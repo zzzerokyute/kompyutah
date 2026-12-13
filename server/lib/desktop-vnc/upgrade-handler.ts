@@ -11,9 +11,44 @@ const websocketServer = new WebSocketServer({
   },
 })
 
+const VNC_INPUT_MIN_INTERVAL_MS = 60_000
+const lastVncInputAt = new Map<string, number>()
+
+export type VncInputActivity = {
+  desktopId?: string
+  inputControl?: boolean
+  noteInput?: (desktopId: string, at: Date) => void
+  now?: () => Date
+}
+
+export function recordVncClientInput(
+  activity: VncInputActivity | undefined
+): boolean {
+  if (!activity?.inputControl || !activity.desktopId || !activity.noteInput) {
+    return false
+  }
+  const at = activity.now?.() ?? new Date()
+  const previous = lastVncInputAt.get(activity.desktopId)
+  if (
+    previous !== undefined &&
+    at.getTime() - previous < VNC_INPUT_MIN_INTERVAL_MS
+  ) {
+    return false
+  }
+  lastVncInputAt.set(activity.desktopId, at.getTime())
+  activity.noteInput(activity.desktopId, at)
+  return true
+}
+
+export function resetVncInputActivityForTests(): void {
+  lastVncInputAt.clear()
+}
+
 export type VncUpgradeDeps = {
   authorize: (desktopId: string, headers: Headers) => Promise<VncProxyDecision>
   openUpstream: (port: number) => WebSocket
+  noteInput?: (desktopId: string, at: Date) => void
+  now?: () => Date
 }
 
 export function matchVncWebSocketPath(url: string | undefined): string | null {
@@ -67,7 +102,11 @@ function rejectUpgrade(
   socket.destroy()
 }
 
-function pipeWebSockets(client: WebSocket, upstream: WebSocket): void {
+function pipeWebSockets(
+  client: WebSocket,
+  upstream: WebSocket,
+  activity?: VncInputActivity
+): void {
   const pending: { data: RawData; binary: boolean }[] = []
 
   const sendUpstream = (data: RawData, binary: boolean) => {
@@ -86,6 +125,7 @@ function pipeWebSockets(client: WebSocket, upstream: WebSocket): void {
 
   client.on("message", (data, isBinary) => {
     sendUpstream(data, isBinary)
+    recordVncClientInput(activity)
   })
   upstream.on("open", flushPending)
   if (upstream.readyState === WebSocket.OPEN) flushPending()
@@ -130,7 +170,12 @@ export async function handleVncUpgrade(
     await new Promise<void>((resolve, reject) => {
       websocketServer.handleUpgrade(req, socket, head, (client) => {
         try {
-          pipeWebSockets(client, deps.openUpstream(decision.upstreamPort))
+          pipeWebSockets(client, deps.openUpstream(decision.upstreamPort), {
+            desktopId: decision.desktopId,
+            inputControl: decision.inputControl,
+            noteInput: deps.noteInput,
+            now: deps.now,
+          })
           resolve()
         } catch (error) {
           reject(error)

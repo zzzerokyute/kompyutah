@@ -6,12 +6,22 @@ import {
   SandboxNotFoundError,
   SnapshotNotFoundError,
 } from "microsandbox"
+import { RestoreBuilder } from "microsandbox/native"
 
 import {
+  allocateMicrosandboxVncPort,
   microsandboxName,
-  microsandboxVncPort,
+  microsandboxRestoreName,
   microsandboxVncUrl,
+  probeVncPortFree,
 } from "./microsandbox-address"
+import {
+  bindRestoredSandbox,
+  applyCheckpointMode,
+  captureMicrosandboxCheckpoint,
+  stopSandboxBounded,
+  waitUntilSandboxStopped,
+} from "./microsandbox-control"
 import { memoryReleaseSteps } from "../desktop-lifecycle"
 import {
   DesktopRuntimeError,
@@ -34,6 +44,8 @@ export type MicrosandboxDesktopConfig = {
   cpus: number
   vncHost: string
   vncBind: string
+  listUsedVncPorts?: () => Promise<readonly number[]>
+  probeVncPort?: (port: number) => Promise<boolean>
 }
 
 function fail(error: unknown, code: string): never {
@@ -135,24 +147,12 @@ async function openSandbox(name: string): Promise<Sandbox | null> {
   }
 }
 
-const PAUSE_STOP_TIMEOUT_MS = 30_000
-
 async function stopKeepingDisk(sandbox: Sandbox): Promise<void> {
-  await sandbox.requestStop()
-  try {
-    await sandbox.stopWithTimeout(PAUSE_STOP_TIMEOUT_MS)
-  } catch (error) {
-    const status = await sandbox.status()
-    if (
-      status === "stopped" ||
-      status === "crashed" ||
-      status === "created" ||
-      status === "draining"
-    ) {
-      return
-    }
-    throw error
-  }
+  await waitUntilSandboxStopped({
+    requestStop: () => sandbox.requestStop(),
+    stopWithTimeout: (timeoutMs) => sandbox.stopWithTimeout(timeoutMs),
+    status: () => sandbox.status(),
+  })
 }
 
 async function settledStatus(sandbox: Sandbox): Promise<string> {
@@ -194,6 +194,17 @@ export function createMicrosandboxRuntime(
 ): DesktopRuntime {
   const image = config.image.trim()
 
+  async function allocatePort(): Promise<number> {
+    const used = config.listUsedVncPorts ? await config.listUsedVncPorts() : []
+    return allocateMicrosandboxVncPort({
+      usedPorts: used,
+      probe: (port) =>
+        config.probeVncPort
+          ? config.probeVncPort(port)
+          : probeVncPortFree(port, config.vncBind),
+    })
+  }
+
   return {
     kind: "microsandbox",
     isConfigured: () => image.length > 0,
@@ -206,7 +217,7 @@ export function createMicrosandboxRuntime(
           NOT_CONFIGURED.code
         )
       const name = microsandboxName(input.userId)
-      const port = microsandboxVncPort(name)
+      const port = await allocatePort()
       try {
         const sandbox = await Sandbox.builder(name)
           .image(image)
@@ -219,12 +230,49 @@ export function createMicrosandboxRuntime(
           .connectOrCreate()
         await sandbox.detach()
         await runningSandbox(name)
-        return { sandboxId: name }
+        return { sandboxId: name, vncPort: port }
       } catch (error) {
         if (error instanceof ImageNotFoundError) {
           fail(error, "MSB_IMAGE_MISSING")
         }
         fail(error, "MSB_CREATE_FAILED")
+      }
+    },
+    async restore(input) {
+      if (!image)
+        throw new DesktopRuntimeError(
+          NOT_CONFIGURED.message,
+          503,
+          NOT_CONFIGURED.code
+        )
+      const name = microsandboxRestoreName(input.userId)
+      const port = await allocatePort()
+      try {
+        await bindRestoredSandbox({
+          snapshotId: input.snapshotId,
+          name,
+          bind: config.vncBind,
+          port,
+          open: (snapshotId) => new RestoreBuilder(snapshotId),
+        })
+        await runningSandbox(name)
+        return { sandboxId: name, vncPort: port }
+      } catch (error) {
+        try {
+          const leftover = await openSandbox(name)
+          if (leftover) {
+            await stopSandboxBounded({
+              status: () => leftover.status(),
+              resume: () => leftover.resume(),
+              stopWithTimeout: (timeoutMs) =>
+                leftover.stopWithTimeout(timeoutMs),
+              killWithTimeout: (timeoutMs) =>
+                leftover.killWithTimeout(timeoutMs),
+            })
+            await Sandbox.remove(name)
+          }
+        } catch {}
+        fail(error, "MSB_RESTORE_FAILED")
       }
     },
     async observe(sandboxId) {
@@ -294,9 +342,12 @@ export function createMicrosandboxRuntime(
       try {
         const sandbox = await openSandbox(sandboxId)
         if (!sandbox) return
-        const status = await sandbox.status()
-        if (status === "paused") await sandbox.resume()
-        if (status !== "stopped") await sandbox.stop()
+        await stopSandboxBounded({
+          status: () => sandbox.status(),
+          resume: () => sandbox.resume(),
+          stopWithTimeout: (timeoutMs) => sandbox.stopWithTimeout(timeoutMs),
+          killWithTimeout: (timeoutMs) => sandbox.killWithTimeout(timeoutMs),
+        })
         await Sandbox.remove(sandboxId)
       } catch (error) {
         if (error instanceof SandboxNotFoundError) return
@@ -317,9 +368,15 @@ export function createMicrosandboxRuntime(
           )
         }
         const name = options?.name ?? `snap-${sandboxId}`
-        const captured = await sandbox.checkpoint(name)
-        const snapshotId = captured.name ?? captured.digest
-        return { snapshotId, names: [snapshotId] }
+        const mode = options?.mode === "filesystem" ? "filesystem" : "full"
+        const captured = await captureMicrosandboxCheckpoint(
+          () =>
+            sandbox.snapshotWith(name, (capture) =>
+              applyCheckpointMode(capture, mode)
+            ),
+          mode
+        )
+        return { snapshotId: captured.snapshotId, names: [captured.snapshotId] }
       } catch (error) {
         fail(error, "MSB_SNAPSHOT_FAILED")
       }

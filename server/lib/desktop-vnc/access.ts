@@ -25,6 +25,7 @@ export async function authorizeVncProxy(
       userId: desktop.userId,
       sandboxId: desktop.sandboxId,
       status: desktop.status,
+      vncPort: desktop.vncPort,
     })
     .from(desktop)
     .where(eq(desktop.id, desktopId))
@@ -40,11 +41,14 @@ export async function authorizeVncProxy(
     sessionUserId: session.user.id,
     desktop: row
       ? {
+          id: desktopId,
           userId: row.userId,
           sandboxId: row.sandboxId,
           status: row.status,
+          vncPort: row.vncPort,
         }
       : null,
+    inputControl: stream.ok ? !stream.readOnly : false,
     stream: stream.ok
       ? { ok: true }
       : {

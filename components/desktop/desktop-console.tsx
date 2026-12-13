@@ -39,6 +39,15 @@ import {
 } from "@/lib/settings-billing"
 import { api } from "@/lib/eden"
 import {
+  applySyncEntitlementUsage,
+  desktopStartDisabled,
+  desktopStreamShouldConnect,
+  shouldRefetchAfterUtcMidnight,
+  utcDayKey,
+} from "@/lib/desktop-console"
+import {
+  agentResumedNotice,
+  canSettleHandoff,
   handoffAlert,
   handoffDocumentTitle,
   handoffState,
@@ -165,13 +174,13 @@ export function DesktopConsole({
   const [terminateConfirmText, setTerminateConfirmText] = useState("")
   const [mounted, setMounted] = useState(false)
   const [runtimeNoteDismissed, setRuntimeNoteDismissed] = useState(false)
-  const [tabVisible, setTabVisible] = useState(true)
   const [streamState, setStreamState] = useState<StreamState>("connecting")
   const [declineNote, setDeclineNote] = useState("")
   const [alertPermission, setAlertPermission] = useState<
     NotificationPermission | "unsupported"
   >("unsupported")
   const vncFrameRef = useRef<HTMLIFrameElement>(null)
+  const refreshDesktopRef = useRef<() => Promise<void>>(async () => {})
   const focusVncRef = useRef(false)
   const handoffRef = useRef(handoffState(initialData.pendingHelp))
   const titleBaseRef = useRef("kompyutah")
@@ -203,19 +212,11 @@ export function DesktopConsole({
     } catch {
       // Private mode can block storage. The note stays dismissible for this view.
     }
-    const onVisibility = () => {
-      setTabVisible(document.visibilityState === "visible")
-    }
-    onVisibility()
-    document.addEventListener("visibilitychange", onVisibility)
     titleBaseRef.current = document.title || "kompyutah"
     if (typeof Notification === "undefined") {
       setAlertPermission("unsupported")
     } else {
       setAlertPermission(Notification.permission)
-    }
-    return () => {
-      document.removeEventListener("visibilitychange", onVisibility)
     }
   }, [])
 
@@ -263,9 +264,12 @@ export function DesktopConsole({
   useEffect(() => {
     const next = handoffState(data.pendingHelp)
     const previous = handoffRef.current
-    if (previous.phase === "open" && next.phase === "idle") {
-      toast("Agent resumed")
-    }
+    const resumed = agentResumedNotice({
+      queueBecameEmpty: previous.phase === "open" && next.phase === "idle",
+      takeoverActive,
+      takeoverByName: desktop?.takeoverByName ?? null,
+    })
+    if (resumed) toast(resumed)
     const alert = handoffAlert({
       previous,
       next,
@@ -285,7 +289,7 @@ export function DesktopConsole({
       next.phase === "open",
       titleBaseRef.current
     )
-  }, [handoffKey, data.pendingHelp])
+  }, [handoffKey, data.pendingHelp, takeoverActive, desktop?.takeoverByName])
 
   useEffect(() => {
     if (!focusVncRef.current || data.readOnly) return
@@ -299,14 +303,26 @@ export function DesktopConsole({
     }
   }, [data.readOnly])
 
+  useEffect(() => {
+    let fetchedDay = utcDayKey(new Date())
+    const timer = setInterval(() => {
+      const now = new Date()
+      if (!shouldRefetchAfterUtcMidnight({ fetchedDay, now })) return
+      fetchedDay = utcDayKey(now)
+      void refreshDesktopRef.current()
+    }, 30_000)
+    return () => clearInterval(timer)
+  }, [])
+
   // Real-time SSE stream for audit log, desktop state, and snapshots
   useEffect(() => {
-    if (!mounted || !desktop?.id || !tabVisible) {
+    const desktopId = desktop?.id
+    if (!desktopStreamShouldConnect({ mounted, desktopId }) || !desktopId) {
       setStreamState("paused")
       return
     }
 
-    const params = new URLSearchParams({ desktopId: desktop.id })
+    const params = new URLSearchParams({ desktopId })
     if (resolvedOrgId) {
       params.set("organizationId", resolvedOrgId)
     }
@@ -331,6 +347,9 @@ export function DesktopConsole({
           auditLogs: AuditLogDto[]
           snapshots: SnapshotDto[]
           pendingHelp?: DesktopResponse["pendingHelp"]
+          entitlement?: {
+            usage: DesktopResponse["entitlement"]["usage"]
+          }
         }
         setData((prev) => {
           const nextDesktop = payload.desktop
@@ -346,6 +365,10 @@ export function DesktopConsole({
             snapshots: payload.snapshots,
             pendingHelp: payload.pendingHelp ?? prev.pendingHelp,
             readOnly: nextReadOnly,
+            entitlement: {
+              ...prev.entitlement,
+              usage: applySyncEntitlementUsage(prev.entitlement.usage, payload),
+            },
           }
         })
         setStreamState("live")
@@ -444,7 +467,7 @@ export function DesktopConsole({
       eventSource.removeEventListener("help", onHelp)
       eventSource.close()
     }
-  }, [mounted, desktop?.id, tabVisible, resolvedOrgId, user.id])
+  }, [mounted, desktop?.id, resolvedOrgId, user.id])
 
   const formattedLastActive = !mounted
     ? "—"
@@ -550,6 +573,8 @@ export function DesktopConsole({
       setBusyAction(null)
     }
   }
+
+  refreshDesktopRef.current = refreshDesktop
 
   async function startDesktop() {
     setBusyAction("start")
@@ -1189,6 +1214,10 @@ export function DesktopConsole({
                   controlling={isViewerHoldingTakeover}
                   busy={busyAction !== null}
                   canTakeControl={isOwnDesktop || data.canTakeover}
+                  canSettle={canSettleHandoff({
+                    isOwnDesktop,
+                    canTakeover: data.canTakeover,
+                  })}
                   declineNote={declineNote}
                   onDeclineNote={setDeclineNote}
                   onTakeControl={takeControlFromHandoff}
@@ -1260,13 +1289,16 @@ export function DesktopConsole({
                   {isOwnDesktop && !isRunning ? (
                     <button
                       type="button"
-                      disabled={busyAction !== null}
+                      disabled={desktopStartDisabled({
+                        busy: busyAction !== null,
+                        status,
+                      })}
                       onClick={startDesktop}
                       className={`btn-aqua mt-6 inline-flex items-center gap-2 px-4 py-2 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50 ${focusRing}`}
                     >
                       <Play className="size-3.5" aria-hidden />
                       <span>
-                        {busyAction === "start"
+                        {busyAction === "start" || status === "starting"
                           ? "starting desktop..."
                           : status === "paused"
                             ? "resume desktop"

@@ -6,11 +6,15 @@ import type * as LifecycleModule from "./desktop-lifecycle"
 const {
   activityTouchesDesktop,
   admitRunningDesktop,
+  DESKTOP_TRANSITION_GRACE_MS,
   desktopIsIdle,
   memoryReleaseSteps,
   parseMemAvailableMib,
   reconcileDesktopStatus,
+  shouldAttachDesktopStream,
   shouldStopDuringReconcile,
+  snapshotRowAfterDelete,
+  startClaimIsOpen,
 } = (await import(
   new URL("./desktop-lifecycle.ts", import.meta.url).href
 )) as typeof LifecycleModule
@@ -182,6 +186,106 @@ test("pause frees a resident vm by stopping it, including a legacy resident paus
   assert.equal(memoryReleaseSteps("stopped"), "none")
   assert.equal(memoryReleaseSteps("missing"), "none")
   assert.equal(memoryReleaseSteps("crashed"), "stop")
+})
+
+test("a pausing row older than the grace becomes running again while the vm is up", () => {
+  const now = new Date("2026-12-13T09:00:00.000Z")
+  const stale = new Date(now.getTime() - DESKTOP_TRANSITION_GRACE_MS - 1)
+  const fresh = new Date(now.getTime() - 1_000)
+  assert.deepEqual(
+    reconcileDesktopStatus({
+      dbStatus: "pausing",
+      hasSandboxId: true,
+      observed: "running",
+      updatedAt: stale,
+      now,
+    }),
+    { status: "running", clearVnc: false }
+  )
+  assert.deepEqual(
+    reconcileDesktopStatus({
+      dbStatus: "pausing",
+      hasSandboxId: true,
+      observed: "running",
+      updatedAt: fresh,
+      now,
+    }),
+    { status: "pausing", clearVnc: true }
+  )
+})
+
+test("a starting row with no sandbox stays until the grace expires", () => {
+  const now = new Date("2026-12-13T09:00:00.000Z")
+  const fresh = new Date(now.getTime() - 1_000)
+  const stale = new Date(now.getTime() - DESKTOP_TRANSITION_GRACE_MS)
+  assert.deepEqual(
+    reconcileDesktopStatus({
+      dbStatus: "starting",
+      hasSandboxId: false,
+      observed: null,
+      updatedAt: fresh,
+      now,
+    }),
+    { status: "starting", clearVnc: true }
+  )
+  assert.deepEqual(
+    reconcileDesktopStatus({
+      dbStatus: "starting",
+      hasSandboxId: false,
+      observed: null,
+      updatedAt: stale,
+      now,
+    }),
+    { status: "error", clearVnc: true }
+  )
+})
+
+test("a second start is refused only while starting is inside the grace", () => {
+  const now = new Date("2026-12-13T09:00:00.000Z")
+  assert.equal(
+    startClaimIsOpen({
+      status: "starting",
+      updatedAt: new Date(now.getTime() - 1_000),
+      now,
+    }),
+    false
+  )
+  assert.equal(
+    startClaimIsOpen({
+      status: "starting",
+      updatedAt: new Date(now.getTime() - DESKTOP_TRANSITION_GRACE_MS),
+      now,
+    }),
+    true
+  )
+  assert.equal(
+    startClaimIsOpen({
+      status: "running",
+      updatedAt: now,
+      now,
+    }),
+    true
+  )
+})
+
+test("a checkpoint row stays when delete throws and goes when the snapshot is already gone", () => {
+  assert.equal(
+    snapshotRowAfterDelete({ configured: true, thrown: true }),
+    "keep-row"
+  )
+  assert.equal(
+    snapshotRowAfterDelete({ configured: true, removed: true }),
+    "delete-row"
+  )
+  assert.equal(
+    snapshotRowAfterDelete({ configured: true, removed: false }),
+    "delete-row"
+  )
+})
+
+test("an aborted desktop stream does not attach listeners", () => {
+  assert.equal(shouldAttachDesktopStream(true), false)
+  assert.equal(shouldAttachDesktopStream(false), true)
 })
 
 test("reconcile is idempotent and does not invent a sandbox for a stopped desktop", () => {

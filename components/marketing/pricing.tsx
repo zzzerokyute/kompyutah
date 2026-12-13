@@ -54,10 +54,10 @@ const PLANS: readonly Plan[] = [
     price: "$19",
     cadence: "per month · 7-day free trial",
     note: "best for everyday use",
-    blurb: "your own persistent cloud desktop, all day.",
+    blurb: "your own cloud desktop. it pauses after 20 minutes idle.",
     featuresPrefix: "everything in free, plus",
     features: [
-      "1 persistent cloud desktop (4 vCPU · 8 GB RAM)",
+      "1 cloud desktop (2 vCPU, 1536 MiB RAM, 8 GiB disk)",
       "Unlimited MCP tool calls per day",
       "10 instant checkpoint snapshots",
       "Live browser VNC view & instant cursor takeover",

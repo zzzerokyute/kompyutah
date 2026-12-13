@@ -47,34 +47,37 @@ export default function PrivacyPage() {
         <h2>2. isolated cloud desktops &amp; vnc streaming</h2>
         <p>
           Each user&apos;s cloud desktop runs inside a dedicated,
-          hardware-isolated microVM with its own persistent{" "}
-          <code className="font-mono text-xs text-[var(--fg-ink)]">/home</code>{" "}
-          directory, Chromium profile, cookies, and saved checkpoints.
+          hardware-isolated microVM with its own home directory, Chromium
+          profile on disk, and saved checkpoints.
         </p>
         <p className="mt-2.5">
           Live browser VNC streams (`DISPLAY=:99`) are proxied over an
-          authenticated connection solely so you (or authorized members of your
-          Team workspace) can observe and take over control. Kompyutah does not
-          sell, share, or use your private desktop files, browser sessions, or
-          VNC frames to train third-party AI models.
+          authenticated connection so you can observe your desktop. Teammates
+          can watch a shared desktop. Taking control of someone else&apos;s
+          desktop requires a team subscription, which is not available yet.
+          Kompyutah does not sell, share, or use your private desktop files,
+          browser sessions, or VNC frames to train third-party AI models.
         </p>
       </section>
 
       <section>
         <h2>3. audit trail retention</h2>
         <p>
-          Chronological MCP tool-call and human-takeover audit records are
-          retained according to your active plan:
+          The desktop audit list uses your active plan&apos;s window. Older rows
+          stay in the database. The list hides them. Current accounts are on the
+          free window:
         </p>
         <ul>
           <li>
-            <strong>Free:</strong> 7-day session audit trail retention.
+            <strong>Free:</strong> 7 days in the audit list.
           </li>
           <li>
-            <strong>Personal:</strong> 30-day session audit trail retention.
+            <strong>Personal:</strong> 30 days in the audit list, when that plan
+            is active.
           </li>
           <li>
-            <strong>Team:</strong> 90-day session audit trail retention.
+            <strong>Team:</strong> 90 days in the audit list, when that plan is
+            active.
           </li>
         </ul>
       </section>

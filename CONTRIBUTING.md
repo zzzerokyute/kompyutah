@@ -4,7 +4,7 @@ Kompyutah is a cloud desktop. The Next.js app serves the site, auth, and API. Th
 
 ## Setup
 
-You need Node.js 20 or newer, pnpm, and Docker. Docker is only for the local PostgreSQL 17 container in `compose.yaml`.
+You need Node.js 20.9.0 or newer, pnpm 10.34.6, and Docker. `package.json` and `mise.toml` pin that pnpm version. Next.js exits on Node.js 20.0.0 through 20.8.x. `compose.yaml` starts the local PostgreSQL 17 container. Docker also builds the microsandbox guest when you want a live desktop.
 
 1. Install dependencies.
 
@@ -49,6 +49,7 @@ These scripts are the `scripts` entries in `package.json`.
 | `start`         | `pnpm start`         | Serve the production build                |
 | `lint`          | `pnpm lint`          | Run oxlint                                |
 | `format`        | `pnpm format`        | Format with oxfmt                         |
+| `prepare`       | `pnpm install`       | Install the Husky git hooks               |
 | `typecheck`     | `pnpm typecheck`     | `tsc --noEmit`                            |
 | `db:generate`   | `pnpm db:generate`   | Generate Drizzle migrations               |
 | `db:migrate`    | `pnpm db:migrate`    | Apply Drizzle migrations                  |

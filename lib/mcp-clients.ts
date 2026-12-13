@@ -60,7 +60,7 @@ export function mcpClientGuides(endpoint: string): McpClientGuide[] {
       steps: [
         "On a Pro or Max plan, open Customize, then Connectors. Choose Add, then Add custom connector.",
         "Name it kompyutah and paste the endpoint, including /mcp.",
-        "When Claude shows the OAuth client choice, pick Use Claude's published identity. Do not add an API key or request header. Kompyutah does not issue a client id.",
+        "When Claude shows the OAuth client choice, pick Use Claude's published identity. Do not add an API key or request header. You do not paste a pre-shared client id. The server can still register a client and issue a client id.",
         "On Team and Enterprise plans an owner adds the connector under Organization settings, Connectors, Add, Custom, Web. Members then connect it from Customize.",
       ],
       snippets: [
@@ -298,7 +298,7 @@ export function renderLlmsTxt(origin: string): string {
 
 > A persistent cloud desktop for one person. An AI client drives it through one OAuth-protected MCP endpoint, and the same desktop is visible in the browser over VNC.
 
-Each account has one Linux desktop that keeps files, cookies, and working state across pauses. The MCP server for this deployment is \`${origin}${MCP_PATH}\`. OAuth discovery stays at \`/.well-known/oauth-protected-resource\` and \`/.well-known/oauth-authorization-server\`.
+Each account has one Linux desktop. Files on its disk survive a pause, and the live session starts again afterward. The MCP server for this deployment is \`${origin}${MCP_PATH}\`. OAuth discovery stays at \`/.well-known/oauth-protected-resource\` and \`/.well-known/oauth-authorization-server\`.
 
 Base URL: ${base}
 

@@ -10,6 +10,7 @@ export function HandoffBanner({
   controlling,
   busy,
   canTakeControl,
+  canSettle,
   declineNote,
   onDeclineNote,
   onTakeControl,
@@ -22,6 +23,7 @@ export function HandoffBanner({
   controlling: boolean
   busy: boolean
   canTakeControl: boolean
+  canSettle: boolean
   declineNote: string
   onDeclineNote: (value: string) => void
   onTakeControl: () => void
@@ -65,14 +67,16 @@ export function HandoffBanner({
               Take control
             </button>
           ) : null}
-          <button
-            type="button"
-            disabled={busy}
-            onClick={onDone}
-            className={`btn-paper inline-flex min-h-8 items-center px-3 font-mono text-[11px] font-medium disabled:opacity-50 ${focusRing}`}
-          >
-            Done, hand back
-          </button>
+          {canSettle ? (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={onDone}
+              className={`btn-paper inline-flex min-h-8 items-center px-3 font-mono text-[11px] font-medium disabled:opacity-50 ${focusRing}`}
+            >
+              Done, hand back
+            </button>
+          ) : null}
           {alerts === "default" ? (
             <button
               type="button"
@@ -84,41 +88,43 @@ export function HandoffBanner({
           ) : null}
         </div>
       </div>
-      <form
-        className="mt-2 flex items-center gap-2"
-        onSubmit={(event) => {
-          event.preventDefault()
-          onDecline()
-        }}
-      >
-        {handoff.secretNote ? (
-          <p
-            className="min-w-0 flex-1 truncate font-mono text-[11px] text-[var(--fg-muted)]"
-            title={handoff.secretNote}
-          >
-            The agent can still see this page until you take control.
-          </p>
-        ) : (
-          <span className="min-w-0 flex-1" />
-        )}
-        <label className="sr-only" htmlFor={`decline-${handoff.notice.id}`}>
-          Why you cannot do this
-        </label>
-        <input
-          id={`decline-${handoff.notice.id}`}
-          value={declineNote}
-          onChange={(event) => onDeclineNote(event.target.value)}
-          placeholder="optional reason"
-          className={`h-8 w-40 shrink-0 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 font-mono text-[11px] text-[var(--fg-ink)] sm:w-56 ${focusRing}`}
-        />
-        <button
-          type="submit"
-          disabled={busy}
-          className={`inline-flex h-8 shrink-0 items-center font-mono text-[11px] text-[var(--accent-crimson)] disabled:opacity-50 ${focusRing}`}
+      {canSettle ? (
+        <form
+          className="mt-2 flex items-center gap-2"
+          onSubmit={(event) => {
+            event.preventDefault()
+            onDecline()
+          }}
         >
-          Can&apos;t do this
-        </button>
-      </form>
+          {handoff.secretNote ? (
+            <p
+              className="min-w-0 flex-1 truncate font-mono text-[11px] text-[var(--fg-muted)]"
+              title={handoff.secretNote}
+            >
+              The agent can still see this page until you take control.
+            </p>
+          ) : (
+            <span className="min-w-0 flex-1" />
+          )}
+          <label className="sr-only" htmlFor={`decline-${handoff.notice.id}`}>
+            Why you cannot do this
+          </label>
+          <input
+            id={`decline-${handoff.notice.id}`}
+            value={declineNote}
+            onChange={(event) => onDeclineNote(event.target.value)}
+            placeholder="optional reason"
+            className={`h-8 w-40 shrink-0 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 font-mono text-[11px] text-[var(--fg-ink)] sm:w-56 ${focusRing}`}
+          />
+          <button
+            type="submit"
+            disabled={busy}
+            className={`inline-flex h-8 shrink-0 items-center font-mono text-[11px] text-[var(--accent-crimson)] disabled:opacity-50 ${focusRing}`}
+          >
+            Can&apos;t do this
+          </button>
+        </form>
+      ) : null}
     </div>
   )
 }

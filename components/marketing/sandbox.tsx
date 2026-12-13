@@ -244,7 +244,7 @@ export function Sandbox() {
             >
               <div className="os-titlebar flex items-center justify-between px-3 py-1.5 font-mono text-[11px]">
                 <span className="font-medium text-[var(--fg-ink)]">
-                  zsh — /home/you
+                  zsh — $HOME
                 </span>
                 <span className="text-[10px] text-[var(--fg-muted)]">tty1</span>
               </div>
@@ -291,7 +291,7 @@ export function Sandbox() {
                       className="size-3.5 text-[var(--accent-cobalt)]"
                       aria-hidden
                     />
-                    /home/you/workspace/
+                    $HOME/workspace/
                   </span>
                   <span className="text-[var(--fg-muted)] tabular-nums">
                     {desktop.progress}%

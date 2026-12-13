@@ -30,10 +30,11 @@ export default function TermsPage() {
       <section>
         <h2>2. accounts &amp; mcp credentials</h2>
         <p>
-          You are responsible for safeguarding your account credentials, OAuth
-          tokens, and personal MCP endpoint URLs. Anyone holding your active MCP
-          token or session can drive your cloud desktop and access websites
-          signed in inside that desktop. Notify us immediately at{" "}
+          You are responsible for safeguarding your account credentials and
+          OAuth tokens. The MCP URL is this deployment&apos;s shared /mcp
+          endpoint. Anyone holding your active MCP token or session can drive
+          your cloud desktop and access websites signed in inside that desktop.
+          Notify us immediately at{" "}
           <a
             href="mailto:contact@kompyutah.com"
             className="text-[var(--accent-cobalt)] underline underline-offset-4"
@@ -69,12 +70,10 @@ export default function TermsPage() {
       <section>
         <h2>4. plans, trials &amp; billing</h2>
         <p>
-          Kompyutah offers a Free tier (subject to daily MCP call and idle
-          timeout limits), a Personal plan ($19/month with a 7-day free trial),
-          and a Team plan ($39/seat/month). Paid subscriptions renew monthly via
-          Stripe until canceled. You may cancel anytime in your billing
-          settings; access continues through the end of the current billing
-          period.
+          Kompyutah currently offers a Free tier, with a daily MCP call limit
+          and an idle timeout. Personal ($19/month) and Team ($39/seat/month)
+          are in the catalog and are not available to start or cancel. Billing
+          settings stay off until that feature ships.
         </p>
       </section>
 

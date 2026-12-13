@@ -77,6 +77,24 @@ export function handoffDocumentTitle(open: boolean, base: string): string {
   return open ? `⏸ needs you · ${base}` : base
 }
 
+export function agentResumedNotice(input: {
+  queueBecameEmpty: boolean
+  takeoverActive: boolean
+  takeoverByName: string | null
+}): string | null {
+  if (!input.queueBecameEmpty) return null
+  if (!input.takeoverActive) return "Agent resumed"
+  const who = input.takeoverByName?.trim() || "Someone"
+  return `${who} still has control`
+}
+
+export function canSettleHandoff(input: {
+  isOwnDesktop: boolean
+  canTakeover: boolean
+}): boolean {
+  return input.isOwnDesktop || input.canTakeover
+}
+
 export function handoffAlert(input: {
   previous: HandoffState
   next: HandoffState

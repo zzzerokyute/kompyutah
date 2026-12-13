@@ -118,7 +118,7 @@ export const BILLING_PLANS_USER: BillingPlan[] = [
       },
     ],
     features: [
-      "1 persistent cloud desktop (4 vCPU · 8 GB RAM)",
+      "1 cloud desktop (2 vCPU, 1536 MiB RAM, 8 GiB disk)",
       "Unlimited MCP tool calls per day",
       "Up to 10 instant checkpoint snapshots",
       "Live browser VNC view & instant cursor takeover",

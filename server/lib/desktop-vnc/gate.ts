@@ -5,6 +5,8 @@ export type VncProxyDecision =
       ok: true
       sandboxId: string
       upstreamPort: number
+      desktopId: string
+      inputControl: boolean
     }
   | {
       ok: false
@@ -16,10 +18,13 @@ export type VncProxyDecision =
 export function decideVncProxy(input: {
   sessionUserId: string | null
   desktop: {
+    id?: string
     userId: string
     sandboxId: string | null
     status: string
+    vncPort?: number | null
   } | null
+  inputControl?: boolean
   stream:
     | { ok: true }
     | { ok: false; status: 403 | 404; code: string; message: string }
@@ -64,9 +69,17 @@ export function decideVncProxy(input: {
     }
   }
 
+  const storedPort = input.desktop.vncPort
+  const upstreamPort =
+    typeof storedPort === "number"
+      ? storedPort
+      : microsandboxVncPort(input.desktop.sandboxId)
+
   return {
     ok: true,
     sandboxId: input.desktop.sandboxId,
-    upstreamPort: microsandboxVncPort(input.desktop.sandboxId),
+    upstreamPort,
+    desktopId: input.desktop.id ?? "",
+    inputControl: input.inputControl === true,
   }
 }
