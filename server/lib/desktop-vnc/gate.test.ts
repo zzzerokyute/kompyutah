@@ -15,6 +15,7 @@ const ownerDesktop = {
   userId: "user-a",
   sandboxId: "desk-user-a",
   status: "running",
+  vncHost: "host-a",
 }
 
 test("missing session is 401 even when a desktop row exists", () => {
@@ -60,6 +61,7 @@ test("the owner of a running desktop is allowed on the sandbox port", () => {
     upstreamPort: microsandboxVncPort("desk-user-a"),
     desktopId: "",
     inputControl: false,
+    vncHost: "host-a",
   })
 })
 
@@ -76,6 +78,19 @@ test("a stored vnc port is used and the hashed port is only the fallback", () =>
     upstreamPort: 20444,
     desktopId: "row-1",
     inputControl: true,
+    vncHost: "host-a",
   })
   assert.notEqual(20444, microsandboxVncPort("desk-user-a"))
+})
+
+test("a row with no vnc host is refused", () => {
+  const decision = decideVncProxy({
+    sessionUserId: "user-a",
+    desktop: { ...ownerDesktop, vncHost: "  " },
+    stream: { ok: true },
+  })
+  assert.equal(decision.ok, false)
+  if (decision.ok) return
+  assert.equal(decision.status, 409)
+  assert.equal(decision.code, "DESKTOP_HOST_UNKNOWN")
 })

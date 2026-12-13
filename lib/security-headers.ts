@@ -88,6 +88,7 @@ export const PRIVATE_PATH_PREFIXES = [
 
 type EnvSource = PostHogPublicEnv & {
   NEXT_PUBLIC_APP_URL?: string
+  NEXT_PUBLIC_REALTIME_URL?: string
   BETTER_AUTH_URL?: string
   E2B_SANDBOX_URL?: string
   MICROSANDBOX_VNC_HOST?: string
@@ -158,19 +159,38 @@ export function microsandboxFrameSources(host?: string): string[] {
 const NOVNC_16_INLINE_MODULE_HASH =
   "'sha256-/9PPJp0RDtPobChVxkPiMU+aOqJaic/KxxORSdYVFHE='"
 
-export function vncDocumentContentSecurityPolicy(pageOrigin: string): string {
+function websocketSource(origin: URL): string {
+  const scheme = origin.protocol === "https:" ? "wss:" : "ws:"
+  return `${scheme}//${origin.host}`
+}
+
+export function realtimeConnectSources(raw: string | undefined): string[] {
+  const origin = readOptionalOrigin(raw)
+  if (!origin) return []
+  const url = new URL(origin)
+  return [origin, websocketSource(url)]
+}
+
+export function vncDocumentContentSecurityPolicy(
+  pageOrigin: string,
+  socketOrigin?: string
+): string {
   const page = new URL(pageOrigin)
   if (page.protocol !== "https:" && page.protocol !== "http:") {
     throw new Error("noVNC page origin must use http or https")
   }
-  const socketScheme = page.protocol === "https:" ? "wss:" : "ws:"
+  const sockets = [websocketSource(page)]
+  if (socketOrigin) {
+    const extra = websocketSource(new URL(socketOrigin))
+    if (!sockets.includes(extra)) sockets.push(extra)
+  }
   return [
     "default-src 'self'",
     `script-src 'self' ${NOVNC_16_INLINE_MODULE_HASH}`,
     "style-src 'self'",
     "img-src 'self' blob: data:",
     "font-src 'self'",
-    `connect-src 'self' ${socketScheme}//${page.host}`,
+    `connect-src 'self' ${sockets.join(" ")}`,
     "frame-ancestors 'self'",
     "base-uri 'self'",
     "form-action 'self'",
@@ -182,6 +202,7 @@ export function contentSecurityPolicy(options: {
   httpsSite: boolean
   origin: string
   extraFrameSrc?: string[]
+  extraConnectSrc?: string[]
   posthog?: { scriptSrc: string[]; connectSrc: string[] }
 }): string {
   const posthogScript = options.posthog?.scriptSrc.join(" ") ?? ""
@@ -198,6 +219,7 @@ export function contentSecurityPolicy(options: {
     options.dev
       ? `'self' ${options.origin} ws: wss: http://localhost:* http://127.0.0.1:*`
       : `'self' ${options.origin}`,
+    ...(options.extraConnectSrc ?? []),
     posthogConnect,
   ]
     .filter(Boolean)
@@ -244,6 +266,7 @@ export function framingHeaders(
         httpsSite,
         origin,
         extraFrameSrc,
+        extraConnectSrc: realtimeConnectSources(env.NEXT_PUBLIC_REALTIME_URL),
         posthog: posthogCspSources(env),
       }),
     },

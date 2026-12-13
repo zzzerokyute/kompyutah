@@ -4,6 +4,7 @@ packages:
   - packages/db
   - apps/host-agent
   - apps/scheduler
+  - apps/realtime
 
 allowBuilds:
   core-js: true

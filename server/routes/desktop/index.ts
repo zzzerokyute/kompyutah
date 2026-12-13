@@ -3,19 +3,14 @@ import { Elysia, t } from "elysia"
 import { authorizeVncProxy } from "@/server/lib/desktop-vnc/access"
 import { proxyVncAsset } from "@/server/lib/desktop-vnc/http"
 import { parseVncHttpPath } from "@/server/lib/desktop-vnc/url"
-import { subscribeDesktopEvents } from "@/server/lib/desktop-events"
-import { shouldAttachDesktopStream } from "@/server/lib/desktop-lifecycle"
 import { requireAuth } from "@/server/lib/require-auth"
 
 import { DesktopModels, DesktopResponseSchema, SettleHelpBody } from "./model"
 import {
-  authorizeDesktopStream,
   createDesktopSnapshot,
   deleteDesktopSnapshot,
   getDesktopForUser,
-  getStreamSyncPayload,
   getTeamMemberDesktop,
-  listRecentAuditLogs,
   listSnapshotsForDesktop,
   listTeamDesktops,
   pauseDesktop,
@@ -27,12 +22,6 @@ import {
   startOrResumeDesktop,
   terminateDesktop,
 } from "./service"
-
-function formatSseEvent(event: string, data: unknown): Uint8Array {
-  return new TextEncoder().encode(
-    `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`
-  )
-}
 
 export const desktopRoutes = new Elysia({ prefix: "/desktop" })
   .use(requireAuth)
@@ -434,196 +423,6 @@ export const desktopRoutes = new Elysia({ prefix: "/desktop" })
         })
       }
       return result.data
-    }
-  )
-  .get(
-    "/events",
-    {
-      auth: true,
-      query: t.Object({
-        desktopId: t.Optional(t.String()),
-        after: t.Optional(t.String()),
-        organizationId: t.Optional(t.String()),
-      }),
-    },
-    async ({ user, session, query, request }) => {
-      const orgId = query.organizationId ?? session.activeOrganizationId ?? null
-      const authz = await authorizeDesktopStream(
-        user.id,
-        orgId,
-        query.desktopId
-      )
-      if (!authz.ok) {
-        return Response.json(
-          { code: authz.code, message: authz.message },
-          { status: authz.status }
-        )
-      }
-
-      const encoder = new TextEncoder()
-      let cleanup = () => {}
-
-      const stream = new ReadableStream<Uint8Array>({
-        async start(controller) {
-          let closed = false
-          let unsubscribe = () => {}
-          let pollTimer: ReturnType<typeof setInterval> | null = null
-          let heartbeatTimer: ReturnType<typeof setInterval> | null = null
-
-          cleanup = () => {
-            if (closed) return
-            closed = true
-            unsubscribe()
-            if (pollTimer) clearInterval(pollTimer)
-            if (heartbeatTimer) clearInterval(heartbeatTimer)
-            request.signal.removeEventListener("abort", cleanup)
-            try {
-              controller.close()
-            } catch {
-              // Ignore already closed stream
-            }
-          }
-
-          const sendRaw = (chunk: Uint8Array) => {
-            if (closed) return
-            try {
-              controller.enqueue(chunk)
-            } catch {
-              cleanup()
-            }
-          }
-
-          request.signal.addEventListener("abort", cleanup)
-          sendRaw(encoder.encode("retry: 3000\n\n"))
-
-          if (!authz.desktopId) {
-            sendRaw(
-              formatSseEvent("sync", {
-                desktop: null,
-                auditLogs: [],
-                snapshots: [],
-              })
-            )
-            heartbeatTimer = setInterval(() => {
-              sendRaw(encoder.encode(": heartbeat\n\n"))
-            }, 15_000)
-            return
-          }
-
-          const desktopId = authz.desktopId
-          const seenAuditIds = new Set<string>()
-          let lastSeenDate = query.after ? new Date(query.after) : null
-          if (lastSeenDate && Number.isNaN(lastSeenDate.getTime())) {
-            lastSeenDate = null
-          }
-
-          const syncPayload = await getStreamSyncPayload(
-            desktopId,
-            authz.ownerUserId,
-            orgId,
-            authz.readOnly
-          )
-          if (!shouldAttachDesktopStream(closed)) return
-
-          for (const entry of syncPayload.auditLogs) {
-            seenAuditIds.add(entry.id)
-            const entryTime = new Date(entry.createdAt)
-            if (!lastSeenDate || entryTime > lastSeenDate) {
-              lastSeenDate = entryTime
-            }
-          }
-
-          sendRaw(formatSseEvent("sync", syncPayload))
-
-          unsubscribe = subscribeDesktopEvents(desktopId, (event) => {
-            if (event.type === "audit") {
-              if (seenAuditIds.has(event.entry.id)) return
-              seenAuditIds.add(event.entry.id)
-              const entryTime = new Date(event.entry.createdAt)
-              if (!lastSeenDate || entryTime > lastSeenDate) {
-                lastSeenDate = entryTime
-              }
-              sendRaw(formatSseEvent("audit", event.entry))
-              return
-            }
-
-            if (event.type === "desktop") {
-              const viewerHolding = Boolean(
-                event.desktop.takeoverActive &&
-                event.desktop.takeoverByUserId === user.id
-              )
-              const viewerReadOnly = !viewerHolding
-              let nextVncUrl = event.desktop.vncUrl
-              if (nextVncUrl) {
-                try {
-                  const parsed = new URL(nextVncUrl)
-                  if (viewerReadOnly) {
-                    parsed.searchParams.set("view_only", "true")
-                  } else {
-                    parsed.searchParams.delete("view_only")
-                  }
-                  nextVncUrl = parsed.toString()
-                } catch {
-                  // keep URL as-is
-                }
-              }
-              sendRaw(
-                formatSseEvent("desktop", {
-                  ...event.desktop,
-                  vncUrl: nextVncUrl,
-                })
-              )
-              return
-            }
-
-            if (event.type === "snapshots") {
-              sendRaw(formatSseEvent("snapshots", event.snapshots))
-              return
-            }
-
-            if (event.type === "help") {
-              sendRaw(formatSseEvent("help", event.pending))
-            }
-          })
-
-          pollTimer = setInterval(async () => {
-            if (closed) return
-            try {
-              const missed = await listRecentAuditLogs(desktopId, 90, {
-                after: lastSeenDate ?? new Date(Date.now() - 10_000),
-                limit: 50,
-              })
-              for (const entry of missed) {
-                if (seenAuditIds.has(entry.id)) continue
-                seenAuditIds.add(entry.id)
-                const entryTime = new Date(entry.createdAt)
-                if (!lastSeenDate || entryTime > lastSeenDate) {
-                  lastSeenDate = entryTime
-                }
-                sendRaw(formatSseEvent("audit", entry))
-              }
-            } catch {
-              // Ignore transient DB poll errors
-            }
-          }, 2500)
-
-          heartbeatTimer = setInterval(() => {
-            sendRaw(encoder.encode(": heartbeat\n\n"))
-          }, 15_000)
-        },
-        cancel() {
-          cleanup()
-        },
-      })
-
-      return new Response(stream, {
-        headers: {
-          "Content-Type": "text/event-stream; charset=utf-8",
-          "Cache-Control": "no-cache, no-transform",
-          Connection: "keep-alive",
-          "X-Accel-Buffering": "no",
-        },
-      })
     }
   )
   .get("/vnc/*", { auth: true }, async ({ request, status }) => {

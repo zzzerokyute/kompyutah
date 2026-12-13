@@ -203,6 +203,28 @@ test("an http noVNC page allows ws on that host only", () => {
   assert.doesNotMatch(policy, /wss:/)
 })
 
+test("a noVNC page can connect to the realtime websocket origin", () => {
+  const policy = vncDocumentContentSecurityPolicy(
+    "http://localhost:3000",
+    "http://localhost:3001"
+  )
+  assert.match(policy, /ws:\/\/localhost:3000/)
+  assert.match(policy, /ws:\/\/localhost:3001/)
+})
+
+test("production connect-src includes the realtime origin when it is set", () => {
+  const headers = securityHeaders(
+    {
+      BETTER_AUTH_URL: "https://kompyutah.example",
+      NEXT_PUBLIC_REALTIME_URL: "https://realtime.kompyutah.example",
+    },
+    "production"
+  )
+  const csp = headers.find((header) => header.key === "Content-Security-Policy")
+  assert.match(csp?.value ?? "", /https:\/\/realtime\.kompyutah\.example/)
+  assert.match(csp?.value ?? "", /wss:\/\/realtime\.kompyutah\.example/)
+})
+
 test("the app CSP stays strict and does not carry the noVNC script hash", () => {
   const policy = contentSecurityPolicy({
     dev: false,
