@@ -1,0 +1,30 @@
+import type { DesktopCommand, HostCapacity } from "@kompyutah/domain"
+
+export function trackDesktopCommand(
+  running: Set<string>,
+  command: DesktopCommand
+): void {
+  if (command.action === "ensure-running") running.add(command.desktopId)
+  if (
+    command.action === "ensure-paused" ||
+    command.action === "ensure-stopped"
+  ) {
+    running.delete(command.desktopId)
+  }
+}
+
+export function hostCapacity(input: {
+  hostId: string
+  maxRunning: number
+  running: number
+  now: Date
+}): HostCapacity {
+  return {
+    hostId: input.hostId,
+    maxRunning: input.maxRunning,
+    running: input.running,
+    memAvailableMib: null,
+    vmMemoryMib: 1536,
+    seenAt: input.now.toISOString(),
+  }
+}
