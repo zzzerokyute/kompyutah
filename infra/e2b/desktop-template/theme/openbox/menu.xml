@@ -13,12 +13,12 @@
     </item>
     <item label="Workspace Files">
       <action name="Execute">
-        <command>pcmanfm /home/agent/workspace</command>
+        <command>bash -lc 'pcmanfm "$HOME/workspace"'</command>
       </action>
     </item>
     <item label="Notes Folder">
       <action name="Execute">
-        <command>xfce4-terminal --title=notes -e "bash -lc 'cd /home/agent/notes &amp;&amp; exec bash'"</command>
+        <command>xfce4-terminal --title=notes -e "bash -lc 'cd \"$HOME/notes\" &amp;&amp; exec bash'"</command>
       </action>
     </item>
     <separator/>

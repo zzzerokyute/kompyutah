@@ -82,7 +82,7 @@ export function Storyboard({
 
   async function copyEndpoint() {
     try {
-      await navigator.clipboard.writeText(snippet)
+      await navigator.clipboard.writeText(endpoint)
       setCopied(true)
       toast(
         "MCP endpoint copied",

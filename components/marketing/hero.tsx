@@ -261,10 +261,7 @@ export function Hero({
     try {
       await navigator.clipboard.writeText(snippet)
       setCopied(true)
-      toast(
-        "MCP config copied",
-        "Paste into Claude Desktop, Cursor, or any MCP client."
-      )
+      toast("Cursor mcp.json copied", "See /docs for other clients.")
       window.setTimeout(() => setCopied(false), 2000)
     } catch {
       toast("Copy manually", endpoint)
@@ -379,7 +376,7 @@ export function Hero({
                   <span className="size-2 rounded-full bg-[#28c840]" />
                 </div>
                 <span className="font-mono text-[10px] text-[var(--fg-muted)]">
-                  mcp.json
+                  Cursor mcp.json
                 </span>
                 <button
                   type="button"

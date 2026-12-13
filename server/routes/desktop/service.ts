@@ -1,6 +1,18 @@
 import { randomUUID } from "node:crypto"
 import { readFileSync } from "node:fs"
-import { and, asc, count, desc, eq, gt, gte, inArray, ne } from "drizzle-orm"
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  gt,
+  gte,
+  inArray,
+  lt,
+  ne,
+  or,
+} from "drizzle-orm"
 
 import { env as publicEnv } from "@/env"
 import { mcpEndpoint } from "@/lib/mcp-path"
@@ -25,17 +37,19 @@ import {
 import {
   listHelpRequests,
   noticesForDesktop,
-  resolvePendingHelp,
   settleHelpRow,
 } from "@/server/lib/human-help-db"
 import {
   activityTouchesDesktop,
   admitRunningDesktop,
+  DESKTOP_TRANSITION_GRACE_MS,
   desktopIsIdle,
   parseMemAvailableMib,
   reconcileDesktopStatus,
   shouldStopDuringReconcile,
+  snapshotRowAfterDelete,
 } from "@/server/lib/desktop-lifecycle"
+import { replaceDesktopSandbox } from "@/server/lib/desktop-runtime/microsandbox-control"
 import { env } from "@/server/env"
 import {
   configuredDesktopTemplateId,
@@ -259,24 +273,14 @@ async function pendingHelpFor(desktopId: string) {
   return noticesForDesktop(desktopId)
 }
 
-async function noteHelpResolved(
+export async function touchDesktopInput(
   desktopId: string,
-  userId: string
+  at: Date
 ): Promise<void> {
-  const resolved = await resolvePendingHelp(desktopId)
-  for (const request of resolved) {
-    await recordAuditEvent({
-      desktopId,
-      userId,
-      actor: "human",
-      tool: "human.help.resolved",
-      summary: resolvedHelpAudit(
-        request.kind,
-        request.pageUrl,
-        formatHeldDuration(Date.now() - request.createdAt.getTime())
-      ),
-    })
-  }
+  await db
+    .update(desktop)
+    .set({ lastActiveAt: at })
+    .where(eq(desktop.id, desktopId))
 }
 
 async function emitDesktopState(row: DesktopRow): Promise<DesktopRecordDto> {
@@ -311,11 +315,15 @@ async function syncSandboxStatus(current: DesktopRow): Promise<DesktopRow> {
     dbStatus: current.status,
     hasSandboxId: Boolean(current.sandboxId),
     observed,
+    updatedAt: current.updatedAt,
+    now: new Date(),
   })
   const nextVncUrl =
     next.clearVnc || !current.sandboxId
       ? null
-      : (runtime.vncUrl(current.sandboxId) ?? current.vncUrl)
+      : (runtime.vncUrl(current.sandboxId, undefined, {
+          port: current.vncPort ?? undefined,
+        }) ?? current.vncUrl)
 
   if (next.status === current.status && nextVncUrl === current.vncUrl) {
     return current
@@ -327,7 +335,7 @@ async function syncSandboxStatus(current: DesktopRow): Promise<DesktopRow> {
       status: next.status,
       vncUrl: nextVncUrl,
     })
-    .where(eq(desktop.id, current.id))
+    .where(and(eq(desktop.id, current.id), eq(desktop.status, current.status)))
     .returning()
   if (!synced) return current
   await emitDesktopState(synced)
@@ -451,7 +459,7 @@ export async function startOrResumeDesktop(
   | { ok: true; data: DesktopResponse }
   | {
       ok: false
-      status: 502 | 503
+      status: 409 | 502 | 503
       code: string
       message: string
     }
@@ -535,17 +543,32 @@ export async function startOrResumeDesktop(
       .returning()
     row = inserted
   } else {
+    const staleBefore = new Date(Date.now() - DESKTOP_TRANSITION_GRACE_MS)
     const [marking] = await db
       .update(desktop)
-      .set({ status: "starting" })
-      .where(eq(desktop.id, row.id))
+      .set({ status: "starting", updatedAt: new Date() })
+      .where(
+        and(
+          eq(desktop.id, row.id),
+          or(ne(desktop.status, "starting"), lt(desktop.updatedAt, staleBefore))
+        )
+      )
       .returning()
-    if (marking) row = marking
+    if (!marking) {
+      return {
+        ok: false,
+        status: 409,
+        code: "DESKTOP_ALREADY_STARTING",
+        message: "Desktop is already starting.",
+      }
+    }
+    row = marking
   }
 
   try {
     let sandboxId = row.sandboxId
     let domain: string | undefined
+    let vncPort = row.vncPort
     let actionLabel = "attached running desktop"
 
     if (sandboxId) {
@@ -558,11 +581,13 @@ export async function startOrResumeDesktop(
         })
         sandboxId = created.sandboxId
         domain = created.domain
+        if (typeof created.vncPort === "number") vncPort = created.vncPort
         actionLabel = `provisioned desktop (${sandboxId})`
       } else if (live.state === "paused") {
         const resumed = await runtime.resume(sandboxId, timeoutSeconds)
         sandboxId = resumed.sandboxId
         domain = resumed.domain
+        if (typeof resumed.vncPort === "number") vncPort = resumed.vncPort
         actionLabel = `resumed desktop (${sandboxId})`
       }
     } else {
@@ -573,10 +598,13 @@ export async function startOrResumeDesktop(
       })
       sandboxId = created.sandboxId
       domain = created.domain
+      if (typeof created.vncPort === "number") vncPort = created.vncPort
       actionLabel = `provisioned desktop (${sandboxId})`
     }
 
-    const vncUrl = runtime.vncUrl(sandboxId, domain) ?? row.vncUrl
+    const vncUrl =
+      runtime.vncUrl(sandboxId, domain, { port: vncPort ?? undefined }) ??
+      row.vncUrl
 
     const [updated] = await db
       .update(desktop)
@@ -584,6 +612,7 @@ export async function startOrResumeDesktop(
         sandboxId,
         status: "running",
         vncUrl,
+        vncPort,
         lastActiveAt: new Date(),
       })
       .where(eq(desktop.id, row.id))
@@ -887,7 +916,6 @@ export async function setTakeoverState(
       ? "human took control — agent mutations paused"
       : "human released control — agent ready",
   })
-  if (!active) await noteHelpResolved(row.id, userId)
   await emitDesktopState(row)
 
   return buildOwnerDesktopResponse(row, userId, activeOrganizationId)
@@ -1261,43 +1289,59 @@ export async function restoreDesktopSnapshot(
   )
 
   try {
-    if (row.sandboxId) {
-      await runtime.kill(row.sandboxId).catch(() => {})
-    }
-
-    const created = await runtime.create({
-      templateId: snap.e2bSnapshotId,
-      userId,
-      timeoutSeconds: entitlement.limits.sandboxTimeoutSeconds,
+    let updatedRow: DesktopRow | undefined
+    await replaceDesktopSandbox({
+      previousSandboxId: row.sandboxId,
+      restore: () =>
+        runtime.restore({
+          snapshotId: snap.e2bSnapshotId,
+          userId,
+          timeoutSeconds: entitlement.limits.sandboxTimeoutSeconds,
+        }),
+      commit: async (created) => {
+        const vncPort =
+          typeof created.vncPort === "number" ? created.vncPort : row.vncPort
+        const vncUrl =
+          runtime.vncUrl(created.sandboxId, created.domain, {
+            port: vncPort ?? undefined,
+          }) ?? row.vncUrl
+        const [updated] = await db
+          .update(desktop)
+          .set({
+            sandboxId: created.sandboxId,
+            status: "running",
+            vncUrl,
+            vncPort,
+            lastActiveAt: new Date(),
+          })
+          .where(eq(desktop.id, row.id))
+          .returning()
+        updatedRow = updated
+      },
+      removePrevious: (sandboxId) => runtime.kill(sandboxId),
     })
 
-    const vncUrl =
-      runtime.vncUrl(created.sandboxId, created.domain) ?? row.vncUrl
-
-    const [updated] = await db
-      .update(desktop)
-      .set({
-        sandboxId: created.sandboxId,
-        status: "running",
-        vncUrl,
-        lastActiveAt: new Date(),
-      })
-      .where(eq(desktop.id, row.id))
-      .returning()
+    if (!updatedRow) {
+      throw new DesktopRuntimeError(
+        "Failed to restore snapshot",
+        502,
+        "DESKTOP_RESTORE_FAILED"
+      )
+    }
 
     await recordAuditEvent({
-      desktopId: updated.id,
+      desktopId: updatedRow.id,
       userId,
       actor,
       tool: "desktop.snapshot.restore",
-      summary: `restored checkpoint "${snap.name}" -> ${created.sandboxId}`,
+      summary: `restored checkpoint "${snap.name}" -> ${updatedRow.sandboxId}`,
     })
-    await emitDesktopState(updated)
+    await emitDesktopState(updatedRow)
 
     return {
       ok: true,
       data: await buildOwnerDesktopResponse(
-        updated,
+        updatedRow,
         userId,
         activeOrganizationId
       ),
@@ -1333,7 +1377,7 @@ export async function deleteDesktopSnapshot(
   snapshotId: string
 ): Promise<
   | { ok: true; deletedId: string; snapshots: SnapshotDto[] }
-  | { ok: false; status: 404; code: string; message: string }
+  | { ok: false; status: 404 | 502; code: string; message: string }
 > {
   const [snap] = await db
     .select()
@@ -1356,8 +1400,43 @@ export async function deleteDesktopSnapshot(
   }
 
   const runtime = getDesktopRuntime()
+  let removed: boolean | undefined
+  let thrown = false
   if (runtime.isConfigured()) {
-    await runtime.deleteSnapshot(snap.e2bSnapshotId).catch(() => false)
+    try {
+      removed = await runtime.deleteSnapshot(snap.e2bSnapshotId)
+    } catch (error) {
+      thrown = true
+      const message =
+        error instanceof Error ? error.message : "Failed to delete checkpoint"
+      const code =
+        error instanceof DesktopRuntimeError
+          ? error.code
+          : "DESKTOP_SNAPSHOT_DELETE_FAILED"
+      if (snapshotRowAfterDelete({ configured: true, thrown }) === "keep-row") {
+        return {
+          ok: false,
+          status: 502,
+          code,
+          message,
+        }
+      }
+    }
+  }
+
+  if (
+    snapshotRowAfterDelete({
+      configured: runtime.isConfigured(),
+      removed,
+      thrown,
+    }) === "keep-row"
+  ) {
+    return {
+      ok: false,
+      status: 502,
+      code: "DESKTOP_SNAPSHOT_DELETE_FAILED",
+      message: "Checkpoint could not be deleted. Try again.",
+    }
   }
 
   await db.delete(desktopSnapshot).where(eq(desktopSnapshot.id, snap.id))
@@ -1794,7 +1873,6 @@ export async function setTeamMemberTakeover(
       ? `${actorLabel} took control — agent mutations paused`
       : `${actorLabel} released control — agent ready`,
   })
-  if (!active) await noteHelpResolved(row.id, targetUserId)
   await emitDesktopState(row)
 
   return getTeamMemberDesktop(viewerUserId, organizationId, targetUserId)
@@ -1939,6 +2017,9 @@ export async function getStreamSyncPayload(
   auditLogs: AuditLogDto[]
   snapshots: SnapshotDto[]
   pendingHelp: DesktopResponse["pendingHelp"]
+  entitlement?: {
+    usage: DesktopResponse["entitlement"]["usage"]
+  }
 }> {
   const [row] = await db
     .select()
@@ -1968,5 +2049,6 @@ export async function getStreamSyncPayload(
     auditLogs,
     snapshots,
     pendingHelp,
+    entitlement: { usage: entitlement.usage },
   }
 }

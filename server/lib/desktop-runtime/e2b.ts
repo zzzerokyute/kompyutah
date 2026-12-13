@@ -44,6 +44,14 @@ export const e2bDesktopRuntime: DesktopRuntime = {
       "E2B runtime is not configured. Set E2B_API_URL and E2B_API_KEY (see infra/e2b/README.md).",
   },
   create: (input) => wrap(() => createSandbox(input)),
+  restore: (input) =>
+    wrap(() =>
+      createSandbox({
+        templateId: input.snapshotId,
+        userId: input.userId,
+        timeoutSeconds: input.timeoutSeconds,
+      })
+    ),
   get: (sandboxId) => wrap(() => getSandbox(sandboxId)),
   observe: (sandboxId) =>
     wrap(async () => {

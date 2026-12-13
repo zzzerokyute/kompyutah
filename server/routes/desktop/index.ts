@@ -4,6 +4,7 @@ import { authorizeVncProxy } from "@/server/lib/desktop-vnc/access"
 import { proxyVncAsset } from "@/server/lib/desktop-vnc/http"
 import { parseVncHttpPath } from "@/server/lib/desktop-vnc/url"
 import { subscribeDesktopEvents } from "@/server/lib/desktop-events"
+import { shouldAttachDesktopStream } from "@/server/lib/desktop-lifecycle"
 import { requireAuth } from "@/server/lib/require-auth"
 
 import { DesktopModels, DesktopResponseSchema, SettleHelpBody } from "./model"
@@ -54,6 +55,7 @@ export const desktopRoutes = new Elysia({ prefix: "/desktop" })
       response: {
         200: DesktopResponseSchema,
         401: DesktopModels.ErrorResponse,
+        409: DesktopModels.ErrorResponse,
         502: DesktopModels.ErrorResponse,
         503: DesktopModels.ErrorResponse,
       },
@@ -268,6 +270,7 @@ export const desktopRoutes = new Elysia({ prefix: "/desktop" })
         200: DesktopModels.DeleteSnapshotResponse,
         401: DesktopModels.ErrorResponse,
         404: DesktopModels.ErrorResponse,
+        502: DesktopModels.ErrorResponse,
       },
     },
     async ({ user, params, status }) => {
@@ -520,6 +523,7 @@ export const desktopRoutes = new Elysia({ prefix: "/desktop" })
             orgId,
             authz.readOnly
           )
+          if (!shouldAttachDesktopStream(closed)) return
 
           for (const entry of syncPayload.auditLogs) {
             seenAuditIds.add(entry.id)

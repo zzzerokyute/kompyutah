@@ -1,14 +1,8 @@
 "use client"
 
-import {
-  emailOtpPlugin,
-  type EmailOtpAuthClient
-} from "@better-auth-ui/core/plugins/email-otp"
-import { useRequestPasswordResetOtp } from "@better-auth-ui/react/plugins/email-otp"
+import { type EmailOtpAuthClient } from "@better-auth-ui/core/plugins/email-otp"
 
 import {
-  getAuthLinkURL,
-  getViewURL,
   isPasswordCompromisedError,
   validateMatchingValue,
   validateStringLength
@@ -16,15 +10,12 @@ import {
 import {
   useAuth,
   useChangePassword,
-  useFetchOptions,
   useListAccounts,
-  useRequestPasswordReset,
   useSession
 } from "@better-auth-ui/react"
 import { Eye, EyeOff } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
-import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardFooter } from "@/components/ui/card"
 import { Field, FieldError, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
@@ -35,10 +26,8 @@ import {
   InputGroupInput
 } from "@/components/ui/input-group"
 import { Skeleton } from "@/components/ui/skeleton"
-import { Spinner } from "@/components/ui/spinner"
 import { cn } from "cn"
 import { isAuthFormFieldInvalid, useAuthForm } from "../../auth-form"
-import { OpenEmailButton } from "../../open-email-button"
 import { PasswordStrengthMeter } from "../../password-strength-meter"
 
 export type ChangePasswordProps = {
@@ -49,10 +38,10 @@ export type ChangePasswordProps = {
  * Render a card form for changing the authenticated user's password.
  *
  * When the user has a credential account, displays fields for current password,
- * new password, and optionally confirm password. When the user only has social
- * accounts, displays a prompt to set a password via the reset flow.
+ * new password, and optionally confirm password. When the account has no
+ * credential provider, password sign-in is not offered and no reset is sent.
  *
- * @returns A JSX element containing the change-password or set-password card
+ * @returns A JSX element containing the change-password card or that note
  */
 export function ChangePassword({ className }: ChangePasswordProps) {
   const { authClient, emailAndPassword, localization } = useAuth()
@@ -65,7 +54,7 @@ export function ChangePassword({ className }: ChangePasswordProps) {
   )
 
   if (!isAccountsPending && !hasCredentialAccount) {
-    return <SetPassword className={className} />
+    return <PasswordSignInNote className={className} />
   }
 
   return (
@@ -78,74 +67,8 @@ export function ChangePassword({ className }: ChangePasswordProps) {
   )
 }
 
-function SetPassword({ className }: { className?: string }) {
-  const {
-    authClient,
-    basePaths,
-    baseURL,
-    localization,
-    navigate,
-    plugins,
-    redirectTo,
-    viewPaths
-  } = useAuth<EmailOtpAuthClient>()
-  const emailOtp = plugins.find(
-    (plugin): plugin is ReturnType<typeof emailOtpPlugin> =>
-      plugin.id === emailOtpPlugin.id
-  )
-  const useOtp = Boolean(emailOtp?.passwordReset)
-  const { data: session } = useSession(authClient)
-  const { fetchOptions, resetFetchOptions } = useFetchOptions()
-  const [sentEmail, setSentEmail] = useState("")
-
-  const { mutate: requestPasswordReset, isPending: isLinkPending } =
-    useRequestPasswordReset(authClient, {
-      onError: () => {
-        resetFetchOptions()
-      },
-      onSuccess: (_data, { email }) => {
-        setSentEmail(email)
-      }
-    })
-
-  const { mutate: requestPasswordResetOtp, isPending: isOtpPending } =
-    useRequestPasswordResetOtp(authClient, {
-      onError: () => {
-        resetFetchOptions()
-      },
-      onSuccess: (_data, { email }) => {
-        sessionStorage.setItem("better-auth-ui.reset-password-otp", email)
-        navigate({
-          to: getAuthLinkURL(
-            getViewURL("", basePaths.auth, viewPaths.auth.resetPassword),
-            redirectTo
-          )
-        })
-      }
-    })
-  const isPending = isLinkPending || isOtpPending
-
-  const Captcha = plugins.find((plugin) =>
-    Boolean(plugin.captchaComponent)
-  )?.captchaComponent
-
-  const handleSetPassword = () => {
-    if (!session) return
-
-    if (useOtp) {
-      requestPasswordResetOtp({ email: session.user.email, fetchOptions })
-      return
-    }
-    requestPasswordReset({
-      email: session.user.email,
-      redirectTo: getViewURL(
-        baseURL,
-        basePaths.auth,
-        viewPaths.auth.resetPassword
-      ),
-      fetchOptions
-    })
-  }
+function PasswordSignInNote({ className }: { className?: string }) {
+  const { localization } = useAuth()
 
   return (
     <div>
@@ -154,45 +77,10 @@ function SetPassword({ className }: { className?: string }) {
       </h2>
 
       <Card className={cn(className)}>
-        <CardContent className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <p className="text-sm/tight font-medium">
-              {localization.settings.setPassword}
-            </p>
-
-            <p className="text-muted-foreground text-xs mt-0.5">
-              {localization.settings.setPasswordDescription}
-            </p>
-          </div>
-
-          {sentEmail ? (
-            <div className="flex flex-col gap-3 items-start sm:items-end">
-              <p className="text-sm" role="status">
-                {localization.auth.resetLinkSentTo.replace(
-                  "{{email}}",
-                  sentEmail
-                )}
-              </p>
-
-              <OpenEmailButton email={sentEmail} className="w-auto" />
-            </div>
-          ) : (
-            <div className="flex flex-col gap-3 items-start sm:items-end">
-              {Captcha && <div>{Captcha}</div>}
-
-              <Button
-                size="sm"
-                disabled={isPending || !session?.user.email}
-                onClick={handleSetPassword}
-              >
-                {isPending && <Spinner />}
-
-                {useOtp
-                  ? emailOtp?.localization.sendCode
-                  : localization.auth.sendResetLink}
-              </Button>
-            </div>
-          )}
+        <CardContent>
+          <p className="text-muted-foreground text-sm">
+            Password sign-in is not offered for this account.
+          </p>
         </CardContent>
       </Card>
     </div>

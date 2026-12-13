@@ -12,7 +12,11 @@ import type * as UpgradeModule from "./upgrade-handler"
 import type * as UrlModule from "./url"
 import type { VncProxyDecision } from "./gate"
 
-const { handleVncUpgrade } = (await import(
+const {
+  handleVncUpgrade,
+  recordVncClientInput,
+  resetVncInputActivityForTests,
+} = (await import(
   new URL("./upgrade-handler.ts", import.meta.url).href
 )) as typeof UpgradeModule
 const { toBrowserVncUrl } = (await import(
@@ -37,6 +41,8 @@ const allowed: VncProxyDecision = {
   ok: true,
   sandboxId: "desk-user-a",
   upstreamPort: 20021,
+  desktopId: "desk-row",
+  inputControl: false,
 }
 
 function listen(server: ReturnType<typeof createServer>): Promise<number> {
@@ -223,6 +229,54 @@ test("the websocket noVNC opens from the page reaches websockify when the sessio
     await new Promise<void>((resolve) => server.close(() => resolve()))
     await new Promise<void>((resolve) => echo.close(() => resolve()))
   }
+})
+
+test("viewer input refreshes idle time at most once a minute, and watching does not", () => {
+  resetVncInputActivityForTests()
+  const writes: string[] = []
+  const noteInput = (desktopId: string) => {
+    writes.push(desktopId)
+  }
+  let now = new Date("2026-12-13T09:00:00.000Z")
+  assert.equal(
+    recordVncClientInput({
+      desktopId: "desk-row",
+      inputControl: false,
+      noteInput,
+      now: () => now,
+    }),
+    false
+  )
+  assert.equal(
+    recordVncClientInput({
+      desktopId: "desk-row",
+      inputControl: true,
+      noteInput,
+      now: () => now,
+    }),
+    true
+  )
+  now = new Date(now.getTime() + 30_000)
+  assert.equal(
+    recordVncClientInput({
+      desktopId: "desk-row",
+      inputControl: true,
+      noteInput,
+      now: () => now,
+    }),
+    false
+  )
+  now = new Date(now.getTime() + 30_000)
+  assert.equal(
+    recordVncClientInput({
+      desktopId: "desk-row",
+      inputControl: true,
+      noteInput,
+      now: () => now,
+    }),
+    true
+  )
+  assert.deepEqual(writes, ["desk-row", "desk-row"])
 })
 
 test("a non-VNC upgrade is left untouched", async () => {

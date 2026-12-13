@@ -3,6 +3,8 @@ import type { IncomingMessage } from "node:http"
 import type { Duplex } from "node:stream"
 import { WebSocket } from "ws"
 
+import { touchDesktopInput } from "@/server/routes/desktop/service"
+
 import { authorizeVncProxy } from "./access"
 import {
   handleVncUpgrade,
@@ -37,6 +39,9 @@ export function installVncUpgradeHook(): void {
       authorize: authorizeVncProxy,
       openUpstream: (port) =>
         new WebSocket(vncUpstreamWebSocketUrl(port), "binary"),
+      noteInput: (desktopId, at) => {
+        void touchDesktopInput(desktopId, at)
+      },
     }).catch(() => {
       if (!socket.destroyed) socket.destroy()
     })

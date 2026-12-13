@@ -5,6 +5,8 @@ import type * as Handoff from "./handoff"
 
 const {
   SECRET_HANDOFF_NOTE,
+  agentResumedNotice,
+  canSettleHandoff,
   handoffAlert,
   handoffDocumentTitle,
   handoffState,
@@ -135,6 +137,48 @@ test("a notification stays quiet without permission, on a visible tab, or for th
       permission: "granted",
     }),
     null
+  )
+})
+
+test("agent resumed is shown only when the queue is empty and nobody holds control", () => {
+  assert.equal(
+    agentResumedNotice({
+      queueBecameEmpty: true,
+      takeoverActive: false,
+      takeoverByName: null,
+    }),
+    "Agent resumed"
+  )
+  assert.equal(
+    agentResumedNotice({
+      queueBecameEmpty: true,
+      takeoverActive: true,
+      takeoverByName: "Ada",
+    }),
+    "Ada still has control"
+  )
+  assert.equal(
+    agentResumedNotice({
+      queueBecameEmpty: false,
+      takeoverActive: false,
+      takeoverByName: null,
+    }),
+    null
+  )
+})
+
+test("view-only teammates cannot settle a handoff", () => {
+  assert.equal(
+    canSettleHandoff({ isOwnDesktop: false, canTakeover: false }),
+    false
+  )
+  assert.equal(
+    canSettleHandoff({ isOwnDesktop: true, canTakeover: false }),
+    true
+  )
+  assert.equal(
+    canSettleHandoff({ isOwnDesktop: false, canTakeover: true }),
+    true
   )
 })
 

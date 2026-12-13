@@ -71,6 +71,43 @@ export function pauseWasRequested(dbStatus: string): boolean {
   return dbStatus === "paused" || dbStatus === "pausing"
 }
 
+/** A start or pause that is still inside this window is left alone. */
+export const DESKTOP_TRANSITION_GRACE_MS = 60_000
+
+export function transitionGraceExpired(
+  updatedAt: Date | null | undefined,
+  now: Date,
+  graceMs = DESKTOP_TRANSITION_GRACE_MS
+): boolean {
+  if (!updatedAt) return false
+  return now.getTime() - updatedAt.getTime() >= graceMs
+}
+
+export function startClaimIsOpen(input: {
+  status: string
+  updatedAt: Date
+  now: Date
+  graceMs?: number
+}): boolean {
+  if (input.status !== "starting") return true
+  return transitionGraceExpired(input.updatedAt, input.now, input.graceMs)
+}
+
+export function snapshotRowAfterDelete(input: {
+  configured: boolean
+  removed?: boolean
+  thrown?: boolean
+}): "delete-row" | "keep-row" {
+  if (!input.configured) return "delete-row"
+  if (input.thrown) return "keep-row"
+  if (input.removed === true || input.removed === false) return "delete-row"
+  return "keep-row"
+}
+
+export function shouldAttachDesktopStream(closed: boolean): boolean {
+  return !closed
+}
+
 /** Reconcile only reads the runtime. Idle pause is the path that stops a VM. */
 export function shouldStopDuringReconcile(
   _observed: ObservedSandbox | null,
@@ -83,8 +120,21 @@ export function reconcileDesktopStatus(input: {
   dbStatus: string
   hasSandboxId: boolean
   observed: ObservedSandbox | null
+  updatedAt?: Date | null
+  now?: Date
+  graceMs?: number
 }): { status: ReconciledDesktopStatus; clearVnc: boolean } {
+  const now = input.now ?? new Date()
+  const graceExpired = transitionGraceExpired(
+    input.updatedAt,
+    now,
+    input.graceMs
+  )
+
   if (!input.hasSandboxId) {
+    if (input.dbStatus === "starting" && !graceExpired) {
+      return { status: "starting", clearVnc: true }
+    }
     if (
       input.dbStatus === "running" ||
       input.dbStatus === "paused" ||
@@ -99,7 +149,7 @@ export function reconcileDesktopStatus(input: {
 
   const observed = input.observed ?? "missing"
   if (observed === "running") {
-    if (input.dbStatus === "pausing") {
+    if (input.dbStatus === "pausing" && !graceExpired) {
       return { status: "pausing", clearVnc: true }
     }
     return { status: "running", clearVnc: false }

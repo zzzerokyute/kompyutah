@@ -39,8 +39,8 @@ PanelWindow {
                 model: [
                     { id: "browser", label: "Browser", accent: "#2b6ce6", action: "exec", cmd: ["/usr/local/bin/kompyutah-ensure-browser"] },
                     { id: "terminal", label: "Terminal", accent: "#161b22", action: "exec", cmd: ["xfce4-terminal"] },
-                    { id: "files", label: "Workspace", accent: "#4b9cd3", action: "exec", cmd: ["pcmanfm", "/home/agent/workspace"] },
-                    { id: "notes", label: "Notes", accent: "#d92b2b", action: "exec", cmd: ["xfce4-terminal", "--title=notes", "-e", "bash -lc 'cd /home/agent/notes && exec bash'"] },
+                    { id: "files", label: "Workspace", accent: "#4b9cd3", action: "exec", cmd: ["bash", "-lc", "pcmanfm \"$HOME/workspace\""] },
+                    { id: "notes", label: "Notes", accent: "#d92b2b", action: "exec", cmd: ["xfce4-terminal", "--title=notes", "-e", "bash -lc 'cd \"$HOME/notes\" && exec bash'"] },
                     { id: "theme", label: "Theme", accent: "#2442d8", action: "theme", cmd: [] }
                 ]
 

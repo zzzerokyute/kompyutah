@@ -1,7 +1,11 @@
 export const DESKTOP_RUNTIMES = ["e2b", "microsandbox"] as const
 export type DesktopRuntimeKind = (typeof DESKTOP_RUNTIMES)[number]
 
-export type DesktopSandboxRef = { sandboxId: string; domain?: string }
+export type DesktopSandboxRef = {
+  sandboxId: string
+  domain?: string
+  vncPort?: number
+}
 export type DesktopSandboxState = "running" | "paused"
 export type ObservedSandbox =
   | "running"
@@ -53,6 +57,11 @@ export type DesktopRuntime = {
     userId: string
     timeoutSeconds?: number
   }): Promise<DesktopSandboxRef>
+  restore(input: {
+    snapshotId: string
+    userId: string
+    timeoutSeconds?: number
+  }): Promise<DesktopSandboxRef>
   get(
     sandboxId: string
   ): Promise<{ sandboxId: string; state: DesktopSandboxState } | null>
@@ -63,7 +72,7 @@ export type DesktopRuntime = {
   vncUrl(
     sandboxId: string,
     domain?: string,
-    options?: { viewOnly?: boolean }
+    options?: { viewOnly?: boolean; port?: number }
   ): string | null
   snapshot(
     sandboxId: string,

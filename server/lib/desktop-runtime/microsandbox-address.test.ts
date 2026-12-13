@@ -3,10 +3,17 @@ import test from "node:test"
 
 import type * as AddressModule from "./microsandbox-address"
 
-const { microsandboxName, microsandboxVncPort, microsandboxVncUrl } =
-  (await import(
-    new URL("./microsandbox-address.ts", import.meta.url).href
-  )) as typeof AddressModule
+const {
+  allocateMicrosandboxVncPort,
+  microsandboxName,
+  microsandboxRestoreName,
+  microsandboxVncPort,
+  microsandboxVncUrl,
+  VNC_PORT_MAX,
+  VNC_PORT_MIN,
+} = (await import(
+  new URL("./microsandbox-address.ts", import.meta.url).href
+)) as typeof AddressModule
 
 test("microsandboxName keeps a stable dns-safe name", () => {
   assert.equal(microsandboxName("User_1"), "desk-user-1")
@@ -19,6 +26,43 @@ test("microsandboxVncPort stays in the published range for one name", () => {
   assert.equal(port, microsandboxVncPort("desk-user-1"))
   assert.ok(port >= 20_000)
   assert.ok(port < 21_000)
+})
+
+test("allocateMicrosandboxVncPort skips a stored port and a bind that fails", async () => {
+  const probed: number[] = []
+  const port = await allocateMicrosandboxVncPort({
+    usedPorts: [VNC_PORT_MIN, null],
+    probe: async (candidate) => {
+      probed.push(candidate)
+      return candidate !== VNC_PORT_MIN + 1
+    },
+  })
+  assert.equal(port, VNC_PORT_MIN + 2)
+  assert.deepEqual(probed, [VNC_PORT_MIN + 1, VNC_PORT_MIN + 2])
+  assert.ok(port <= VNC_PORT_MAX)
+})
+
+test("microsandboxRestoreName stays inside the 128 byte sandbox name limit", () => {
+  const now = 1_763_000_000_000
+  const name = microsandboxRestoreName("User_1", now)
+  assert.equal(name, `desk-user-1-r${now}`)
+  assert.ok(name.length <= 128)
+  assert.notEqual(name, microsandboxName("User_1"))
+  const long = microsandboxRestoreName("u".repeat(200), now)
+  assert.ok(Buffer.byteLength(long) <= 128)
+  assert.ok(long.endsWith(`-r${now}`))
+})
+
+test("microsandboxVncUrl uses a stored port and falls back to the hash", () => {
+  const name = "desk-user-1"
+  assert.equal(
+    microsandboxVncUrl(name, "127.0.0.1", { port: 20042 }),
+    "http://127.0.0.1:20042/vnc.html?autoconnect=true&resize=scale"
+  )
+  assert.equal(
+    microsandboxVncUrl(name, "127.0.0.1"),
+    `http://127.0.0.1:${microsandboxVncPort(name)}/vnc.html?autoconnect=true&resize=scale`
+  )
 })
 
 test("microsandboxVncUrl points at noVNC on that port", () => {
