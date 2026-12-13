@@ -12,7 +12,7 @@ export type AccountSettingsProps = {
 
 /**
  * Account settings. Name and avatar stay in `UserProfile`.
- * Change email stays off the page: the server does not send that mail.
+ * Change email is omitted because the server does not send that mail.
  * Plugin account cards still render.
  */
 export function AccountSettings({
