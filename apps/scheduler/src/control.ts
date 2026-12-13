@@ -1,6 +1,10 @@
 import { cmdHostSubject, parseDesktopCommand } from "@kompyutah/contracts"
 import { connect, StringCodec } from "nats"
 
+import { loadProcessSecrets } from "../../../server/load-process-secrets"
+
+await loadProcessSecrets()
+
 const LOCAL_HOST_ID = "local"
 const sc = StringCodec()
 

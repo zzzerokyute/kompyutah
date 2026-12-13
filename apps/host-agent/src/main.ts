@@ -1,8 +1,10 @@
+import { parseHostGuestRequest, rpcHostSubject } from "@kompyutah/contracts"
 import { connect, StringCodec } from "nats"
 
-import { parseHostGuestRequest, rpcHostSubject } from "@kompyutah/contracts"
-
+import { loadProcessSecrets } from "../../../server/load-process-secrets"
 import { answerGuest } from "./answer"
+
+await loadProcessSecrets()
 
 const LOCAL_HOST_ID = "local"
 const sc = StringCodec()
