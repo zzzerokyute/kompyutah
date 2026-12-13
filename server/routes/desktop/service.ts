@@ -12,6 +12,7 @@ import {
   lt,
   ne,
   or,
+  sql,
 } from "drizzle-orm"
 
 import { env as publicEnv } from "@/env"
@@ -452,6 +453,8 @@ export async function getDesktopForUser(
   return buildOwnerDesktopResponse(current, userId, activeOrganizationId)
 }
 
+const LOCAL_HOST_ID = "local"
+
 export async function startOrResumeDesktop(
   userId: string,
   activeOrganizationId?: string | null
@@ -537,6 +540,7 @@ export async function startOrResumeDesktop(
       .values({
         id: randomUUID(),
         userId,
+        hostId: LOCAL_HOST_ID,
         templateId: configuredDesktopTemplateId(),
         status: "starting",
       })
@@ -546,7 +550,11 @@ export async function startOrResumeDesktop(
     const staleBefore = new Date(Date.now() - DESKTOP_TRANSITION_GRACE_MS)
     const [marking] = await db
       .update(desktop)
-      .set({ status: "starting", updatedAt: new Date() })
+      .set({
+        status: "starting",
+        updatedAt: new Date(),
+        hostId: sql`coalesce(${desktop.hostId}, ${LOCAL_HOST_ID})`,
+      })
       .where(
         and(
           eq(desktop.id, row.id),
