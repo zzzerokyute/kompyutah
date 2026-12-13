@@ -28,7 +28,7 @@ else
 fi
 
 if [[ -f "$RUN/compose.started" ]]; then
-  (cd "$REPO" && docker compose stop postgres)
+  (cd "$REPO" && docker compose -p kompyutah stop postgres)
   rm -f "$RUN/compose.started"
   echo "cleanup: stopped postgres this run started"
 fi
