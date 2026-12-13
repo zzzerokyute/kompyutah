@@ -36,9 +36,7 @@ export async function replaceDesktopSandbox<
   ) {
     try {
       await input.removePrevious(input.previousSandboxId)
-    } catch {
-      // The replacement is already saved. Cleaning up the old sandbox must not undo it.
-    }
+    } catch {}
   }
   return created
 }

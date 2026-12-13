@@ -271,9 +271,7 @@ export function createMicrosandboxRuntime(
             })
             await Sandbox.remove(name)
           }
-        } catch {
-          // The previous desktop is untouched. Dropping a half-restored name is best effort.
-        }
+        } catch {}
         fail(error, "MSB_RESTORE_FAILED")
       }
     },

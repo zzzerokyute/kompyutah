@@ -10,11 +10,6 @@ export type AccountSettingsProps = {
   className?: string
 }
 
-/**
- * Account settings. Name and avatar stay in `UserProfile`.
- * Change email is omitted because the server does not send that mail.
- * Plugin account cards still render.
- */
 export function AccountSettings({
   className,
   ...props

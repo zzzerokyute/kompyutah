@@ -71,7 +71,6 @@ export function pauseWasRequested(dbStatus: string): boolean {
   return dbStatus === "paused" || dbStatus === "pausing"
 }
 
-/** A start or pause that is still inside this window is left alone. */
 export const DESKTOP_TRANSITION_GRACE_MS = 60_000
 
 export function transitionGraceExpired(
