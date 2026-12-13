@@ -5,4 +5,9 @@ export {
   rpcHostSubject,
 } from "./subjects"
 
-export { parseDesktopCommand, parseHostCapacity } from "./parse"
+export {
+  parseDesktopCommand,
+  parseHostCapacity,
+  parseHostGuestReply,
+  parseHostGuestRequest,
+} from "./parse"

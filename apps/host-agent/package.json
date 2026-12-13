@@ -1,0 +1,10 @@
+{
+  "name": "@kompyutah/host-agent",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@kompyutah/contracts": "workspace:*",
+    "@kompyutah/domain": "workspace:*",
+    "nats": "2.29.3"
+  }
+}

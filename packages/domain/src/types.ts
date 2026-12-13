@@ -34,6 +34,28 @@ export type DesktopCommand = {
   snapshotId?: string
 }
 
+export type HostGuestRequest =
+  | DesktopCommand
+  | {
+      commandId: string
+      desktopId: string
+      action: "status" | "observe"
+    }
+  | {
+      commandId: string
+      desktopId: string
+      action: "shell"
+      command: string
+    }
+
+export type HostGuestReply = {
+  sandboxId: string | null
+  phase: string
+  stdout?: string
+  stderr?: string
+  exitCode?: number
+}
+
 export type HostCapacity = {
   hostId: string
   maxRunning: number
