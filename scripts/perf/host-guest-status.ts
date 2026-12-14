@@ -1,6 +1,7 @@
 import { connect, StringCodec } from "nats"
 
 import {
+  natsConnectOptions,
   parseHostGuestReply,
   parseHostGuestRequest,
   rpcHostSubject,
@@ -12,10 +13,8 @@ const samples = 20
 const desktopId = `perf-${crypto.randomUUID()}`
 const subject = rpcHostSubject("local")
 const sc = StringCodec()
-const url = process.env.NATS_URL?.trim() || "nats://127.0.0.1:4222"
-
-const server = await connect({ servers: url })
-const client = await connect({ servers: url })
+const server = await connect(natsConnectOptions())
+const client = await connect(natsConnectOptions())
 const subscription = server.subscribe(subject)
 const serve = (async () => {
   for await (const message of subscription) {

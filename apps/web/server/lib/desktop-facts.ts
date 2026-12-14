@@ -1,6 +1,6 @@
 import { connect, StringCodec, type NatsConnection } from "nats"
 
-import { factDesktopSubject } from "@kompyutah/contracts"
+import { factDesktopSubject, natsConnectOptions } from "@kompyutah/contracts"
 
 import type { PublicHelpNotice } from "./human-help"
 import type {
@@ -25,14 +25,9 @@ const sc = StringCodec()
 
 let connection: Promise<NatsConnection> | undefined
 
-function natsUrl(): string {
-  const raw = process.env.NATS_URL?.trim()
-  return raw && raw.length > 0 ? raw : "nats://127.0.0.1:4222"
-}
-
 function sharedConnection(): Promise<NatsConnection> {
   if (!connection) {
-    connection = connect({ servers: natsUrl() }).catch((error: unknown) => {
+    connection = connect(natsConnectOptions()).catch((error: unknown) => {
       connection = undefined
       throw error
     })

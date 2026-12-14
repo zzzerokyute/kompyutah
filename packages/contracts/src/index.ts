@@ -5,6 +5,8 @@ export {
   rpcHostSubject,
 } from "./subjects"
 
+export { natsConnectOptions, type NatsConnectOptions } from "./nats-connect"
+
 export {
   parseDesktopCommand,
   parseHostCapacity,

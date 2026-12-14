@@ -1,4 +1,4 @@
-import { parseDesktopCommand } from "@kompyutah/contracts"
+import { natsConnectOptions, parseDesktopCommand } from "@kompyutah/contracts"
 import { connect, StringCodec } from "nats"
 
 import { loadProcessSecrets } from "../../web/server/load-process-secrets"
@@ -7,12 +7,7 @@ await loadProcessSecrets()
 
 const sc = StringCodec()
 
-function natsUrl(): string {
-  const raw = process.env.NATS_URL?.trim()
-  return raw && raw.length > 0 ? raw : "nats://127.0.0.1:4222"
-}
-
-const nc = await connect({ servers: natsUrl() })
+const nc = await connect(natsConnectOptions())
 const subject = "cmd.host.>"
 const subscription = nc.subscribe(subject)
 await nc.flush()

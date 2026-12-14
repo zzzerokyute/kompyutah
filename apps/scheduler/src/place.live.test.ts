@@ -78,6 +78,7 @@ test(
   { timeout: 90_000 },
   async () => {
     const { connect, StringCodec } = await import("nats")
+    const { natsConnectOptions } = await import("@kompyutah/contracts")
     const { cmdHostSubject } = await import("@kompyutah/contracts")
     const { createLockClient } = await import("@kompyutah/db")
     const {
@@ -93,7 +94,7 @@ test(
     const admin = createLockClient()
     await admin.connect()
     const sc = StringCodec()
-    const nc = await connect({ servers: process.env.NATS_URL })
+    const nc = await connect(natsConnectOptions())
     const book = new Map<string, HostCapacity>()
     watchHostCapacity(nc, book)
     await nc.flush()
