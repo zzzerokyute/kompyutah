@@ -319,16 +319,25 @@ export function createMicrosandboxRuntime(
     )
   }
 
-  function startNamed(
+  async function startNamed(
     name: string,
     desktopId: string,
     fallback?: number
   ): Promise<Sandbox> {
-    return alignVncPublish(name, desktopId).then(() =>
-      runningSandbox(name, async (error) => {
-        raiseIfPortTaken(desktopId, name, await portFor(name, fallback), error)
-      })
-    )
+    const existing = await openSandbox(name)
+    if (existing) {
+      const status = await settledStatus(existing)
+      if (
+        status === "stopped" ||
+        status === "crashed" ||
+        status === "created"
+      ) {
+        await alignVncPublish(name, desktopId)
+      }
+    }
+    return runningSandbox(name, async (error) => {
+      raiseIfPortTaken(desktopId, name, await portFor(name, fallback), error)
+    })
   }
 
   async function allocatePort(): Promise<number> {
