@@ -9,6 +9,9 @@ set -eu
 mode="${1:-fake}"
 if [ "$mode" = "microsandbox" ]; then
   msb doctor
+  export REALTIME_VNC=dial
+else
+  export REALTIME_VNC=fake
 fi
 
 pids=""

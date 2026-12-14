@@ -21,6 +21,8 @@ Every process reads `DATABASE_URL`, `BETTER_AUTH_URL`, and `BETTER_AUTH_SECRET` 
 
 Web and realtime also read `NEXT_PUBLIC_APP_URL` and `NEXT_PUBLIC_REALTIME_URL`. Better Auth rejects an `http` app origin that is not loopback, so a public deploy uses `https` for `NEXT_PUBLIC_APP_URL`. `compose.apps.yaml` uses `http://127.0.0.1:3000` because that file publishes the web port on the host.
 
+realtime reads `REALTIME_VNC`. `dial` is the default and opens the guest websocket. `fake` finishes the handshake, sends one canned frame, and closes. Use `fake` only with the fake host-agent. `compose.apps.yaml` sets `REALTIME_VNC=fake` because that file sets `HOST_AGENT_RUNTIME=fake`. A deploy that runs microsandbox leaves `REALTIME_VNC` unset or sets `dial`.
+
 host-agent also reads `HOST_ID`, `HOST_AGENT_RUNTIME` (`fake` or `microsandbox`), `HOST_MAX_RUNNING`, `HOST_HEARTBEAT_MS`, `HEALTH_PORT`, `MICROSANDBOX_VNC_HOST`, `MICROSANDBOX_VNC_BIND`, `MICROSANDBOX_DESKTOP_IMAGE`, `MICROSANDBOX_DESKTOP_MEMORY_MIB`, and `MICROSANDBOX_DESKTOP_CPUS`.
 
 `MICROSANDBOX_VNC_BIND` is the address the guest VNC sockets bind. `MICROSANDBOX_VNC_HOST` is the name other containers dial. Local dev leaves both at `127.0.0.1`. On the internal network set `MICROSANDBOX_VNC_BIND` to `0.0.0.0` and `MICROSANDBOX_VNC_HOST` to the host-agent service name. host-agent publishes that name on its capacity fact. The scheduler writes it to `host.vnc_host`. realtime and the web proxy dial `vncHost:vncPort`.
