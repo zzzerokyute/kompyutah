@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="public/art/readme-banner.png" alt="Kompyutah — persistent cloud desktop for your AI agent" width="100%" />
+<img src="apps/web/public/art/readme-banner.png" alt="Kompyutah — persistent cloud desktop for your AI agent" width="100%" />
 
 ![License: MIT OR Apache-2.0](https://img.shields.io/badge/License-MIT_OR_Apache--2.0-blue?style=flat-square)
 ![Next.js 16](https://img.shields.io/badge/Next.js-16-000000?style=flat-square)
@@ -71,11 +71,8 @@ flowchart LR
 ### Repository Layout
 
 ```text
-app/            App Router: marketing, docs, legal, auth, settings, organization, desktop, /mcp
-apps/           host-agent, scheduler, and realtime processes
-components/     Marketing collage, desktop console, Better Auth UI, shadcn/ui primitives
-server/         Elysia v2 API, Better Auth, Drizzle schema & migrations, MCP server
-lib/            Auth client, Eden client, plans, MCP client guides, server helpers
+apps/web/       Next.js app: app/, components/, server/, lib/, public/
+apps/host-agent, apps/scheduler, apps/realtime
 packages/       Shared domain rules, NATS contracts, and the Postgres client
 infra/e2b/      Pinned E2B Embed Compose stack and kompyutah-desktop Dockerfile/runtime scripts
 infra/microsandbox/  Load guide for the microsandbox target of the E2B desktop image
@@ -104,7 +101,7 @@ The console is a paper/ink canvas (`data-marketing`). Theme follows `next-themes
 
 ## Plans
 
-Limits live in [lib/plans.ts](lib/plans.ts). Stripe price IDs are optional in dev.
+Limits live in [lib/plans.ts](apps/web/lib/plans.ts). Stripe price IDs are optional in dev.
 
 | Plan     | Price                 | MCP calls / day | Snapshots | Audit   | Shared VNC | Handoff |
 | -------- | --------------------- | --------------- | --------- | ------- | ---------- | ------- |
@@ -139,7 +136,7 @@ Auth is a session cookie, except MCP which uses OAuth (`@better-auth/mcp`).
 
 ## MCP Tools
 
-All tools are served from `/mcp` via [server/routes/mcp/index.ts](server/routes/mcp/index.ts) and respect the active human-takeover lock. `/api/mcp` still answers as an alias.
+All tools are served from `/mcp` via [server/routes/mcp/index.ts](apps/web/server/routes/mcp/index.ts) and respect the active human-takeover lock. `/api/mcp` still answers as an alias.
 
 | Tool                 | Purpose                                                                                       |
 | -------------------- | --------------------------------------------------------------------------------------------- |

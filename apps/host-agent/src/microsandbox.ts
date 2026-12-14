@@ -16,7 +16,7 @@ function positiveNumber(raw: string | undefined, fallback: number): number {
 
 async function loadRuntime() {
   const { createMicrosandboxRuntime } =
-    await import("../../../server/lib/desktop-runtime/microsandbox")
+    await import("../../web/server/lib/desktop-runtime/microsandbox")
   return createMicrosandboxRuntime({
     image: imageName(),
     memoryMib: positiveNumber(
@@ -39,7 +39,7 @@ export async function answerMicrosandbox(
   request: HostGuestRequest
 ): Promise<HostGuestReply> {
   const { microsandboxName } =
-    await import("../../../server/lib/desktop-runtime/microsandbox-address")
+    await import("../../web/server/lib/desktop-runtime/microsandbox-address")
   const guest = await runtime()
   const sandboxId = microsandboxName(request.desktopId)
   switch (request.action) {

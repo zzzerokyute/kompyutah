@@ -91,18 +91,18 @@ A desktop is 2 vCPU and 1536 MiB of RAM on microsandbox, with an 8 GiB root disk
 
 Aligned with the current repository structure:
 
-- **Web App & Marketing (`app/`, `components/`)**
+- **Web App & Marketing (`apps/web/app/`, `apps/web/components/`)**
   - Next.js 16 (App Router, React 19), Tailwind CSS v4, and shadcn/ui.
-  - Marketing landing page at `app/(marketing)/` featuring the interactive hero collage and simulated VNC sandbox preview (`components/marketing/`).
-  - Auth routes under `app/auth/[path]/` and account settings under `app/settings/[path]/`.
-- **API & Auth (`server/`)**
-  - Elysia v2 mounted at `/api` (`server/index.ts`), forwarding `/api/auth/*` to Better Auth.
-  - Better Auth configured in `server/auth.config.ts` (Twitter/X OAuth, email sign-in for existing accounts, email sign-up disabled) backed by PostgreSQL 17 (`compose.yaml`) and Drizzle ORM (`server/db/schema.ts`).
+  - Marketing landing page at `apps/web/app/(marketing)/` featuring the interactive hero collage and simulated VNC sandbox preview (`apps/web/components/marketing/`).
+  - Auth routes under `apps/web/app/auth/[path]/` and account settings under `apps/web/app/settings/[path]/`.
+- **API & Auth (`apps/web/server/`)**
+  - Elysia v2 mounted at `/api` (`apps/web/server/index.ts`), forwarding `/api/auth/*` to Better Auth.
+  - Better Auth configured in `apps/web/server/auth.config.ts` (Twitter/X OAuth, email sign-in for existing accounts, email sign-up disabled) backed by PostgreSQL 17 (`compose.yaml`) and Drizzle ORM (`apps/web/server/db/schema.ts`).
 - **Desktop Runtime**
   - The default is microsandbox on a Linux host with `/dev/kvm`. `DESKTOP_RUNTIME=e2b` selects the self-hosted E2B Embed stack in `infra/e2b/compose.yaml`, which runs Firecracker microVMs.
   - Next.js records the desktop and asks the host-agent over NATS. The host-agent starts and stops the guest. One scheduler pauses idle desktops. The realtime process serves the audit stream and the VNC websocket.
   - Idle pause stops the microsandbox VM and keeps the sandbox disk. The E2B stack is the optional path. It includes the client proxy, the `base-template` service, Vector, and ClickHouse.
-- **Agent & Browser Bridges (`server/routes/mcp/`, `infra/e2b/desktop-template/`)**
+- **Agent & Browser Bridges (`apps/web/server/routes/mcp/`, `infra/e2b/desktop-template/`)**
   - **MCP Server**: Per-user authenticated MCP endpoint exposing `desktop_browser` (`agent-browser` attached via CDP to persistent headed Chromium on `127.0.0.1:9222`), `desktop_ui` (`agent-desktop` over D-Bus/AT-SPI), and coordinate/shell/file/snapshot fallbacks (`desktop_screenshot`, `desktop_click`, `desktop_type`, `desktop_shell`, `desktop_file`, `desktop_snapshot`).
   - **VNC Browser Proxy**: The realtime process authenticates the websocket and streams `DISPLAY=:99` to the browser. Takeover blocks mutating MCP tools while a person holds control. Screenshot, browser, and UI reads are blocked only during a 2FA, passkey, or SSO help request. `desktop_status` and `check_human_status` do not write audit rows.
 

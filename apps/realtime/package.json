@@ -7,5 +7,8 @@
     "@kompyutah/domain": "workspace:*",
     "nats": "2.29.3",
     "ws": "^8.23.1"
+  },
+  "devDependencies": {
+    "@types/ws": "^8.18.2"
   }
 }

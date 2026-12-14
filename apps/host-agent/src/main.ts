@@ -7,7 +7,7 @@ import {
 } from "@kompyutah/contracts"
 import { connect, StringCodec } from "nats"
 
-import { loadProcessSecrets } from "../../../server/load-process-secrets"
+import { loadProcessSecrets } from "../../web/server/load-process-secrets"
 import { answerGuest } from "./answer"
 import { hostCapacity, trackDesktopCommand } from "./capacity"
 

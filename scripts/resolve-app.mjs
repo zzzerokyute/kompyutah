@@ -1,7 +1,7 @@
 import { join } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 
-const root = fileURLToPath(new URL("..", import.meta.url))
+const root = fileURLToPath(new URL("../apps/web/", import.meta.url))
 
 async function withTypeScript(specifier, context, nextResolve) {
   try {

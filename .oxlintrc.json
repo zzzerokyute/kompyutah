@@ -1,17 +1,21 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "ignorePatterns": ["components/ui/**", "components/auth/**", "lib/auth/**"],
+  "ignorePatterns": [
+    "apps/web/components/ui/**",
+    "apps/web/components/auth/**",
+    "apps/web/lib/auth/**"
+  ],
   "overrides": [
     {
-      "files": ["app/**", "components/**", "lib/**"],
+      "files": ["apps/web/app/**", "apps/web/components/**", "apps/web/lib/**"],
       "excludeFiles": [
-        "app/api/**",
-        "app/mcp/**",
-        "app/settings/**",
-        "app/organization/**",
-        "app/(authenticated)/**",
-        "app/.well-known/**",
-        "lib/**/*.server.ts"
+        "apps/web/app/api/**",
+        "apps/web/app/mcp/**",
+        "apps/web/app/settings/**",
+        "apps/web/app/organization/**",
+        "apps/web/app/(authenticated)/**",
+        "apps/web/app/.well-known/**",
+        "apps/web/lib/**/*.server.ts"
       ],
       "rules": {
         "no-restricted-imports": [
@@ -61,10 +65,10 @@
     },
     {
       "files": [
-        "server/**",
-        "lib/**/*.server.ts",
-        "env.server.ts",
-        "drizzle.config.ts"
+        "apps/web/server/**",
+        "apps/web/lib/**/*.server.ts",
+        "apps/web/env.server.ts",
+        "apps/web/drizzle.config.ts"
       ],
       "rules": {
         "no-restricted-imports": [

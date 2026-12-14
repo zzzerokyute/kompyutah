@@ -1,9 +1,16 @@
+import path from "node:path"
+import { fileURLToPath } from "node:url"
 import type { NextConfig } from "next"
 
 import {
   PRIVATE_PATH_PREFIXES,
   transportSecurityHeaders,
 } from "./lib/security-headers"
+
+const repoRoot = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "../.."
+)
 
 const noindex = [
   {
@@ -35,6 +42,10 @@ function privateSources() {
 }
 
 const nextConfig: NextConfig = {
+  outputFileTracingRoot: repoRoot,
+  turbopack: {
+    root: repoRoot,
+  },
   serverExternalPackages: ["nats"],
   async headers() {
     const shared = transportSecurityHeaders({

@@ -40,7 +40,7 @@ if (process.env.BOOT_FIXTURE === "1") {
   }
 }
 
-const root = fileURLToPath(new URL("..", import.meta.url))
+const root = fileURLToPath(new URL("../../..", import.meta.url))
 
 function boot(
   cwd: string,
@@ -221,8 +221,8 @@ test("Vault replaces the same key from the env file", async () => {
 test("domain and request routes do not import the loader", () => {
   const files = [
     ...sourceFiles(join(root, "packages/domain")),
-    ...sourceFiles(join(root, "server/routes")),
-    ...sourceFiles(join(root, "app")),
+    ...sourceFiles(join(root, "apps/web/server/routes")),
+    ...sourceFiles(join(root, "apps/web/app")),
   ]
   for (const file of files) {
     const text = readFileSync(file, "utf8")
