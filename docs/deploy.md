@@ -33,7 +33,7 @@ Idle pause sends `ensure-paused` as a NATS request to `rpc.host.local`, with `sa
 
 `NATS_URL` may include a token or a user and password. That is the NATS auth. The process logs the host only. Vault is read when `VAULT_ADDR` is set (`VAULT_TOKEN` for the local dev server). Snapshot bytes go to RustFS.
 
-The web image build also takes `NEXT_PUBLIC_POSTHOG_KEY` and `NEXT_PUBLIC_POSTHOG_HOST`. They are inlined into the client bundle. An empty key leaves analytics off.
+The web image build also takes `NEXT_PUBLIC_POSTHOG_KEY`, `NEXT_PUBLIC_POSTHOG_HOST`, and `NEXT_PUBLIC_POSTHOG_UI_HOST`. They are inlined into the client bundle. An empty key leaves analytics off. `startPostHog` and `proxy` still do not pass `NEXT_PUBLIC_POSTHOG_UI_HOST` into the client config.
 
 Coolify nightly is the devel environment on the network `kompyutah-nightly`. Coolify prod is the destination `kompyutah-prod`, on a private network, and does not publish VNC ports. Set `MICROSANDBOX_VNC_BIND=0.0.0.0` there so realtime can dial the guest. Do not publish ports 20000–20999.
 
