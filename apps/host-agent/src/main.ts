@@ -1,5 +1,3 @@
-import { connect, StringCodec } from "nats"
-
 import {
   cmdHostSubject,
   factHostCapacitySubject,
@@ -7,9 +5,13 @@ import {
   parseHostGuestRequest,
   rpcHostSubject,
 } from "@kompyutah/contracts"
+import { connect, StringCodec } from "nats"
 
+import { loadProcessSecrets } from "../../../server/load-process-secrets"
 import { answerGuest } from "./answer"
 import { hostCapacity, trackDesktopCommand } from "./capacity"
+
+await loadProcessSecrets()
 
 const sc = StringCodec()
 

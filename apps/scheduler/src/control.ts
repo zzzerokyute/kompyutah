@@ -1,6 +1,10 @@
 import { parseDesktopCommand } from "@kompyutah/contracts"
 import { connect, StringCodec } from "nats"
 
+import { loadProcessSecrets } from "../../../server/load-process-secrets"
+
+await loadProcessSecrets()
+
 const sc = StringCodec()
 
 function natsUrl(): string {
