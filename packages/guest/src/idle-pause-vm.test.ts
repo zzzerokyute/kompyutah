@@ -3,7 +3,7 @@ import test from "node:test"
 
 import { Sandbox, SandboxNotFoundError } from "microsandbox"
 
-import { pauseIdleDesktop } from "../../../apps/scheduler/src/tick"
+import { pauseIdleDesktop } from "../../../apps/scheduler/src/idle-pause"
 import { answerMicrosandbox } from "../../../apps/host-agent/src/microsandbox"
 
 process.env.MICROSANDBOX_IMAGE = "desktop:local"
