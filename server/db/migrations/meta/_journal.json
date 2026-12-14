@@ -50,6 +50,13 @@
       "when": 1796400000000,
       "tag": "0006_desktop_vnc_port",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797199303486,
+      "tag": "0007_silly_luckman",
+      "breakpoints": true
     }
   ]
 }
