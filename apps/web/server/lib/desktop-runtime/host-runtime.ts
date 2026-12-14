@@ -6,19 +6,19 @@ import type { HostGuestReply } from "@kompyutah/domain"
 import { eq } from "drizzle-orm"
 
 import { db } from "@/server/db"
-import { desktop } from "@/server/db/schema"
+import { desktop } from "@kompyutah/db/schema"
 import { env } from "@/server/env"
 
 import { askHost } from "./host-rpc"
 import { sandboxRefFromHostReply } from "./host-runtime-reply"
-import { microsandboxVncUrl } from "./microsandbox-address"
 import {
   DesktopRuntimeError,
+  microsandboxVncUrl,
   type DesktopCommandResult,
   type DesktopRuntime,
   type DesktopSandboxRef,
   type ObservedSandbox,
-} from "./types"
+} from "@kompyutah/guest"
 
 const NOT_CONFIGURED = {
   status: 503 as const,

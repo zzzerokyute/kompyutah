@@ -1,11 +1,11 @@
 import { eq } from "drizzle-orm"
 
-import { auth } from "@/server/auth"
-import { db } from "@/server/db"
-import { desktop, host } from "@/server/db/schema"
-import { authorizeDesktopStream } from "@/server/routes/desktop/service"
+import { auth } from "@kompyutah/auth"
+import { db } from "@kompyutah/db"
+import { desktop, host } from "@kompyutah/db/schema"
 
 import { decideVncProxy, type VncProxyDecision } from "./gate"
+import { authorizeDesktopStream } from "./stream"
 
 export async function authorizeVncProxy(
   desktopId: string,

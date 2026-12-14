@@ -1,10 +1,13 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 
-import type * as AccessModule from "./desktop-access"
+import type * as AccessModule from "../../../../packages/desktop/src/teammate-access"
 
 const { decideTeammateDesktopAccess } = (await import(
-  new URL("./desktop-access.ts", import.meta.url).href
+  new URL(
+    "../../../../packages/desktop/src/teammate-access.ts",
+    import.meta.url
+  ).href
 )) as typeof AccessModule
 
 const owner = "user-owner"

@@ -1,4 +1,4 @@
-import { loadProcessSecrets } from "../../web/server/load-process-secrets"
+import { loadProcessSecrets } from "@kompyutah/secrets"
 
 await loadProcessSecrets()
 await import("./run")

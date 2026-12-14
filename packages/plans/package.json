@@ -1,0 +1,11 @@
+{
+  "name": "@kompyutah/plans",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/plans.ts"
+  },
+  "dependencies": {
+    "@better-auth-ui/core": "^1.7.34"
+  }
+}

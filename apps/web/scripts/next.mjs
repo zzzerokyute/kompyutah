@@ -10,7 +10,9 @@ const repoRoot = resolve(appDir, "../..")
 register(new URL("../../../scripts/resolve-ts.mjs", import.meta.url))
 
 const { applyEnvFile } = await import(
-  pathToFileURL(resolve(appDir, "server/load-process-secrets.ts")).href
+  pathToFileURL(
+    resolve(repoRoot, "packages/secrets/src/load-process-secrets.ts")
+  ).href
 )
 
 applyEnvFile(process.env, resolve(repoRoot, ".env"))

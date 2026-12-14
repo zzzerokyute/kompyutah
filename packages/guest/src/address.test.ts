@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 
-import type * as AddressModule from "./microsandbox-address"
+import type * as AddressModule from "./address"
 
 const {
   allocateMicrosandboxVncPort,
@@ -13,7 +13,7 @@ const {
   VNC_PORT_MAX,
   VNC_PORT_MIN,
 } = (await import(
-  new URL("./microsandbox-address.ts", import.meta.url).href
+  new URL("./address.ts", import.meta.url).href
 )) as typeof AddressModule
 
 test("microsandboxName keeps a stable dns-safe name", () => {

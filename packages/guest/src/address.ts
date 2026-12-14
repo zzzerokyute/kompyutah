@@ -1,6 +1,10 @@
 import { createServer } from "node:net"
 
+import { microsandboxVncPort } from "@kompyutah/desktop"
+
 import { DesktopRuntimeError } from "./types"
+
+export { microsandboxVncPort }
 
 const NAME_LIMIT = 128
 const PORT_BASE = 20_000
@@ -60,14 +64,6 @@ export function publishedVncHostPort(config: unknown): number | null {
   }
   visit(config)
   return found[0] ?? null
-}
-
-export function microsandboxVncPort(name: string): number {
-  let hash = 0
-  for (const char of name) {
-    hash = (hash * 33 + char.charCodeAt(0)) >>> 0
-  }
-  return PORT_BASE + (hash % PORT_SPAN)
 }
 
 export function probeVncPortFree(

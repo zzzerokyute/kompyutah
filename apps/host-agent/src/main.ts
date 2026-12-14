@@ -8,7 +8,7 @@ import {
 } from "@kompyutah/contracts"
 import { connect, StringCodec } from "nats"
 
-import { loadProcessSecrets } from "../../web/server/load-process-secrets"
+import { loadProcessSecrets } from "@kompyutah/secrets"
 import { answerGuest } from "./answer"
 import {
   hostCapacity,

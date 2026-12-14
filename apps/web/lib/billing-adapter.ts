@@ -11,7 +11,7 @@ import {
 
 import { authClient } from "@/lib/auth-client"
 import { api } from "@/lib/eden"
-import { BILLING_PLANS_ORG, BILLING_PLANS_USER } from "@/lib/plans"
+import { BILLING_PLANS_ORG, BILLING_PLANS_USER } from "@kompyutah/plans"
 import { settingsBillingPath } from "@/lib/settings-billing"
 import type { BillingSummaryResponse } from "@/server/routes/billing"
 

@@ -1,4 +1,4 @@
-import { microsandboxVncPort } from "../desktop-runtime/microsandbox-address"
+import { microsandboxVncPort } from "./vnc-port"
 
 export type VncProxyDecision =
   | {

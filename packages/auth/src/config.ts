@@ -9,11 +9,10 @@ import type { NodePgDatabase } from "drizzle-orm/node-postgres"
 import { jwt, organization } from "better-auth/plugins"
 import Stripe from "stripe"
 
-import { authBasePath } from "@/lib/auth-path"
-import { mcpEndpoint } from "@/lib/mcp-path"
-import { PLAN_CATALOG } from "@/lib/plans"
+import { PLAN_CATALOG } from "@kompyutah/plans"
+import * as schema from "@kompyutah/db/schema"
 
-import * as schema from "./db/schema"
+import { authBasePath, mcpEndpoint } from "./paths"
 
 export type CreateAuthOptions = {
   mcpResourceUrl?: string

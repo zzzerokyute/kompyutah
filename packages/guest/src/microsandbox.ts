@@ -15,15 +15,15 @@ import {
   microsandboxVncUrl,
   probeVncPortFree,
   publishedVncHostPort,
-} from "./microsandbox-address"
+} from "./address"
 import {
   bindRestoredSandbox,
   applyCheckpointMode,
   captureMicrosandboxCheckpoint,
   stopSandboxBounded,
   waitUntilSandboxStopped,
-} from "./microsandbox-control"
-import { memoryReleaseSteps } from "../desktop-lifecycle"
+} from "./control"
+import { memoryReleaseSteps } from "@kompyutah/domain"
 import {
   DesktopRuntimeError,
   type DesktopRuntime,

@@ -1,6 +1,6 @@
 import { t, type UnwrapModels } from "elysia"
 
-import type { EntitlementSummary } from "@/lib/plans"
+import type { EntitlementSummary } from "@kompyutah/plans"
 
 export type DesktopStatus =
   | "stopped"

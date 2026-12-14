@@ -1,6 +1,6 @@
 import { cleanEnv, num, str, url, type CleanedEnv } from "envalid"
 
-import { DESKTOP_IDLE_MS_DEFAULT } from "../lib/desktop-idle"
+import { DESKTOP_IDLE_MS_DEFAULT } from "@kompyutah/domain"
 
 const serverEnvSpec = {
   NODE_ENV: str({

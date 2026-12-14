@@ -4,7 +4,7 @@ import { Check } from "lucide-react"
 import Link from "next/link"
 
 import { useMarketingSession } from "@/components/marketing/shell"
-import { DESKTOP_IDLE_MINUTES } from "@/lib/desktop-idle"
+import { DESKTOP_IDLE_MINUTES } from "@kompyutah/desktop"
 import { GITHUB_URL } from "@/lib/github-url"
 import { settingsBillingPath } from "@/lib/settings-billing"
 

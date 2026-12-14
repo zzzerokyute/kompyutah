@@ -1,0 +1,14 @@
+{
+  "name": "@kompyutah/guest",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./runtime": "./src/runtime.ts"
+  },
+  "dependencies": {
+    "@kompyutah/desktop": "workspace:*",
+    "@kompyutah/domain": "workspace:*",
+    "microsandbox": "^0.8.4"
+  }
+}

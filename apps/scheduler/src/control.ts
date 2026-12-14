@@ -1,7 +1,7 @@
 import { natsConnectOptions, parseDesktopCommand } from "@kompyutah/contracts"
 import { connect, StringCodec } from "nats"
 
-import { loadProcessSecrets } from "../../web/server/load-process-secrets"
+import { loadProcessSecrets } from "@kompyutah/secrets"
 
 await loadProcessSecrets()
 

@@ -3,7 +3,7 @@
 import { Plus, X } from "lucide-react"
 import { useState } from "react"
 
-import { DESKTOP_IDLE_MINUTES } from "@/lib/desktop-idle"
+import { DESKTOP_IDLE_MINUTES } from "@kompyutah/desktop"
 
 type FaqItem = {
   question: string

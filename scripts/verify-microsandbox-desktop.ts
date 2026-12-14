@@ -1,13 +1,10 @@
 import { writeFileSync } from "node:fs"
 
-import type * as RuntimeModule from "../apps/web/server/lib/desktop-runtime/microsandbox"
+import type * as RuntimeModule from "../packages/guest/src/microsandbox"
 import type * as TypeModule from "../apps/web/server/lib/type-help-code"
 
 const { createMicrosandboxRuntime } = (await import(
-  new URL(
-    "../apps/web/server/lib/desktop-runtime/microsandbox.ts",
-    import.meta.url
-  ).href
+  new URL("../packages/guest/src/microsandbox.ts", import.meta.url).href
 )) as typeof RuntimeModule
 
 const { buildTypeCodeCommand, interpretTypeResult } = (await import(
