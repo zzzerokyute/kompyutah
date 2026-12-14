@@ -1,7 +1,6 @@
-import { cmdHostSubject, parseDesktopCommand } from "@kompyutah/contracts"
+import { parseDesktopCommand } from "@kompyutah/contracts"
 import { connect, StringCodec } from "nats"
 
-const LOCAL_HOST_ID = "local"
 const sc = StringCodec()
 
 function natsUrl(): string {
@@ -10,17 +9,21 @@ function natsUrl(): string {
 }
 
 const nc = await connect({ servers: natsUrl() })
-const subject = cmdHostSubject(LOCAL_HOST_ID)
+const subject = "cmd.host.>"
 const subscription = nc.subscribe(subject)
 await nc.flush()
 console.log(JSON.stringify({ ready: true, subject }))
 
 for await (const message of subscription) {
+  const hostId = message.subject.startsWith("cmd.host.")
+    ? message.subject.slice("cmd.host.".length)
+    : ""
   try {
     const command = parseDesktopCommand(JSON.parse(sc.decode(message.data)))
     console.log(
       JSON.stringify({
         recorded: true,
+        hostId,
         action: command.action,
         desktopId: command.desktopId,
         commandId: command.commandId,
