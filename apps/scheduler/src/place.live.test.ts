@@ -2,6 +2,7 @@ import assert from "node:assert/strict"
 import { execFile } from "node:child_process"
 import { spawn, type ChildProcess } from "node:child_process"
 import { randomUUID } from "node:crypto"
+import { availableParallelism } from "node:os"
 import test from "node:test"
 import { promisify } from "node:util"
 
@@ -116,9 +117,8 @@ test(
     }
     try {
       const uptime = await execFileAsync("uptime")
-      const cores = await execFileAsync("sysctl", ["-n", "hw.ncpu"])
       summary.uptime = uptime.stdout.trim()
-      summary.cores = cores.stdout.trim()
+      summary.cores = String(availableParallelism())
       const before = await controlProcessCount()
       assert.equal(before, 0, "a control process was already running")
 
@@ -136,7 +136,11 @@ test(
         )
       }
 
-      const controlEnv = { ...process.env }
+      const controlEnv = {
+        ...process.env,
+        BETTER_AUTH_URL: "http://localhost:3000",
+        BETTER_AUTH_SECRET: "test-secret-value",
+      }
       const control = startNode("apps/scheduler/src/control.ts", controlEnv)
       children.push(control)
       const controlLines = readLines(control)
@@ -148,7 +152,8 @@ test(
 
       function agentEnv(hostId: string): NodeJS.ProcessEnv {
         const env = { ...process.env }
-        delete env.DATABASE_URL
+        env.BETTER_AUTH_URL = "http://localhost:3000"
+        env.BETTER_AUTH_SECRET = "test-secret-value"
         env.HOST_ID = hostId
         env.HOST_MAX_RUNNING = "7"
         env.HOST_HEARTBEAT_MS = "1000"
