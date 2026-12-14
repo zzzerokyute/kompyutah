@@ -61,7 +61,7 @@ Free is the plan a person can use now. Personal and Team prices are in the catal
 
 | Plan     | Price                              | Status | Included                                                                                                               |
 | -------- | ---------------------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------- |
-| Free     | $0                                 | Open   | 1 desktop, 30 MCP calls per day in production, 1 snapshot, 7-day audit list, shared watch                              |
+| Free     | $0                                 | Open   | 1 desktop, 1000 MCP calls per day in production, 1 snapshot, 7-day audit list, shared watch                            |
 | Personal | $19/mo, 7-day trial in the catalog | Locked | Unlimited MCP calls, 10 snapshots, 30-day audit list                                                                   |
 | Team     | $39/seat/mo in the catalog         | Locked | 25 snapshots, 90-day audit list, organization roles, shared watch. Teammate takeover needs an active team subscription |
 
