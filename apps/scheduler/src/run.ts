@@ -1,9 +1,14 @@
 import { cmdHostSubject } from "@kompyutah/contracts"
 import { createLockClient } from "@kompyutah/db"
-import type { DesktopCommand } from "@kompyutah/domain"
+import type { DesktopCommand, HostCapacity } from "@kompyutah/domain"
 import { connect, StringCodec } from "nats"
 
 import { DESKTOP_IDLE_MS_DEFAULT } from "../../../lib/desktop-idle"
+import {
+  freshHostIds,
+  HOST_CAPACITY_HEARTBEAT_MS,
+  watchHostCapacity,
+} from "./place"
 import { tickScheduler } from "./tick"
 
 const LOCAL_HOST_ID = "local"
@@ -27,6 +32,12 @@ function natsUrl(): string {
 const lockClient = createLockClient()
 await lockClient.connect()
 const nc = await connect({ servers: natsUrl() })
+const capacities = new Map<string, HostCapacity>()
+const heartbeatMs = numberEnv(
+  "HOST_CAPACITY_HEARTBEAT_MS",
+  HOST_CAPACITY_HEARTBEAT_MS
+)
+watchHostCapacity(nc, capacities)
 const subject = cmdHostSubject(LOCAL_HOST_ID)
 
 async function publish(command: DesktopCommand): Promise<void> {
@@ -52,6 +63,7 @@ async function tick(): Promise<void> {
         locked: result.locked,
         paused: result.paused,
         subject,
+        hosts: freshHostIds(capacities.values(), new Date(), heartbeatMs),
       })
     )
   } catch (error) {
