@@ -1,10 +1,6 @@
 import { createServer } from "node:http"
 
-import {
-  natsConnectOptions,
-  parseHostGuestReply,
-  rpcHostSubject,
-} from "@kompyutah/contracts"
+import { natsConnectOptions, rpcHostSubject } from "@kompyutah/contracts"
 import { createLockClient } from "@kompyutah/db"
 import type { DesktopCommand, HostCapacity } from "@kompyutah/domain"
 import { connect, StringCodec } from "nats"
@@ -15,6 +11,7 @@ import {
   HOST_CAPACITY_HEARTBEAT_MS,
   watchHostCapacity,
 } from "./place"
+import { rejectHostPauseReply } from "./idle-pause"
 import { tickScheduler } from "./tick"
 
 const LOCAL_HOST_ID = "local"
@@ -47,12 +44,8 @@ async function publish(command: DesktopCommand): Promise<void> {
     sc.encode(JSON.stringify(command)),
     { timeout: 120_000 }
   )
-  const reply = parseHostGuestReply(
-    JSON.parse(sc.decode(message.data)) as unknown
-  )
-  if (command.action === "ensure-paused" && reply.phase !== "paused") {
-    throw new Error(`idle pause reply was ${reply.phase}`)
-  }
+  const payload = JSON.parse(sc.decode(message.data)) as unknown
+  if (command.action === "ensure-paused") rejectHostPauseReply(payload)
 }
 
 let ticking = false
