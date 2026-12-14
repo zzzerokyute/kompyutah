@@ -19,6 +19,12 @@ test("two ensure-running commands for one desktop return the same sandbox id", (
   assert.equal(second.sandboxId, first.sandboxId)
   assert.equal(first.phase, "running")
   assert.equal(second.phase, "running")
+  if (first.phase !== "running" || second.phase !== "running") {
+    assert.fail("ensure-running did not report running")
+  }
+  assert.equal(first.vncPort, second.vncPort)
+  assert.equal(Number.isInteger(first.vncPort), true)
+  assert.ok(first.vncPort > 0)
 })
 
 test("a second ensure-paused leaves the fake guest paused", () => {

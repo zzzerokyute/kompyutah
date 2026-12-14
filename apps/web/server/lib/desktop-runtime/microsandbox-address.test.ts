@@ -8,6 +8,7 @@ const {
   microsandboxName,
   microsandboxRestoreName,
   microsandboxVncPort,
+  publishedVncHostPort,
   microsandboxVncUrl,
   VNC_PORT_MAX,
   VNC_PORT_MIN,
@@ -51,6 +52,28 @@ test("microsandboxRestoreName stays inside the 128 byte sandbox name limit", () 
   const long = microsandboxRestoreName("u".repeat(200), now)
   assert.ok(Buffer.byteLength(long) <= 128)
   assert.ok(long.endsWith(`-r${now}`))
+})
+
+test("publishedVncHostPort reads the host port bound to guest 6080", () => {
+  assert.equal(
+    publishedVncHostPort({
+      portsTcp: [{ hostPort: 20011, guestPort: 6080 }],
+    }),
+    20011
+  )
+  assert.equal(
+    publishedVncHostPort({
+      spec: { ports: [{ host: 20042, guest: 6080 }] },
+    }),
+    20042
+  )
+  assert.equal(
+    publishedVncHostPort({
+      ports_tcp: [{ host_port: 20021, guest_port: 6080 }],
+    }),
+    20021
+  )
+  assert.equal(publishedVncHostPort({ portsTcp: [] }), null)
 })
 
 test("microsandboxVncUrl uses a stored port and falls back to the hash", () => {

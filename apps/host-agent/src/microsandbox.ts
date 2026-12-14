@@ -1,4 +1,8 @@
-import type { HostGuestReply, HostGuestRequest } from "@kompyutah/domain"
+import type {
+  HostGuestReply,
+  HostGuestRequest,
+  IdleGuestPhase,
+} from "@kompyutah/domain"
 
 type GuestRuntime = Awaited<ReturnType<typeof loadRuntime>>
 
@@ -30,6 +34,41 @@ async function loadRuntime() {
   })
 }
 
+function idlePhase(phase: string): IdleGuestPhase {
+  switch (phase) {
+    case "stopped":
+    case "starting":
+    case "pausing":
+    case "paused":
+    case "error":
+    case "crashed":
+    case "missing":
+      return phase
+    default:
+      return "crashed"
+  }
+}
+
+async function replyFor(
+  sandboxId: string | null,
+  phase: string,
+  text?: { stdout?: string; stderr?: string; exitCode?: number }
+): Promise<HostGuestReply> {
+  if (phase === "running") {
+    if (sandboxId === null) {
+      throw new Error("running sandbox is missing")
+    }
+    const { boundVncPort } =
+      await import("../../web/server/lib/desktop-runtime/microsandbox")
+    const vncPort = await boundVncPort(sandboxId)
+    if (vncPort === null) {
+      throw new Error(`sandbox ${sandboxId} is running without a VNC port`)
+    }
+    return { sandboxId, phase: "running", vncPort, ...text }
+  }
+  return { sandboxId, phase: idlePhase(phase), ...text }
+}
+
 async function runtime(): Promise<GuestRuntime> {
   if (!started) started = await loadRuntime()
   return started
@@ -48,7 +87,16 @@ export async function answerMicrosandbox(
         templateId: imageName(),
         userId: request.desktopId,
       })
-      return { sandboxId: created.sandboxId, phase: "running" }
+      if (typeof created.vncPort !== "number") {
+        throw new Error(
+          `sandbox ${created.sandboxId} is running without a VNC port`
+        )
+      }
+      return {
+        sandboxId: created.sandboxId,
+        phase: "running",
+        vncPort: created.vncPort,
+      }
     }
     case "ensure-paused": {
       await guest.pause(sandboxId)
@@ -64,27 +112,25 @@ export async function answerMicrosandbox(
         request.snapshotId ? { name: request.snapshotId } : undefined
       )
       const phase = await guest.observe(sandboxId)
-      return { sandboxId, phase, stdout: captured.snapshotId }
+      return replyFor(sandboxId, phase, { stdout: captured.snapshotId })
     }
     case "status": {
       const live = await guest.get(sandboxId)
       if (!live) return { sandboxId: null, phase: "missing" }
-      return { sandboxId: live.sandboxId, phase: live.state }
+      return replyFor(live.sandboxId, live.state)
     }
     case "observe": {
       const phase = await guest.observe(sandboxId)
-      return { sandboxId, phase }
+      return replyFor(sandboxId, phase)
     }
     case "shell": {
       const result = await guest.run(sandboxId, request.command)
       const phase = await guest.observe(sandboxId)
-      return {
-        sandboxId,
-        phase,
+      return replyFor(sandboxId, phase, {
         stdout: result.stdout,
         stderr: result.stderr,
         exitCode: result.exitCode,
-      }
+      })
     }
     default: {
       const unreachable: never = request

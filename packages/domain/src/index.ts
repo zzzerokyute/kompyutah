@@ -3,6 +3,7 @@ export type {
   DesktopPhase,
   HostCapacity,
   HostGuestReply,
+  IdleGuestPhase,
   HostGuestRequest,
   HostRecord,
   MemoryReleaseStep,

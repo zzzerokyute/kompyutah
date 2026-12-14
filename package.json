@@ -9,6 +9,7 @@
     "build": "pnpm --filter @kompyutah/web build",
     "start": "pnpm --filter @kompyutah/web start",
     "lint": "oxlint",
+    "test": "node --experimental-strip-types --import ./scripts/register-ts-hooks.mjs --test --test-concurrency=1 $(find packages apps -name '*.test.ts' ! -name '*.live.test.ts' ! -name 'nats.test.ts' ! -name 'tick.test.ts' ! -name 'place.test.ts' ! -name 'host-placement.test.ts' ! -name 'desktop-facts.test.ts')",
     "format": "oxfmt",
     "prepare": "husky",
     "typecheck": "tsc --noEmit -p apps/web && tsc --noEmit -p tsconfig.json",

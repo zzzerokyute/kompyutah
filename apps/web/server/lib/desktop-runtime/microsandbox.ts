@@ -14,6 +14,7 @@ import {
   microsandboxRestoreName,
   microsandboxVncUrl,
   probeVncPortFree,
+  publishedVncHostPort,
 } from "./microsandbox-address"
 import {
   bindRestoredSandbox,
@@ -147,6 +148,12 @@ async function openSandbox(name: string): Promise<Sandbox | null> {
   }
 }
 
+export async function boundVncPort(sandboxId: string): Promise<number | null> {
+  const sandbox = await openSandbox(sandboxId)
+  if (!sandbox) return null
+  return publishedVncHostPort(await sandbox.config())
+}
+
 async function stopKeepingDisk(sandbox: Sandbox): Promise<void> {
   await waitUntilSandboxStopped({
     requestStop: () => sandbox.requestStop(),
@@ -217,6 +224,19 @@ export function createMicrosandboxRuntime(
           NOT_CONFIGURED.code
         )
       const name = microsandboxName(input.userId)
+      const existing = await openSandbox(name)
+      if (existing) {
+        await runningSandbox(name)
+        const port = await boundVncPort(name)
+        if (port === null) {
+          throw new DesktopRuntimeError(
+            `Microsandbox desktop ${name} has no published VNC port`,
+            502,
+            "MSB_VNC_PORT_MISSING"
+          )
+        }
+        return { sandboxId: name, vncPort: port }
+      }
       const port = await allocatePort()
       try {
         const sandbox = await Sandbox.builder(name)
@@ -308,7 +328,15 @@ export function createMicrosandboxRuntime(
     async resume(sandboxId) {
       try {
         await runningSandbox(sandboxId)
-        return { sandboxId }
+        const port = await boundVncPort(sandboxId)
+        if (port === null) {
+          throw new DesktopRuntimeError(
+            `Microsandbox desktop ${sandboxId} has no published VNC port`,
+            502,
+            "MSB_VNC_PORT_MISSING"
+          )
+        }
+        return { sandboxId, vncPort: port }
       } catch (error) {
         fail(error, "MSB_RESUME_FAILED")
       }

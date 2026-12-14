@@ -125,6 +125,31 @@ test("a host reply missing phase throws", () => {
   })
 })
 
+test("a running host reply requires a positive vnc port", () => {
+  assert.throws(
+    () => parseHostGuestReply({ sandboxId: "desk-1", phase: "running" }),
+    { name: "Error" }
+  )
+  assert.throws(
+    () =>
+      parseHostGuestReply({
+        sandboxId: "desk-1",
+        phase: "running",
+        vncPort: 0,
+      }),
+    { name: "Error" }
+  )
+  const reply: HostGuestReply = {
+    sandboxId: "desk-1",
+    phase: "running",
+    vncPort: 20011,
+  }
+  assert.deepEqual(
+    parseHostGuestReply(JSON.parse(JSON.stringify(reply))),
+    reply
+  )
+})
+
 test("a host reply round-trips", () => {
   const reply: HostGuestReply = {
     sandboxId: null,

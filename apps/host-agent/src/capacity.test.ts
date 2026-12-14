@@ -1,7 +1,11 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 
-import { hostCapacity, trackDesktopCommand } from "./capacity"
+import {
+  hostCapacity,
+  trackDesktopCommand,
+  trackGuestRequest,
+} from "./capacity"
 
 test("two ensure-running commands for one desktop count as one running desktop", () => {
   const running = new Set<string>()
@@ -36,4 +40,35 @@ test("two ensure-running commands for one desktop count as one running desktop",
     action: "ensure-paused",
   })
   assert.equal(running.size, 1)
+})
+
+test("rpc ensure-running and ensure-stopped count one desktop and a repeat does not add another", () => {
+  const running = new Set<string>()
+  trackGuestRequest(running, {
+    commandId: "1",
+    desktopId: "desk-1",
+    action: "ensure-running",
+  })
+  trackGuestRequest(running, {
+    commandId: "2",
+    desktopId: "desk-1",
+    action: "ensure-running",
+  })
+  trackGuestRequest(running, {
+    commandId: "3",
+    desktopId: "desk-1",
+    action: "status",
+  })
+  assert.equal(running.size, 1)
+  trackGuestRequest(running, {
+    commandId: "4",
+    desktopId: "desk-1",
+    action: "ensure-stopped",
+  })
+  trackGuestRequest(running, {
+    commandId: "5",
+    desktopId: "desk-1",
+    action: "ensure-paused",
+  })
+  assert.equal(running.size, 0)
 })

@@ -34,6 +34,34 @@ export function microsandboxRestoreName(
   return `${prefix}${trimmed}-${stamp}`.slice(0, NAME_LIMIT)
 }
 
+const VNC_GUEST_PORT = 6080
+
+export function publishedVncHostPort(config: unknown): number | null {
+  const found: number[] = []
+  const visit = (value: unknown): void => {
+    if (value === null || typeof value !== "object") return
+    if (Array.isArray(value)) {
+      for (const item of value) visit(item)
+      return
+    }
+    const record = value as Record<string, unknown>
+    const guest = record.guestPort ?? record.guest_port ?? record.guest
+    const host = record.hostPort ?? record.host_port ?? record.host
+    if (
+      guest === VNC_GUEST_PORT &&
+      typeof host === "number" &&
+      Number.isInteger(host) &&
+      host > 0 &&
+      host <= 65535
+    ) {
+      found.push(host)
+    }
+    for (const nested of Object.values(record)) visit(nested)
+  }
+  visit(config)
+  return found[0] ?? null
+}
+
 export function microsandboxVncPort(name: string): number {
   let hash = 0
   for (const char of name) {
