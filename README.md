@@ -164,7 +164,7 @@ Connect any MCP-compatible client to your deployment's `/mcp` endpoint:
 ### Prerequisites
 
 - Node.js 20.9.0 or newer, and pnpm 10.34.6 (`package.json` and `mise.toml` pin that pnpm version)
-- Docker, for local PostgreSQL 17 via [compose.yaml](compose.yaml), and for the microsandbox guest image when you want a live desktop
+- Docker, for local Postgres 17, NATS, RustFS, and Vault via [compose.yaml](compose.yaml), and for the microsandbox guest image when you want a live desktop
 - **For live desktop microVMs**: A Linux host with `/dev/kvm` (or Apple Silicon M3+ on macOS 15+ running a Lima Linux VM with nested virtualization)
 
 ### Local Setup
@@ -181,13 +181,13 @@ Connect any MCP-compatible client to your deployment's `/mcp` endpoint:
    cp .env.example .env
    ```
 
-3. Start PostgreSQL 17. Session reads fail with `Failed to get session` if this container is down.
+3. Start local infrastructure (Postgres 17, NATS, RustFS, and Vault dev). Session reads fail with `Failed to get session` if Postgres is down. Sign-in and `pnpm dev` need only Postgres and `DATABASE_URL`; Vault is not required for local app development.
 
    ```bash
-   docker compose up -d
+   mise run infra
    ```
 
-   If the Compose plugin is missing, use `docker-compose up -d` instead.
+   The task uses Docker Compose project `kompyutah` so an existing Postgres container can be reused. If the Compose plugin is missing, run `docker compose -p kompyutah up -d --wait` instead.
 
 4. Run database migrations:
 
