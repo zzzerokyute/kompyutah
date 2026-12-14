@@ -7,7 +7,7 @@ import type { AddressInfo } from "node:net"
 import { connect, StringCodec, type Msg } from "nats"
 import { WebSocket } from "ws"
 
-import { factDesktopSubject } from "@kompyutah/contracts"
+import { factDesktopSubject, natsConnectOptions } from "@kompyutah/contracts"
 import { shouldAttachDesktopStream } from "@kompyutah/domain"
 
 import {
@@ -65,11 +65,6 @@ type SseClient = {
   write: (chunk: Uint8Array) => void
   buffer: DesktopFact[]
   live: boolean
-}
-
-function natsUrl(override: string | undefined): string {
-  const raw = override?.trim() || process.env.NATS_URL?.trim()
-  return raw && raw.length > 0 ? raw : "nats://127.0.0.1:4222"
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -164,7 +159,10 @@ export async function startRealtime(deps: RealtimeDeps): Promise<{
   close: () => Promise<void>
 }> {
   const clients = new Set<SseClient>()
-  const nc = await connect({ servers: natsUrl(deps.natsServers) })
+  const override = deps.natsServers?.trim()
+  const nc = await connect(
+    natsConnectOptions(override && override.length > 0 ? override : undefined)
+  )
   const subscription = nc.subscribe("fact.desktop.*")
 
   const deliver = (message: Msg) => {

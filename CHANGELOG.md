@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **NATS clients send credentials that are embedded in `NATS_URL`**: `natsConnectOptions()` in `@kompyutah/contracts` parses the URL. A username alone is the token. A username and password are user and pass. Both are percent-decoded. The `servers` value is host and port only. The host-agent, scheduler, scheduler control, realtime, desktop facts, and host RPC connect with that object. Realtime still honors `deps.natsServers`.
+  - **Reason**: nats.js 2.29.3 does not read userinfo from the server URL. `connect({ servers })` against an auth-required server fails with `AUTHORIZATION_VIOLATION`, which blocks the devel deploy.
+  - **Progress**: Done. `node --experimental-strip-types --import ./scripts/register-ts-hooks.mjs --test packages/contracts/src/nats-connect.test.ts` passed (5 tests). Against `nats-server --auth` on `127.0.0.1:4223`, `connect({ servers: "nats://<token>@127.0.0.1:4223" })` failed with `AUTHORIZATION_VIOLATION`. The same URL through `natsConnectOptions()` published and received `ok`. A connect with no token failed with `AUTHORIZATION_VIOLATION`. `pnpm lint` and `pnpm typecheck` passed. `pnpm build` completed, 23 static pages.
+
 ### Changed
 
 - **Free allows 1000 MCP tool calls per UTC day**: `PLAN_CATALOG.free.dailyMcpCallsLimit` is 1000. Production enforcement, the pricing card, the FAQ, the README plan table, and the product plan table use that number. Development still clears the cap.

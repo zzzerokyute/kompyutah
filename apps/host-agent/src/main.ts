@@ -1,6 +1,7 @@
 import {
   cmdHostSubject,
   factHostCapacitySubject,
+  natsConnectOptions,
   parseDesktopCommand,
   parseHostGuestRequest,
   rpcHostSubject,
@@ -25,11 +26,6 @@ function numberEnv(name: string, fallback: number): number {
   return value
 }
 
-function natsUrl(): string {
-  const raw = process.env.NATS_URL?.trim()
-  return raw && raw.length > 0 ? raw : "nats://127.0.0.1:4222"
-}
-
 function hostIdFromEnv(): string {
   const raw = process.env.HOST_ID?.trim()
   return raw && raw.length > 0 ? raw : "local"
@@ -39,7 +35,7 @@ const hostId = hostIdFromEnv()
 const maxRunning = numberEnv("HOST_MAX_RUNNING", 7)
 const heartbeatMs = numberEnv("HOST_HEARTBEAT_MS", 1000)
 const running = new Set<string>()
-const nc = await connect({ servers: natsUrl() })
+const nc = await connect(natsConnectOptions())
 const rpcSubject = rpcHostSubject(hostId)
 const cmdSubject = cmdHostSubject(hostId)
 const capacitySubject = factHostCapacitySubject(hostId)

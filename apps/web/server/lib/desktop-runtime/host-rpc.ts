@@ -1,7 +1,11 @@
 import { connect, StringCodec, type NatsConnection } from "nats"
 
 import type { HostGuestReply, HostGuestRequest } from "@kompyutah/domain"
-import { parseHostGuestReply, rpcHostSubject } from "@kompyutah/contracts"
+import {
+  natsConnectOptions,
+  parseHostGuestReply,
+  rpcHostSubject,
+} from "@kompyutah/contracts"
 
 import { DesktopRuntimeError } from "./types"
 
@@ -10,14 +14,9 @@ const sc = StringCodec()
 
 let connection: Promise<NatsConnection> | undefined
 
-function natsUrl(): string {
-  const raw = process.env.NATS_URL?.trim()
-  return raw && raw.length > 0 ? raw : "nats://127.0.0.1:4222"
-}
-
 function sharedConnection(): Promise<NatsConnection> {
   if (!connection) {
-    connection = connect({ servers: natsUrl() }).catch((error: unknown) => {
+    connection = connect(natsConnectOptions()).catch((error: unknown) => {
       connection = undefined
       throw error
     })

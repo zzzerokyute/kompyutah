@@ -1,4 +1,4 @@
-import { cmdHostSubject } from "@kompyutah/contracts"
+import { cmdHostSubject, natsConnectOptions } from "@kompyutah/contracts"
 import { createLockClient } from "@kompyutah/db"
 import type { DesktopCommand, HostCapacity } from "@kompyutah/domain"
 import { connect, StringCodec } from "nats"
@@ -24,14 +24,9 @@ function numberEnv(name: string, fallback: number): number {
   return value
 }
 
-function natsUrl(): string {
-  const raw = process.env.NATS_URL?.trim()
-  return raw && raw.length > 0 ? raw : "nats://127.0.0.1:4222"
-}
-
 const lockClient = createLockClient()
 await lockClient.connect()
-const nc = await connect({ servers: natsUrl() })
+const nc = await connect(natsConnectOptions())
 const capacities = new Map<string, HostCapacity>()
 const heartbeatMs = numberEnv(
   "HOST_CAPACITY_HEARTBEAT_MS",
