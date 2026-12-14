@@ -22,13 +22,13 @@ postgres_ready() {
   if command -v pg_isready >/dev/null 2>&1; then
     pg_isready -h localhost -p 5432 -U kompyutah -d kompyutah >/dev/null 2>&1
   else
-    docker compose exec -T postgres pg_isready -U kompyutah -d kompyutah >/dev/null 2>&1
+    docker compose -p kompyutah exec -T postgres pg_isready -U kompyutah -d kompyutah >/dev/null 2>&1
   fi
 }
 
 if ! postgres_ready; then
   echo "launch: starting compose postgres"
-  docker compose up -d postgres
+  docker compose -p kompyutah up -d postgres
   echo started >"$RUN/compose.started"
   for _ in $(seq 1 30); do
     postgres_ready && break
@@ -40,8 +40,9 @@ fi
 mise exec -- pnpm db:migrate
 
 echo "launch: starting next dev"
-# setsid so cleanup can kill the process group we started, not every next on the machine.
-mise exec -- pnpm dev >"$LOG" 2>&1 &
+# New session so the dev process survives after this script exits. Cleanup kills this pid.
+python3 -c 'import os, sys; os.setsid(); os.execvp(sys.argv[1], sys.argv[1:])' \
+  mise exec -- pnpm dev >"$LOG" 2>&1 < /dev/null &
 echo $! >"$PIDFILE"
 
 for _ in $(seq 1 90); do

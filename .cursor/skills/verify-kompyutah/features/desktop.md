@@ -28,4 +28,6 @@ Preconditions:
 ## Gotchas
 
 - The redirect is the signed-out feature. Treating it as a broken desktop hides the gate.
+- The page stays on port 3000. When the realtime process is running, the audit stream and the VNC websocket use `NEXT_PUBLIC_REALTIME_URL`, which defaults to `http://localhost:3001`. The signed-out gate is still `GET /desktop` on port 3000.
+- Snapshot checkpoints can show in the console. A guest frame still needs a session and a runtime. Guest export is unproven when the runtime does not return a file. Do not skip the signed-out redirect.
 - `msb doctor` on Apple Silicon does not look for `/dev/kvm`. On Linux it does. Say which machine ran.

@@ -67,6 +67,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Verification launch stays up and uses the kompyutah Compose project**: `launch.sh` starts Next.js in a new session so the process remains after the script exits. `launch.sh`, `doctor.sh`, and `cleanup.sh` call `docker compose -p kompyutah`. The desktop map notes that a realtime process serves the audit stream and the VNC websocket on port 3001, and that snapshot checkpoints can appear in the console. The signed-out `/desktop` redirect is unchanged.
+  - **Reason**: The dev process died when the launcher exited, and Compose from a worktree looked up a project named after that directory instead of the running Postgres.
+  - **Progress**: Done. `node --test .cursor/skills/verify-kompyutah/scripts/doctor.test.mjs` passed. After `launch.sh` exited, `doctor.sh` was ok and the recorded pid was still the listener. `GET /` was 200 with `kompyutah` and `open your desktop`. `/auth/sign-in` was 200 with an email field. `/docs` was 200 with `connect an agent to your desktop.` and `back to kompyutah`. Signed-out `/desktop` landed on `/auth/sign-in?redirectTo=%2Fdesktop`. From the p1 worktree, Compose without a project name failed and `docker compose -p kompyutah exec postgres pg_isready` succeeded. No session, so the console and a VNC frame were not opened. Machine is darwin arm64.
 - **The two-host placement test reads the CPU count from Node**: `place.live.test.ts` uses `os.availableParallelism()` and passes `BETTER_AUTH_URL` and `BETTER_AUTH_SECRET` into the spawned host-agent. It leaves `DATABASE_URL` set.
   - **Reason**: `sysctl -n hw.ncpu` fails on Linux, so the live placement test never reached the assertions. Later boot reads those auth keys before it connects.
   - **Progress**: Done. On Linux with local Postgres and NATS, `place.live.test.ts` accepted 14 desktops and refused the 15th with `No host has a free slot.`

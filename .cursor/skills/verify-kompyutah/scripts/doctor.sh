@@ -21,7 +21,7 @@ if [[ "${VERIFY_SKIP_DB:-}" != "1" ]]; then
     pg_isready -h "${PGHOST:-localhost}" -p "${PGPORT:-5432}" -U "${PGUSER:-kompyutah}" -d "${PGDATABASE:-kompyutah}" >/dev/null \
       || fail "pg_isready failed"
   else
-    (cd "$REPO" && docker compose exec -T postgres pg_isready -U "${PGUSER:-kompyutah}" -d "${PGDATABASE:-kompyutah}") >/dev/null \
+    (cd "$REPO" && docker compose -p kompyutah exec -T postgres pg_isready -U "${PGUSER:-kompyutah}" -d "${PGDATABASE:-kompyutah}") >/dev/null \
       || fail "postgres health check inside compose failed"
   fi
 fi

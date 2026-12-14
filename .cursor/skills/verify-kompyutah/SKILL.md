@@ -17,7 +17,7 @@ From the repo root:
 bash .cursor/skills/verify-kompyutah/scripts/launch.sh
 ```
 
-The script starts `docker compose up -d postgres` only when `pg_isready` fails, runs `mise exec -- pnpm db:migrate`, then `mise exec -- pnpm dev`. Ready means `GET http://127.0.0.1:3000/` returns 200 and the body contains `kompyutah`. A database health check alone is not ready.
+The script starts `docker compose -p kompyutah up -d postgres` only when Postgres is not ready, runs `mise exec -- pnpm db:migrate`, then `mise exec -- pnpm dev`. The project name stays `kompyutah` from a worktree. The dev process keeps running after this script exits. Ready means `GET http://127.0.0.1:3000/` returns 200 and the body contains `kompyutah`. A database health check alone is not ready.
 
 Logs and the pid are written to `.cursor/skills/verify-kompyutah/run/`. That directory is gitignored.
 
@@ -35,7 +35,7 @@ Cleanup kills the pid in `run/dev.pid` and its children. It stops Postgres only 
 bash .cursor/skills/verify-kompyutah/scripts/doctor.sh
 ```
 
-Doctor checks that `127.0.0.1:5432` accepts a connection and that Postgres is ready (`pg_isready` on the host, or `docker compose exec postgres pg_isready` when the host has no client). It checks that `run/dev.pid` is alive when that file exists and that the listener on port 3000 is that pid or a descendant. It requires `GET /` to return 200 with `kompyutah` in the body. Exit 0 means the instance is worth driving. Any other exit means stop.
+Doctor checks that `127.0.0.1:5432` accepts a connection and that Postgres is ready (`pg_isready` on the host, or `docker compose -p kompyutah exec postgres pg_isready` when the host has no client). It checks that `run/dev.pid` is alive when that file exists and that the listener on port 3000 is that pid or a descendant. It requires `GET /` to return 200 with `kompyutah` in the body. Exit 0 means the instance is worth driving. Any other exit means stop.
 
 `VERIFY_SKIP_DB=1` is only for `doctor.test.mjs`, which has no Postgres. A live drive does not set it.
 
