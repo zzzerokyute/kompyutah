@@ -6,7 +6,7 @@ description = "Start local Postgres, NATS, RustFS, and Vault (dev)"
 run = "docker compose -p kompyutah up -d --wait"
 
 [tasks.dev]
-description = "Start Next.js and the fake host-agent"
+description = "Start Next.js, the fake host-agent, and one scheduler"
 run = "sh scripts/dev-with-host-agent.sh fake"
 
 [tasks."dev:msb"]
