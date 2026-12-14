@@ -1,5 +1,6 @@
 packages:
   - packages/domain
+  - packages/contracts
 
 allowBuilds:
   core-js: true
