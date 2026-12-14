@@ -10,6 +10,14 @@ import {
 
 import { user } from "./auth-schema"
 
+export const host = pgTable("host", {
+  id: text("id").primaryKey(),
+  agentUrl: text("agent_url").notNull(),
+  vncHost: text("vnc_host").notNull(),
+  maxRunning: integer("max_running").notNull(),
+  lastSeenAt: timestamp("last_seen_at").defaultNow().notNull(),
+})
+
 export const desktop = pgTable(
   "desktop",
   {
@@ -18,6 +26,7 @@ export const desktop = pgTable(
       .notNull()
       .unique()
       .references(() => user.id, { onDelete: "cascade" }),
+    hostId: text("host_id").references(() => host.id),
     sandboxId: text("sandbox_id"),
     templateId: text("template_id").default("base").notNull(),
     status: text("status").default("stopped").notNull(),
@@ -114,10 +123,18 @@ export const desktopSnapshot = pgTable(
   ]
 )
 
+export const hostRelations = relations(host, ({ many }) => ({
+  desktops: many(desktop),
+}))
+
 export const desktopRelations = relations(desktop, ({ one, many }) => ({
   user: one(user, {
     fields: [desktop.userId],
     references: [user.id],
+  }),
+  host: one(host, {
+    fields: [desktop.hostId],
+    references: [host.id],
   }),
   takeoverByUser: one(user, {
     fields: [desktop.takeoverByUserId],
