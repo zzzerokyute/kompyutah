@@ -289,6 +289,7 @@ Pre-commit hooks (Husky + `lint-staged`) automatically run `oxlint` and `oxfmt` 
 - [CHANGELOG.md](CHANGELOG.md) — Required before a PR. Each entry needs a Reason and a Progress line
 - [infra/e2b/README.md](infra/e2b/README.md) — Self-hosted E2B Embed setup notes
 - [infra/e2b/desktop-template/README.md](infra/e2b/desktop-template/README.md) — `kompyutah-desktop` image stack and build guide
+- [docs/deploy.md](docs/deploy.md) — One image per process, env names, and the internal network
 - [AGENTS.md](AGENTS.md) — Next.js notes for coding agents
 
 ## License

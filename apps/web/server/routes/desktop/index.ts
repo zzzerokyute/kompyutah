@@ -442,5 +442,10 @@ export const desktopRoutes = new Elysia({ prefix: "/desktop" })
         message: decision.message,
       })
     }
-    return proxyVncAsset(request, decision.upstreamPort, parsed.asset)
+    return proxyVncAsset(
+      request,
+      decision.vncHost,
+      decision.upstreamPort,
+      parsed.asset
+    )
   })

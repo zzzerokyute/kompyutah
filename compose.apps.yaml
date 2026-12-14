@@ -1,0 +1,125 @@
+# Four app processes on one Docker network.
+# Do not publish host ports 20000-20999. VNC stays on this network.
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: kompyutah
+      POSTGRES_PASSWORD: kompyutah
+      POSTGRES_DB: kompyutah
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kompyutah -d kompyutah"]
+      interval: 2s
+      timeout: 5s
+      retries: 20
+
+  nats:
+    image: nats:2-alpine
+    command: ["-js", "-m", "8222"]
+    healthcheck:
+      test:
+        ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8222/healthz"]
+      interval: 2s
+      timeout: 5s
+      retries: 20
+
+  host-agent:
+    image: kompyutah-host-agent:local
+    build:
+      context: .
+      dockerfile: apps/host-agent/Dockerfile
+    environment:
+      DATABASE_URL: postgres://kompyutah:kompyutah@postgres:5432/kompyutah
+      NATS_URL: nats://nats:4222
+      BETTER_AUTH_URL: http://127.0.0.1:3000
+      BETTER_AUTH_SECRET: replace-with-openssl-rand-base64-32
+      NEXT_PUBLIC_APP_URL: http://127.0.0.1:3000
+      NEXT_PUBLIC_REALTIME_URL: http://127.0.0.1:3001
+      HOST_AGENT_RUNTIME: fake
+      HOST_ID: local
+      MICROSANDBOX_VNC_HOST: host-agent
+      MICROSANDBOX_VNC_BIND: 0.0.0.0
+      HEALTH_PORT: "3010"
+    depends_on:
+      nats:
+        condition: service_healthy
+
+  migrate:
+    image: kompyutah-web:local
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        NEXT_PUBLIC_APP_URL: http://localhost:3000
+        NEXT_PUBLIC_REALTIME_URL: http://localhost:3001
+    working_dir: /repo/apps/web
+    command: ["pnpm", "exec", "drizzle-kit", "migrate"]
+    environment:
+      DATABASE_URL: postgres://kompyutah:kompyutah@postgres:5432/kompyutah
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  scheduler:
+    image: kompyutah-scheduler:local
+    build:
+      context: .
+      dockerfile: apps/scheduler/Dockerfile
+    environment:
+      DATABASE_URL: postgres://kompyutah:kompyutah@postgres:5432/kompyutah
+      NATS_URL: nats://nats:4222
+      BETTER_AUTH_URL: http://127.0.0.1:3000
+      BETTER_AUTH_SECRET: replace-with-openssl-rand-base64-32
+      NEXT_PUBLIC_APP_URL: http://127.0.0.1:3000
+      HEALTH_PORT: "3011"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      nats:
+        condition: service_healthy
+      host-agent:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
+  realtime:
+    image: kompyutah-realtime:local
+    build:
+      context: .
+      dockerfile: apps/realtime/Dockerfile
+    environment:
+      DATABASE_URL: postgres://kompyutah:kompyutah@postgres:5432/kompyutah
+      NATS_URL: nats://nats:4222
+      BETTER_AUTH_URL: http://127.0.0.1:3000
+      BETTER_AUTH_SECRET: replace-with-openssl-rand-base64-32
+      NEXT_PUBLIC_APP_URL: http://127.0.0.1:3000
+      NEXT_PUBLIC_REALTIME_URL: http://127.0.0.1:3001
+    ports:
+      - "3001:3001"
+    depends_on:
+      nats:
+        condition: service_healthy
+
+  web:
+    image: kompyutah-web:local
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        NEXT_PUBLIC_APP_URL: http://localhost:3000
+        NEXT_PUBLIC_REALTIME_URL: http://localhost:3001
+    environment:
+      DATABASE_URL: postgres://kompyutah:kompyutah@postgres:5432/kompyutah
+      NATS_URL: nats://nats:4222
+      BETTER_AUTH_URL: http://localhost:3000
+      BETTER_AUTH_SECRET: replace-with-openssl-rand-base64-32
+      NEXT_PUBLIC_APP_URL: http://localhost:3000
+      NEXT_PUBLIC_REALTIME_URL: http://localhost:3001
+    ports:
+      - "3000:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      nats:
+        condition: service_healthy

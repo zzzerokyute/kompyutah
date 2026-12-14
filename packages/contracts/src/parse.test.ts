@@ -171,6 +171,7 @@ test("a valid host capacity round-trips", () => {
     running: 1,
     memAvailableMib: null,
     vmMemoryMib: 1536,
+    vncHost: "127.0.0.1",
     seenAt: "2026-12-14T00:00:00.000Z",
   }
   const parsed = parseHostCapacity(JSON.parse(JSON.stringify(capacity)))

@@ -1,3 +1,5 @@
+import { createServer } from "node:http"
+
 import {
   cmdHostSubject,
   factHostCapacitySubject,
@@ -67,6 +69,7 @@ function publishCapacity(): Promise<void> {
         maxRunning,
         running: running.size,
         now: new Date(),
+        vncHost: process.env.MICROSANDBOX_VNC_HOST?.trim() || "127.0.0.1",
       })
       nc.publish(capacitySubject, sc.encode(JSON.stringify(fact)))
       await nc.flush()
@@ -85,6 +88,17 @@ function publishCapacity(): Promise<void> {
     })
   return publishing
 }
+
+const healthPort = numberEnv("HEALTH_PORT", 3010)
+createServer((req, res) => {
+  if ((req.url ?? "").split("?")[0] === "/healthz") {
+    res.writeHead(200, { "content-type": "text/plain" })
+    res.end("ok")
+    return
+  }
+  res.writeHead(404)
+  res.end()
+}).listen(healthPort, "0.0.0.0")
 
 await publishCapacity()
 if (heartbeatMs > 0) setInterval(() => void publishCapacity(), heartbeatMs)

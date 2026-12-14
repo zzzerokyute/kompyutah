@@ -1,3 +1,5 @@
+import { createServer } from "node:http"
+
 import { cmdHostSubject, natsConnectOptions } from "@kompyutah/contracts"
 import { createLockClient } from "@kompyutah/db"
 import type { DesktopCommand, HostCapacity } from "@kompyutah/domain"
@@ -68,6 +70,17 @@ async function tick(): Promise<void> {
     ticking = false
   }
 }
+
+const healthPort = numberEnv("HEALTH_PORT", 3011)
+createServer((req, res) => {
+  if ((req.url ?? "").split("?")[0] === "/healthz") {
+    res.writeHead(200, { "content-type": "text/plain" })
+    res.end("ok")
+    return
+  }
+  res.writeHead(404)
+  res.end()
+}).listen(healthPort, "0.0.0.0")
 
 await tick()
 const every = numberEnv("DESKTOP_RECONCILE_MS", 60_000)

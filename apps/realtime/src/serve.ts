@@ -218,6 +218,11 @@ export async function startRealtime(deps: RealtimeDeps): Promise<{
     res: ServerResponse
   ): Promise<void> {
     const url = new URL(req.url ?? "/", "http://127.0.0.1")
+    if (url.pathname === "/healthz") {
+      res.writeHead(200, { "content-type": "text/plain" })
+      res.end("ok")
+      return
+    }
     if (url.pathname !== "/api/desktop/events") {
       sendJson(res, 404, { code: "NOT_FOUND", message: "Not found." }, {})
       return

@@ -75,7 +75,7 @@ async function runtime(): Promise<GuestRuntime> {
 export async function answerMicrosandbox(
   request: HostGuestRequest
 ): Promise<HostGuestReply> {
-  const { microsandboxName } = await import("@kompyutah/guest/runtime")
+  const { microsandboxName } = await import("@kompyutah/guest")
   const guest = await runtime()
   const sandboxId = microsandboxName(request.desktopId)
   switch (request.action) {
