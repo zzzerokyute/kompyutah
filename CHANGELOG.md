@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Throwaway email OTP and magic-link prototype**: `KOMPYUTAH_PROTO_EMAIL_AUTH=1` adds Better Auth `emailOTP` and `magicLink` and a capture mailbox. Cloudflare Email Sending is called only when `CF_EMAIL_API_TOKEN` and `CF_ACCOUNT_ID` are set. Password sign-up stays closed.
+  - **Reason**: An agent stuck on X OAuth needed a login it can finish over HTTP, and MCP OAuth had to be observed with that login before a real build.
+  - **Progress**: Prototype only. Not for merge into the product. Rerun `node prototypes/email-auth/prove.mjs` against a local app.
+
 ### Fixed
 
 - **Idle pause stops the guest before the row is marked paused**: The scheduler sends `ensure-paused` as a NATS request to `rpc.host.local` with `sandboxId` set to `desktop.sandbox_id`. host-agent stops that sandbox and keeps the disk. The row becomes `paused` and `vnc_url` is cleared only after the reply phase is `paused`. A failure logs `IDLE_PAUSE_FAILED` and leaves the row `running`.

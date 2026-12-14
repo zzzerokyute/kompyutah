@@ -38,6 +38,9 @@ pnpm-debug.log*
 
 # env files
 .env*
+
+# throwaway email-auth prototype transcripts
+prototypes/email-auth/evidence/
 !.env.example
 # Public E2B image pins. compose.yaml in infra/e2b requires this file beside it.
 # The tracked file names images and versions. It does not hold API tokens.

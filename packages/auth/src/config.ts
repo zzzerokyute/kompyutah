@@ -6,13 +6,39 @@ import { betterAuth } from "better-auth"
 import { drizzleAdapter } from "better-auth/adapters/drizzle"
 import { and, eq, inArray } from "drizzle-orm"
 import type { NodePgDatabase } from "drizzle-orm/node-postgres"
-import { jwt, organization } from "better-auth/plugins"
+import { emailOTP, jwt, magicLink, organization } from "better-auth/plugins"
+
+import { protoEmailAuthEnabled, sendProtoMail } from "./proto-mail"
 import Stripe from "stripe"
 
 import { PLAN_CATALOG } from "@kompyutah/plans"
 import * as schema from "@kompyutah/db/schema"
 
 import { authBasePath, mcpEndpoint } from "./paths"
+
+function protoEmailPlugins() {
+  if (!protoEmailAuthEnabled()) return []
+  return [
+    emailOTP({
+      async sendVerificationOTP({ email, otp, type }) {
+        await sendProtoMail({
+          to: email,
+          subject: `Kompyutah ${type} code`,
+          text: `code ${otp}`,
+        })
+      },
+    }),
+    magicLink({
+      async sendMagicLink({ email, url }) {
+        await sendProtoMail({
+          to: email,
+          subject: "Kompyutah sign-in link",
+          text: url,
+        })
+      },
+    }),
+  ]
+}
 
 export type CreateAuthOptions = {
   mcpResourceUrl?: string
@@ -171,6 +197,7 @@ export function createAuth(
         fetchClientMetadataResource,
         metadataProfile: "mcp-2026-07-28",
       }),
+      ...protoEmailPlugins(),
     ],
     database: drizzleAdapter(database, {
       provider: "pg",
