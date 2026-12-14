@@ -27,7 +27,15 @@ host-agent also reads `HOST_ID`, `HOST_AGENT_RUNTIME` (`fake` or `microsandbox`)
 
 `MICROSANDBOX_VNC_BIND` is the address the guest VNC sockets bind. `MICROSANDBOX_VNC_HOST` is the name other containers dial. Local dev leaves both at `127.0.0.1`. On the internal network set `MICROSANDBOX_VNC_BIND` to `0.0.0.0` and `MICROSANDBOX_VNC_HOST` to the host-agent service name. host-agent publishes that name on its capacity fact. The scheduler writes it to `host.vnc_host`. realtime and the web proxy dial `vncHost:vncPort`.
 
-scheduler also reads `HEALTH_PORT`, `DESKTOP_IDLE_MS`, `DESKTOP_RECONCILE_MS`, and `HOST_CAPACITY_HEARTBEAT_MS`.
+scheduler also reads `HEALTH_PORT`, `DESKTOP_IDLE_MS` (default `1200000`, `0` turns idle pause off), `DESKTOP_RECONCILE_MS`, and `HOST_CAPACITY_HEARTBEAT_MS`.
+
+Idle pause sends `ensure-paused` as a NATS request to `rpc.host.local`, with `sandboxId` set to `desktop.sandbox_id`. host-agent stops that sandbox and keeps its disk. The scheduler sets the row to `paused` and clears `vnc_url` only after the reply phase is `paused`. A failed reply leaves the row `running` and logs `IDLE_PAUSE_FAILED`. This path does not send `ensure-stopped`, which deletes the sandbox.
+
+`NATS_URL` may include a token or a user and password. That is the NATS auth. The process logs the host only. Vault is read when `VAULT_ADDR` is set (`VAULT_TOKEN` for the local dev server). Snapshot bytes go to RustFS.
+
+The web image build also takes `NEXT_PUBLIC_POSTHOG_KEY`, `NEXT_PUBLIC_POSTHOG_HOST`, and `NEXT_PUBLIC_POSTHOG_UI_HOST`. They are inlined into the client bundle. An empty key leaves analytics off. `startPostHog` and `proxy` still do not pass `NEXT_PUBLIC_POSTHOG_UI_HOST` into the client config.
+
+Coolify nightly is the devel environment on the network `kompyutah-nightly`. Coolify prod is the destination `kompyutah-prod`, on a private network, and does not publish VNC ports. Set `MICROSANDBOX_VNC_BIND=0.0.0.0` there so realtime can dial the guest. Do not publish ports 20000–20999.
 
 ## host-agent devices
 
