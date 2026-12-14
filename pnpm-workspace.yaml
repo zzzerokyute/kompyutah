@@ -1,7 +1,9 @@
 packages:
   - packages/domain
   - packages/contracts
+  - packages/db
   - apps/host-agent
+  - apps/scheduler
   - apps/realtime
 
 allowBuilds:

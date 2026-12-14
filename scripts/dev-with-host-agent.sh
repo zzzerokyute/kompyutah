@@ -1,6 +1,11 @@
 #!/bin/sh
 set -eu
 
+# Two schedulers and one control process, from the repo root:
+# DATABASE_URL=postgres://kompyutah:kompyutah@localhost:5432/kompyutah DESKTOP_IDLE_MS=1000 DESKTOP_RECONCILE_MS=400 node --experimental-strip-types --import ./scripts/register-ts-hooks.mjs apps/scheduler/src/main.ts
+# Run that command in two terminals. Then run:
+# DATABASE_URL=postgres://kompyutah:kompyutah@localhost:5432/kompyutah node --experimental-strip-types --import ./scripts/register-ts-hooks.mjs apps/scheduler/src/control.ts
+
 mode="${1:-fake}"
 if [ "$mode" = "microsandbox" ]; then
   msb doctor
@@ -15,7 +20,15 @@ cleanup() {
 trap cleanup EXIT
 trap 'cleanup; exit 1' INT TERM
 
+if [ -z "${DATABASE_URL:-}" ] && [ -f .env ]; then
+  DATABASE_URL=$(grep -E '^DATABASE_URL=' .env | head -n 1 | cut -d= -f2-)
+  DATABASE_URL=$(printf '%s' "$DATABASE_URL" | tr -d '\r"'"'"'')
+  export DATABASE_URL
+fi
+
 HOST_AGENT_RUNTIME="$mode" node --experimental-strip-types --import ./scripts/register-ts-hooks.mjs apps/host-agent/src/main.ts &
+pids="$pids $!"
+node --experimental-strip-types --import ./scripts/register-ts-hooks.mjs apps/scheduler/src/main.ts &
 pids="$pids $!"
 node --env-file=.env --conditions=react-server --experimental-strip-types --import ./scripts/register-app.mjs apps/realtime/src/main.ts &
 pids="$pids $!"

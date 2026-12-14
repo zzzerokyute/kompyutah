@@ -27,6 +27,7 @@
     "@better-auth/stripe": "1.7.29",
     "@elysia/eden": "^1.4.10",
     "@kompyutah/contracts": "workspace:*",
+    "@kompyutah/db": "workspace:*",
     "@kompyutah/domain": "workspace:*",
     "@modelcontextprotocol/server": "2.4.0",
     "@shadcn/react": "^0.3.1",

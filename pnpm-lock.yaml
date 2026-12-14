@@ -40,6 +40,9 @@ importers:
       '@kompyutah/contracts':
         specifier: workspace:*
         version: link:packages/contracts
+      '@kompyutah/db':
+        specifier: workspace:*
+        version: link:packages/db
       '@kompyutah/domain':
         specifier: workspace:*
         version: link:packages/domain
@@ -240,6 +243,24 @@ importers:
         specifier: ^8.23.1
         version: 8.23.1
 
+  apps/scheduler:
+    dependencies:
+      '@kompyutah/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@kompyutah/db':
+        specifier: workspace:*
+        version: link:../../packages/db
+      '@kompyutah/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
+      drizzle-orm:
+        specifier: ^0.45.4
+        version: 0.45.4(@types/pg@8.23.1)(kysely@0.29.9)(pg@8.23.1)
+      nats:
+        specifier: 2.29.3
+        version: 2.29.3
+
   packages/contracts:
     dependencies:
       '@kompyutah/domain':
@@ -249,6 +270,19 @@ importers:
       nats:
         specifier: 2.29.3
         version: 2.29.3
+
+  packages/db:
+    dependencies:
+      drizzle-orm:
+        specifier: ^0.45.4
+        version: 0.45.4(@types/pg@8.23.1)(kysely@0.29.9)(pg@8.23.1)
+      pg:
+        specifier: ^8.23.1
+        version: 8.23.1
+    devDependencies:
+      '@types/pg':
+        specifier: ^8.23.1
+        version: 8.23.1
 
   packages/domain: {}
 
