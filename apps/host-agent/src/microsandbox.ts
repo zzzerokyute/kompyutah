@@ -29,7 +29,20 @@ async function loadRuntime() {
     cpus: positiveNumber(process.env.MICROSANDBOX_DESKTOP_CPUS, 2),
     vncHost: process.env.MICROSANDBOX_VNC_HOST?.trim() || "127.0.0.1",
     vncBind: process.env.MICROSANDBOX_VNC_BIND?.trim() || "127.0.0.1",
-    listUsedVncPorts: async () => [],
+    onVncPortInUse: ({ desktopId, vncPort }) => {
+      console.log(vncPortInUseLog(desktopId, vncPort))
+    },
+    onVncRebind: (line) => {
+      console.log(line)
+    },
+  })
+}
+
+export function vncPortInUseLog(desktopId: string, vncPort: number): string {
+  return JSON.stringify({
+    code: "MSB_VNC_PORT_IN_USE",
+    desktopId,
+    vncPort,
   })
 }
 
@@ -121,7 +134,9 @@ export async function answerMicrosandbox(
       return replyFor(sandboxId, phase)
     }
     case "shell": {
-      const result = await guest.run(sandboxId, request.command)
+      const result = await guest.run(sandboxId, request.command, {
+        desktopId: request.desktopId,
+      })
       const phase = await guest.observe(sandboxId)
       return replyFor(sandboxId, phase, {
         stdout: result.stdout,
