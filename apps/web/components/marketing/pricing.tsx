@@ -36,7 +36,7 @@ const PLANS: readonly Plan[] = [
     featuresPrefix: "includes",
     features: [
       `1 persistent cloud desktop (${DESKTOP_IDLE_MINUTES}-min idle pause)`,
-      "30 MCP tool calls per day",
+      "1000 MCP tool calls per day",
       "1 instant checkpoint snapshot",
       "Live browser VNC view & instant takeover",
       "7-day audit trail & 2-seat team preview",

@@ -44,7 +44,7 @@ export const PLAN_CATALOG: Record<PlanId, PlanEntitlements> = {
     priceMonthlyCents: 0,
     perSeat: false,
     trialDays: 0,
-    dailyMcpCallsLimit: 30,
+    dailyMcpCallsLimit: 1000,
     maxSnapshots: 1,
     auditRetentionDays: 7,
     sandboxTimeoutSeconds: 1800,

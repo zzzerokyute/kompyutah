@@ -18,6 +18,6 @@ test("development removes the daily MCP tool-call cap and leaves other limits", 
 
 test("production keeps the free-tier daily MCP tool-call cap", () => {
   const free = entitlementsForRuntime(PLAN_CATALOG.free, "production")
-  assert.equal(free.dailyMcpCallsLimit, 30)
+  assert.equal(free.dailyMcpCallsLimit, 1000)
   assert.equal(free, PLAN_CATALOG.free)
 })

@@ -43,7 +43,7 @@ const FAQ_ITEMS: readonly FaqItem[] = [
   },
   {
     question: "is it free to try? what happens if i hit the daily limit?",
-    answer: `yes. the free plan gives you 1 cloud desktop (${DESKTOP_IDLE_MINUTES}-minute idle pause), 30 mcp tool calls per day, 1 snapshot, and live browser vnc with no card required. if you hit the daily limit, tool calls stop until the counter resets the next utc day. the desktop and files stay. there is no personal upgrade yet.`,
+    answer: `yes. the free plan gives you 1 cloud desktop (${DESKTOP_IDLE_MINUTES}-minute idle pause), 1000 mcp tool calls per day, 1 snapshot, and live browser vnc with no card required. if you hit the daily limit, tool calls stop until the counter resets the next utc day. the desktop and files stay. there is no personal upgrade yet.`,
   },
   {
     question: "are paid plans available?",

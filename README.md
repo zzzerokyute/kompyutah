@@ -105,11 +105,11 @@ Limits live in [lib/plans.ts](apps/web/lib/plans.ts). Stripe price IDs are optio
 
 | Plan     | Price                 | MCP calls / day | Snapshots | Audit   | Shared VNC | Handoff |
 | -------- | --------------------- | --------------- | --------- | ------- | ---------- | ------- |
-| Free     | $0                    | 30              | 1         | 7 days  | watch      | no      |
+| Free     | $0                    | 1000            | 1         | 7 days  | watch      | no      |
 | Personal | $19 / mo, 7-day trial | unlimited       | 10        | 30 days | watch      | no      |
 | Team     | $39 / seat / mo       | unlimited       | 25        | 90 days | watch      | yes     |
 
-The Free catalog allows 30 MCP calls per day. `entitlementsForRuntime` clears that cap when `NODE_ENV` is `development`, which is how `pnpm dev` runs.
+The Free catalog allows 1000 MCP calls per day. `entitlementsForRuntime` clears that cap when `NODE_ENV` is `development`, which is how `pnpm dev` runs.
 
 ## HTTP API
 
