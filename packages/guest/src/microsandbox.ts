@@ -15,9 +15,13 @@ import {
   microsandboxRestoreName,
   microsandboxVncPort,
   microsandboxVncUrl,
+  planVncPublish,
   probeVncPortFree,
+  publishedVncEndpoint,
   publishedVncHostPort,
   vncPortConflict,
+  vncRebindCall,
+  vncRebindLog,
 } from "./address"
 import {
   bindRestoredSandbox,
@@ -55,6 +59,7 @@ export type MicrosandboxDesktopConfig = {
     sandboxId: string
     vncPort: number
   }) => void
+  onVncRebind?: (line: string) => void
 }
 
 function fail(error: unknown, code: string): never {
@@ -258,14 +263,72 @@ export function createMicrosandboxRuntime(
     return (await boundVncPort(name)) ?? fallback ?? microsandboxVncPort(name)
   }
 
+  function probePort(port: number): Promise<boolean> {
+    return config.probeVncPort
+      ? config.probeVncPort(port)
+      : probeVncPortFree(port, config.vncBind)
+  }
+
+  async function alignVncPublish(
+    name: string,
+    desktopId: string
+  ): Promise<void> {
+    const sandbox = await openSandbox(name)
+    if (!sandbox) return
+    const spec = await sandbox.config()
+    const previous = publishedVncEndpoint(spec)
+    const storedPort = previous?.port ?? null
+    const persisted = await listPersistedVncPorts()
+    const heldByOthers = [...persisted]
+    if (storedPort !== null) {
+      const own = heldByOthers.indexOf(storedPort)
+      if (own >= 0) heldByOthers.splice(own, 1)
+    }
+    const portBusy = storedPort !== null && !(await probePort(storedPort))
+    const plan = await planVncPublish({
+      storedPort,
+      storedBind: previous?.bind ?? null,
+      configuredBind: config.vncBind,
+      heldByOthers,
+      portBusy,
+      allocate: (usedPorts) =>
+        allocateMicrosandboxVncPort({
+          usedPorts,
+          probe: probePort,
+        }),
+    })
+    const call = vncRebindCall({
+      nextPort: plan.port,
+      nextBind: plan.bind,
+      previous,
+    })
+    if (!plan.rebind || !call) return
+    await sandbox.modify({
+      policy: "next_start",
+      ports: call.ports,
+      portsRemove: call.portsRemove,
+    })
+    config.onVncRebind?.(
+      vncRebindLog({
+        desktopId,
+        sandboxId: name,
+        vncPort: plan.port,
+        fromPort: previous?.port ?? null,
+        fromBind: previous?.bind ?? null,
+      })
+    )
+  }
+
   function startNamed(
     name: string,
     desktopId: string,
     fallback?: number
   ): Promise<Sandbox> {
-    return runningSandbox(name, async (error) => {
-      raiseIfPortTaken(desktopId, name, await portFor(name, fallback), error)
-    })
+    return alignVncPublish(name, desktopId).then(() =>
+      runningSandbox(name, async (error) => {
+        raiseIfPortTaken(desktopId, name, await portFor(name, fallback), error)
+      })
+    )
   }
 
   async function allocatePort(): Promise<number> {
