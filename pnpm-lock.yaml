@@ -37,6 +37,15 @@ importers:
       '@elysia/eden':
         specifier: ^1.4.10
         version: 1.4.10(elysia@2.0.0-rc.6(exact-mirror@1.2.8(typebox@1.4.7))(openapi-types@12.1.3)(typebox@1.4.7)(typescript@5.9.3))
+      '@kompyutah/contracts':
+        specifier: workspace:*
+        version: link:packages/contracts
+      '@kompyutah/db':
+        specifier: workspace:*
+        version: link:packages/db
+      '@kompyutah/domain':
+        specifier: workspace:*
+        version: link:packages/domain
       '@modelcontextprotocol/server':
         specifier: 2.4.0
         version: 2.4.0
@@ -103,6 +112,9 @@ importers:
       microsandbox:
         specifier: ^0.8.4
         version: 0.8.4
+      nats:
+        specifier: 2.29.3
+        version: 2.29.3
       next:
         specifier: 16.4.6
         version: 16.4.6(@babel/core@7.29.16)(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -203,6 +215,76 @@ importers:
       typescript:
         specifier: ^5
         version: 5.9.3
+
+  apps/host-agent:
+    dependencies:
+      '@kompyutah/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@kompyutah/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
+      nats:
+        specifier: 2.29.3
+        version: 2.29.3
+
+  apps/realtime:
+    dependencies:
+      '@kompyutah/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@kompyutah/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
+      nats:
+        specifier: 2.29.3
+        version: 2.29.3
+      ws:
+        specifier: ^8.23.1
+        version: 8.23.1
+
+  apps/scheduler:
+    dependencies:
+      '@kompyutah/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@kompyutah/db':
+        specifier: workspace:*
+        version: link:../../packages/db
+      '@kompyutah/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
+      drizzle-orm:
+        specifier: ^0.45.4
+        version: 0.45.4(@types/pg@8.23.1)(kysely@0.29.9)(pg@8.23.1)
+      nats:
+        specifier: 2.29.3
+        version: 2.29.3
+
+  packages/contracts:
+    dependencies:
+      '@kompyutah/domain':
+        specifier: workspace:*
+        version: link:../domain
+    devDependencies:
+      nats:
+        specifier: 2.29.3
+        version: 2.29.3
+
+  packages/db:
+    dependencies:
+      drizzle-orm:
+        specifier: ^0.45.4
+        version: 0.45.4(@types/pg@8.23.1)(kysely@0.29.9)(pg@8.23.1)
+      pg:
+        specifier: ^8.23.1
+        version: 8.23.1
+    devDependencies:
+      '@types/pg':
+        specifier: ^8.23.1
+        version: 8.23.1
+
+  packages/domain: {}
 
 packages:
 
@@ -3175,6 +3257,11 @@ packages:
     resolution: {integrity: sha512-FixtE239Gl6Gz0ZGCK0WzvNwObNCIwVT+L7zQcf1QgcA6AzBxblzqe9OT88qiucNkhsjSOqiogSaF5jVbJiqSA==}
     engines: {node: ^20.0.0 || >=22.0.0}
 
+  nats@2.29.3:
+    resolution: {integrity: sha512-tOQCRCwC74DgBTk4pWZ9V45sk4d7peoE2njVprMRCBXrhJ5q5cYM7i6W+Uvw2qUrcfOSnuisrX7bEx3b3Wx4QA==}
+    engines: {node: '>= 14.0.0'}
+    deprecated: Package moved. Use @nats-io/transport-node from https://github.com/nats-io/nats.js
+
   negotiator@0.6.3:
     resolution: {integrity: sha512-+EUsqGPLsM+j/zdChZjsnX51g4XrHFOIXwfnCVPGlQk/k5giakcKsuxCObBRu6DSm9opw/O6slWbJdghQM4bBg==}
     engines: {node: '>= 0.6'}
@@ -3205,6 +3292,11 @@ packages:
         optional: true
       sass:
         optional: true
+
+  nkeys.js@1.1.0:
+    resolution: {integrity: sha512-tB/a0shZL5UZWSwsoeyqfTszONTt4k2YS0tuQioMOD180+MbombYVgzDUYHlx+gejYK6rgf08n/2Df99WY0Sxg==}
+    engines: {node: '>=10.0.0'}
+    deprecated: 'Package moved. Use @nats-io/nkeys instead: https://www.npmjs.com/package/@nats-io/nkeys'
 
   node-releases@2.0.66:
     resolution: {integrity: sha512-uSMWN9/XtWzxaE0d9ZNHe00Hda6028AXH3WRjTsK71neiPCSeL5nGSD9MXTQX/6Qx0k7Op1AyyinmIUw9fBzrg==}
@@ -3869,6 +3961,9 @@ packages:
 
   tw-animate-css@1.4.0:
     resolution: {integrity: sha512-7bziOlRqH0hJx80h/3mbicLW7o8qLsH5+RaLR2t+OHM3D0JlWGODQKQ4cxbK7WlvmUxpcj6Kgu6EKqjrGFe3QQ==}
+
+  tweetnacl@1.0.3:
+    resolution: {integrity: sha512-6rt+RN7aOi1nGMyC4Xa5DdYiukl2UWCbcJft7YhxReBGQD7OAM8Pbxw6YMo4r2diNEA8FEmu32YOn9rhaiE5yw==}
 
   type-fest@4.41.0:
     resolution: {integrity: sha512-TeTSQ6H5YHvpqVwBRcnLDCBnDOHWYu7IvGbHT6N8AOymcr9PJGjc1GTtiWZTYg0NCgYwvnYWEkVChQAr9bjfwA==}
@@ -6492,6 +6587,10 @@ snapshots:
 
   nanostores@1.5.5: {}
 
+  nats@2.29.3:
+    dependencies:
+      nkeys.js: 1.1.0
+
   negotiator@0.6.3: {}
 
   next-themes@0.4.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
@@ -6523,6 +6622,10 @@ snapshots:
       - '@babel/core'
       - '@types/node'
       - babel-plugin-macros
+
+  nkeys.js@1.1.0:
+    dependencies:
+      tweetnacl: 1.0.3
 
   node-releases@2.0.66: {}
 
@@ -7229,6 +7332,8 @@ snapshots:
       tslib: 1.14.1
 
   tw-animate-css@1.4.0: {}
+
+  tweetnacl@1.0.3: {}
 
   type-fest@4.41.0: {}
 

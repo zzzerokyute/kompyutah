@@ -1,3 +1,5 @@
+import type { ObservedSandbox } from "@kompyutah/domain"
+
 export const DESKTOP_RUNTIMES = ["e2b", "microsandbox"] as const
 export type DesktopRuntimeKind = (typeof DESKTOP_RUNTIMES)[number]
 
@@ -7,12 +9,7 @@ export type DesktopSandboxRef = {
   vncPort?: number
 }
 export type DesktopSandboxState = "running" | "paused"
-export type ObservedSandbox =
-  | "running"
-  | "paused"
-  | "stopped"
-  | "crashed"
-  | "missing"
+export type { ObservedSandbox }
 export type DesktopCommandResult = {
   stdout: string
   stderr: string

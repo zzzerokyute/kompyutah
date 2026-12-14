@@ -1,4 +1,10 @@
-packages: []
+packages:
+  - packages/domain
+  - packages/contracts
+  - packages/db
+  - apps/host-agent
+  - apps/scheduler
+  - apps/realtime
 
 allowBuilds:
   core-js: true
@@ -12,5 +18,5 @@ minimumReleaseAgeExclude:
 
 overrides:
   esbuild@<=0.24.2: ^0.25.0
-  minimatch@>=11.0.6 <=11.0.9: '>=11.0.10'
+  minimatch@>=11.0.6 <=11.0.9: ">=11.0.10"
   tar@<8.0.2: ^8.0.2

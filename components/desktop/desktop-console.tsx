@@ -33,6 +33,7 @@ import {
 } from "@/components/product-header"
 
 import { authClient } from "@/lib/auth-client"
+import { realtimePublicOrigin } from "@/lib/realtime-origin"
 import {
   SETTINGS_BILLING_ENABLED,
   settingsBillingPath,
@@ -329,7 +330,8 @@ export function DesktopConsole({
 
     setStreamState("connecting")
     const eventSource = new EventSource(
-      `/api/desktop/events?${params.toString()}`
+      `${realtimePublicOrigin()}/api/desktop/events?${params.toString()}`,
+      { withCredentials: true }
     )
 
     eventSource.onopen = () => {

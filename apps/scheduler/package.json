@@ -1,0 +1,12 @@
+{
+  "name": "@kompyutah/scheduler",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@kompyutah/contracts": "workspace:*",
+    "@kompyutah/db": "workspace:*",
+    "@kompyutah/domain": "workspace:*",
+    "drizzle-orm": "^0.45.4",
+    "nats": "2.29.3"
+  }
+}

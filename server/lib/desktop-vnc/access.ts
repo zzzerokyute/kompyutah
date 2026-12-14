@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm"
 
 import { auth } from "@/server/auth"
 import { db } from "@/server/db"
-import { desktop } from "@/server/db/schema"
+import { desktop, host } from "@/server/db/schema"
 import { authorizeDesktopStream } from "@/server/routes/desktop/service"
 
 import { decideVncProxy, type VncProxyDecision } from "./gate"
@@ -26,8 +26,10 @@ export async function authorizeVncProxy(
       sandboxId: desktop.sandboxId,
       status: desktop.status,
       vncPort: desktop.vncPort,
+      vncHost: host.vncHost,
     })
     .from(desktop)
+    .leftJoin(host, eq(desktop.hostId, host.id))
     .where(eq(desktop.id, desktopId))
     .limit(1)
 
@@ -46,6 +48,7 @@ export async function authorizeVncProxy(
           sandboxId: row.sandboxId,
           status: row.status,
           vncPort: row.vncPort,
+          vncHost: row.vncHost,
         }
       : null,
     inputControl: stream.ok ? !stream.readOnly : false,

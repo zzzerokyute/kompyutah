@@ -37,6 +37,7 @@ function privateSources() {
 const nextConfig: NextConfig = {
   serverExternalPackages: [
     "microsandbox",
+    "nats",
     "@microsandbox/core",
     "@superradcompany/microsandbox-linux-x64-gnu",
   ],

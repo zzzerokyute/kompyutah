@@ -1,0 +1,8 @@
+{
+  "name": "@kompyutah/domain",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "name": "@kompyutah/realtime",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@kompyutah/contracts": "workspace:*",
+    "@kompyutah/domain": "workspace:*",
+    "nats": "2.29.3",
+    "ws": "^8.23.1"
+  }
+}
