@@ -63,7 +63,11 @@ export type DesktopRuntime = {
     sandboxId: string
   ): Promise<{ sandboxId: string; state: DesktopSandboxState } | null>
   observe(sandboxId: string): Promise<ObservedSandbox>
-  resume(sandboxId: string, timeoutSeconds?: number): Promise<DesktopSandboxRef>
+  resume(
+    sandboxId: string,
+    timeoutSeconds?: number,
+    desktopId?: string
+  ): Promise<DesktopSandboxRef>
   pause(sandboxId: string): Promise<void>
   kill(sandboxId: string): Promise<void>
   vncUrl(
@@ -83,9 +87,15 @@ export type DesktopRuntime = {
       timeoutMs?: number
       stdin?: string
       envs?: Record<string, string>
+      desktopId?: string
     }
   ): Promise<DesktopCommandResult>
-  readFile(sandboxId: string, path: string): Promise<string>
-  writeFile(sandboxId: string, path: string, content: string): Promise<void>
-  screenshot(sandboxId: string): Promise<string>
+  readFile(sandboxId: string, path: string, desktopId?: string): Promise<string>
+  writeFile(
+    sandboxId: string,
+    path: string,
+    content: string,
+    desktopId?: string
+  ): Promise<void>
+  screenshot(sandboxId: string, desktopId?: string): Promise<string>
 }
