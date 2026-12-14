@@ -9,6 +9,9 @@ RUN pnpm install --frozen-lockfile --filter @kompyutah/host-agent... \
   && find node_modules/.pnpm -maxdepth 1 -type d -name 'next@*' -exec rm -rf {} +
 
 FROM node:22-bookworm-slim
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends ca-certificates \
+  && rm -rf /var/lib/apt/lists/*
 COPY --from=deps /repo /repo
 WORKDIR /repo/apps/host-agent
 ENV NODE_ENV=production

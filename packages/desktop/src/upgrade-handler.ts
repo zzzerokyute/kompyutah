@@ -93,6 +93,19 @@ function reasonPhrase(status: number): string {
   return "Conflict"
 }
 
+type VncStreamLog = {
+  desktopId: string
+  auth: "ok" | "denied"
+  target: string | null
+  closeCode: number | null
+  closeReason: string
+  durationMs: number
+}
+
+function logVncStream(entry: VncStreamLog): void {
+  console.log(JSON.stringify({ vnc: true, ...entry }))
+}
+
 function rejectUpgrade(
   socket: Duplex,
   decision: Extract<VncProxyDecision, { ok: false }>
@@ -166,12 +179,41 @@ export async function handleVncUpgrade(
   const desktopId = matchVncWebSocketPath(req.url)
   if (!desktopId) return false
 
+  const started = Date.now()
+  let logged = false
+  const finish = (entry: Omit<VncStreamLog, "desktopId" | "durationMs">) => {
+    if (logged) return
+    logged = true
+    logVncStream({
+      desktopId,
+      durationMs: Math.max(0, Date.now() - started),
+      ...entry,
+    })
+  }
+
+  const watchClose = (client: WebSocket, target: string | null) => {
+    client.on("close", (code, reason) => {
+      finish({
+        auth: "ok",
+        target,
+        closeCode: code,
+        closeReason: reason.toString("utf8"),
+      })
+    })
+  }
+
   try {
     const decision = await deps.authorize(
       desktopId,
       headersFromNode(req.headers)
     )
     if (!decision.ok) {
+      finish({
+        auth: "denied",
+        target: null,
+        closeCode: null,
+        closeReason: decision.code,
+      })
       rejectUpgrade(socket, decision)
       return true
     }
@@ -180,6 +222,7 @@ export async function handleVncUpgrade(
       await new Promise<void>((resolve, reject) => {
         websocketServer.handleUpgrade(req, socket, head, (client) => {
           try {
+            watchClose(client, null)
             client.send(FAKE_VNC_FRAME, { binary: true })
             client.close()
             resolve()
@@ -191,9 +234,11 @@ export async function handleVncUpgrade(
       return true
     }
 
+    const target = `${decision.vncHost}:${decision.upstreamPort}`
     await new Promise<void>((resolve, reject) => {
       websocketServer.handleUpgrade(req, socket, head, (client) => {
         try {
+          watchClose(client, target)
           pipeWebSockets(
             client,
             deps.openUpstream({
@@ -215,6 +260,12 @@ export async function handleVncUpgrade(
     })
     return true
   } catch {
+    finish({
+      auth: "denied",
+      target: null,
+      closeCode: null,
+      closeReason: "error",
+    })
     if (!socket.destroyed) socket.destroy()
     return true
   }

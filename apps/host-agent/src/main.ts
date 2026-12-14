@@ -131,6 +131,7 @@ for await (const message of rpc) {
     const reply = await answerGuest(request)
     trackGuestRequest(running, request)
     await publishCapacity()
+    const vncHost = process.env.MICROSANDBOX_VNC_HOST?.trim() || "127.0.0.1"
     console.log(
       JSON.stringify({
         subject: rpcSubject,
@@ -138,6 +139,9 @@ for await (const message of rpc) {
         desktopId: request.desktopId,
         sandboxId: reply.sandboxId,
         phase: reply.phase,
+        ...(reply.phase === "running"
+          ? { vncPort: reply.vncPort, vncHost }
+          : {}),
       })
     )
     if (message.reply) message.respond(sc.encode(JSON.stringify(reply)))

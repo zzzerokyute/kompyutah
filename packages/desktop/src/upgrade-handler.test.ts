@@ -247,6 +247,7 @@ test("a row whose vnc host is host A is not dialed as host B", async () => {
   const server = createServer()
   server.on("upgrade", (req, socket, head) => {
     void handleVncUpgrade(req, socket, head, {
+      vnc: "dial",
       authorize: async () =>
         decideVncProxy({
           sessionUserId: "user-a",

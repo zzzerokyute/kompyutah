@@ -7,8 +7,8 @@ import {
   touchDesktopInput,
 } from "@kompyutah/desktop/server"
 
-import { readMsbDoctor } from "./doctor"
 import { startRealtime } from "./serve"
+import { readRealtimeVnc } from "./vnc-mode"
 
 function appOrigin(): string {
   const raw =
@@ -18,7 +18,7 @@ function appOrigin(): string {
   return new URL(raw).origin
 }
 
-const vnc = readMsbDoctor()
+const vnc = readRealtimeVnc()
 const port = realtimeListenPort()
 const running = await startRealtime({
   port,
