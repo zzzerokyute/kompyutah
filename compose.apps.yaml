@@ -95,6 +95,7 @@ services:
       BETTER_AUTH_SECRET: replace-with-openssl-rand-base64-32
       NEXT_PUBLIC_APP_URL: http://127.0.0.1:3000
       NEXT_PUBLIC_REALTIME_URL: http://127.0.0.1:3001
+      REALTIME_VNC: fake
     ports:
       - "3001:3001"
     depends_on:
