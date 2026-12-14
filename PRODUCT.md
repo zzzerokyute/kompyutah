@@ -100,10 +100,11 @@ Aligned with the current repository structure:
   - Better Auth configured in `server/auth.config.ts` (Twitter/X OAuth, email sign-in for existing accounts, email sign-up disabled) backed by PostgreSQL 17 (`compose.yaml`) and Drizzle ORM (`server/db/schema.ts`).
 - **Desktop Runtime**
   - The default is microsandbox on a Linux host with `/dev/kvm`. `DESKTOP_RUNTIME=e2b` selects the self-hosted E2B Embed stack in `infra/e2b/compose.yaml`, which runs Firecracker microVMs.
+  - Next.js records the desktop and asks the host-agent over NATS. The host-agent starts and stops the guest. One scheduler pauses idle desktops. The realtime process serves the audit stream and the VNC websocket.
   - Idle pause stops the microsandbox VM and keeps the sandbox disk. The E2B stack is the optional path. It includes the client proxy, the `base-template` service, Vector, and ClickHouse.
 - **Agent & Browser Bridges (`server/routes/mcp/`, `infra/e2b/desktop-template/`)**
   - **MCP Server**: Per-user authenticated MCP endpoint exposing `desktop_browser` (`agent-browser` attached via CDP to persistent headed Chromium on `127.0.0.1:9222`), `desktop_ui` (`agent-desktop` over D-Bus/AT-SPI), and coordinate/shell/file/snapshot fallbacks (`desktop_screenshot`, `desktop_click`, `desktop_type`, `desktop_shell`, `desktop_file`, `desktop_snapshot`).
-  - **VNC Browser Proxy**: Authenticated WebSocket/VNC bridge streaming `DISPLAY=:99` to the browser. Takeover blocks mutating MCP tools while a person holds control. Screenshot, browser, and UI reads are blocked only during a 2FA, passkey, or SSO help request. `desktop_status` and `check_human_status` do not write audit rows.
+  - **VNC Browser Proxy**: The realtime process authenticates the websocket and streams `DISPLAY=:99` to the browser. Takeover blocks mutating MCP tools while a person holds control. Screenshot, browser, and UI reads are blocked only during a 2FA, passkey, or SSO help request. `desktop_status` and `check_human_status` do not write audit rows.
 
 ---
 

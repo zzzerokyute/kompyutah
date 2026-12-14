@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **The Next.js maintenance interval is gone**: `server/lib/desktop-maintenance.ts` is deleted. `pauseIdleDesktops` and `reconcileDesktops` are deleted with it. Reading a desktop still reconciles that one row through `syncSandboxStatus`. Idle pause stays on the scheduler.
+  - **Reason**: Nothing imported the interval after it left `instrumentation.ts`. The two functions had no other caller.
+  - **Progress**: Done. `rg desktop-maintenance` and `rg pauseIdleDesktops` find nothing outside this changelog.
+
+- **Writings name the host-agent, scheduler, and realtime process**: README, CONTRIBUTING, PRODUCT, and the microsandbox guide no longer say the Next.js process starts the microVM or holds the VNC websocket. Local setup uses `mise run infra` and `mise run dev`. `next.config.ts` no longer lists the microsandbox packages in `serverExternalPackages`. `nats` stays there.
+  - **Reason**: Those sentences described the app before guest I/O, idle pause, and the browser stream moved out of Next.js.
+  - **Progress**: Done. Compared with `mise.toml`, `lib/realtime-origin.ts`, and `server/lib/desktop-vnc/url.ts`.
+
 ### Added
 
 - **Each process loads secrets once at boot**: `loadProcessSecrets()` in `server/load-process-secrets.ts` runs from `instrumentation.ts`, `apps/realtime/src/main.ts`, `apps/scheduler/src/main.ts`, `apps/scheduler/src/control.ts`, and `apps/host-agent/src/main.ts`. When `VAULT_ADDR` is set, the process GETs KV v2 `secret/data/kompyutah` with `VAULT_TOKEN` and copies those strings onto `process.env`. When `VAULT_ADDR` is unset, it reads `.env` and does not override variables that are already set. Both paths then call `parseServerEnv`, the same `cleanEnv` spec that `server/env.ts` uses. A missing required key or a failed Vault read stops the process. `packages/domain` does not import the loader. Route handlers do not call it.

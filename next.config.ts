@@ -35,12 +35,7 @@ function privateSources() {
 }
 
 const nextConfig: NextConfig = {
-  serverExternalPackages: [
-    "microsandbox",
-    "nats",
-    "@microsandbox/core",
-    "@superradcompany/microsandbox-linux-x64-gnu",
-  ],
+  serverExternalPackages: ["nats"],
   async headers() {
     const shared = transportSecurityHeaders({
       NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL,

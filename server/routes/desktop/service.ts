@@ -44,7 +44,6 @@ import {
   activityTouchesDesktop,
   admitRunningDesktop,
   DESKTOP_TRANSITION_GRACE_MS,
-  desktopIsIdle,
   parseMemAvailableMib,
   reconcileDesktopStatus,
   shouldStopDuringReconcile,
@@ -343,39 +342,6 @@ async function syncSandboxStatus(current: DesktopRow): Promise<DesktopRow> {
   if (!synced) return current
   await emitDesktopState(synced)
   return synced
-}
-
-export async function pauseIdleDesktops(now = new Date()): Promise<number> {
-  if (env.DESKTOP_IDLE_MS <= 0) return 0
-  const rows = await db
-    .select()
-    .from(desktop)
-    .where(eq(desktop.status, "running"))
-  let paused = 0
-  for (const row of rows) {
-    if (!desktopIsIdle(row.lastActiveAt, now, env.DESKTOP_IDLE_MS)) continue
-    const result = await pauseDesktop(row.userId, null, {
-      actor: "system",
-      tool: "desktop.idle_pause",
-      summary: "paused desktop after idle",
-    })
-    if (result.ok) paused += 1
-  }
-  return paused
-}
-
-export async function reconcileDesktops(): Promise<{
-  checked: number
-  updated: number
-}> {
-  const rows = await db.select().from(desktop)
-  let updated = 0
-  for (const row of rows) {
-    const before = row.status
-    const synced = await syncSandboxStatus(row)
-    if (synced.status !== before || synced.vncUrl !== row.vncUrl) updated += 1
-  }
-  return { checked: rows.length, updated }
 }
 
 async function buildOwnerDesktopResponse(
