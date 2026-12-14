@@ -4,3 +4,11 @@ pnpm = "10.34.6"
 [tasks.infra]
 description = "Start local Postgres, NATS, RustFS, and Vault (dev)"
 run = "docker compose -p kompyutah up -d --wait"
+
+[tasks.dev]
+description = "Start Next.js and the fake host-agent"
+run = "sh scripts/dev-with-host-agent.sh fake"
+
+[tasks."dev:msb"]
+description = "Run msb doctor, then start Next.js and the microsandbox host-agent"
+run = "sh scripts/dev-with-host-agent.sh microsandbox"

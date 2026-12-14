@@ -37,6 +37,9 @@ importers:
       '@elysia/eden':
         specifier: ^1.4.10
         version: 1.4.10(elysia@2.0.0-rc.6(exact-mirror@1.2.8(typebox@1.4.7))(openapi-types@12.1.3)(typebox@1.4.7)(typescript@5.9.3))
+      '@kompyutah/contracts':
+        specifier: workspace:*
+        version: link:packages/contracts
       '@kompyutah/domain':
         specifier: workspace:*
         version: link:packages/domain
@@ -106,6 +109,9 @@ importers:
       microsandbox:
         specifier: ^0.8.4
         version: 0.8.4
+      nats:
+        specifier: 2.29.3
+        version: 2.29.3
       next:
         specifier: 16.4.6
         version: 16.4.6(@babel/core@7.29.16)(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -206,6 +212,18 @@ importers:
       typescript:
         specifier: ^5
         version: 5.9.3
+
+  apps/host-agent:
+    dependencies:
+      '@kompyutah/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@kompyutah/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
+      nats:
+        specifier: 2.29.3
+        version: 2.29.3
 
   packages/contracts:
     dependencies:

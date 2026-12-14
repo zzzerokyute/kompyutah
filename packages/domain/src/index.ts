@@ -2,6 +2,8 @@ export type {
   DesktopCommand,
   DesktopPhase,
   HostCapacity,
+  HostGuestReply,
+  HostGuestRequest,
   HostRecord,
   MemoryReleaseStep,
   ObservedSandbox,

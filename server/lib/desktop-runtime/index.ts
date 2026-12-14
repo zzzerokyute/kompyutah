@@ -1,20 +1,13 @@
 import "server-only"
 
-import { db } from "@/server/db"
-import { desktop } from "@/server/db/schema"
 import { env } from "@/server/env"
 
 import { e2bDesktopRuntime } from "./e2b"
-import { createMicrosandboxRuntime } from "./microsandbox"
+import { createHostRpcRuntime } from "./host-runtime"
 import { parseDesktopRuntime } from "./parse"
 import type { DesktopRuntime } from "./types"
 
-async function listUsedVncPorts(): Promise<number[]> {
-  const rows = await db.select({ vncPort: desktop.vncPort }).from(desktop)
-  return rows.flatMap((row) =>
-    typeof row.vncPort === "number" ? [row.vncPort] : []
-  )
-}
+const hostRpcRuntime = createHostRpcRuntime()
 
 export { DesktopRuntimeError } from "./types"
 export type {
@@ -34,16 +27,8 @@ export function configuredDesktopTemplateId(): string {
 }
 
 export function getDesktopRuntime(): DesktopRuntime {
-  const kind = parseDesktopRuntime(env.DESKTOP_RUNTIME)
-  if (kind === "microsandbox") {
-    return createMicrosandboxRuntime({
-      image: env.MICROSANDBOX_DESKTOP_IMAGE,
-      memoryMib: env.MICROSANDBOX_DESKTOP_MEMORY_MIB,
-      cpus: env.MICROSANDBOX_DESKTOP_CPUS,
-      vncHost: env.MICROSANDBOX_VNC_HOST,
-      vncBind: env.MICROSANDBOX_VNC_BIND,
-      listUsedVncPorts,
-    })
+  if (parseDesktopRuntime(env.DESKTOP_RUNTIME) === "e2b") {
+    return e2bDesktopRuntime
   }
-  return e2bDesktopRuntime
+  return hostRpcRuntime
 }

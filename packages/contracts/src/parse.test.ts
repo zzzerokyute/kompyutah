@@ -1,7 +1,12 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 
-import type { DesktopCommand, HostCapacity } from "@kompyutah/domain"
+import type {
+  DesktopCommand,
+  HostCapacity,
+  HostGuestReply,
+  HostGuestRequest,
+} from "@kompyutah/domain"
 
 import {
   cmdHostSubject,
@@ -9,6 +14,8 @@ import {
   factHostCapacitySubject,
   parseDesktopCommand,
   parseHostCapacity,
+  parseHostGuestReply,
+  parseHostGuestRequest,
   rpcHostSubject,
 } from "./index"
 
@@ -55,6 +62,81 @@ test("a valid command round-trips", () => {
   }
   const parsed = parseDesktopCommand(JSON.parse(JSON.stringify(command)))
   assert.deepEqual(parsed, command)
+})
+
+test("parseDesktopCommand rejects a host guest action", () => {
+  assert.throws(
+    () =>
+      parseDesktopCommand({
+        commandId: "cmd-1",
+        desktopId: "desktop-1",
+        action: "status",
+      }),
+    { name: "Error" }
+  )
+})
+
+test("a shell request without a command throws", () => {
+  assert.throws(
+    () =>
+      parseHostGuestRequest({
+        commandId: "cmd-1",
+        desktopId: "desktop-1",
+        action: "shell",
+      }),
+    { name: "Error" }
+  )
+})
+
+test("status, observe, and shell requests round-trip", () => {
+  const status: HostGuestRequest = {
+    commandId: "cmd-1",
+    desktopId: "desktop-1",
+    action: "status",
+  }
+  const observe: HostGuestRequest = {
+    commandId: "cmd-2",
+    desktopId: "desktop-1",
+    action: "observe",
+  }
+  const shell: HostGuestRequest = {
+    commandId: "cmd-3",
+    desktopId: "desktop-1",
+    action: "shell",
+    command: "uname",
+  }
+  assert.deepEqual(
+    parseHostGuestRequest(JSON.parse(JSON.stringify(status))),
+    status
+  )
+  assert.deepEqual(
+    parseHostGuestRequest(JSON.parse(JSON.stringify(observe))),
+    observe
+  )
+  assert.deepEqual(
+    parseHostGuestRequest(JSON.parse(JSON.stringify(shell))),
+    shell
+  )
+})
+
+test("a host reply missing phase throws", () => {
+  assert.throws(() => parseHostGuestReply({ sandboxId: null }), {
+    name: "Error",
+  })
+})
+
+test("a host reply round-trips", () => {
+  const reply: HostGuestReply = {
+    sandboxId: null,
+    phase: "stopped",
+    stdout: "ok",
+    stderr: "",
+    exitCode: 0,
+  }
+  assert.deepEqual(
+    parseHostGuestReply(JSON.parse(JSON.stringify(reply))),
+    reply
+  )
 })
 
 test("a valid host capacity round-trips", () => {
