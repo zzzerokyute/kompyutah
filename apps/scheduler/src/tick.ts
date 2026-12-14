@@ -15,6 +15,43 @@ export type TickResult = {
   paused: number
 }
 
+export async function pauseIdleDesktop(input: {
+  desktopId: string
+  sandboxId: string | null
+  publish: (command: DesktopCommand) => Promise<void>
+}): Promise<"paused" | "failed"> {
+  if (!input.sandboxId) {
+    console.error(
+      JSON.stringify({
+        code: "IDLE_PAUSE_FAILED",
+        desktopId: input.desktopId,
+        detail: "desktop has no sandbox_id",
+      })
+    )
+    return "failed"
+  }
+  try {
+    await input.publish({
+      commandId: randomUUID(),
+      desktopId: input.desktopId,
+      sandboxId: input.sandboxId,
+      action: "ensure-paused",
+    })
+    return "paused"
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : "pause failed"
+    console.error(
+      JSON.stringify({
+        code: "IDLE_PAUSE_FAILED",
+        desktopId: input.desktopId,
+        sandboxId: input.sandboxId,
+        detail,
+      })
+    )
+    return "failed"
+  }
+}
+
 function placedOnLocalHost(hostId: string | null): boolean {
   return hostId === null || hostId === LOCAL_HOST_ID
 }
@@ -35,6 +72,7 @@ export async function tickScheduler(input: {
   const rows = await db
     .select({
       id: desktop.id,
+      sandboxId: desktop.sandboxId,
       lastActiveAt: desktop.lastActiveAt,
       hostId: desktop.hostId,
     })
@@ -45,18 +83,18 @@ export async function tickScheduler(input: {
   for (const row of rows) {
     if (!placedOnLocalHost(row.hostId)) continue
     if (!desktopIsIdle(row.lastActiveAt, input.now, input.idleMs)) continue
+    const outcome = await pauseIdleDesktop({
+      desktopId: row.id,
+      sandboxId: row.sandboxId,
+      publish: input.publish,
+    })
+    if (outcome !== "paused") continue
     const claimed = await db
       .update(desktop)
       .set({ status: "paused", vncUrl: null })
       .where(and(eq(desktop.id, row.id), eq(desktop.status, "running")))
       .returning({ id: desktop.id })
-    if (claimed.length !== 1) continue
-    await input.publish({
-      commandId: randomUUID(),
-      desktopId: row.id,
-      action: "ensure-paused",
-    })
-    paused += 1
+    if (claimed.length === 1) paused += 1
   }
   return { locked: true, paused }
 }

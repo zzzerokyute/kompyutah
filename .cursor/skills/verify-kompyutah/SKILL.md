@@ -5,7 +5,11 @@ description: Drive the Kompyutah Next.js app the way a user does. Use to prove h
 
 # Verify Kompyutah
 
-Primary surface is the web app at `http://127.0.0.1:3000`. HTTP checks cover `GET /`. The desktop console, MCP, and a guest VM are separate journeys. A signed-out `/desktop` visit redirects to sign-in. That redirect is the proof for the gate. It is not proof that a desktop booted.
+The product is four processes: web, realtime, host-agent, and scheduler. Local HTTP checks use the web app at `http://127.0.0.1:3000`. A signed-out `/desktop` visit redirects to sign-in. That redirect is the proof for the gate. It is not proof that a desktop booted.
+
+Postgres holds the desktop rows. NATS carries host RPC and facts. When `NATS_URL` contains a token or user and password, that is the NATS auth. Vault is optional and is read only when `VAULT_ADDR` is set. RustFS holds snapshot objects. `launch.sh` starts Postgres and the web process only. `mise run dev` starts the web app, a fake host-agent, one scheduler, and realtime. A guest proof needs host-agent with `HOST_AGENT_RUNTIME=microsandbox`.
+
+Coolify nightly is the devel environment on the network named `kompyutah-nightly`. Coolify prod is the destination named `kompyutah-prod`, on a private network that does not publish VNC ports. Reach those hosts over the tailnet. Do not write hostnames, addresses, tokens, or secrets into this skill or its artifacts.
 
 Two verification runs must not share one Next process. This skill records the pid it started and refuses to drive a different listener.
 
@@ -71,6 +75,8 @@ Feature recipes live in `features/`. Read `features/README.md` first.
 Write proof under `.cursor/skills/verify-kompyutah/artifacts/<feature>/`. Keep the action and the resulting state: response status plus body excerpt, or a browser snapshot that shows the heading after the click. Do not treat a process start as proof.
 
 Mocks are not used for home, sign-in, or docs. The desktop guest is unproven when `msb doctor` fails. Say so. Do not claim a VNC frame from the redirect alone.
+
+Idle pause and a legacy sandbox are nightly recipes in `features/`. They need a test session and SSH over the tailnet. They check the desktop row and the microsandbox VM. The web redirect is not a substitute.
 
 ## Cleanup
 

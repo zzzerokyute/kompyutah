@@ -56,8 +56,8 @@ test("two loops publish one pause, then the other loop takes the next tick", asy
       [userId, `${userId}@scheduler.test`]
     )
     await admin.query(
-      `INSERT INTO desktop (id, user_id, status, host_id, last_active_at, vnc_url)
-       VALUES ($1, $2, 'running', 'local', $3, 'http://vnc.local')`,
+      `INSERT INTO desktop (id, user_id, status, host_id, sandbox_id, last_active_at, vnc_url)
+       VALUES ($1, $2, 'running', 'local', $1, $3, 'http://vnc.local')`,
       [desktopId, userId, new Date("1999-01-01T00:00:00Z")]
     )
 
@@ -189,8 +189,8 @@ test("two scheduler processes and one control process record one pause", async (
       [userId, `${userId}@scheduler-live.test`]
     )
     await admin.query(
-      `INSERT INTO desktop (id, user_id, status, host_id, vnc_url)
-       VALUES ($1, $2, 'running', 'local', 'http://vnc.local')`,
+      `INSERT INTO desktop (id, user_id, status, host_id, sandbox_id, vnc_url)
+       VALUES ($1, $2, 'running', 'local', $1, 'http://vnc.local')`,
       [desktopId, userId]
     )
     const { db } = await import("@kompyutah/db")

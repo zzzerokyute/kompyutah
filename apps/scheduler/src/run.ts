@@ -1,6 +1,10 @@
 import { createServer } from "node:http"
 
-import { cmdHostSubject, natsConnectOptions } from "@kompyutah/contracts"
+import {
+  natsConnectOptions,
+  parseHostGuestReply,
+  rpcHostSubject,
+} from "@kompyutah/contracts"
 import { createLockClient } from "@kompyutah/db"
 import type { DesktopCommand, HostCapacity } from "@kompyutah/domain"
 import { connect, StringCodec } from "nats"
@@ -35,11 +39,20 @@ const heartbeatMs = numberEnv(
   HOST_CAPACITY_HEARTBEAT_MS
 )
 watchHostCapacity(nc, capacities)
-const subject = cmdHostSubject(LOCAL_HOST_ID)
+const subject = rpcHostSubject(LOCAL_HOST_ID)
 
 async function publish(command: DesktopCommand): Promise<void> {
-  nc.publish(subject, sc.encode(JSON.stringify(command)))
-  await nc.flush()
+  const message = await nc.request(
+    subject,
+    sc.encode(JSON.stringify(command)),
+    { timeout: 120_000 }
+  )
+  const reply = parseHostGuestReply(
+    JSON.parse(sc.decode(message.data)) as unknown
+  )
+  if (command.action === "ensure-paused" && reply.phase !== "paused") {
+    throw new Error(`idle pause reply was ${reply.phase}`)
+  }
 }
 
 let ticking = false
