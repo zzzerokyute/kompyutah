@@ -41,6 +41,9 @@ test("a legacy loopback publish is rebound onto the configured address", async (
           protocol: "tcp",
         },
       ],
+      portsRemove: [
+        { hostPort: 20_000, hostBind: "127.0.0.1", protocol: "tcp" },
+      ],
     }
   )
 })

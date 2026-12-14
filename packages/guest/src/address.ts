@@ -150,7 +150,11 @@ export function vncRebindCall(input: {
       },
     ],
   }
-  if (input.previous && input.previous.port !== input.nextPort) {
+  if (
+    input.previous &&
+    (input.previous.port !== input.nextPort ||
+      input.previous.bind !== input.nextBind)
+  ) {
     const remove: { hostPort: number; hostBind?: string; protocol: "tcp" } = {
       hostPort: input.previous.port,
       protocol: "tcp",
