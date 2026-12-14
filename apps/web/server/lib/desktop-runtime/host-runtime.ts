@@ -112,6 +112,7 @@ export function createHostRpcRuntime(): DesktopRuntime {
       const reply = await askHost({
         commandId: randomUUID(),
         desktopId,
+        sandboxId,
         action: "status",
       })
       if (reply.sandboxId === null || reply.phase === "missing") return null
@@ -132,6 +133,7 @@ export function createHostRpcRuntime(): DesktopRuntime {
       const reply = await askHost({
         commandId: randomUUID(),
         desktopId,
+        sandboxId,
         action: "observe",
       })
       return observedPhase(reply.phase)
@@ -141,6 +143,7 @@ export function createHostRpcRuntime(): DesktopRuntime {
       const reply = await askHost({
         commandId: randomUUID(),
         desktopId,
+        sandboxId,
         action: "ensure-running",
       })
       return sandboxRefFromHostReply(reply)
@@ -150,6 +153,7 @@ export function createHostRpcRuntime(): DesktopRuntime {
       await askHost({
         commandId: randomUUID(),
         desktopId,
+        sandboxId,
         action: "ensure-paused",
       })
     },
@@ -158,6 +162,7 @@ export function createHostRpcRuntime(): DesktopRuntime {
       await askHost({
         commandId: randomUUID(),
         desktopId,
+        sandboxId,
         action: "ensure-stopped",
       })
     },
@@ -169,6 +174,7 @@ export function createHostRpcRuntime(): DesktopRuntime {
       const reply = await askHost({
         commandId: randomUUID(),
         desktopId,
+        sandboxId,
         action: "capture-snapshot",
         ...(options?.name ? { snapshotId: options.name } : {}),
       })
@@ -190,6 +196,7 @@ export function createHostRpcRuntime(): DesktopRuntime {
       const reply = await askHost({
         commandId: randomUUID(),
         desktopId,
+        sandboxId,
         action: "shell",
         command,
       })

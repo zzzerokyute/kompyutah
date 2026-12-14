@@ -148,9 +148,34 @@ for await (const message of rpc) {
   } catch (error) {
     const detail =
       error instanceof Error ? error.message : "guest request failed"
+    const code =
+      error instanceof Error &&
+      "code" in error &&
+      typeof error.code === "string"
+        ? error.code
+        : undefined
+    const status =
+      error instanceof Error &&
+      "status" in error &&
+      typeof error.status === "number"
+        ? error.status
+        : undefined
     console.log(
-      JSON.stringify({ failed: true, action: request.action, detail })
+      JSON.stringify({
+        failed: true,
+        action: request.action,
+        detail,
+        ...(code ? { code } : {}),
+      })
     )
-    if (message.reply) message.respond(sc.encode(detail))
+    if (message.reply) {
+      message.respond(
+        sc.encode(
+          code
+            ? JSON.stringify({ code, message: detail, status: status ?? 502 })
+            : detail
+        )
+      )
+    }
   }
 }
