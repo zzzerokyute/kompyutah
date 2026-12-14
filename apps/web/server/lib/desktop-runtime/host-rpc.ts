@@ -7,7 +7,7 @@ import {
   rpcHostSubject,
 } from "@kompyutah/contracts"
 
-import { DesktopRuntimeError } from "./types"
+import { DesktopRuntimeError } from "@kompyutah/guest"
 
 const LOCAL_HOST_ID = "local"
 const sc = StringCodec()

@@ -4,7 +4,7 @@ import { desktopIsIdle, type DesktopCommand } from "@kompyutah/domain"
 import { db, type LockClient } from "@kompyutah/db"
 import { and, eq } from "drizzle-orm"
 
-import { desktop } from "../../web/server/db/app-schema"
+import { desktop } from "@kompyutah/db/schema"
 
 const LOCK_KEY1 = 14012
 const LOCK_KEY2 = 6

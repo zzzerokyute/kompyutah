@@ -16,7 +16,7 @@ import { SETTINGS_BILLING_ENABLED } from "@/lib/settings-billing"
 import { auth, mcpResourceUrl } from "@/server/auth"
 import { env } from "@/server/env"
 import { db } from "@/server/db"
-import { desktop } from "@/server/db/schema"
+import { desktop } from "@kompyutah/db/schema"
 import {
   type BuiltAgentCommand,
   buildBrowserCommand,
@@ -40,7 +40,7 @@ import {
   planAfterType,
   scrubCode,
   withChallengeHint,
-} from "@/server/lib/human-help"
+} from "@kompyutah/desktop/server"
 import {
   countPendingHelp,
   ensureDesktopRow,
@@ -48,17 +48,19 @@ import {
   loadHelpContext,
   saveHelpRequest,
   setHelpStatus,
-} from "@/server/lib/human-help-db"
+} from "@kompyutah/desktop/server"
 import { getDesktopRuntime } from "@/server/lib/desktop-runtime"
 import {
   buildTypeCodeCommand,
   interpretTypeResult,
 } from "@/server/lib/type-help-code"
-import { resolveUserEntitlements } from "@/server/lib/entitlements"
+import {
+  listSnapshotsForDesktop,
+  resolveUserEntitlements,
+} from "@kompyutah/desktop/server"
 import {
   createDesktopSnapshot,
   getDesktopForUser,
-  listSnapshotsForDesktop,
   recordAuditEvent,
   restoreDesktopSnapshot,
   startOrResumeDesktop,

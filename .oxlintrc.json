@@ -7,6 +7,34 @@
   ],
   "overrides": [
     {
+      "files": [
+        "apps/host-agent/**/*.ts",
+        "apps/scheduler/**/*.ts",
+        "apps/realtime/**/*.ts"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["@/**"],
+                "message": "Services import @kompyutah packages, not the web app alias."
+              },
+              {
+                "group": [
+                  "**/apps/web/**",
+                  "**/web/server/**",
+                  "**/web/lib/**"
+                ],
+                "message": "Services cannot import apps/web."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
       "files": ["apps/web/app/**", "apps/web/components/**", "apps/web/lib/**"],
       "excludeFiles": [
         "apps/web/app/api/**",

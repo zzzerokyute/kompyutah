@@ -195,7 +195,7 @@ test("two scheduler processes and one control process record one pause", async (
     )
     const { db } = await import("@kompyutah/db")
     const { eq } = await import("drizzle-orm")
-    const { desktop } = await import("../../web/server/db/app-schema")
+    const { desktop } = await import("@kompyutah/db/schema")
     await db
       .update(desktop)
       .set({

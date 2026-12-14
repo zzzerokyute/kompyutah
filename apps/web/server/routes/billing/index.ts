@@ -1,11 +1,11 @@
 import { Elysia, t } from "elysia"
 
-import type { EntitlementSummary } from "@/lib/plans"
+import type { EntitlementSummary } from "@kompyutah/plans"
 import {
   isStripeConfigured,
   resolveOrgEntitlement,
   resolveUserEntitlements,
-} from "@/server/lib/entitlements"
+} from "@kompyutah/desktop/server"
 import { requireAuth } from "@/server/lib/require-auth"
 import {
   DesktopModels,

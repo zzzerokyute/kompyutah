@@ -5,7 +5,9 @@
   "dependencies": {
     "@kompyutah/contracts": "workspace:*",
     "@kompyutah/db": "workspace:*",
+    "@kompyutah/desktop": "workspace:*",
     "@kompyutah/domain": "workspace:*",
+    "@kompyutah/secrets": "workspace:*",
     "drizzle-orm": "^0.45.4",
     "nats": "2.29.3"
   }

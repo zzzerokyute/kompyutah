@@ -33,7 +33,7 @@ import {
 } from "@/components/product-header"
 
 import { authClient } from "@/lib/auth-client"
-import { realtimePublicOrigin } from "@/lib/realtime-origin"
+import { realtimePublicOrigin } from "@kompyutah/desktop"
 import {
   SETTINGS_BILLING_ENABLED,
   settingsBillingPath,

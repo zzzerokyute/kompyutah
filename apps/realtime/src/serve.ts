@@ -11,15 +11,13 @@ import { factDesktopSubject, natsConnectOptions } from "@kompyutah/contracts"
 import { shouldAttachDesktopStream } from "@kompyutah/domain"
 
 import {
-  parseDesktopFact,
-  type DesktopFact,
-} from "../../web/server/lib/desktop-facts"
-import {
   handleVncUpgrade,
   headersFromNode,
+  parseDesktopFact,
   vncUpstreamWebSocketUrl,
-} from "../../web/server/lib/desktop-vnc/upgrade-handler"
-import type { VncProxyDecision } from "../../web/server/lib/desktop-vnc/gate"
+  type DesktopFact,
+  type VncProxyDecision,
+} from "@kompyutah/desktop/server"
 
 const encoder = new TextEncoder()
 const sc = StringCodec()

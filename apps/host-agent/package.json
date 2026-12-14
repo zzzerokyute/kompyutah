@@ -5,6 +5,8 @@
   "dependencies": {
     "@kompyutah/contracts": "workspace:*",
     "@kompyutah/domain": "workspace:*",
+    "@kompyutah/guest": "workspace:*",
+    "@kompyutah/secrets": "workspace:*",
     "nats": "2.29.3"
   }
 }

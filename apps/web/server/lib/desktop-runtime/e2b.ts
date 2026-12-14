@@ -17,7 +17,7 @@ import {
   runSandboxCommandWithStdin,
   writeSandboxFile,
 } from "./e2b-client"
-import { DesktopRuntimeError, type DesktopRuntime } from "./types"
+import { DesktopRuntimeError, type DesktopRuntime } from "@kompyutah/guest"
 
 function mapError(error: unknown): never {
   if (error instanceof E2BError) {

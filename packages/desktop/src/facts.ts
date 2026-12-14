@@ -2,18 +2,11 @@ import { connect, StringCodec, type NatsConnection } from "nats"
 
 import { factDesktopSubject, natsConnectOptions } from "@kompyutah/contracts"
 
-import type { PublicHelpNotice } from "./human-help"
-import type {
-  AuditLogDto,
-  DesktopRecordDto,
-  SnapshotDto,
-} from "../routes/desktop/model"
-
 export type DesktopStreamEvent =
-  | { type: "audit"; desktopId: string; entry: AuditLogDto }
-  | { type: "desktop"; desktopId: string; desktop: DesktopRecordDto }
-  | { type: "snapshots"; desktopId: string; snapshots: SnapshotDto[] }
-  | { type: "help"; desktopId: string; pending: PublicHelpNotice[] }
+  | { type: "audit"; desktopId: string; entry: object }
+  | { type: "desktop"; desktopId: string; desktop: object }
+  | { type: "snapshots"; desktopId: string; snapshots: readonly object[] }
+  | { type: "help"; desktopId: string; pending: readonly object[] }
 
 export type DesktopFact =
   | { type: "audit"; desktopId: string; entry: Record<string, unknown> }

@@ -1,1 +1,1 @@
-export { parseDesktopRuntime } from "./types"
+export { parseDesktopRuntime } from "@kompyutah/guest"

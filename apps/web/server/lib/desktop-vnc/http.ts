@@ -1,4 +1,4 @@
-import { realtimePublicOrigin } from "@/lib/realtime-origin"
+import { realtimePublicOrigin } from "@kompyutah/desktop"
 import { vncDocumentContentSecurityPolicy } from "@/lib/security-headers"
 
 export async function proxyVncAsset(

@@ -1,6 +1,6 @@
 import type { HostGuestReply } from "@kompyutah/domain"
 
-import { DesktopRuntimeError } from "./types"
+import { DesktopRuntimeError } from "@kompyutah/guest"
 
 export function sandboxRefFromHostReply(reply: HostGuestReply): {
   sandboxId: string

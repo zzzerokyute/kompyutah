@@ -1,19 +1,6 @@
 import { randomUUID } from "node:crypto"
 import { readFileSync } from "node:fs"
-import {
-  and,
-  asc,
-  count,
-  desc,
-  eq,
-  gt,
-  gte,
-  inArray,
-  lt,
-  ne,
-  or,
-  sql,
-} from "drizzle-orm"
+import { and, asc, count, eq, inArray, lt, ne, or, sql } from "drizzle-orm"
 
 import { env as publicEnv } from "@/env"
 import { mcpEndpoint } from "@/lib/mcp-path"
@@ -26,20 +13,25 @@ import {
   member,
   organization,
   user,
-} from "@/server/db/schema"
-import { decideTeammateDesktopAccess } from "@/server/lib/desktop-access"
-import { publishDesktopFact } from "@/server/lib/desktop-facts"
+} from "@kompyutah/db/schema"
 import {
   boundReason,
+  decideTeammateDesktopAccess,
   declinedHelpAudit,
   formatHeldDuration,
-  resolvedHelpAudit,
-} from "@/server/lib/human-help"
-import {
   listHelpRequests,
+  listRecentAuditLogs,
+  listSnapshotsForDesktop,
+  normalizeStatus,
   noticesForDesktop,
+  publishDesktopFact,
+  resolvedHelpAudit,
+  resolveTakeoverByName,
   settleHelpRow,
-} from "@/server/lib/human-help-db"
+  toAuditDto,
+  toDto,
+  toSnapshotDto,
+} from "@kompyutah/desktop/server"
 import {
   activityTouchesDesktop,
   admitRunningDesktop,
@@ -49,32 +41,29 @@ import {
   shouldStopDuringReconcile,
   snapshotRowAfterDelete,
 } from "@/server/lib/desktop-lifecycle"
-import { replaceDesktopSandbox } from "@/server/lib/desktop-runtime/microsandbox-control"
+import { replaceDesktopSandbox } from "@kompyutah/guest"
 import { env } from "@/server/env"
 import {
   reportedVncPort,
   vncUrlForPort,
 } from "@/server/lib/desktop-runtime/vnc-port"
 import {
-  configuredDesktopTemplateId,
   DesktopRuntimeError,
   getDesktopRuntime,
 } from "@/server/lib/desktop-runtime"
 import type { ObservedSandbox } from "@/server/lib/desktop-runtime"
-import { realtimePublicOrigin } from "@/lib/realtime-origin"
-import { toBrowserVncUrl } from "@/server/lib/desktop-vnc/url"
 import {
+  configuredDesktopTemplateId,
   isStripeConfigured,
   resolveOrgEntitlement,
   resolveUserEntitlements,
-} from "@/server/lib/entitlements"
+} from "@kompyutah/desktop/server"
 
 import type {
   AuditLogDto,
   DesktopOwnerDto,
   DesktopRecordDto,
   DesktopResponse,
-  DesktopStatus,
   SnapshotDto,
   TeamDesktopsResponse,
   TeamMemberDesktopDto,
@@ -82,26 +71,6 @@ import type {
 } from "./model"
 
 type DesktopRow = typeof desktop.$inferSelect
-type AuditRow = typeof desktopAuditLog.$inferSelect
-type SnapshotRow = typeof desktopSnapshot.$inferSelect
-
-function normalizeStatus(value: string): DesktopStatus {
-  if (value === "pausing") return "paused"
-  if (
-    value === "stopped" ||
-    value === "starting" ||
-    value === "running" ||
-    value === "paused" ||
-    value === "error"
-  ) {
-    return value
-  }
-  return "stopped"
-}
-
-function normalizeSnapshotMode(value: string): "full" | "filesystem" {
-  return value === "filesystem" ? "filesystem" : "full"
-}
 
 function parseRole(roleValue: string | null | undefined): ViewerRole {
   if (!roleValue) return "member"
@@ -111,71 +80,8 @@ function parseRole(roleValue: string | null | undefined): ViewerRole {
   return "member"
 }
 
-function toDto(
-  row: DesktopRow,
-  takeoverByName: string | null = null,
-  options?: { viewOnly?: boolean }
-): DesktopRecordDto {
-  return {
-    id: row.id,
-    sandboxId: row.sandboxId,
-    templateId: row.templateId,
-    status: normalizeStatus(row.status),
-    vncUrl: toBrowserVncUrl({
-      storedUrl: row.vncUrl,
-      desktopId: row.id,
-      origin: new URL(publicEnv.NEXT_PUBLIC_APP_URL).origin,
-      viewOnly: Boolean(options?.viewOnly),
-      socketOrigin: realtimePublicOrigin(),
-    }),
-    takeoverActive: row.takeoverActive,
-    takeoverByUserId: row.takeoverByUserId,
-    takeoverByName,
-    sharedWithOrg: row.sharedWithOrg,
-    lastActiveAt: row.lastActiveAt ? row.lastActiveAt.toISOString() : null,
-    createdAt: row.createdAt.toISOString(),
-    updatedAt: row.updatedAt.toISOString(),
-  }
-}
-
-function toAuditDto(row: AuditRow): AuditLogDto {
-  return {
-    id: row.id,
-    actor: row.actor,
-    tool: row.tool,
-    summary: row.summary,
-    status: row.status,
-    createdAt: row.createdAt.toISOString(),
-  }
-}
-
-function toSnapshotDto(row: SnapshotRow): SnapshotDto {
-  return {
-    id: row.id,
-    name: row.name,
-    description: row.description,
-    e2bSnapshotId: row.e2bSnapshotId,
-    sourceSandboxId: row.sourceSandboxId,
-    mode: normalizeSnapshotMode(row.mode),
-    status: row.status,
-    createdAt: row.createdAt.toISOString(),
-  }
-}
-
 function mcpEndpointUrl(): string {
   return mcpEndpoint(publicEnv.NEXT_PUBLIC_APP_URL)
-}
-
-async function resolveTakeoverByName(
-  userId: string | null
-): Promise<string | null> {
-  if (!userId) return null
-  const [row] = await db
-    .select({ name: user.name, email: user.email })
-    .from(user)
-    .where(eq(user.id, userId))
-    .limit(1)
-  return row?.name || row?.email || null
 }
 
 async function getDesktopOwner(userId: string): Promise<DesktopOwnerDto> {
@@ -188,55 +94,6 @@ async function getDesktopOwner(userId: string): Promise<DesktopOwnerDto> {
     return { id: userId, name: "user", email: "" }
   }
   return row
-}
-
-export async function listRecentAuditLogs(
-  desktopId: string,
-  retentionDays = 7,
-  options?: { after?: Date; limit?: number }
-): Promise<AuditLogDto[]> {
-  const cutoff = new Date(Date.now() - retentionDays * 86_400_000)
-  const limit = options?.limit ?? 50
-
-  if (options?.after) {
-    const rows = await db
-      .select()
-      .from(desktopAuditLog)
-      .where(
-        and(
-          eq(desktopAuditLog.desktopId, desktopId),
-          gte(desktopAuditLog.createdAt, cutoff),
-          gt(desktopAuditLog.createdAt, options.after)
-        )
-      )
-      .orderBy(asc(desktopAuditLog.createdAt))
-      .limit(limit)
-    return rows.map(toAuditDto)
-  }
-
-  const rows = await db
-    .select()
-    .from(desktopAuditLog)
-    .where(
-      and(
-        eq(desktopAuditLog.desktopId, desktopId),
-        gte(desktopAuditLog.createdAt, cutoff)
-      )
-    )
-    .orderBy(desc(desktopAuditLog.createdAt))
-    .limit(limit)
-  return rows.map(toAuditDto)
-}
-
-export async function listSnapshotsForDesktop(
-  desktopId: string
-): Promise<SnapshotDto[]> {
-  const rows = await db
-    .select()
-    .from(desktopSnapshot)
-    .where(eq(desktopSnapshot.desktopId, desktopId))
-    .orderBy(desc(desktopSnapshot.createdAt))
-  return rows.map(toSnapshotDto)
 }
 
 export async function recordAuditEvent(input: {
@@ -277,16 +134,6 @@ export async function recordAuditEvent(input: {
 
 async function pendingHelpFor(desktopId: string) {
   return noticesForDesktop(desktopId)
-}
-
-export async function touchDesktopInput(
-  desktopId: string,
-  at: Date
-): Promise<void> {
-  await db
-    .update(desktop)
-    .set({ lastActiveAt: at })
-    .where(eq(desktop.id, desktopId))
 }
 
 async function emitDesktopState(row: DesktopRow): Promise<DesktopRecordDto> {
@@ -1864,179 +1711,4 @@ export async function setTeamMemberTakeover(
   await emitDesktopState(row)
 
   return getTeamMemberDesktop(viewerUserId, organizationId, targetUserId)
-}
-
-export async function authorizeDesktopStream(
-  viewerUserId: string,
-  activeOrganizationId: string | null,
-  requestedDesktopId?: string
-): Promise<
-  | {
-      ok: true
-      desktopId: string | null
-      ownerUserId: string
-      readOnly: boolean
-    }
-  | { ok: false; status: 403 | 404; code: string; message: string }
-> {
-  if (!requestedDesktopId) {
-    const [own] = await db
-      .select({
-        id: desktop.id,
-        takeoverActive: desktop.takeoverActive,
-        takeoverByUserId: desktop.takeoverByUserId,
-      })
-      .from(desktop)
-      .where(eq(desktop.userId, viewerUserId))
-      .limit(1)
-    const isOwnerHolding = Boolean(
-      own?.takeoverActive && own.takeoverByUserId === viewerUserId
-    )
-    return {
-      ok: true,
-      desktopId: own?.id ?? null,
-      ownerUserId: viewerUserId,
-      readOnly: !isOwnerHolding,
-    }
-  }
-
-  const [row] = await db
-    .select()
-    .from(desktop)
-    .where(eq(desktop.id, requestedDesktopId))
-    .limit(1)
-
-  if (!row) {
-    return {
-      ok: false,
-      status: 404,
-      code: "DESKTOP_NOT_FOUND",
-      message: "Desktop not found.",
-    }
-  }
-
-  if (row.userId === viewerUserId) {
-    const isOwnerHolding = Boolean(
-      row.takeoverActive && row.takeoverByUserId === viewerUserId
-    )
-    return {
-      ok: true,
-      desktopId: row.id,
-      ownerUserId: viewerUserId,
-      readOnly: !isOwnerHolding,
-    }
-  }
-
-  if (!activeOrganizationId) {
-    return {
-      ok: false,
-      status: 403,
-      code: "FORBIDDEN",
-      message: "Select an organization to stream team desktops.",
-    }
-  }
-
-  const [viewerMembership, ownerMembership] = await Promise.all([
-    db
-      .select({ role: member.role })
-      .from(member)
-      .where(
-        and(
-          eq(member.organizationId, activeOrganizationId),
-          eq(member.userId, viewerUserId)
-        )
-      )
-      .limit(1),
-    db
-      .select({ role: member.role })
-      .from(member)
-      .where(
-        and(
-          eq(member.organizationId, activeOrganizationId),
-          eq(member.userId, row.userId)
-        )
-      )
-      .limit(1),
-  ])
-
-  if (!viewerMembership[0] || !ownerMembership[0]) {
-    return {
-      ok: false,
-      status: 403,
-      code: "FORBIDDEN",
-      message: "Access denied for this desktop stream.",
-    }
-  }
-
-  if (
-    !decideTeammateDesktopAccess({
-      viewerUserId,
-      ownerUserId: row.userId,
-      sharedWithOrg: row.sharedWithOrg,
-    }).ok
-  ) {
-    return {
-      ok: false,
-      status: 403,
-      code: "DESKTOP_PRIVATE",
-      message: "This teammate's desktop is private.",
-    }
-  }
-
-  const isViewerHolding = Boolean(
-    row.takeoverActive && row.takeoverByUserId === viewerUserId
-  )
-
-  return {
-    ok: true,
-    desktopId: row.id,
-    ownerUserId: row.userId,
-    readOnly: !isViewerHolding,
-  }
-}
-
-export async function getStreamSyncPayload(
-  desktopId: string,
-  ownerUserId: string,
-  activeOrganizationId: string | null,
-  readOnly: boolean
-): Promise<{
-  desktop: DesktopRecordDto | null
-  auditLogs: AuditLogDto[]
-  snapshots: SnapshotDto[]
-  pendingHelp: DesktopResponse["pendingHelp"]
-  entitlement?: {
-    usage: DesktopResponse["entitlement"]["usage"]
-  }
-}> {
-  const [row] = await db
-    .select()
-    .from(desktop)
-    .where(eq(desktop.id, desktopId))
-    .limit(1)
-
-  if (!row) {
-    return { desktop: null, auditLogs: [], snapshots: [], pendingHelp: [] }
-  }
-
-  const entitlement = await resolveUserEntitlements(
-    ownerUserId,
-    activeOrganizationId
-  )
-  const [takeoverByName, auditLogs, snapshots, pendingHelp] = await Promise.all(
-    [
-      resolveTakeoverByName(row.takeoverByUserId),
-      listRecentAuditLogs(row.id, entitlement.limits.auditRetentionDays),
-      listSnapshotsForDesktop(row.id),
-      pendingHelpFor(row.id),
-    ]
-  )
-
-  return {
-    desktop: toDto(row, takeoverByName, { viewOnly: readOnly }),
-    auditLogs,
-    snapshots,
-    pendingHelp,
-    entitlement: { usage: entitlement.usage },
-  }
 }

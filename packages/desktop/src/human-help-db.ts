@@ -1,10 +1,15 @@
 import { randomUUID } from "node:crypto"
 import { and, desc, eq } from "drizzle-orm"
 
-import { db } from "@/server/db"
-import { desktop, desktopAuditLog, humanHelpRequest } from "@/server/db/schema"
-import { publishDesktopFact } from "@/server/lib/desktop-facts"
-import { configuredDesktopTemplateId } from "@/server/lib/desktop-runtime"
+import { db } from "@kompyutah/db"
+import {
+  desktop,
+  desktopAuditLog,
+  humanHelpRequest,
+} from "@kompyutah/db/schema"
+
+import { configuredDesktopTemplateId } from "./template-id"
+import { publishDesktopFact } from "./facts"
 import {
   type HelpKind,
   type HelpRequest,
@@ -12,7 +17,7 @@ import {
   isHelpKind,
   planHelpRequest,
   publicHelpNotices,
-} from "@/server/lib/human-help"
+} from "./human-help"
 
 type DesktopHandle = {
   id: string

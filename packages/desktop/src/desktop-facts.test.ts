@@ -8,7 +8,7 @@ import {
   closeDesktopFactPublisher,
   parseDesktopFact,
   publishDesktopFact,
-} from "./desktop-facts"
+} from "./facts"
 
 const sc = StringCodec()
 

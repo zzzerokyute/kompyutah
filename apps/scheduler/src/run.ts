@@ -3,7 +3,7 @@ import { createLockClient } from "@kompyutah/db"
 import type { DesktopCommand, HostCapacity } from "@kompyutah/domain"
 import { connect, StringCodec } from "nats"
 
-import { DESKTOP_IDLE_MS_DEFAULT } from "../../web/lib/desktop-idle"
+import { DESKTOP_IDLE_MS_DEFAULT } from "@kompyutah/desktop"
 import {
   freshHostIds,
   HOST_CAPACITY_HEARTBEAT_MS,

@@ -3,7 +3,7 @@ import "server-only"
 import { headers } from "next/headers"
 
 import { MCP_PATH } from "@/lib/mcp-path"
-import { PLAN_CATALOG } from "@/lib/plans"
+import { PLAN_CATALOG } from "@kompyutah/plans"
 import { auth } from "@/server/auth"
 import type {
   DesktopResponse,

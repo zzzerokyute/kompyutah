@@ -1,11 +1,10 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 
-import type * as TypesModule from "./types"
+import type * as TypesModule from "@kompyutah/guest"
 
-const { DesktopRuntimeError, parseDesktopRuntime } = (await import(
-  new URL("./types.ts", import.meta.url).href
-)) as typeof TypesModule
+const { DesktopRuntimeError, parseDesktopRuntime } =
+  (await import("@kompyutah/guest")) as typeof TypesModule
 
 test("parseDesktopRuntime treats unset, empty, and whitespace as microsandbox", () => {
   assert.equal(parseDesktopRuntime(undefined), "microsandbox")

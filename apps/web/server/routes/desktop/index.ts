@@ -1,8 +1,11 @@
 import { Elysia, t } from "elysia"
 
-import { authorizeVncProxy } from "@/server/lib/desktop-vnc/access"
+import {
+  authorizeVncProxy,
+  listSnapshotsForDesktop,
+  parseVncHttpPath,
+} from "@kompyutah/desktop/server"
 import { proxyVncAsset } from "@/server/lib/desktop-vnc/http"
-import { parseVncHttpPath } from "@/server/lib/desktop-vnc/url"
 import { requireAuth } from "@/server/lib/require-auth"
 
 import { DesktopModels, DesktopResponseSchema, SettleHelpBody } from "./model"
@@ -11,7 +14,6 @@ import {
   deleteDesktopSnapshot,
   getDesktopForUser,
   getTeamMemberDesktop,
-  listSnapshotsForDesktop,
   listTeamDesktops,
   pauseDesktop,
   restoreDesktopSnapshot,

@@ -1,7 +1,12 @@
-import "server-only"
-
 import { and, count, eq, gte, inArray, ne } from "drizzle-orm"
 
+import { db } from "@kompyutah/db"
+import {
+  desktopAuditLog,
+  desktopSnapshot,
+  member,
+  subscription,
+} from "@kompyutah/db/schema"
 import {
   PLAN_CATALOG,
   PLAN_RANK,
@@ -10,19 +15,11 @@ import {
   normalizePlanId,
   type EntitlementSummary,
   type PlanId,
-} from "@/lib/plans"
-import { db } from "@/server/db"
-import {
-  desktopAuditLog,
-  desktopSnapshot,
-  member,
-  subscription,
-} from "@/server/db/schema"
-import { env } from "@/server/env"
-import type { OrgEntitlementDto } from "@/server/routes/desktop/model"
+} from "@kompyutah/plans"
+import { parseServerEnv } from "@kompyutah/secrets"
 
 export function isStripeConfigured(): boolean {
-  return Boolean(env.STRIPE_SECRET_KEY.trim())
+  return Boolean(parseServerEnv(process.env).STRIPE_SECRET_KEY.trim())
 }
 
 export function isSubscriptionEntitled(
@@ -116,7 +113,7 @@ export async function resolveUserEntitlements(
 
   const limits = entitlementsForRuntime(
     getPlanEntitlements(bestPlanId),
-    env.NODE_ENV
+    parseServerEnv(process.env).NODE_ENV
   )
 
   return {
@@ -134,9 +131,14 @@ export async function resolveUserEntitlements(
   }
 }
 
-export async function resolveOrgEntitlement(
-  organizationId: string
-): Promise<OrgEntitlementDto> {
+export async function resolveOrgEntitlement(organizationId: string): Promise<{
+  planId: "team" | "free"
+  subscriptionStatus: string | null
+  seatsLimit: number
+  maxMembers: number
+  memberCount: number
+  sharedTakeoverEnabled: boolean
+}> {
   const [subs, memberCountRows] = await Promise.all([
     db
       .select()

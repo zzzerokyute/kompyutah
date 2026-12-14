@@ -19,8 +19,7 @@ function positiveNumber(raw: string | undefined, fallback: number): number {
 }
 
 async function loadRuntime() {
-  const { createMicrosandboxRuntime } =
-    await import("../../web/server/lib/desktop-runtime/microsandbox")
+  const { createMicrosandboxRuntime } = await import("@kompyutah/guest/runtime")
   return createMicrosandboxRuntime({
     image: imageName(),
     memoryMib: positiveNumber(
@@ -58,8 +57,7 @@ async function replyFor(
     if (sandboxId === null) {
       throw new Error("running sandbox is missing")
     }
-    const { boundVncPort } =
-      await import("../../web/server/lib/desktop-runtime/microsandbox")
+    const { boundVncPort } = await import("@kompyutah/guest/runtime")
     const vncPort = await boundVncPort(sandboxId)
     if (vncPort === null) {
       throw new Error(`sandbox ${sandboxId} is running without a VNC port`)
@@ -77,8 +75,7 @@ async function runtime(): Promise<GuestRuntime> {
 export async function answerMicrosandbox(
   request: HostGuestRequest
 ): Promise<HostGuestReply> {
-  const { microsandboxName } =
-    await import("../../web/server/lib/desktop-runtime/microsandbox-address")
+  const { microsandboxName } = await import("@kompyutah/guest/runtime")
   const guest = await runtime()
   const sandboxId = microsandboxName(request.desktopId)
   switch (request.action) {

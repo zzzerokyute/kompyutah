@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 
-import type * as ControlModule from "./microsandbox-control"
+import type * as ControlModule from "./control"
 
 const {
   applyCheckpointMode,
@@ -12,7 +12,7 @@ const {
   stopSandboxBounded,
   waitUntilSandboxStopped,
 } = (await import(
-  new URL("./microsandbox-control.ts", import.meta.url).href
+  new URL("./control.ts", import.meta.url).href
 )) as typeof ControlModule
 
 test("restore does not remove the old sandbox when the new one fails", async () => {

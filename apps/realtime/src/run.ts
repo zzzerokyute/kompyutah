@@ -1,11 +1,11 @@
-import { realtimeListenPort, realtimePublicOrigin } from "@/lib/realtime-origin"
-import { auth } from "@/server/auth"
-import { authorizeVncProxy } from "@/server/lib/desktop-vnc/access"
+import { auth } from "@kompyutah/auth"
+import { realtimeListenPort, realtimePublicOrigin } from "@kompyutah/desktop"
 import {
   authorizeDesktopStream,
+  authorizeVncProxy,
   getStreamSyncPayload,
   touchDesktopInput,
-} from "@/server/routes/desktop/service"
+} from "@kompyutah/desktop/server"
 
 import { readMsbDoctor } from "./doctor"
 import { startRealtime } from "./serve"

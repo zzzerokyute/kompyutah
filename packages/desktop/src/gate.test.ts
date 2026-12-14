@@ -1,14 +1,14 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 
-import type * as AddressModule from "../desktop-runtime/microsandbox-address"
+import type * as AddressModule from "./vnc-port"
 import type * as GateModule from "./gate"
 
 const { decideVncProxy } = (await import(
   new URL("./gate.ts", import.meta.url).href
 )) as typeof GateModule
 const { microsandboxVncPort } = (await import(
-  new URL("../desktop-runtime/microsandbox-address.ts", import.meta.url).href
+  new URL("./vnc-port.ts", import.meta.url).href
 )) as typeof AddressModule
 
 const ownerDesktop = {
