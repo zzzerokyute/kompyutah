@@ -178,6 +178,7 @@ test("two scheduler processes and one control process record one pause", async (
     NATS_URL: process.env.NATS_URL,
     BETTER_AUTH_URL: "http://localhost:3000",
     BETTER_AUTH_SECRET: "test-secret-value",
+    SCHEDULER_CONTROL_TEST: "1",
     DESKTOP_IDLE_MS: "1000",
     DESKTOP_RECONCILE_MS: "400",
   }
