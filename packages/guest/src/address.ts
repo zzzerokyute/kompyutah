@@ -99,6 +99,75 @@ export async function allocateMicrosandboxVncPort(input: {
   )
 }
 
+export type ListedSandboxPort = {
+  name: string
+  config: unknown
+}
+
+export function recordedVncPort(sandbox: ListedSandboxPort): number {
+  return (
+    publishedVncHostPort(sandbox.config) ?? microsandboxVncPort(sandbox.name)
+  )
+}
+
+export async function collectUsedVncPorts(
+  loadPage: (cursor?: string) => Promise<{
+    sandboxes: readonly ListedSandboxPort[]
+    nextCursor?: string | null
+  }>
+): Promise<number[]> {
+  const ports: number[] = []
+  const seen = new Set<string>()
+  let cursor: string | undefined
+  for (let page = 0; page < 50; page += 1) {
+    const listed = await loadPage(cursor)
+    for (const sandbox of listed.sandboxes) {
+      if (seen.has(sandbox.name)) continue
+      seen.add(sandbox.name)
+      ports.push(recordedVncPort(sandbox))
+    }
+    const next = listed.nextCursor ?? undefined
+    if (!next || next === cursor) break
+    cursor = next
+  }
+  return ports
+}
+
+function errorText(error: unknown, depth = 0): string {
+  if (depth > 4 || error == null) return ""
+  if (typeof error === "string") return error
+  if (error instanceof Error) {
+    const cause = errorText(error.cause, depth + 1)
+    return cause ? `${error.message}\n${cause}` : error.message
+  }
+  return ""
+}
+
+export function isVncAddressInUse(error: unknown): boolean {
+  return /address already in use|EADDRINUSE/i.test(errorText(error))
+}
+
+export class VncPortInUseError extends DesktopRuntimeError {
+  readonly vncPort: number
+  readonly sandboxId: string
+
+  constructor(sandboxId: string, vncPort: number) {
+    super(`VNC port ${vncPort} is already in use`, 409, "MSB_VNC_PORT_IN_USE")
+    this.vncPort = vncPort
+    this.sandboxId = sandboxId
+  }
+}
+
+export function vncPortConflict(
+  sandboxId: string,
+  vncPort: number,
+  error: unknown
+): VncPortInUseError | null {
+  if (error instanceof VncPortInUseError) return error
+  if (!isVncAddressInUse(error)) return null
+  return new VncPortInUseError(sandboxId, vncPort)
+}
+
 export function microsandboxVncUrl(
   name: string,
   host: string,

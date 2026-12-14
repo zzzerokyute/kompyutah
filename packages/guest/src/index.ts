@@ -10,7 +10,12 @@ export {
 } from "./types"
 export {
   allocateMicrosandboxVncPort,
+  collectUsedVncPorts,
+  isVncAddressInUse,
   microsandboxName,
+  recordedVncPort,
+  vncPortConflict,
+  VncPortInUseError,
   microsandboxRestoreName,
   microsandboxVncUrl,
   probeVncPortFree,
