@@ -7,7 +7,6 @@ import type {
 type GuestRuntime = Awaited<ReturnType<typeof loadRuntime>>
 
 let started: GuestRuntime | undefined
-let activeDesktopId = ""
 
 function imageName(): string {
   const image = process.env.MICROSANDBOX_DESKTOP_IMAGE?.trim()
@@ -30,8 +29,8 @@ async function loadRuntime() {
     cpus: positiveNumber(process.env.MICROSANDBOX_DESKTOP_CPUS, 2),
     vncHost: process.env.MICROSANDBOX_VNC_HOST?.trim() || "127.0.0.1",
     vncBind: process.env.MICROSANDBOX_VNC_BIND?.trim() || "127.0.0.1",
-    onVncPortInUse: ({ vncPort }) => {
-      console.log(vncPortInUseLog(activeDesktopId, vncPort))
+    onVncPortInUse: ({ desktopId, vncPort }) => {
+      console.log(vncPortInUseLog(desktopId, vncPort))
     },
   })
 }
@@ -87,7 +86,6 @@ export async function answerMicrosandbox(
   request: HostGuestRequest
 ): Promise<HostGuestReply> {
   const { microsandboxName } = await import("@kompyutah/guest")
-  activeDesktopId = request.desktopId
   const guest = await runtime()
   const sandboxId = microsandboxName(request.desktopId)
   switch (request.action) {
@@ -133,7 +131,9 @@ export async function answerMicrosandbox(
       return replyFor(sandboxId, phase)
     }
     case "shell": {
-      const result = await guest.run(sandboxId, request.command)
+      const result = await guest.run(sandboxId, request.command, {
+        desktopId: request.desktopId,
+      })
       const phase = await guest.observe(sandboxId)
       return replyFor(sandboxId, phase, {
         stdout: result.stdout,
