@@ -55,11 +55,15 @@ flowchart LR
   Client["Browser / MCP Client"] --> Web["Next.js 16 + Elysia v2"]
   Web --> Auth["/api/auth"]
   Web --> MCP["/mcp and /api/mcp"]
-  Web --> Desk["/api/desktop + SSE /events"]
+  Web --> Desk["/api/desktop"]
   Web --> Bill["/api/billing"]
   Web --> DB["PostgreSQL 17 (Drizzle ORM)"]
-  Desk --> MSB["microsandbox (default)"]
-  Desk --> E2B["E2B Embed when DESKTOP_RUNTIME=e2b"]
+  Browser["Browser console"] --> RT["realtime :3001 SSE and VNC"]
+  Desk --> NATS["NATS"]
+  Sched["scheduler"] --> NATS
+  NATS --> Agent["host-agent"]
+  Agent --> MSB["microsandbox (default)"]
+  Agent --> E2B["E2B Embed when DESKTOP_RUNTIME=e2b"]
   MSB --> VM["Desktop guest (Xvfb, noVNC :6080, Chrome CDP :9222, AT-SPI)"]
   E2B --> VM
 ```
@@ -68,9 +72,11 @@ flowchart LR
 
 ```text
 app/            App Router: marketing, docs, legal, auth, settings, organization, desktop, /mcp
+apps/           host-agent, scheduler, and realtime processes
 components/     Marketing collage, desktop console, Better Auth UI, shadcn/ui primitives
-server/         Elysia v2 API, Better Auth, Drizzle schema & migrations, MCP server, E2B client
+server/         Elysia v2 API, Better Auth, Drizzle schema & migrations, MCP server
 lib/            Auth client, Eden client, plans, MCP client guides, server helpers
+packages/       Shared domain rules, NATS contracts, and the Postgres client
 infra/e2b/      Pinned E2B Embed Compose stack and kompyutah-desktop Dockerfile/runtime scripts
 infra/microsandbox/  Load guide for the microsandbox target of the E2B desktop image
 scripts/        Template build (build-desktop-template.sh) and E2B Embed sync (fetch-e2b-embed.sh)
@@ -92,7 +98,7 @@ CHANGELOG.md    Required on every PR (reason + progress)
 | `/settings/*`                                                   | Account, organizations, billing                         |
 | `/organization/*`                                               | Team people, billing, and org settings                  |
 
-`/desktop` still loads before a desktop image is built. Start, pause, and the VNC frame use microsandbox by default, with no `E2B_*` values. Set `DESKTOP_RUNTIME=e2b` and the E2B template only when that stack should boot the desktop. MCP URL, audit, and team controls still render.
+`/desktop` still loads before a desktop image is built. Start and pause go to the host-agent over NATS. The audit stream and the VNC websocket are served by the realtime process (default `http://localhost:3001`). The default runtime is microsandbox, with no `E2B_*` values. Set `DESKTOP_RUNTIME=e2b` and the E2B template only when that stack should boot the desktop. MCP URL, audit, and team controls still render.
 
 The console is a paper/ink canvas (`data-marketing`). Theme follows `next-themes` (`d` toggles light/dark when focus is not in a field). Portaled menus and dialogs read the same tokens from `html[data-ink]`.
 
@@ -195,10 +201,10 @@ Connect any MCP-compatible client to your deployment's `/mcp` endpoint:
    pnpm db:migrate
    ```
 
-5. Start the development server at `http://localhost:3000`:
+5. Start the site, the fake host-agent, one scheduler, and realtime. The site listens at `http://localhost:3000`. Realtime listens at `http://localhost:3001`. `pnpm dev` starts only Next.js.
 
    ```bash
-   pnpm dev
+   mise run dev
    ```
 
 ### Environment Variables
@@ -220,7 +226,10 @@ See [.env.example](.env.example) for defaults.
 | `DESKTOP_RUNTIME`                                                | No               | `microsandbox` (default) or `e2b`                                                                                                              |
 | `MICROSANDBOX_DESKTOP_IMAGE`                                     | For microsandbox | OCI image, default `kompyutah-desktop:local`                                                                                                   |
 | `MICROSANDBOX_DESKTOP_MEMORY_MIB`                                | No               | Guest RAM in MiB, default `1536` (1.5 GiB). Plan about 2 GiB of host RAM per desktop once Chrome is open                                       |
-| `MICROSANDBOX_VNC_HOST`                                          | No               | Optional. Non-loopback host for a direct local noVNC iframe. `127.0.0.1` uses the app origin                                                   |
+| `NATS_URL`                                                       | No               | Default `nats://127.0.0.1:4222`. Control, the host-agent, the scheduler, and realtime use it                                                   |
+| `NEXT_PUBLIC_REALTIME_URL`                                       | No               | Browser origin for the desktop event stream and the VNC websocket. Default `http://localhost:3001`                                             |
+| `VAULT_ADDR` / `VAULT_TOKEN`                                     | No               | When `VAULT_ADDR` is set, each process reads KV `secret/data/kompyutah` once at boot. Unset keeps the `.env` boot                              |
+| `MICROSANDBOX_VNC_HOST`                                          | No               | Optional. Non-loopback host for a direct local noVNC iframe. `127.0.0.1` keeps the page on the app and the websocket on the realtime origin    |
 | `STRIPE_SECRET_KEY` / `STRIPE_WEBHOOK_SECRET` / `STRIPE_PRICE_*` | For billing      | Stripe checkout, webhooks, and Personal/Team price IDs                                                                                         |
 
 ## Desktop Infrastructure (E2B)
@@ -251,7 +260,7 @@ The E2B Embed stack lives in [infra/e2b/compose.yaml](infra/e2b/compose.yaml), s
 
 microsandbox is the default desktop runtime. `DESKTOP_RUNTIME=e2b` selects the E2B embed stack. With the default, the app does not read `E2B_API_URL` or `E2B_API_KEY`. The guest image is the `microsandbox` target of `infra/e2b/desktop-template/e2b.Dockerfile`. It has the Paper/Ink wallpaper, Quickshell, headed Chrome on CDP `127.0.0.1:9222`, noVNC, and the guest CLIs the MCP server runs (`agent-browser`, `agent-desktop`, `xdotool`, mise). Build and load steps are in [infra/microsandbox/README.md](infra/microsandbox/README.md). Each desktop uses `MICROSANDBOX_DESKTOP_MEMORY_MIB` (default 1536). Leave about 2 GiB of host RAM per desktop once Chrome is open.
 
-The Next.js process starts the microVMs. On Coolify the app container needs:
+The host-agent process starts the microVMs. Next.js asks that process over NATS. The host that runs the host-agent needs:
 
 ```text
 --device /dev/kvm
@@ -261,18 +270,18 @@ Mount a persistent volume at `/var/lib/microsandbox` and set `MSB_HOME` to that 
 
 ## Scripts & Tooling
 
-| Script          | Command              | Description                           |
-| --------------- | -------------------- | ------------------------------------- |
-| `dev`           | `pnpm dev`           | Start Next.js dev server              |
-| `build`         | `pnpm build`         | Build production bundle               |
-| `start`         | `pnpm start`         | Start production server               |
-| `typecheck`     | `pnpm typecheck`     | Run TypeScript (`tsc --noEmit`)       |
-| `lint`          | `pnpm lint`          | Run `oxlint`                          |
-| `format`        | `pnpm format`        | Format codebase with `oxfmt`          |
-| `db:generate`   | `pnpm db:generate`   | Generate Drizzle migrations           |
-| `db:migrate`    | `pnpm db:migrate`    | Apply Drizzle migrations              |
-| `db:studio`     | `pnpm db:studio`     | Open Drizzle Studio                   |
-| `auth:generate` | `pnpm auth:generate` | Regenerate Better Auth Drizzle schema |
+| Script          | Command              | Description                                                                   |
+| --------------- | -------------------- | ----------------------------------------------------------------------------- |
+| `dev`           | `mise run dev`       | Next.js, fake host-agent, scheduler, and realtime. `pnpm dev` is Next.js only |
+| `build`         | `pnpm build`         | Build production bundle                                                       |
+| `start`         | `pnpm start`         | Start production server                                                       |
+| `typecheck`     | `pnpm typecheck`     | Run TypeScript (`tsc --noEmit`)                                               |
+| `lint`          | `pnpm lint`          | Run `oxlint`                                                                  |
+| `format`        | `pnpm format`        | Format codebase with `oxfmt`                                                  |
+| `db:generate`   | `pnpm db:generate`   | Generate Drizzle migrations                                                   |
+| `db:migrate`    | `pnpm db:migrate`    | Apply Drizzle migrations                                                      |
+| `db:studio`     | `pnpm db:studio`     | Open Drizzle Studio                                                           |
+| `auth:generate` | `pnpm auth:generate` | Regenerate Better Auth Drizzle schema                                         |
 
 Pre-commit hooks (Husky + `lint-staged`) automatically run `oxlint` and `oxfmt` on staged files. Add shadcn/ui primitives with `npx shadcn@latest add <component>`.
 
