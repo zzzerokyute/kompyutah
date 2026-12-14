@@ -10,11 +10,14 @@ import { RestoreBuilder } from "microsandbox/native"
 
 import {
   allocateMicrosandboxVncPort,
+  collectUsedVncPorts,
   microsandboxName,
   microsandboxRestoreName,
+  microsandboxVncPort,
   microsandboxVncUrl,
   probeVncPortFree,
   publishedVncHostPort,
+  vncPortConflict,
 } from "./address"
 import {
   bindRestoredSandbox,
@@ -47,6 +50,7 @@ export type MicrosandboxDesktopConfig = {
   vncBind: string
   listUsedVncPorts?: () => Promise<readonly number[]>
   probeVncPort?: (port: number) => Promise<boolean>
+  onVncPortInUse?: (event: { sandboxId: string; vncPort: number }) => void
 }
 
 function fail(error: unknown, code: string): never {
@@ -154,6 +158,26 @@ export async function boundVncPort(sandboxId: string): Promise<number | null> {
   return publishedVncHostPort(await sandbox.config())
 }
 
+export async function listPersistedVncPorts(): Promise<number[]> {
+  return collectUsedVncPorts(async (cursor) => {
+    const page = await Sandbox.listWith((list) => {
+      const limited = list.limit(100)
+      return cursor ? limited.cursor(cursor) : limited
+    })
+    const sandboxes = []
+    for (const sandbox of page.sandboxes) {
+      let config: unknown = null
+      try {
+        config = await sandbox.config()
+      } catch {
+        config = null
+      }
+      sandboxes.push({ name: sandbox.name, config })
+    }
+    return { sandboxes, nextCursor: page.nextCursor }
+  })
+}
+
 async function stopKeepingDisk(sandbox: Sandbox): Promise<void> {
   await waitUntilSandboxStopped({
     requestStop: () => sandbox.requestStop(),
@@ -171,7 +195,10 @@ async function settledStatus(sandbox: Sandbox): Promise<string> {
   return sandbox.status()
 }
 
-async function runningSandbox(name: string): Promise<Sandbox> {
+async function runningSandbox(
+  name: string,
+  onStartError?: (error: unknown) => void | Promise<void>
+): Promise<Sandbox> {
   let sandbox = await openSandbox(name)
   if (!sandbox) {
     throw new DesktopRuntimeError(
@@ -181,17 +208,23 @@ async function runningSandbox(name: string): Promise<Sandbox> {
     )
   }
   let status = await settledStatus(sandbox)
-  if (status === "paused") {
-    await sandbox.resume()
-  } else if (
-    status === "stopped" ||
-    status === "crashed" ||
-    status === "created"
-  ) {
-    sandbox = await Sandbox.startDetached(name)
-    status = await settledStatus(sandbox)
+  try {
+    if (status === "paused") {
+      await sandbox.resume()
+    } else if (
+      status === "stopped" ||
+      status === "crashed" ||
+      status === "created"
+    ) {
+      sandbox = await Sandbox.startDetached(name)
+      status = await settledStatus(sandbox)
+    }
+    if (status === "paused") await sandbox.resume()
+  } catch (error) {
+    if (error instanceof DesktopRuntimeError) throw error
+    if (onStartError) await onStartError(error)
+    throw error
   }
-  if (status === "paused") await sandbox.resume()
   await ensureDesktop(sandbox)
   return sandbox
 }
@@ -201,8 +234,31 @@ export function createMicrosandboxRuntime(
 ): DesktopRuntime {
   const image = config.image.trim()
 
+  function raiseIfPortTaken(
+    sandboxId: string,
+    vncPort: number,
+    error: unknown
+  ): void {
+    const conflict = vncPortConflict(sandboxId, vncPort, error)
+    if (!conflict) return
+    config.onVncPortInUse?.({ sandboxId, vncPort: conflict.vncPort })
+    throw conflict
+  }
+
+  async function portFor(name: string, fallback?: number): Promise<number> {
+    return (await boundVncPort(name)) ?? fallback ?? microsandboxVncPort(name)
+  }
+
+  function startNamed(name: string, fallback?: number): Promise<Sandbox> {
+    return runningSandbox(name, async (error) => {
+      raiseIfPortTaken(name, await portFor(name, fallback), error)
+    })
+  }
+
   async function allocatePort(): Promise<number> {
-    const used = config.listUsedVncPorts ? await config.listUsedVncPorts() : []
+    const used = config.listUsedVncPorts
+      ? await config.listUsedVncPorts()
+      : await listPersistedVncPorts()
     return allocateMicrosandboxVncPort({
       usedPorts: used,
       probe: (port) =>
@@ -226,7 +282,7 @@ export function createMicrosandboxRuntime(
       const name = microsandboxName(input.userId)
       const existing = await openSandbox(name)
       if (existing) {
-        await runningSandbox(name)
+        await startNamed(name)
         const port = await boundVncPort(name)
         if (port === null) {
           throw new DesktopRuntimeError(
@@ -249,12 +305,13 @@ export function createMicrosandboxRuntime(
           .pullPolicy("if-missing")
           .connectOrCreate()
         await sandbox.detach()
-        await runningSandbox(name)
+        await startNamed(name, port)
         return { sandboxId: name, vncPort: port }
       } catch (error) {
         if (error instanceof ImageNotFoundError) {
           fail(error, "MSB_IMAGE_MISSING")
         }
+        raiseIfPortTaken(name, port, error)
         fail(error, "MSB_CREATE_FAILED")
       }
     },
@@ -275,7 +332,7 @@ export function createMicrosandboxRuntime(
           port,
           open: (snapshotId) => new RestoreBuilder(snapshotId),
         })
-        await runningSandbox(name)
+        await startNamed(name, port)
         return { sandboxId: name, vncPort: port }
       } catch (error) {
         try {
@@ -292,6 +349,7 @@ export function createMicrosandboxRuntime(
             await Sandbox.remove(name)
           }
         } catch {}
+        raiseIfPortTaken(name, port, error)
         fail(error, "MSB_RESTORE_FAILED")
       }
     },
@@ -327,7 +385,7 @@ export function createMicrosandboxRuntime(
     },
     async resume(sandboxId) {
       try {
-        await runningSandbox(sandboxId)
+        await startNamed(sandboxId)
         const port = await boundVncPort(sandboxId)
         if (port === null) {
           throw new DesktopRuntimeError(
@@ -420,7 +478,7 @@ export function createMicrosandboxRuntime(
     },
     async run(sandboxId, command, options) {
       try {
-        const sandbox = await runningSandbox(sandboxId)
+        const sandbox = await startNamed(sandboxId)
         return await outputOf(sandbox, command, options)
       } catch (error) {
         fail(error, "MSB_COMMAND_FAILED")
@@ -428,7 +486,7 @@ export function createMicrosandboxRuntime(
     },
     async readFile(sandboxId, path) {
       try {
-        const sandbox = await runningSandbox(sandboxId)
+        const sandbox = await startNamed(sandboxId)
         return await sandbox.fs().readToString(path)
       } catch (error) {
         fail(error, "MSB_READ_FAILED")
@@ -436,7 +494,7 @@ export function createMicrosandboxRuntime(
     },
     async writeFile(sandboxId, path, content) {
       try {
-        const sandbox = await runningSandbox(sandboxId)
+        const sandbox = await startNamed(sandboxId)
         await sandbox.fs().write(path, content)
       } catch (error) {
         fail(error, "MSB_WRITE_FAILED")
@@ -444,7 +502,7 @@ export function createMicrosandboxRuntime(
     },
     async screenshot(sandboxId) {
       try {
-        const sandbox = await runningSandbox(sandboxId)
+        const sandbox = await startNamed(sandboxId)
         const shot = await outputOf(
           sandbox,
           "scrot -o /tmp/kompyutah-shot.png",
