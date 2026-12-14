@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto"
 
 import { parseHostCapacity } from "@kompyutah/contracts"
 import { db } from "@kompyutah/db"
+import { host as hostTable } from "@kompyutah/db/schema"
 import {
   admitRunningDesktop,
   type DesktopCommand,
@@ -97,6 +98,22 @@ export function watchHostCapacity(
         try {
           const fact = parseHostCapacity(JSON.parse(sc.decode(message.data)))
           rememberHostCapacity(book, fact)
+          await db
+            .insert(hostTable)
+            .values({
+              id: fact.hostId,
+              agentUrl: "http://127.0.0.1",
+              vncHost: fact.vncHost,
+              maxRunning: fact.maxRunning,
+            })
+            .onConflictDoUpdate({
+              target: hostTable.id,
+              set: {
+                vncHost: fact.vncHost,
+                maxRunning: fact.maxRunning,
+                lastSeenAt: new Date(),
+              },
+            })
         } catch (error) {
           const detail =
             error instanceof Error ? error.message : "invalid capacity"

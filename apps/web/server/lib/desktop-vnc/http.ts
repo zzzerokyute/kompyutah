@@ -3,11 +3,12 @@ import { vncDocumentContentSecurityPolicy } from "@/lib/security-headers"
 
 export async function proxyVncAsset(
   request: Request,
+  host: string,
   port: number,
   assetPath: string
 ): Promise<Response> {
   const incoming = new URL(request.url)
-  const upstream = new URL(`http://127.0.0.1:${port}/${assetPath}`)
+  const upstream = new URL(`http://${host}:${port}/${assetPath}`)
   upstream.search = incoming.search
   const method = request.method === "HEAD" ? "HEAD" : "GET"
 

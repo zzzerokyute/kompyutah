@@ -35,6 +35,7 @@ export function hostCapacity(input: {
   maxRunning: number
   running: number
   now: Date
+  vncHost: string
 }): HostCapacity {
   return {
     hostId: input.hostId,
@@ -42,6 +43,7 @@ export function hostCapacity(input: {
     running: input.running,
     memAvailableMib: null,
     vmMemoryMib: 1536,
+    vncHost: input.vncHost,
     seenAt: input.now.toISOString(),
   }
 }

@@ -24,6 +24,7 @@ function fact(
     running,
     memAvailableMib: null,
     vmMemoryMib: 1536,
+    vncHost: "127.0.0.1",
     seenAt,
   }
 }

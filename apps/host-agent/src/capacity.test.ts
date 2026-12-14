@@ -30,6 +30,7 @@ test("two ensure-running commands for one desktop count as one running desktop",
     maxRunning: 7,
     running: running.size,
     now: new Date("2026-01-01T00:00:00.000Z"),
+    vncHost: "127.0.0.1",
   })
   assert.equal(fact.running, 2)
   assert.equal(fact.maxRunning, 7)

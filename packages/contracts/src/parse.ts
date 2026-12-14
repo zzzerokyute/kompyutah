@@ -184,6 +184,7 @@ export function parseHostCapacity(value: unknown): HostCapacity {
     running: requireFiniteNumber(record, "running"),
     memAvailableMib,
     vmMemoryMib: requireFiniteNumber(record, "vmMemoryMib"),
+    vncHost: requireString(record, "vncHost"),
     seenAt: requireString(record, "seenAt"),
   }
 }

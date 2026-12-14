@@ -80,6 +80,7 @@ export type HostCapacity = {
   running: number
   memAvailableMib: number | null
   vmMemoryMib: number
+  vncHost: string
   seenAt: string
 }
 
