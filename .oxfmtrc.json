@@ -16,9 +16,9 @@
     "coverage",
     ".agents",
     "infra",
-    "server/db/migrations",
-    "components/ui",
-    "components/auth",
-    "lib/auth"
+    "apps/web/server/db/migrations",
+    "apps/web/components/ui",
+    "apps/web/components/auth",
+    "apps/web/lib/auth"
   ]
 }

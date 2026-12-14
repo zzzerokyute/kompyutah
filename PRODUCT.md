@@ -17,7 +17,7 @@ Today, people run computer-use and coding agents in two broken ways:
    - Every task boots a blank machine with no cookies, no signed-in sessions, and no working memory.
    - Agents waste steps re-authenticating, re-installing tools, and rebuilding context from scratch.
 
-**Kompyutah's thesis:** Give every person one dedicated, persistent, hardware-isolated cloud desktop that stays logged in, keeps its files and working memory on disk, and connects to any AI client via a single MCP endpoint — while remaining live, inspectable, and interruptible in the browser.
+**Kompyutah's thesis:** Give every person one dedicated, hardware-isolated cloud desktop that keeps its files and browser profile on disk, and connects to any AI client through one MCP endpoint. The same desktop stays visible in the browser.
 
 ---
 
@@ -25,7 +25,7 @@ Today, people run computer-use and coding agents in two broken ways:
 
 ### 1. One persistent desktop, one user
 
-Each person gets an isolated Linux GUI desktop (`X11`, Chromium, terminal, and a persistent `/home` workspace). When idle, the machine pauses cleanly and resumes with open tabs, auth cookies, files, and notes intact.
+Each person gets an isolated Linux GUI desktop. The display is X11, with a terminal, and Google Chrome Stable on amd64 or Chromium on arm64. Both are launched as `/usr/local/bin/kompyutah-chrome`. Files live under `$HOME`. After 20 minutes idle the default runtime stops the VM and keeps the sandbox disk. Files and the Chrome profile remain. Chrome starts again at `about:blank`. Terminal processes are gone.
 
 ### 2. One MCP endpoint
 
@@ -50,24 +50,29 @@ Through that single endpoint, the agent receives unified browser (`desktop_brows
 Open any browser tab to view `DISPLAY=:99` over VNC in real time:
 
 - **Watch** what the agent is clicking, typing, and running.
-- **Take over** the cursor and keyboard at any moment to handle 2FA/SSO prompts, CAPTCHAs, or nuanced edits — pausing agent actions cleanly while you hold control.
-- **Hand control back** and review a chronological audit trail of every tool call and human intervention.
+- **Take over** the cursor and keyboard. Mutating tools stay blocked while you hold control. Screenshot, browser, and UI reads still run, except during a pending 2FA, passkey, or SSO help request.
+- **Hand control back** with `human.release`. The audit trail records desktop tools that change or observe the machine, plus takeover, release, and help events. `desktop_status` and `check_human_status` do not write a row.
 
 ---
 
 ## Target Users & Plans
 
-| Plan         | Price                           | Target User                                                               | Included                                                                                                                                                                                            |
-| ------------ | ------------------------------- | ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Personal** | `$19 / mo` _(7-day free trial)_ | Solo builders, researchers, and power users running daily agent workflows | 1 persistent cloud desktop (`4 vCPU · 8 GB RAM`), 1 dedicated MCP endpoint, live browser VNC & instant cursor takeover, persistent files/logins/memory, 30-day session audit trail                  |
-| **Team**     | `$39 / seat / mo`               | Engineering and operations teams sharing visibility over autonomous work  | 1 persistent cloud desktop per team member, per-user MCP endpoints & role controls, shared browser VNC observation & handoff, custom base images & instant snapshots, 90-day audit trail & team SSO |
+Free is the plan a person can use now. Personal and Team prices are in the catalog. The pricing page locks those cards, and billing settings are off.
+
+| Plan     | Price                              | Status | Included                                                                                                               |
+| -------- | ---------------------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------- |
+| Free     | $0                                 | Open   | 1 desktop, 1000 MCP calls per day in production, 1 snapshot, 7-day audit list, shared watch                            |
+| Personal | $19/mo, 7-day trial in the catalog | Locked | Unlimited MCP calls, 10 snapshots, 30-day audit list                                                                   |
+| Team     | $39/seat/mo in the catalog         | Locked | 25 snapshots, 90-day audit list, organization roles, shared watch. Teammate takeover needs an active team subscription |
+
+A desktop is 2 vCPU and 1536 MiB of RAM on microsandbox, with an 8 GiB root disk. The E2B template is 2 vCPU and 2048 MB. Every desktop uses that deployment's one image. There is no per-team image and no team SSO.
 
 ---
 
 ## Primary User Flows
 
 1. **Sign up & authenticate**: New users sign in via X (Twitter) OAuth through Better Auth (`/auth/sign-in`). Existing email accounts can still sign in with email and password. New email sign-up, password reset, and email verification are disabled.
-2. **Provision or resume desktop**: On first launch, Kompyutah boots the user's personal desktop VM from the base GUI template; subsequent visits resume the paused machine with prior workspace state intact.
+2. **Provision or resume desktop**: On first launch, Kompyutah boots the desktop from the deployment image. A later visit starts that same sandbox again. Files on the disk remain. The live session starts over, and Chrome opens `about:blank`.
 3. **Connect an AI client**: User copies their personal `mcp.json` snippet and pastes it into their MCP client. No local agent install is required.
 4. **Watch & step in over VNC**: User watches the agent execute tasks in `/desktop` via the browser VNC frame, clicks **take over** whenever human input is needed (e.g., approving a login), and releases control back to the agent.
 5. **Checkpoint & audit**: User inspects the tool-call and human-handoff audit trail, or saves/restores desktop snapshots before risky runs.
@@ -78,7 +83,7 @@ Open any browser tab to view `DISPLAY=:99` over VNC in real time:
 
 - **Not an ephemeral high-concurrency VM swarm API**: Kompyutah optimizes for long-lived personal desktops rather than spinning up hundreds of disposable stateless scraping boxes per second.
 - **Not a local-laptop control daemon**: Kompyutah never asks to install accessibility agents or screen-recording hooks on a user's personal macOS/Windows machine.
-- **Not a cloud gaming or GPU workstation service**: Compute is sized for browser automation, office/dev tools, and GUI agent workflows (`4 vCPU · 8 GB RAM`).
+- **Not a cloud gaming or GPU workstation service**: Compute is sized for browser automation, office/dev tools, and GUI agent workflows (`2 vCPU`, `1536 MiB` RAM).
 
 ---
 
@@ -86,19 +91,20 @@ Open any browser tab to view `DISPLAY=:99` over VNC in real time:
 
 Aligned with the current repository structure:
 
-- **Web App & Marketing (`app/`, `components/`)**
+- **Web App & Marketing (`apps/web/app/`, `apps/web/components/`)**
   - Next.js 16 (App Router, React 19), Tailwind CSS v4, and shadcn/ui.
-  - Marketing landing page at `app/(marketing)/` featuring the interactive hero collage and simulated VNC sandbox preview (`components/marketing/`).
-  - Auth routes under `app/auth/[path]/` and account settings under `app/settings/[path]/`.
-- **API & Auth (`server/`)**
-  - Elysia v2 mounted at `/api` (`server/index.ts`), forwarding `/api/auth/*` to Better Auth.
-  - Better Auth configured in `server/auth.config.ts` (Twitter/X OAuth, email sign-in for existing accounts, email sign-up disabled) backed by PostgreSQL 17 (`compose.yaml`) and Drizzle ORM (`server/db/schema.ts`).
-- **Desktop Runtime (`infra/e2b/`)**
-  - Self-hosted E2B Embed stack (`infra/e2b/compose.yaml`, `infra/e2b/README.md`) running Firecracker microVMs on a Linux host with `/dev/kvm`.
-  - Supports pause/resume VM persistence, custom base templates (`base-template`), client proxy routing, and logs/metrics via Vector and ClickHouse.
-- **Agent & Browser Bridges (`server/routes/mcp/`, `infra/e2b/desktop-template/`)**
+  - Marketing landing page at `apps/web/app/(marketing)/` featuring the interactive hero collage and simulated VNC sandbox preview (`apps/web/components/marketing/`).
+  - Auth routes under `apps/web/app/auth/[path]/` and account settings under `apps/web/app/settings/[path]/`.
+- **API & Auth (`apps/web/server/`)**
+  - Elysia v2 mounted at `/api` (`apps/web/server/index.ts`), forwarding `/api/auth/*` to Better Auth.
+  - Better Auth configured in `apps/web/server/auth.config.ts` (Twitter/X OAuth, email sign-in for existing accounts, email sign-up disabled) backed by PostgreSQL 17 (`compose.yaml`) and Drizzle ORM (`apps/web/server/db/schema.ts`).
+- **Desktop Runtime**
+  - The default is microsandbox on a Linux host with `/dev/kvm`. `DESKTOP_RUNTIME=e2b` selects the self-hosted E2B Embed stack in `infra/e2b/compose.yaml`, which runs Firecracker microVMs.
+  - Next.js records the desktop and asks the host-agent over NATS. The host-agent starts and stops the guest. One scheduler pauses idle desktops. The realtime process serves the audit stream and the VNC websocket.
+  - Idle pause stops the microsandbox VM and keeps the sandbox disk. The E2B stack is the optional path. It includes the client proxy, the `base-template` service, Vector, and ClickHouse.
+- **Agent & Browser Bridges (`apps/web/server/routes/mcp/`, `infra/e2b/desktop-template/`)**
   - **MCP Server**: Per-user authenticated MCP endpoint exposing `desktop_browser` (`agent-browser` attached via CDP to persistent headed Chromium on `127.0.0.1:9222`), `desktop_ui` (`agent-desktop` over D-Bus/AT-SPI), and coordinate/shell/file/snapshot fallbacks (`desktop_screenshot`, `desktop_click`, `desktop_type`, `desktop_shell`, `desktop_file`, `desktop_snapshot`).
-  - **VNC Browser Proxy**: Authenticated WebSocket/VNC bridge streaming `DISPLAY=:99` to the browser with a takeover lock that pauses incoming MCP GUI/shell/browser/UI mutations while the human holds control and records every event to the audit trail.
+  - **VNC Browser Proxy**: The realtime process authenticates the websocket and streams `DISPLAY=:99` to the browser. Takeover blocks mutating MCP tools while a person holds control. Screenshot, browser, and UI reads are blocked only during a 2FA, passkey, or SSO help request. `desktop_status` and `check_human_status` do not write audit rows.
 
 ---
 
@@ -116,12 +122,12 @@ Aligned with the current repository structure:
 
 ### Implemented Today
 
-- Redesigned marketing landing page (`app/(marketing)/`, `components/marketing/`): draggable Heyclicky-style desktop hero, original soyacomu-inspired interactive `OperatorIdMascot`, immediate interactive VNC sandbox preview with cursor takeover simulation, 3-panel visual storyboard, laptop-vs-cloud contrast strip, 2-tier pricing, and 3-ink `sketchpad.app`.
-- Authentication & database foundation (`server/auth.config.ts`, `server/db/schema.ts`, `compose.yaml`): Better Auth with PostgreSQL 17 + Drizzle ORM user, session, account, and verification tables, mounted through Elysia at `/api`.
-- Local microVM infrastructure stack (`infra/e2b/`): Pinned E2B Embed stack ready for Linux `/dev/kvm` hosting.
+- Marketing landing page with three pricing cards. Free is open. Personal and Team are locked.
+- Better Auth with PostgreSQL 17 and Drizzle, including X sign-in, email sign-in for existing accounts, and organizations. New email sign-up is off.
+- Desktop lifecycle on microsandbox by default, with optional E2B. Idle pause, snapshots, `/desktop` VNC, MCP tools, takeover, and the audit list are in the app.
 
 ### Roadmap
 
-- **Phase 1 — Live Persistent Desktops**: Build the custom E2B Ubuntu GUI template (`X11` + Chromium + VNC), add desktop lifecycle schema and Elysia routes (provision, wake/resume, pause, snapshot), and ship the authenticated `/desktop` browser VNC viewer.
-- **Phase 2 — MCP Endpoint & Audit Trail**: Ship the per-user authenticated MCP endpoint (`click`, `type`, `screenshot`, `shell`, `fs`), live tool-call audit logging alongside the VNC stream, and human-takeover locking.
-- **Phase 3 — Teams & Billing**: Add multi-seat organizations, shared VNC observation and handoff controls, custom base images, team SSO, and Stripe billing for Personal and Team plans.
+- Stripe checkout for Personal and Team.
+- A choice of desktop image per team. Today every desktop uses the deployment's one image.
+- Team identity SSO. Sign-in today is X, plus email for existing accounts. `sso` on a help request is a login-prompt kind, not organization SSO.

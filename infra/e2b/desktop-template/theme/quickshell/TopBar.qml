@@ -58,8 +58,8 @@ PanelWindow {
                     model: [
                         { label: "browser", cmd: ["/usr/local/bin/kompyutah-ensure-browser"] },
                         { label: "terminal", cmd: ["xfce4-terminal"] },
-                        { label: "files", cmd: ["pcmanfm", "/home/agent/workspace"] },
-                        { label: "notes", cmd: ["xfce4-terminal", "--title=notes", "-e", "bash -lc 'cd /home/agent/notes && exec bash'"] }
+                        { label: "files", cmd: ["bash", "-lc", "pcmanfm \"$HOME/workspace\""] },
+                        { label: "notes", cmd: ["xfce4-terminal", "--title=notes", "-e", "bash -lc 'cd \"$HOME/notes\" && exec bash'"] }
                     ]
 
                     delegate: Rectangle {

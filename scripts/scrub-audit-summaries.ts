@@ -1,6 +1,6 @@
 import { Pool } from "pg"
 
-import { scrubAuditSummary } from "../server/lib/audit-summary"
+import { scrubAuditSummary } from "../apps/web/server/lib/audit-summary"
 
 const apply = process.argv.includes("--apply")
 const databaseUrl = process.env.DATABASE_URL

@@ -10,10 +10,10 @@ Persistent Linux GUI desktop image (`kompyutah-desktop`) for Kompyutah microVMs,
 - **Live Theme Switcher**: `/usr/local/bin/kompyutah-theme {paper|ink|toggle|status|apply}` (persisted at `~/.config/kompyutah/theme`)
 - **Accessibility & Session Bus**: `dbus`, `at-spi2-core`, `libatk-bridge2.0-0t64`, persisted session env at `/tmp/kompyutah-session.env`
 - **Browser VNC**: `x11vnc` (`5900`) + `websockify` / `noVNC` served on port `6080` (`/vnc.html?autoconnect=true&resize=scale`)
-- **Persistent Browser**: Headed Google Chrome Stable (`chromium` on `arm64`, `/usr/local/bin/kompyutah-chrome`) with CDP on `127.0.0.1:9222`, `--force-renderer-accessibility`, and profile stored at `/home/agent/.config/chromium`
+- **Persistent Browser**: Headed Google Chrome Stable (`chromium` on `arm64`, `/usr/local/bin/kompyutah-chrome`) with CDP on `127.0.0.1:9222`, `--force-renderer-accessibility`, and profile stored at `$HOME/.config/chromium` (`/home/agent/.config/chromium` for the `agent` user, `/root/.config/chromium` when the microsandbox target runs as root)
 - **Agent Automation CLIs**: `agent-browser` (CDP browser control) and `agent-desktop` (Linux AT-SPI desktop UI control), plus `xdotool`, `scrot`, `imagemagick`, `xfce4-terminal`, `pcmanfm`, `git`, `python3`, `jq`
 - **Dev Environment (`mise`)**: `/usr/local/bin/mise` enforced for runtime and CLI tool installation, with `/home/agent/.config/mise/config.toml` pre-installing `node@24`, `pnpm`, `bun`, `glow`, `uv`, and `ripgrep`
-- **Persistent Home**: `/home/agent/workspace` and `/home/agent/notes`
+- **Persistent Home**: `$HOME/workspace` and `$HOME/notes` (`/home/agent` for the `agent` user, `/root` when the microsandbox target runs as root)
 
 ## Microsandbox image
 
@@ -21,13 +21,13 @@ Persistent Linux GUI desktop image (`kompyutah-desktop`) for Kompyutah microVMs,
 
 ## Build & Register Template
 
-Ensure your E2B Embed stack (`infra/e2b/`) is running and `.env` has `E2B_API_KEY` (and `E2B_API_URL` if pointing at local Embed):
+From the repository root, with the E2B Embed stack (`infra/e2b/`) running, put `E2B_API_KEY` in the root `.env`. Add `E2B_API_URL` when you point at local Embed. `scripts/build-desktop-template.sh` loads that file and exits when `E2B_API_KEY` is empty. It does not read `infra/e2b/.env`.
 
 ```bash
 ./scripts/build-desktop-template.sh
 ```
 
-Then set in `.env`:
+Then set this in the same root `.env`:
 
 ```env
 E2B_DESKTOP_TEMPLATE=kompyutah-desktop

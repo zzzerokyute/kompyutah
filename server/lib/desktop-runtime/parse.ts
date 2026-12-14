@@ -1,1 +1,0 @@
-export { parseDesktopRuntime } from "./types"
