@@ -37,13 +37,63 @@ function install(world: Map<string, Row>) {
       }
     },
     async modify(options: {
-      ports?: Array<{ hostPort: number; hostBind: string }>
+      ports?: Array<{
+        hostPort: number
+        hostBind: string
+        guestPort?: number
+        protocol?: string
+      }>
+      portsRemove?: Array<{
+        hostPort: number
+        hostBind?: string
+        protocol?: string
+      }>
     }) {
+      const current = [
+        {
+          hostPort: row.port,
+          hostBind: row.bind,
+          guestPort: 6080,
+          protocol: "tcp",
+        },
+      ]
+      const removed = current.filter(
+        (mapping) =>
+          !options.portsRemove?.some(
+            (endpoint) =>
+              endpoint.hostPort === mapping.hostPort &&
+              (endpoint.protocol ?? "tcp") === mapping.protocol &&
+              (endpoint.hostBind === undefined ||
+                endpoint.hostBind === mapping.hostBind)
+          )
+      )
+      const published = [...removed]
+      for (const add of options.ports ?? []) {
+        const protocol = add.protocol ?? "tcp"
+        const guestPort = add.guestPort ?? 6080
+        const overlaps = published.some(
+          (mapping) =>
+            mapping.hostPort === add.hostPort &&
+            mapping.guestPort === guestPort &&
+            mapping.protocol === protocol
+        )
+        if (overlaps) {
+          throw new Error(
+            `cannot apply modification: published port ${add.hostBind}:${add.hostPort}:${guestPort}/${protocol} overlaps another mapping`
+          )
+        }
+        published.push({
+          hostPort: add.hostPort,
+          hostBind: add.hostBind,
+          guestPort,
+          protocol,
+        })
+      }
       row.modifies.push(options)
-      const next = options.ports?.[0]
-      if (next) {
-        row.port = next.hostPort
-        row.bind = next.hostBind
+      const vnc = published.find((mapping) => mapping.guestPort === 6080)
+      if (vnc) {
+        row.port = vnc.hostPort
+        row.bind = vnc.hostBind
       }
     },
     async detach() {},
@@ -237,6 +287,18 @@ test("a stopped legacy sandbox is rebound when it starts", async () => {
     assert.equal(call.ports[0]?.hostBind, "0.0.0.0")
     assert.equal(call.ports[0]?.hostPort, 20_011)
     assert.equal(call.ports[0]?.guestPort, 6080)
+    assert.deepEqual(
+      (
+        call as {
+          portsRemove?: Array<{
+            hostPort: number
+            hostBind?: string
+            protocol?: string
+          }>
+        }
+      ).portsRemove,
+      [{ hostPort: 20_011, hostBind: "127.0.0.1", protocol: "tcp" }]
+    )
     assert.equal(started.vncPort, 20_011)
     assert.equal(row.bind, "0.0.0.0")
     assert.equal(row.status, "running")
@@ -259,6 +321,75 @@ test("two stopped sandboxes that share a port start on different ports", async (
     assert.equal(world.get("desk-b")?.bind, "0.0.0.0")
     assert.equal(world.get("desk-a")?.modifies.length, 1)
     assert.equal(world.get("desk-b")?.modifies.length, 1)
+  } finally {
+    restore()
+  }
+})
+
+test("a bind-only rebind removes the loopback mapping for the same port", async () => {
+  const world = new Map<string, Row>()
+  const row = stopped(world, "desk-nightly", 20_779, "127.0.0.1")
+  install(world)
+  try {
+    const guest = runtime(world)
+    const started = await guest.resume("desk-nightly", undefined, "nightly")
+    assert.equal(started.vncPort, 20_779)
+    assert.equal(row.bind, "0.0.0.0")
+    const call = row.modifies[0] as {
+      portsRemove: Array<{
+        hostPort: number
+        hostBind: string
+        protocol: string
+      }>
+    }
+    assert.deepEqual(call.portsRemove, [
+      { hostPort: 20_779, hostBind: "127.0.0.1", protocol: "tcp" },
+    ])
+  } finally {
+    restore()
+  }
+})
+
+test("a port and bind change removes the previous endpoint", async () => {
+  const world = new Map<string, Row>()
+  const moving = stopped(world, "desk-move", 20_779, "127.0.0.1")
+  const holder = stopped(world, "desk-holds", 20_779, "0.0.0.0")
+  holder.status = "running"
+  holder.listening = true
+  install(world)
+  try {
+    const guest = runtime(world)
+    const started = await guest.resume("desk-move", undefined, "move")
+    assert.notEqual(started.vncPort, 20_779)
+    assert.equal(moving.bind, "0.0.0.0")
+    const call = moving.modifies[0] as {
+      ports: Array<{ hostPort: number; hostBind: string }>
+      portsRemove: Array<{
+        hostPort: number
+        hostBind: string
+        protocol: string
+      }>
+    }
+    assert.equal(call.ports[0]?.hostPort, started.vncPort)
+    assert.equal(call.ports[0]?.hostBind, "0.0.0.0")
+    assert.deepEqual(call.portsRemove, [
+      { hostPort: 20_779, hostBind: "127.0.0.1", protocol: "tcp" },
+    ])
+  } finally {
+    restore()
+  }
+})
+
+test("a stopped sandbox that already uses the configured bind is not modified", async () => {
+  const world = new Map<string, Row>()
+  const row = stopped(world, "desk-ready", 20_042, "0.0.0.0")
+  install(world)
+  try {
+    const guest = runtime(world)
+    const started = await guest.resume("desk-ready", undefined, "ready")
+    assert.equal(row.modifies.length, 0)
+    assert.equal(started.vncPort, 20_042)
+    assert.equal(row.bind, "0.0.0.0")
   } finally {
     restore()
   }
