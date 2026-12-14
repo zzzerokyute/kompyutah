@@ -405,15 +405,11 @@ export async function startOrResumeDesktop(
     if (sandboxId) {
       const live = await runtime.get(sandboxId)
       if (!live) {
-        const created = await runtime.create({
-          templateId: row.templateId,
-          userId,
-          timeoutSeconds,
-        })
-        sandboxId = created.sandboxId
-        domain = created.domain
-        vncPort = reportedVncPort(vncPort, created.vncPort)
-        actionLabel = `provisioned desktop (${sandboxId})`
+        throw new DesktopRuntimeError(
+          `Microsandbox desktop ${sandboxId} does not exist`,
+          404,
+          "MSB_SANDBOX_MISSING"
+        )
       } else if (live.state === "paused") {
         const resumed = await runtime.resume(sandboxId, timeoutSeconds)
         sandboxId = resumed.sandboxId

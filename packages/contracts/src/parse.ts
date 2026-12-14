@@ -56,6 +56,7 @@ export function parseDesktopCommand(value: unknown): DesktopCommand {
     commandId,
     desktopId,
     action: record.action,
+    ...optionalSandboxId(record),
   }
   if (!("snapshotId" in record) || record.snapshotId === undefined) {
     return command
@@ -80,7 +81,7 @@ export function parseHostGuestRequest(value: unknown): HostGuestRequest {
   const commandId = requireString(record, "commandId")
   const desktopId = requireString(record, "desktopId")
   if (action === "status" || action === "observe") {
-    return { commandId, desktopId, action }
+    return { commandId, desktopId, action, ...optionalSandboxId(record) }
   }
   if (action === "shell") {
     return {
@@ -88,9 +89,17 @@ export function parseHostGuestRequest(value: unknown): HostGuestRequest {
       desktopId,
       action,
       command: requireString(record, "command"),
+      ...optionalSandboxId(record),
     }
   }
   throw new Error("unknown action")
+}
+
+function optionalSandboxId(record: Record<string, unknown>): {
+  sandboxId?: string
+} {
+  const sandboxId = optionalString(record, "sandboxId")
+  return sandboxId ? { sandboxId } : {}
 }
 
 function optionalString(

@@ -9,6 +9,20 @@ import {
 
 import { DesktopRuntimeError } from "@kompyutah/guest"
 
+function isRuntimeErrorReply(
+  value: unknown
+): value is { code: string; message: string; status: number } {
+  if (!value || typeof value !== "object") return false
+  const record = value as Record<string, unknown>
+  return (
+    typeof record.code === "string" &&
+    record.code.startsWith("MSB_") &&
+    typeof record.message === "string" &&
+    typeof record.status === "number" &&
+    !("phase" in record)
+  )
+}
+
 const LOCAL_HOST_ID = "local"
 const sc = StringCodec()
 
@@ -43,6 +57,13 @@ export async function askHost(
         text || "Host agent did not reply",
         502,
         "DESKTOP_RUNTIME_ERROR"
+      )
+    }
+    if (isRuntimeErrorReply(payload)) {
+      throw new DesktopRuntimeError(
+        payload.message,
+        payload.status,
+        payload.code
       )
     }
     return parseHostGuestReply(payload)

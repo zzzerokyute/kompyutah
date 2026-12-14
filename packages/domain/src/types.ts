@@ -26,6 +26,7 @@ export type Placement = {
 export type DesktopCommand = {
   commandId: string
   desktopId: string
+  sandboxId?: string
   action:
     | "ensure-running"
     | "ensure-paused"
@@ -39,11 +40,13 @@ export type HostGuestRequest =
   | {
       commandId: string
       desktopId: string
+      sandboxId?: string
       action: "status" | "observe"
     }
   | {
       commandId: string
       desktopId: string
+      sandboxId?: string
       action: "shell"
       command: string
     }
