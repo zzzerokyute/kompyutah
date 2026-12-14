@@ -32,6 +32,9 @@ async function loadRuntime() {
     onVncPortInUse: ({ desktopId, vncPort }) => {
       console.log(vncPortInUseLog(desktopId, vncPort))
     },
+    onVncRebind: (line) => {
+      console.log(line)
+    },
   })
 }
 
