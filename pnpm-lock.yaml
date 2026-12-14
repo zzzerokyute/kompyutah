@@ -228,6 +228,21 @@ importers:
         specifier: 2.29.3
         version: 2.29.3
 
+  apps/realtime:
+    dependencies:
+      '@kompyutah/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@kompyutah/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
+      nats:
+        specifier: 2.29.3
+        version: 2.29.3
+      ws:
+        specifier: ^8.23.1
+        version: 8.23.1
+
   apps/scheduler:
     dependencies:
       '@kompyutah/contracts':

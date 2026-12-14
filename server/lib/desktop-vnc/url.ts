@@ -22,6 +22,7 @@ export function toBrowserVncUrl(input: {
   desktopId: string
   origin: string
   viewOnly: boolean
+  socketOrigin?: string
 }): string | null {
   if (!input.storedUrl) return null
 
@@ -47,10 +48,18 @@ export function toBrowserVncUrl(input: {
   )
   page.searchParams.set("autoconnect", "true")
   page.searchParams.set("resize", "scale")
+  const socket = input.socketOrigin ? new URL(input.socketOrigin) : null
+  const crossSocket = socket !== null && socket.host !== page.host
   page.searchParams.set(
     "path",
-    `/api/desktop/vnc/${input.desktopId}/websockify`
+    crossSocket
+      ? `api/desktop/vnc/${input.desktopId}/websockify`
+      : `/api/desktop/vnc/${input.desktopId}/websockify`
   )
+  if (crossSocket && socket) {
+    page.searchParams.set("host", socket.hostname)
+    if (socket.port) page.searchParams.set("port", socket.port)
+  }
   if (input.viewOnly) page.searchParams.set("view_only", "true")
   return page.toString()
 }

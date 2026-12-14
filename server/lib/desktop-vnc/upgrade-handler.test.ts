@@ -10,12 +10,14 @@ import { WebSocket, WebSocketServer } from "ws"
 
 import type * as UpgradeModule from "./upgrade-handler"
 import type * as UrlModule from "./url"
-import type { VncProxyDecision } from "./gate"
+import { decideVncProxy, type VncProxyDecision } from "./gate"
 
 const {
+  FAKE_VNC_FRAME,
   handleVncUpgrade,
   recordVncClientInput,
   resetVncInputActivityForTests,
+  vncUpstreamWebSocketUrl,
 } = (await import(
   new URL("./upgrade-handler.ts", import.meta.url).href
 )) as typeof UpgradeModule
@@ -43,6 +45,7 @@ const allowed: VncProxyDecision = {
   upstreamPort: 20021,
   desktopId: "desk-row",
   inputControl: false,
+  vncHost: "host-a",
 }
 
 function listen(server: ReturnType<typeof createServer>): Promise<number> {
@@ -79,7 +82,7 @@ function rawUpgrade(port: number, path: string): Promise<string> {
 }
 
 test("unauthenticated and other-user upgrades are rejected before dialing", async () => {
-  const dialed: number[] = []
+  const dialed: string[] = []
   const decisions = new Map<string, VncProxyDecision>([
     ["guest", unauthenticated],
     ["other", denied],
@@ -89,8 +92,8 @@ test("unauthenticated and other-user upgrades are rejected before dialing", asyn
     void handleVncUpgrade(req, socket, head, {
       authorize: async (desktopId) =>
         decisions.get(desktopId) ?? unauthenticated,
-      openUpstream: (port) => {
-        dialed.push(port)
+      openUpstream: (target) => {
+        dialed.push(vncUpstreamWebSocketUrl(target.host, target.port))
         return new WebSocket("ws://127.0.0.1:9")
       },
     })
@@ -122,7 +125,7 @@ test("the owner upgrade pipes a binary frame to the local websockify port", asyn
     })
   })
 
-  const dialed: number[] = []
+  const dialed: string[] = []
   const server = createServer((_req: IncomingMessage, res: ServerResponse) => {
     res.statusCode = 426
     res.end()
@@ -130,8 +133,8 @@ test("the owner upgrade pipes a binary frame to the local websockify port", asyn
   server.on("upgrade", (req, socket, head) => {
     void handleVncUpgrade(req, socket, head, {
       authorize: async () => allowed,
-      openUpstream: (port) => {
-        dialed.push(port)
+      openUpstream: (target) => {
+        dialed.push(vncUpstreamWebSocketUrl(target.host, target.port))
         return new WebSocket(`ws://127.0.0.1:${echoPort}/websockify`, "binary")
       },
     })
@@ -154,7 +157,13 @@ test("the owner upgrade pipes a binary frame to the local websockify port", asyn
     })
     client.send(payload, { binary: true })
     assert.deepEqual(await echoed, payload)
-    assert.deepEqual(dialed, [allowed.upstreamPort])
+    assert.deepEqual(dialed, [
+      `ws://${allowed.vncHost}:${allowed.upstreamPort}/websockify`,
+    ])
+    assert.equal(
+      dialed.some((url) => url.includes("host-b")),
+      false
+    )
   } finally {
     client.close()
     await new Promise<void>((resolve) => server.close(() => resolve()))
@@ -188,7 +197,7 @@ test("the websocket noVNC opens from the page reaches websockify when the sessio
     })
   })
 
-  const dialed: number[] = []
+  const dialed: string[] = []
   const server = createServer()
   server.on("upgrade", (req, socket, head) => {
     void handleVncUpgrade(req, socket, head, {
@@ -198,8 +207,8 @@ test("the websocket noVNC opens from the page reaches websockify when the sessio
         }
         return allowed
       },
-      openUpstream: (port) => {
-        dialed.push(port)
+      openUpstream: (target) => {
+        dialed.push(vncUpstreamWebSocketUrl(target.host, target.port))
         return new WebSocket(`ws://127.0.0.1:${echoPort}/websockify`, "binary")
       },
     }).then((handled) => {
@@ -223,11 +232,96 @@ test("the websocket noVNC opens from the page reaches websockify when the sessio
     })
     client.send(payload, { binary: true })
     assert.deepEqual(await echoed, payload)
-    assert.deepEqual(dialed, [allowed.upstreamPort])
+    assert.deepEqual(dialed, [
+      `ws://${allowed.vncHost}:${allowed.upstreamPort}/websockify`,
+    ])
   } finally {
     client.close()
     await new Promise<void>((resolve) => server.close(() => resolve()))
     await new Promise<void>((resolve) => echo.close(() => resolve()))
+  }
+})
+
+test("a row whose vnc host is host A is not dialed as host B", async () => {
+  const dialed: string[] = []
+  const server = createServer()
+  server.on("upgrade", (req, socket, head) => {
+    void handleVncUpgrade(req, socket, head, {
+      authorize: async () =>
+        decideVncProxy({
+          sessionUserId: "user-a",
+          desktop: {
+            id: "row-a",
+            userId: "user-a",
+            sandboxId: "sb-a",
+            status: "running",
+            vncPort: 5901,
+            vncHost: "host-a",
+          },
+          inputControl: true,
+          stream: { ok: true },
+        }),
+      openUpstream: (target) => {
+        dialed.push(vncUpstreamWebSocketUrl(target.host, target.port))
+        return new WebSocket("ws://127.0.0.1:9")
+      },
+    })
+  })
+  const port = await listen(server)
+  const client = new WebSocket(
+    `ws://127.0.0.1:${port}/api/desktop/vnc/row-a/websockify`,
+    "binary"
+  )
+  try {
+    await new Promise<void>((resolve) => {
+      client.once("open", () => resolve())
+      client.once("error", () => resolve())
+      client.once("close", () => resolve())
+    })
+    assert.deepEqual(dialed, ["ws://host-a:5901/websockify"])
+    assert.equal(
+      dialed.some((url) => url.includes("host-b")),
+      false
+    )
+    assert.equal(
+      dialed.some((url) => url.includes("127.0.0.1")),
+      false
+    )
+  } finally {
+    client.close()
+    await new Promise<void>((resolve) => server.close(() => resolve()))
+  }
+})
+
+test("a fake upgrade completes the handshake and sends one frame", async () => {
+  const dialed: string[] = []
+  const server = createServer()
+  server.on("upgrade", (req, socket, head) => {
+    void handleVncUpgrade(req, socket, head, {
+      vnc: "fake",
+      authorize: async () => allowed,
+      openUpstream: (target) => {
+        dialed.push(target.host)
+        return new WebSocket("ws://127.0.0.1:9")
+      },
+    })
+  })
+  const port = await listen(server)
+  const client = new WebSocket(
+    `ws://127.0.0.1:${port}/api/desktop/vnc/owner/websockify`,
+    "binary"
+  )
+  try {
+    const frame = await new Promise<Buffer>((resolve, reject) => {
+      client.once("message", (data) => resolve(Buffer.from(data as Buffer)))
+      client.once("error", reject)
+    })
+    assert.deepEqual(frame, FAKE_VNC_FRAME)
+    await new Promise<void>((resolve) => client.once("close", () => resolve()))
+    assert.deepEqual(dialed, [])
+  } finally {
+    client.close()
+    await new Promise<void>((resolve) => server.close(() => resolve()))
   }
 })
 
