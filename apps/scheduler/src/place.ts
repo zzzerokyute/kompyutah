@@ -10,7 +10,7 @@ import {
 import { eq } from "drizzle-orm"
 import { StringCodec, type NatsConnection } from "nats"
 
-import { desktop } from "../../../server/db/app-schema"
+import { desktop } from "../../web/server/db/app-schema"
 
 export const HOST_CAPACITY_HEARTBEAT_MS = 3_000
 

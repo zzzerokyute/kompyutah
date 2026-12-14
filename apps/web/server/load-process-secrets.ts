@@ -27,7 +27,7 @@ async function readProcessSecrets(): Promise<ServerEnv> {
   return parseServerEnv(process.env)
 }
 
-function applyEnvFile(env: NodeJS.ProcessEnv, filePath: string): void {
+export function applyEnvFile(env: NodeJS.ProcessEnv, filePath: string): void {
   if (!existsSync(filePath)) return
   const text = readFileSync(filePath, "utf8")
   for (const rawLine of text.split("\n")) {

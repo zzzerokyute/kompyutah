@@ -1,14 +1,17 @@
 import { writeFileSync } from "node:fs"
 
-import type * as RuntimeModule from "../server/lib/desktop-runtime/microsandbox"
-import type * as TypeModule from "../server/lib/type-help-code"
+import type * as RuntimeModule from "../apps/web/server/lib/desktop-runtime/microsandbox"
+import type * as TypeModule from "../apps/web/server/lib/type-help-code"
 
 const { createMicrosandboxRuntime } = (await import(
-  new URL("../server/lib/desktop-runtime/microsandbox.ts", import.meta.url).href
+  new URL(
+    "../apps/web/server/lib/desktop-runtime/microsandbox.ts",
+    import.meta.url
+  ).href
 )) as typeof RuntimeModule
 
 const { buildTypeCodeCommand, interpretTypeResult } = (await import(
-  new URL("../server/lib/type-help-code.ts", import.meta.url).href
+  new URL("../apps/web/server/lib/type-help-code.ts", import.meta.url).href
 )) as typeof TypeModule
 
 const PAGE_URL = "http://127.0.0.1:8765/otp.html"

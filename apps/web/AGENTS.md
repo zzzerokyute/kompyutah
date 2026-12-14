@@ -10,7 +10,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## Changelog required
 
-Every change in this repository must be recorded in `CHANGELOG.md` before you open a pull request. Each changelog entry needs:
+Every change in this repository must be recorded in the repo root `CHANGELOG.md` before you open a pull request. Each changelog entry needs:
 
 - **Reason**: why it changed
 - **Progress**: what is new, and whether it is done or still in progress

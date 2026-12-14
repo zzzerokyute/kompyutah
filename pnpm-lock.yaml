@@ -12,6 +12,94 @@ overrides:
 importers:
 
   .:
+    devDependencies:
+      '@kompyutah/contracts':
+        specifier: workspace:*
+        version: link:packages/contracts
+      '@types/node':
+        specifier: ^20
+        version: 20.19.43
+      '@types/pg':
+        specifier: ^8.23.1
+        version: 8.23.1
+      '@types/react':
+        specifier: ^19
+        version: 19.3.3
+      '@types/react-dom':
+        specifier: ^19
+        version: 19.3.0(@types/react@19.3.3)
+      husky:
+        specifier: ^9.1.7
+        version: 9.1.7
+      lint-staged:
+        specifier: ^17.6.3
+        version: 17.6.3
+      nats:
+        specifier: 2.29.3
+        version: 2.29.3
+      oxfmt:
+        specifier: ^0.80.0
+        version: 0.80.0
+      oxlint:
+        specifier: ^1.95.0
+        version: 1.95.0
+      pg:
+        specifier: ^8.23.1
+        version: 8.23.1
+      typescript:
+        specifier: ^5
+        version: 5.9.3
+
+  apps/host-agent:
+    dependencies:
+      '@kompyutah/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@kompyutah/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
+      nats:
+        specifier: 2.29.3
+        version: 2.29.3
+
+  apps/realtime:
+    dependencies:
+      '@kompyutah/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@kompyutah/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
+      nats:
+        specifier: 2.29.3
+        version: 2.29.3
+      ws:
+        specifier: ^8.23.1
+        version: 8.23.1
+    devDependencies:
+      '@types/ws':
+        specifier: ^8.18.2
+        version: 8.18.2
+
+  apps/scheduler:
+    dependencies:
+      '@kompyutah/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@kompyutah/db':
+        specifier: workspace:*
+        version: link:../../packages/db
+      '@kompyutah/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
+      drizzle-orm:
+        specifier: ^0.45.4
+        version: 0.45.4(@types/pg@8.23.1)(kysely@0.29.9)(pg@8.23.1)
+      nats:
+        specifier: 2.29.3
+        version: 2.29.3
+
+  apps/web:
     dependencies:
       '@base-ui/react':
         specifier: ^1.9.0
@@ -39,13 +127,13 @@ importers:
         version: 1.4.10(elysia@2.0.0-rc.6(exact-mirror@1.2.8(typebox@1.4.7))(openapi-types@12.1.3)(typebox@1.4.7)(typescript@5.9.3))
       '@kompyutah/contracts':
         specifier: workspace:*
-        version: link:packages/contracts
+        version: link:../../packages/contracts
       '@kompyutah/db':
         specifier: workspace:*
-        version: link:packages/db
+        version: link:../../packages/db
       '@kompyutah/domain':
         specifier: workspace:*
-        version: link:packages/domain
+        version: link:../../packages/domain
       '@modelcontextprotocol/server':
         specifier: 2.4.0
         version: 2.4.0
@@ -197,69 +285,12 @@ importers:
       drizzle-kit:
         specifier: ^0.31.11
         version: 0.31.11
-      husky:
-        specifier: ^9.1.7
-        version: 9.1.7
-      lint-staged:
-        specifier: ^17.6.3
-        version: 17.6.3
-      oxfmt:
-        specifier: ^0.80.0
-        version: 0.80.0
-      oxlint:
-        specifier: ^1.95.0
-        version: 1.95.0
       tailwindcss:
         specifier: ^4
         version: 4.3.5
       typescript:
         specifier: ^5
         version: 5.9.3
-
-  apps/host-agent:
-    dependencies:
-      '@kompyutah/contracts':
-        specifier: workspace:*
-        version: link:../../packages/contracts
-      '@kompyutah/domain':
-        specifier: workspace:*
-        version: link:../../packages/domain
-      nats:
-        specifier: 2.29.3
-        version: 2.29.3
-
-  apps/realtime:
-    dependencies:
-      '@kompyutah/contracts':
-        specifier: workspace:*
-        version: link:../../packages/contracts
-      '@kompyutah/domain':
-        specifier: workspace:*
-        version: link:../../packages/domain
-      nats:
-        specifier: 2.29.3
-        version: 2.29.3
-      ws:
-        specifier: ^8.23.1
-        version: 8.23.1
-
-  apps/scheduler:
-    dependencies:
-      '@kompyutah/contracts':
-        specifier: workspace:*
-        version: link:../../packages/contracts
-      '@kompyutah/db':
-        specifier: workspace:*
-        version: link:../../packages/db
-      '@kompyutah/domain':
-        specifier: workspace:*
-        version: link:../../packages/domain
-      drizzle-orm:
-        specifier: ^0.45.4
-        version: 0.45.4(@types/pg@8.23.1)(kysely@0.29.9)(pg@8.23.1)
-      nats:
-        specifier: 2.29.3
-        version: 2.29.3
 
   packages/contracts:
     dependencies:
@@ -4319,7 +4350,7 @@ snapshots:
       '@babel/code-frame': 7.29.7
       '@babel/generator': 7.29.16
       '@babel/helper-globals': 7.29.7
-      '@babel/parser': 7.29.2
+      '@babel/parser': 7.29.15
       '@babel/template': 7.29.7
       '@babel/types': 7.29.15
       debug: 4.4.3
@@ -5323,7 +5354,7 @@ snapshots:
       immer: 11.2.13
       redux: 5.0.1
       redux-thunk: 3.1.0(redux@5.0.1)
-      reselect: 5.1.1
+      reselect: 5.3.0
     optionalDependencies:
       '@types/react': 19.3.3
       react: 19.3.1

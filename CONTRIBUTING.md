@@ -50,7 +50,7 @@ These scripts are the `scripts` entries in `package.json`.
 | `lint`          | `pnpm lint`          | Run oxlint                                        |
 | `format`        | `pnpm format`        | Format with oxfmt                                 |
 | `prepare`       | `pnpm install`       | Install the Husky git hooks                       |
-| `typecheck`     | `pnpm typecheck`     | `tsc --noEmit`                                    |
+| `typecheck`     | `pnpm typecheck`     | `tsc --noEmit` for `apps/web` and the workspace   |
 | `db:generate`   | `pnpm db:generate`   | Generate Drizzle migrations                       |
 | `db:migrate`    | `pnpm db:migrate`    | Apply Drizzle migrations                          |
 | `db:studio`     | `pnpm db:studio`     | Open Drizzle Studio                               |

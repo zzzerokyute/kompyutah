@@ -4,7 +4,7 @@ import { startRealtime } from "../../apps/realtime/src/serve"
 import {
   closeDesktopFactPublisher,
   publishDesktopFact,
-} from "../../server/lib/desktop-facts"
+} from "../../apps/web/server/lib/desktop-facts"
 
 const samples = 20
 const desktopId = `perf-${crypto.randomUUID()}`

@@ -13,13 +13,13 @@ import { shouldAttachDesktopStream } from "@kompyutah/domain"
 import {
   parseDesktopFact,
   type DesktopFact,
-} from "../../../server/lib/desktop-facts"
+} from "../../web/server/lib/desktop-facts"
 import {
   handleVncUpgrade,
   headersFromNode,
   vncUpstreamWebSocketUrl,
-} from "../../../server/lib/desktop-vnc/upgrade-handler"
-import type { VncProxyDecision } from "../../../server/lib/desktop-vnc/gate"
+} from "../../web/server/lib/desktop-vnc/upgrade-handler"
+import type { VncProxyDecision } from "../../web/server/lib/desktop-vnc/gate"
 
 const encoder = new TextEncoder()
 const sc = StringCodec()

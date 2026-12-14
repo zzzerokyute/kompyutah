@@ -2,7 +2,7 @@
 
 This guest is the default desktop runtime. The image is the `microsandbox` target of [`infra/e2b/desktop-template/e2b.Dockerfile`](../e2b/desktop-template/e2b.Dockerfile). Wallpaper, Quickshell, fonts, Papirus icons, and the Openbox theme come from that stage. This directory has no Dockerfile. The [microsandbox](https://github.com/superradcompany/microsandbox) TypeScript SDK boots this guest when `DESKTOP_RUNTIME` is unset or `microsandbox`. Set `DESKTOP_RUNTIME=e2b` to use E2B instead. The default path does not need `E2B_API_URL` or `E2B_API_KEY`.
 
-The host-agent process loads the `microsandbox` native module and starts the guest. Next.js does not import that package. `next.config.ts` only keeps `nats` external, because the Next.js server still publishes and requests over NATS.
+The host-agent process loads the `microsandbox` native module and starts the guest. Next.js does not import that package. `apps/web/next.config.ts` only keeps `nats` external, because the Next.js server still publishes and requests over NATS.
 
 The guest runs Xvfb on `DISPLAY=:99` at 1440x900, Openbox with the Paper/Ink theme, Quickshell (top bar and dock, `QT_QPA_PLATFORM=xcb`, `QT_QUICK_BACKEND=software`), Google Chrome with CDP at `127.0.0.1:9222`, and noVNC on guest port `6080`. The host-agent binds the first free port on `127.0.0.1` from 20000 through 20999 and the row stores that port. A row with no stored port uses a hash of the sandbox name in that same range. `/desktop` iframes `/api/desktop/vnc/<desktopId>/vnc.html` on the app origin. For a loopback desktop the browser websocket is `/api/desktop/vnc/<desktopId>/websockify` on the realtime origin (`NEXT_PUBLIC_REALTIME_URL`, default `http://localhost:3001`). Realtime dials the host named on the desktop row.
 
