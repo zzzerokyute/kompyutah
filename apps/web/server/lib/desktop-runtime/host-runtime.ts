@@ -10,6 +10,7 @@ import { desktop } from "@/server/db/schema"
 import { env } from "@/server/env"
 
 import { askHost } from "./host-rpc"
+import { sandboxRefFromHostReply } from "./host-runtime-reply"
 import { microsandboxVncUrl } from "./microsandbox-address"
 import {
   DesktopRuntimeError,
@@ -81,17 +82,6 @@ function observedPhase(phase: string): ObservedSandbox {
   }
 }
 
-function requireSandbox(reply: HostGuestReply): string {
-  if (reply.sandboxId === null) {
-    throw new DesktopRuntimeError(
-      "Host agent did not return a sandbox",
-      502,
-      "DESKTOP_RUNTIME_ERROR"
-    )
-  }
-  return reply.sandboxId
-}
-
 function commandResult(reply: HostGuestReply): DesktopCommandResult {
   return {
     stdout: reply.stdout ?? "",
@@ -112,7 +102,7 @@ export function createHostRpcRuntime(): DesktopRuntime {
         desktopId,
         action: "ensure-running",
       })
-      return { sandboxId: requireSandbox(reply) }
+      return sandboxRefFromHostReply(reply)
     },
     async restore() {
       return unsupported("restore")
@@ -153,7 +143,7 @@ export function createHostRpcRuntime(): DesktopRuntime {
         desktopId,
         action: "ensure-running",
       })
-      return { sandboxId: requireSandbox(reply) }
+      return sandboxRefFromHostReply(reply)
     },
     async pause(sandboxId) {
       const desktopId = await desktopIdForSandbox(sandboxId)

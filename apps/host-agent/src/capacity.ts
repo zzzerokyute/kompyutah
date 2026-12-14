@@ -1,4 +1,8 @@
-import type { DesktopCommand, HostCapacity } from "@kompyutah/domain"
+import type {
+  DesktopCommand,
+  HostCapacity,
+  HostGuestRequest,
+} from "@kompyutah/domain"
 
 export function trackDesktopCommand(
   running: Set<string>,
@@ -10,6 +14,19 @@ export function trackDesktopCommand(
     command.action === "ensure-stopped"
   ) {
     running.delete(command.desktopId)
+  }
+}
+
+export function trackGuestRequest(
+  running: Set<string>,
+  request: HostGuestRequest
+): void {
+  if (
+    request.action === "ensure-running" ||
+    request.action === "ensure-paused" ||
+    request.action === "ensure-stopped"
+  ) {
+    trackDesktopCommand(running, request)
   }
 }
 

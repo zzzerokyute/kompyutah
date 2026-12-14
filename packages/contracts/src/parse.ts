@@ -2,6 +2,7 @@ import type {
   DesktopCommand,
   HostCapacity,
   HostGuestReply,
+  IdleGuestPhase,
   HostGuestRequest,
 } from "@kompyutah/domain"
 
@@ -104,26 +105,68 @@ function optionalString(
   return value
 }
 
+const IDLE_PHASES = new Set<IdleGuestPhase>([
+  "stopped",
+  "starting",
+  "pausing",
+  "paused",
+  "error",
+  "crashed",
+  "missing",
+])
+
+function isIdlePhase(phase: string): phase is IdleGuestPhase {
+  return IDLE_PHASES.has(phase as IdleGuestPhase)
+}
+
+function positiveInteger(record: Record<string, unknown>, key: string): number {
+  const value = record[key]
+  if (typeof value !== "number" || !Number.isInteger(value) || value <= 0) {
+    throw new Error(`${key} is missing`)
+  }
+  return value
+}
+
+function replyText(record: Record<string, unknown>): {
+  stdout?: string
+  stderr?: string
+  exitCode?: number
+} {
+  const text: { stdout?: string; stderr?: string; exitCode?: number } = {}
+  const stdout = optionalString(record, "stdout")
+  const stderr = optionalString(record, "stderr")
+  if (stdout !== undefined) text.stdout = stdout
+  if (stderr !== undefined) text.stderr = stderr
+  if (!("exitCode" in record) || record.exitCode === undefined) return text
+  const exitCode = record.exitCode
+  if (typeof exitCode !== "number" || !Number.isFinite(exitCode)) {
+    throw new Error("exitCode is missing")
+  }
+  text.exitCode = exitCode
+  return text
+}
+
 export function parseHostGuestReply(value: unknown): HostGuestReply {
   const record = requireRecord(value)
   const sandboxId = record.sandboxId
   if (sandboxId !== null && typeof sandboxId !== "string") {
     throw new Error("sandboxId is missing")
   }
-  const reply: HostGuestReply = {
-    sandboxId,
-    phase: requireString(record, "phase"),
+  const phase = requireString(record, "phase")
+  const text = replyText(record)
+  if (phase === "running") {
+    if (typeof sandboxId !== "string" || sandboxId.length === 0) {
+      throw new Error("sandboxId is missing")
+    }
+    return {
+      sandboxId,
+      phase: "running",
+      vncPort: positiveInteger(record, "vncPort"),
+      ...text,
+    }
   }
-  const stdout = optionalString(record, "stdout")
-  const stderr = optionalString(record, "stderr")
-  if (stdout !== undefined) reply.stdout = stdout
-  if (stderr !== undefined) reply.stderr = stderr
-  if (!("exitCode" in record) || record.exitCode === undefined) return reply
-  const exitCode = record.exitCode
-  if (typeof exitCode !== "number" || !Number.isFinite(exitCode)) {
-    throw new Error("exitCode is missing")
-  }
-  return { ...reply, exitCode }
+  if (!isIdlePhase(phase)) throw new Error("phase is missing")
+  return { sandboxId, phase, ...text }
 }
 
 export function parseHostCapacity(value: unknown): HostCapacity {

@@ -10,7 +10,11 @@ import { connect, StringCodec } from "nats"
 
 import { loadProcessSecrets } from "../../web/server/load-process-secrets"
 import { answerGuest } from "./answer"
-import { hostCapacity, trackDesktopCommand } from "./capacity"
+import {
+  hostCapacity,
+  trackDesktopCommand,
+  trackGuestRequest,
+} from "./capacity"
 
 await loadProcessSecrets()
 
@@ -111,6 +115,8 @@ for await (const message of rpc) {
   }
   try {
     const reply = await answerGuest(request)
+    trackGuestRequest(running, request)
+    await publishCapacity()
     console.log(
       JSON.stringify({
         subject: rpcSubject,

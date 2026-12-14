@@ -48,13 +48,31 @@ export type HostGuestRequest =
       command: string
     }
 
-export type HostGuestReply = {
-  sandboxId: string | null
-  phase: string
+export type IdleGuestPhase =
+  | "stopped"
+  | "starting"
+  | "pausing"
+  | "paused"
+  | "error"
+  | "crashed"
+  | "missing"
+
+type GuestReplyText = {
   stdout?: string
   stderr?: string
   exitCode?: number
 }
+
+export type HostGuestReply =
+  | (GuestReplyText & {
+      sandboxId: string
+      phase: "running"
+      vncPort: number
+    })
+  | (GuestReplyText & {
+      sandboxId: string | null
+      phase: IdleGuestPhase
+    })
 
 export type HostCapacity = {
   hostId: string

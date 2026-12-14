@@ -52,6 +52,10 @@ import {
 import { replaceDesktopSandbox } from "@/server/lib/desktop-runtime/microsandbox-control"
 import { env } from "@/server/env"
 import {
+  reportedVncPort,
+  vncUrlForPort,
+} from "@/server/lib/desktop-runtime/vnc-port"
+import {
   configuredDesktopTemplateId,
   DesktopRuntimeError,
   getDesktopRuntime,
@@ -320,12 +324,16 @@ async function syncSandboxStatus(current: DesktopRow): Promise<DesktopRow> {
     updatedAt: current.updatedAt,
     now: new Date(),
   })
-  const nextVncUrl =
-    next.clearVnc || !current.sandboxId
-      ? null
-      : (runtime.vncUrl(current.sandboxId, undefined, {
-          port: current.vncPort ?? undefined,
-        }) ?? current.vncUrl)
+  let nextVncUrl: string | null = null
+  if (!next.clearVnc && current.sandboxId) {
+    const sandboxId = current.sandboxId
+    nextVncUrl = vncUrlForPort(
+      current.vncPort,
+      current.vncUrl,
+      (port) => runtime.vncUrl(sandboxId, undefined, { port }),
+      () => runtime.vncUrl(sandboxId, undefined)
+    )
+  }
 
   if (next.status === current.status && nextVncUrl === current.vncUrl) {
     return current
@@ -557,13 +565,13 @@ export async function startOrResumeDesktop(
         })
         sandboxId = created.sandboxId
         domain = created.domain
-        if (typeof created.vncPort === "number") vncPort = created.vncPort
+        vncPort = reportedVncPort(vncPort, created.vncPort)
         actionLabel = `provisioned desktop (${sandboxId})`
       } else if (live.state === "paused") {
         const resumed = await runtime.resume(sandboxId, timeoutSeconds)
         sandboxId = resumed.sandboxId
         domain = resumed.domain
-        if (typeof resumed.vncPort === "number") vncPort = resumed.vncPort
+        vncPort = reportedVncPort(vncPort, resumed.vncPort)
         actionLabel = `resumed desktop (${sandboxId})`
       }
     } else {
@@ -574,13 +582,16 @@ export async function startOrResumeDesktop(
       })
       sandboxId = created.sandboxId
       domain = created.domain
-      if (typeof created.vncPort === "number") vncPort = created.vncPort
+      vncPort = reportedVncPort(vncPort, created.vncPort)
       actionLabel = `provisioned desktop (${sandboxId})`
     }
 
-    const vncUrl =
-      runtime.vncUrl(sandboxId, domain, { port: vncPort ?? undefined }) ??
-      row.vncUrl
+    const vncUrl = vncUrlForPort(
+      vncPort,
+      row.vncUrl,
+      (port) => runtime.vncUrl(sandboxId, domain, { port }),
+      () => runtime.vncUrl(sandboxId, domain)
+    )
 
     const [updated] = await db
       .update(desktop)
@@ -1275,12 +1286,13 @@ export async function restoreDesktopSnapshot(
           timeoutSeconds: entitlement.limits.sandboxTimeoutSeconds,
         }),
       commit: async (created) => {
-        const vncPort =
-          typeof created.vncPort === "number" ? created.vncPort : row.vncPort
-        const vncUrl =
-          runtime.vncUrl(created.sandboxId, created.domain, {
-            port: vncPort ?? undefined,
-          }) ?? row.vncUrl
+        const vncPort = reportedVncPort(row.vncPort, created.vncPort)
+        const vncUrl = vncUrlForPort(
+          vncPort,
+          row.vncUrl,
+          (port) => runtime.vncUrl(created.sandboxId, created.domain, { port }),
+          () => runtime.vncUrl(created.sandboxId, created.domain)
+        )
         const [updated] = await db
           .update(desktop)
           .set({
