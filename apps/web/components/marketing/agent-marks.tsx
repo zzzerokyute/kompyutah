@@ -1,5 +1,6 @@
 "use client"
 
+import { motion } from "motion/react"
 import { useRef, useState } from "react"
 
 import { agentMarkPaths } from "@/components/marketing/agent-mark-paths"
@@ -7,6 +8,7 @@ import {
   DraggableArtifact,
   type Offset,
 } from "@/components/marketing/draggable-artifact"
+import { SPRING_BOUNCY } from "@/components/marketing/motion-primitives"
 
 type AgentMark = {
   id: string
@@ -41,7 +43,13 @@ export function AgentMarks() {
       className="mt-8 flex flex-wrap items-center justify-center gap-2.5 sm:gap-3"
     >
       {MARKS.map((mark, index) => (
-        <li key={mark.id} className="list-none">
+        <motion.li
+          key={mark.id}
+          initial={{ opacity: 0, y: 12, scale: 0.9 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ ...SPRING_BOUNCY, delay: 0.25 + index * 0.035 }}
+          className="list-none"
+        >
           <DraggableArtifact
             id={mark.id}
             position={positions[mark.id] ?? rest}
@@ -84,7 +92,7 @@ export function AgentMarks() {
               </span>
             </div>
           </DraggableArtifact>
-        </li>
+        </motion.li>
       ))}
     </ul>
   )

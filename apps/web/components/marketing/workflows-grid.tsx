@@ -1,3 +1,18 @@
+"use client"
+
+import { motion, useScroll, useSpring, useTransform } from "motion/react"
+import { useRef } from "react"
+
+import {
+  Reveal,
+  SPRING_BOUNCY,
+  SPRING_GENTLE,
+  SpringHover,
+  StaggerGroup,
+  StaggerItem,
+  VIEWPORT_ONCE,
+} from "@/components/marketing/motion-primitives"
+
 type WorkflowCard = {
   id: string
   client: string
@@ -111,17 +126,30 @@ const WORKFLOWS: readonly WorkflowCard[] = [
 ] as const
 
 export function WorkflowsGrid() {
+  const sectionRef = useRef<HTMLElement>(null)
+  const { scrollYProgress } = useScroll({
+    target: sectionRef,
+    offset: ["start end", "end start"],
+  })
+  const headingX = useSpring(
+    useTransform(scrollYProgress, [0, 1], [-24, 24]),
+    SPRING_GENTLE
+  )
+
   return (
-    <section className="relative overflow-hidden py-20">
+    <section ref={sectionRef} className="relative overflow-hidden py-20">
       <div className="mx-auto max-w-5xl px-4 sm:px-6">
-        <div className="mb-5 text-center">
+        <Reveal className="mb-5 text-center">
           <span className="pill-badge">workflows</span>
-        </div>
+        </Reveal>
       </div>
 
       {/* Repeating edge-to-edge display heading with tilted sticker */}
       <div className="relative mb-12 flex items-center justify-center overflow-hidden py-3">
-        <div className="flex items-center gap-8 whitespace-nowrap">
+        <motion.div
+          style={{ x: headingX }}
+          className="flex items-center gap-8 whitespace-nowrap"
+        >
           <span
             aria-hidden="true"
             className="hidden text-3xl font-semibold tracking-tight text-[var(--fg-ink)]/20 select-none md:inline sm:text-4xl"
@@ -137,67 +165,75 @@ export function WorkflowsGrid() {
           >
             what agents run on kompyutah
           </span>
-        </div>
+        </motion.div>
 
-        <div
+        <motion.div
           aria-hidden="true"
-          className="font-note pointer-events-none absolute -top-1 right-4 hidden rotate-12 rounded-full border border-[var(--border-strong)] bg-gradient-to-r from-[#d8f3dc] via-[#fef9c3] to-[#dbeafe] px-3.5 py-0.5 text-base font-bold text-[#161b22] shadow-sm md:block lg:right-[18%]"
+          initial={{ opacity: 0, scale: 0.75, rotate: 4 }}
+          whileInView={{ opacity: 1, scale: 1, rotate: 12 }}
+          viewport={VIEWPORT_ONCE}
+          transition={{ ...SPRING_BOUNCY, delay: 0.12 }}
+          className="font-note pointer-events-none absolute -top-1 right-4 hidden rounded-full border border-[var(--border-strong)] bg-gradient-to-r from-[#d8f3dc] via-[#fef9c3] to-[#dbeafe] px-3.5 py-0.5 text-base font-bold text-[#161b22] shadow-sm md:block lg:right-[18%]"
         >
           no laptop hijacking!
-        </div>
+        </motion.div>
       </div>
 
       <div className="relative mx-auto max-w-5xl px-4 sm:px-6">
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+        <StaggerGroup
+          stagger={0.045}
+          className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3"
+        >
           {WORKFLOWS.map((item) => (
-            <article
-              key={item.id}
-              className="os-window flex flex-col justify-between overflow-hidden"
-            >
-              <div>
-                <div
-                  className={`flex items-center justify-between border-b border-[var(--border-subtle)] px-3 py-1.5 ${item.tintClass}`}
-                >
-                  <div className="flex items-center gap-1.5">
-                    <span className="size-2 rounded-full bg-[#ff5f57]" />
-                    <span className="size-2 rounded-full bg-[#febc2e]" />
-                    <span className="size-2 rounded-full bg-[#28c840]" />
-                  </div>
-                  <span className="font-mono text-[10px] text-[#5c6776] dark:text-[#98a2b3]">
-                    ×
-                  </span>
-                </div>
+            <StaggerItem key={item.id} className="flex">
+              <SpringHover className="flex w-full">
+                <article className="os-window flex w-full flex-col justify-between overflow-hidden">
+                  <div>
+                    <div
+                      className={`flex items-center justify-between border-b border-[var(--border-subtle)] px-3 py-1.5 ${item.tintClass}`}
+                    >
+                      <div className="flex items-center gap-1.5">
+                        <span className="size-2 rounded-full bg-[#ff5f57]" />
+                        <span className="size-2 rounded-full bg-[#febc2e]" />
+                        <span className="size-2 rounded-full bg-[#28c840]" />
+                      </div>
+                      <span className="font-mono text-[10px] text-[#5c6776] dark:text-[#98a2b3]">
+                        ×
+                      </span>
+                    </div>
 
-                <div className="p-4">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="truncate text-xs font-semibold text-[var(--fg-ink)]">
-                        {item.client}
-                      </p>
-                      <p className="truncate font-mono text-[10.5px] text-[var(--fg-muted)]">
-                        {item.handle}
+                    <div className="p-4">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="truncate text-xs font-semibold text-[var(--fg-ink)]">
+                            {item.client}
+                          </p>
+                          <p className="truncate font-mono text-[10.5px] text-[var(--fg-muted)]">
+                            {item.handle}
+                          </p>
+                        </div>
+                        <span className="shrink-0 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-chrome)] px-2 py-0.5 font-mono text-[10px] text-[var(--accent-cobalt)]">
+                          mcp
+                        </span>
+                      </div>
+
+                      <h3 className="mt-3 text-sm font-semibold tracking-tight text-[var(--fg-ink)]">
+                        {item.title}
+                      </h3>
+                      <p className="mt-1.5 text-xs leading-relaxed text-[var(--fg-muted)]">
+                        {item.description}
                       </p>
                     </div>
-                    <span className="shrink-0 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-chrome)] px-2 py-0.5 font-mono text-[10px] text-[var(--accent-cobalt)]">
-                      mcp
-                    </span>
                   </div>
 
-                  <h3 className="mt-3 text-sm font-semibold tracking-tight text-[var(--fg-ink)]">
-                    {item.title}
-                  </h3>
-                  <p className="mt-1.5 text-xs leading-relaxed text-[var(--fg-muted)]">
-                    {item.description}
-                  </p>
-                </div>
-              </div>
-
-              <div className="border-t border-dashed border-[var(--border-subtle)] px-4 py-2 font-mono text-[10px] text-[var(--fg-muted)]">
-                {item.tags}
-              </div>
-            </article>
+                  <div className="border-t border-dashed border-[var(--border-subtle)] px-4 py-2 font-mono text-[10px] text-[var(--fg-muted)]">
+                    {item.tags}
+                  </div>
+                </article>
+              </SpringHover>
+            </StaggerItem>
           ))}
-        </div>
+        </StaggerGroup>
 
         {/* Subtle bottom paper fade matching heyclicky grid */}
         <div
