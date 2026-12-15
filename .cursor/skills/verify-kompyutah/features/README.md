@@ -13,7 +13,7 @@ This directory is the maintained source for verifying user-facing Kompyutah beha
 ## Driving conventions
 
 - Start from a signed-out browser unless the feature names a session.
-- Prefer link names `open your desktop`, `install mcp`, and `back to kompyutah`.
+- Prefer link names `open your desktop`, `read the docs`, and `back to kompyutah`.
 - A redirect to `/auth/sign-in` is a result to record, not a failure to hide.
 - Keep proof files under `.cursor/skills/verify-kompyutah/artifacts/`. Cleanup must not delete them.
 

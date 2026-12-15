@@ -1,6 +1,7 @@
 "use client"
 
-import { Check, Copy, Play, RotateCcw } from "lucide-react"
+import { Check, Copy, RotateCcw } from "lucide-react"
+import { AnimatePresence, motion } from "motion/react"
 import Image from "next/image"
 import Link from "next/link"
 import { useEffect, useRef, useState } from "react"
@@ -14,10 +15,19 @@ import {
 import { useHeroSound } from "@/components/marketing/hero-sound"
 import { OperatorIdMascot } from "@/components/marketing/mascot-canvas"
 import {
-  requestSandboxTask,
+  SPRING_GENTLE,
+  SPRING_SNAPPY,
+  SpringTap,
+} from "@/components/marketing/motion-primitives"
+import {
   useMarketingSession,
   useSketchToast,
 } from "@/components/marketing/shell"
+import {
+  copyPromptLabel,
+  runCopyPrompt,
+  type CopyPromptPhase,
+} from "@/lib/agent-prompt"
 
 type ArtifactId = "mascot" | "folder" | "nametag" | "mcp" | "vnc" | "mug"
 
@@ -221,11 +231,15 @@ function HeroBackdrop() {
 export function Hero({
   snippet,
   endpoint,
+  prompt,
 }: {
   snippet: string
   endpoint: string
+  prompt: string
 }) {
   const [copied, setCopied] = useState(false)
+  const [promptPhase, setPromptPhase] = useState<CopyPromptPhase>("idle")
+  const promptReset = useRef<number | null>(null)
   const [positions, setPositions] =
     useState<Record<ArtifactId, Offset>>(INITIAL_POSITIONS)
   const [zOrder, setZOrder] =
@@ -257,6 +271,26 @@ export function Hero({
     topZRef.current = 25
   }
 
+  async function copyAgentPrompt() {
+    if (promptReset.current) window.clearTimeout(promptReset.current)
+    const phase = await runCopyPrompt({
+      prompt,
+      writeText: async (value) => {
+        if (!navigator.clipboard?.writeText) {
+          throw new Error("clipboard unavailable")
+        }
+        await navigator.clipboard.writeText(value)
+      },
+      setPhase: setPromptPhase,
+      schedule: (reset, delayMs) => {
+        promptReset.current = window.setTimeout(reset, delayMs)
+      },
+    })
+    if (phase === "failed") {
+      toast("copy failed", "the browser blocked the clipboard.")
+    }
+  }
+
   async function copyMcpConfig() {
     try {
       await navigator.clipboard.writeText(snippet)
@@ -280,6 +314,7 @@ export function Hero({
             position={positions.mascot}
             zIndex={zOrder.mascot}
             restRotate={-2}
+            entranceDelay={0.12}
             onMove={handleMove}
             onBringToFront={handleBringToFront}
             className="hidden lg:absolute lg:top-0 lg:left-0 lg:block"
@@ -311,6 +346,7 @@ export function Hero({
             position={positions.folder}
             zIndex={zOrder.folder}
             restRotate={2}
+            entranceDelay={0.22}
             onMove={handleMove}
             onBringToFront={handleBringToFront}
             className="hidden lg:absolute lg:bottom-0 lg:left-6 lg:block"
@@ -336,6 +372,7 @@ export function Hero({
             position={positions.nametag}
             zIndex={zOrder.nametag}
             restRotate={-3}
+            entranceDelay={0.32}
             onMove={handleMove}
             onBringToFront={handleBringToFront}
             className="hidden lg:absolute lg:bottom-10 lg:left-[162px] lg:block"
@@ -364,6 +401,7 @@ export function Hero({
             position={positions.mcp}
             zIndex={zOrder.mcp}
             restRotate={1.5}
+            entranceDelay={0.16}
             onMove={handleMove}
             onBringToFront={handleBringToFront}
             className="hidden lg:absolute lg:top-0 lg:right-0 lg:block lg:w-[312px]"
@@ -404,6 +442,7 @@ export function Hero({
             position={positions.vnc}
             zIndex={zOrder.vnc}
             restRotate={-2}
+            entranceDelay={0.28}
             onMove={handleMove}
             onBringToFront={handleBringToFront}
             className="hidden lg:absolute lg:right-0 lg:bottom-1 lg:block"
@@ -439,6 +478,7 @@ export function Hero({
             position={positions.mug}
             zIndex={zOrder.mug}
             restRotate={6}
+            entranceDelay={0.38}
             onMove={handleMove}
             onBringToFront={handleBringToFront}
             className="hidden lg:absolute lg:right-[242px] lg:bottom-10 lg:block"
@@ -463,40 +503,83 @@ export function Hero({
 
           {/* Uncluttered Center Stage */}
           <div className="pointer-events-auto relative z-10 mx-auto flex max-w-xl flex-col items-center pt-6 pb-8 text-center lg:pt-24 lg:pb-12">
-            <h1 className="text-5xl font-semibold tracking-[-0.045em] text-[var(--fg-ink)] sm:text-7xl">
+            <motion.h1
+              initial={{ opacity: 0, y: 16, scale: 0.97 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              transition={SPRING_GENTLE}
+              className="text-5xl font-semibold tracking-[-0.045em] text-[var(--fg-ink)] sm:text-7xl"
+            >
               kompyutah
-            </h1>
+            </motion.h1>
 
-            <p className="mt-3 text-base text-[var(--fg-muted)] sm:text-lg">
+            <motion.p
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ ...SPRING_GENTLE, delay: 0.06 }}
+              className="mt-3 text-base text-[var(--fg-muted)] sm:text-lg"
+            >
               a persistent cloud desktop for your ai agent
-            </p>
+            </motion.p>
 
-            <div className="mt-7 flex flex-col items-center gap-4">
+            <motion.div
+              initial={{ opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ ...SPRING_GENTLE, delay: 0.12 }}
+              className="mt-7 flex flex-col items-center gap-4"
+            >
               <div className="flex flex-wrap items-center justify-center gap-3">
-                <Link
-                  href={
-                    isSignedIn
-                      ? "/desktop"
-                      : "/auth/sign-in?redirectTo=%2Fdesktop"
-                  }
-                  className="btn-aqua inline-flex items-center gap-2 px-6 py-2.5 text-sm font-medium"
-                >
-                  <span>open your desktop</span>
-                </Link>
-                <button
+                <SpringTap>
+                  <Link
+                    href={
+                      isSignedIn
+                        ? "/desktop"
+                        : "/auth/sign-in?redirectTo=%2Fdesktop"
+                    }
+                    className="btn-aqua inline-flex items-center gap-2 px-6 py-2.5 text-sm font-medium"
+                  >
+                    <span>open your desktop</span>
+                  </Link>
+                </SpringTap>
+                <motion.button
                   type="button"
-                  onClick={() => requestSandboxTask("Research & save notes")}
+                  onClick={() => void copyAgentPrompt()}
+                  aria-live="polite"
+                  whileHover={{ y: -1.5, scale: 1.02 }}
+                  whileTap={{ scale: 0.96, y: 1 }}
+                  transition={SPRING_SNAPPY}
                   className="btn-paper inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium"
                 >
-                  <Play className="size-3.5" aria-hidden />
-                  <span>watch it work</span>
-                </button>
-                <Link
-                  href="/docs"
-                  className="btn-paper inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium"
-                >
-                  <span>install mcp</span>
-                </Link>
+                  <span className="inline-grid size-3.5 shrink-0" aria-hidden>
+                    <Check
+                      className={`col-start-1 row-start-1 size-3.5 ${promptPhase === "copied" ? "" : "invisible"}`}
+                    />
+                    <Copy
+                      className={`col-start-1 row-start-1 size-3.5 ${promptPhase === "copied" ? "invisible" : ""}`}
+                    />
+                  </span>
+                  <span className="inline-grid">
+                    {(["idle", "copied", "failed"] as const).map((phase) => {
+                      const active = phase === promptPhase
+                      return (
+                        <span
+                          key={phase}
+                          className={`col-start-1 row-start-1 ${active ? "" : "invisible"}`}
+                          aria-hidden={active ? undefined : true}
+                        >
+                          {copyPromptLabel(phase)}
+                        </span>
+                      )
+                    })}
+                  </span>
+                </motion.button>
+                <SpringTap>
+                  <Link
+                    href="/docs"
+                    className="btn-paper inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium"
+                  >
+                    <span>read the docs</span>
+                  </Link>
+                </SpringTap>
               </div>
               <div className="flex max-w-full flex-wrap items-center justify-center gap-x-3 gap-y-2">
                 <ContractAddressChip />
@@ -510,22 +593,38 @@ export function Hero({
               <p className="max-w-sm text-balance font-mono text-[11px] leading-relaxed text-[var(--fg-muted)]">
                 free to try · no card needed · live vnc in the browser
               </p>
-            </div>
+            </motion.div>
 
-            {hasMoved ? (
-              <button
-                type="button"
-                onClick={resetLayout}
-                className="btn-paper mt-2.5 hidden items-center gap-1.5 px-3 py-1 font-mono text-[11px] lg:inline-flex"
-              >
-                <RotateCcw className="size-3" aria-hidden />
-                <span>reset layout</span>
-              </button>
-            ) : (
-              <span className="font-note mt-2 hidden text-base text-[var(--accent-pen)] lg:inline-block">
-                psst — drag the windows &amp; stickers around
-              </span>
-            )}
+            <AnimatePresence mode="wait">
+              {hasMoved ? (
+                <motion.button
+                  key="reset-layout"
+                  type="button"
+                  onClick={resetLayout}
+                  initial={{ opacity: 0, y: 6, scale: 0.94 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -4, scale: 0.94 }}
+                  whileHover={{ y: -1, scale: 1.03 }}
+                  whileTap={{ scale: 0.95 }}
+                  transition={SPRING_SNAPPY}
+                  className="btn-paper mt-2.5 hidden items-center gap-1.5 px-3 py-1 font-mono text-[11px] lg:inline-flex"
+                >
+                  <RotateCcw className="size-3" aria-hidden />
+                  <span>reset layout</span>
+                </motion.button>
+              ) : (
+                <motion.span
+                  key="drag-hint"
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -4 }}
+                  transition={{ ...SPRING_GENTLE, delay: 0.24 }}
+                  className="font-note mt-2 hidden text-base text-[var(--accent-pen)] lg:inline-block"
+                >
+                  psst — drag the windows &amp; stickers around
+                </motion.span>
+              )}
+            </AnimatePresence>
           </div>
         </div>
 

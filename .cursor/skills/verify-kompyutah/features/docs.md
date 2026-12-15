@@ -10,7 +10,7 @@ Docs tells a person how to connect an MCP client. The page is public.
 ## How to get to it (user POV)
 
 - Open `http://127.0.0.1:3000/docs`.
-- On the home page, choose `install mcp`.
+- On the home page, choose `read the docs`.
 
 ## Driving it with the browser
 
