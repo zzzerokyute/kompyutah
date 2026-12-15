@@ -121,14 +121,7 @@ export function Sandbox() {
   }
 
   useEffect(() => {
-    function onRun(event: Event) {
-      run((event as CustomEvent<string>).detail)
-    }
-    window.addEventListener("kompyutah-run", onRun)
-    return () => {
-      window.removeEventListener("kompyutah-run", onRun)
-      clearTimers()
-    }
+    return () => clearTimers()
   }, [])
 
   useEffect(() => {

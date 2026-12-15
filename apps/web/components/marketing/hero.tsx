@@ -1,6 +1,6 @@
 "use client"
 
-import { Check, Copy, Play, RotateCcw } from "lucide-react"
+import { Check, Copy, RotateCcw } from "lucide-react"
 import Image from "next/image"
 import Link from "next/link"
 import { useEffect, useRef, useState } from "react"
@@ -14,10 +14,14 @@ import {
 import { useHeroSound } from "@/components/marketing/hero-sound"
 import { OperatorIdMascot } from "@/components/marketing/mascot-canvas"
 import {
-  requestSandboxTask,
   useMarketingSession,
   useSketchToast,
 } from "@/components/marketing/shell"
+import {
+  copyPromptLabel,
+  runCopyPrompt,
+  type CopyPromptPhase,
+} from "@/lib/agent-prompt"
 
 type ArtifactId = "mascot" | "folder" | "nametag" | "mcp" | "vnc" | "mug"
 
@@ -221,11 +225,15 @@ function HeroBackdrop() {
 export function Hero({
   snippet,
   endpoint,
+  prompt,
 }: {
   snippet: string
   endpoint: string
+  prompt: string
 }) {
   const [copied, setCopied] = useState(false)
+  const [promptPhase, setPromptPhase] = useState<CopyPromptPhase>("idle")
+  const promptReset = useRef<number | null>(null)
   const [positions, setPositions] =
     useState<Record<ArtifactId, Offset>>(INITIAL_POSITIONS)
   const [zOrder, setZOrder] =
@@ -255,6 +263,26 @@ export function Hero({
     setPositions(INITIAL_POSITIONS)
     setZOrder(INITIAL_Z_ORDER)
     topZRef.current = 25
+  }
+
+  async function copyAgentPrompt() {
+    if (promptReset.current) window.clearTimeout(promptReset.current)
+    const phase = await runCopyPrompt({
+      prompt,
+      writeText: async (value) => {
+        if (!navigator.clipboard?.writeText) {
+          throw new Error("clipboard unavailable")
+        }
+        await navigator.clipboard.writeText(value)
+      },
+      setPhase: setPromptPhase,
+      schedule: (reset, delayMs) => {
+        promptReset.current = window.setTimeout(reset, delayMs)
+      },
+    })
+    if (phase === "failed") {
+      toast("copy failed", "the browser blocked the clipboard.")
+    }
   }
 
   async function copyMcpConfig() {
@@ -485,17 +513,38 @@ export function Hero({
                 </Link>
                 <button
                   type="button"
-                  onClick={() => requestSandboxTask("Research & save notes")}
+                  onClick={() => void copyAgentPrompt()}
+                  aria-live="polite"
                   className="btn-paper inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium"
                 >
-                  <Play className="size-3.5" aria-hidden />
-                  <span>watch it work</span>
+                  <span className="inline-grid size-3.5 shrink-0" aria-hidden>
+                    <Check
+                      className={`col-start-1 row-start-1 size-3.5 ${promptPhase === "copied" ? "" : "invisible"}`}
+                    />
+                    <Copy
+                      className={`col-start-1 row-start-1 size-3.5 ${promptPhase === "copied" ? "invisible" : ""}`}
+                    />
+                  </span>
+                  <span className="inline-grid">
+                    {(["idle", "copied", "failed"] as const).map((phase) => {
+                      const active = phase === promptPhase
+                      return (
+                        <span
+                          key={phase}
+                          className={`col-start-1 row-start-1 ${active ? "" : "invisible"}`}
+                          aria-hidden={active ? undefined : true}
+                        >
+                          {copyPromptLabel(phase)}
+                        </span>
+                      )
+                    })}
+                  </span>
                 </button>
                 <Link
                   href="/docs"
                   className="btn-paper inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium"
                 >
-                  <span>install mcp</span>
+                  <span>read the docs</span>
                 </Link>
               </div>
               <div className="flex max-w-full flex-wrap items-center justify-center gap-x-3 gap-y-2">

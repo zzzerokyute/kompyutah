@@ -1,4 +1,4 @@
-import { MCP_PATH } from "@/lib/mcp-path"
+import { mcpEndpoint } from "./mcp-path"
 
 export type McpSnippet = {
   filename: string
@@ -291,25 +291,63 @@ ${sections.join("\n\n")}
 `
 }
 
+export const MCP_TOOL_LINES = [
+  "desktop_status — status, sandbox id, VNC URL, plan quota, and the takeover lock. This call does not start the desktop.",
+  "desktop_screenshot — PNG of DISPLAY=:99.",
+  "desktop_click — move the pointer and click. Blocked during human takeover.",
+  "desktop_type — type into the focused window, and optionally press Return. Blocked during human takeover.",
+  "desktop_shell — run a shell command. mise is the way to install runtimes and tools. Blocked during human takeover.",
+  "desktop_file — read or write a file. Writes are blocked during human takeover.",
+  "desktop_snapshot — list, create, or restore a VM snapshot. Create and restore are blocked during human takeover.",
+  "desktop_browser — drive the persistent headed browser on DISPLAY=:99. Reads still work during human takeover.",
+  "desktop_ui — inspect and operate Linux windows through the accessibility tree. Reads still work during human takeover.",
+  "request_human — ask the person to finish 2FA, a captcha, SSO, a push approval, or a passkey. Do not guess or resend.",
+  "check_human_status — pending, resolved, declined, or expired for one help request. Poll again.",
+  "submit_code — type a 2FA code for one pending request_human id on the same page and tab. The code is not written to the audit log.",
+] as const
+
 export function renderLlmsTxt(origin: string): string {
   const base = origin.endsWith("/") ? origin : `${origin}/`
+  const endpoint = mcpEndpoint(origin)
+  const tools = MCP_TOOL_LINES.map((line) => `- ${line}`).join("\n")
 
   return `# Kompyutah
 
-> A persistent cloud desktop for one person. An AI client drives it through one OAuth-protected MCP endpoint, and the same desktop is visible in the browser over VNC.
+> A persistent cloud desktop for one person. An agent drives it through one OAuth-protected MCP endpoint, and the same desktop is visible in the browser over VNC.
 
-Each account has one Linux desktop. Files on its disk survive a pause, and the live session starts again afterward. Sign in with X or with email. An email code and an email link both create an account on first use. Password sign-up stays closed. The MCP server for this deployment is \`${origin}${MCP_PATH}\`. OAuth discovery stays at \`/.well-known/oauth-protected-resource\` and \`/.well-known/oauth-authorization-server\`.
+Each account has one Linux desktop. Files on its disk survive a pause, and the live session starts again afterward.
 
-Base URL: ${base}
+MCP endpoint: ${endpoint}
+
+OAuth discovery: ${base}.well-known/oauth-protected-resource and ${base}.well-known/oauth-authorization-server
+
+## Connect
+
+Add that endpoint as a remote HTTP MCP server. Leave the Authorization header unset. Do not paste an API key.
+
+When the client opens OAuth, the browser sign-in page accepts X, an email code, or an email link. An email code and an email link both create an account on first use. Password sign-up stays closed. After that login, approve the consent screen.
+
+A tool that needs the machine starts or resumes the desktop when it is not already running.
+
+## Tools
+
+${tools}
 
 ## Docs
 
-- [Connect an MCP client](docs.md): Install steps for Claude Code, Claude Desktop, Codex, ChatGPT, Gemini CLI, Cursor, Grok, Hermes Agent, VS Code, and Windsurf.
-
-## Policies
-
-- [Privacy](legal/privacy): Account data, isolated desktops, and audit logs.
-- [Terms](legal/terms): Accounts, MCP access, and billing.
-- [Disclaimer](legal/disclaimer): Agent actions, third-party sites, and snapshots.
+- [Connect an MCP client](${base}docs): Claude Code, Claude Desktop, Codex, ChatGPT, Gemini CLI, Cursor, Grok, Hermes Agent, VS Code, and Windsurf.
+- [The same guide as markdown](${base}docs.md)
+- [Privacy](${base}legal/privacy): account data, isolated desktops, and audit logs.
+- [Terms](${base}legal/terms): accounts, MCP access, and billing.
+- [Disclaimer](${base}legal/disclaimer): agent actions, third-party sites, and snapshots.
 `
+}
+
+export function llmsTxtResponse(origin: string): Response {
+  return new Response(renderLlmsTxt(origin), {
+    headers: {
+      "content-type": "text/plain; charset=utf-8",
+      "cache-control": "public, max-age=300",
+    },
+  })
 }

@@ -83,17 +83,17 @@ CHANGELOG.md    Required on every PR (reason + progress)
 
 ## App surfaces
 
-| Path                                                            | What it is                                              |
-| --------------------------------------------------------------- | ------------------------------------------------------- |
-| `/`                                                             | Marketing landing                                       |
-| `/docs`                                                         | MCP client setup (Claude, Cursor, Codex, and others)    |
-| `/docs.md`                                                      | MCP client guides as markdown                           |
-| `/llms.txt`                                                     | Short index that links to `docs.md` and the legal pages |
-| `/legal`, `/legal/terms`, `/legal/privacy`, `/legal/disclaimer` | Legal pages                                             |
-| `/auth/*`                                                       | Sign-in, sign-up, and the rest of the Better Auth views |
-| `/desktop`                                                      | Own desktop, or `?member=` to watch a teammate          |
-| `/settings/*`                                                   | Account, organizations, billing                         |
-| `/organization/*`                                               | Team people, billing, and org settings                  |
+| Path                                                            | What it is                                                        |
+| --------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `/`                                                             | Marketing landing                                                 |
+| `/docs`                                                         | MCP client setup (Claude, Cursor, Codex, and others)              |
+| `/docs.md`                                                      | MCP client guides as markdown                                     |
+| `/llms.txt`                                                     | Plain-text agent overview: MCP endpoint, sign-in, tools, and docs |
+| `/legal`, `/legal/terms`, `/legal/privacy`, `/legal/disclaimer` | Legal pages                                                       |
+| `/auth/*`                                                       | Sign-in, sign-up, and the rest of the Better Auth views           |
+| `/desktop`                                                      | Own desktop, or `?member=` to watch a teammate                    |
+| `/settings/*`                                                   | Account, organizations, billing                                   |
+| `/organization/*`                                               | Team people, billing, and org settings                            |
 
 `/desktop` still loads before a desktop image is built. Start and pause go to the host-agent over NATS. The audit stream and the VNC websocket are served by the realtime process (default `http://localhost:3001`). The default runtime is microsandbox, with no `E2B_*` values. Set `DESKTOP_RUNTIME=e2b` and the E2B template only when that stack should boot the desktop. MCP URL, audit, and team controls still render.
 

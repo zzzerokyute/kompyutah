@@ -55,7 +55,7 @@ Use the browser tools against `http://127.0.0.1:3000`. Prefer the accessible nam
 
 - Home heading: `kompyutah`
 - Home link: `open your desktop` (href `/auth/sign-in?redirectTo=%2Fdesktop` when signed out)
-- Docs link: `install mcp` (href `/docs`)
+- Docs link: `read the docs` (href `/docs`)
 - Docs heading: `connect an agent to your desktop.`
 - Sign-in URL: `/auth/sign-in`
 - Desktop URL: `/desktop` (redirects to `/auth/sign-in?redirectTo=%2Fdesktop` when signed out)
