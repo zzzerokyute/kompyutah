@@ -17,6 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - **Reason**: A person or an agent needs to sign in with email, and the limiter has to survive more than one process.
   - **Progress**: Done for the server plugins and the rate-limit table. The sign-in page and the magic-link confirm step are not in this change.
 
+- **Email sign-in on the sign-in page**: The sign-in page sends an email code or a magic link. A code sign-in posts `oauth_query` when the page URL carries the signed OAuth query. A magic link sets `callbackURL` to the authorize URL so the OAuth flow continues after the link is opened.
+  - **Reason**: MCP consent returns 400 when the signed query is dropped, and the magic-link sender drops unknown fields.
+  - **Progress**: Done for the sign-in page. The link still verifies on the first GET.
+
 ### Fixed
 
 - **Email proof does not take over an unverified X-only user**: OTP and magic-link sign-in return the same invalid-code error when the mailbox belongs to a user whose only account is X and whose email is not verified. The user row, the X account row, and existing sessions stay as they are. A verified email still signs into that user and keeps the X account.

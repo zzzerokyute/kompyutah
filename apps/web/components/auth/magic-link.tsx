@@ -22,6 +22,7 @@ import {
   FieldSeparator
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
+import { magicLinkCallbackURL } from "@/lib/auth/oauth-continuation"
 import { magicLinkPlugin } from "@better-auth-ui/core/plugins/magic-link"
 import { cn } from "cn"
 import { isAuthFormFieldInvalid, useAuthForm } from "./auth-form"
@@ -88,7 +89,10 @@ export function MagicLink({
     defaultValues: { email: getSsoFallbackEmail() },
     onSubmit: async ({ value }) =>
       signInMagicLink({
-        callbackURL: getAuthCallbackURL(baseURL, redirectTo),
+        callbackURL: magicLinkCallbackURL(
+          baseURL,
+          getAuthCallbackURL(baseURL, redirectTo)
+        ),
         email: value.email
       })
   })
