@@ -29,6 +29,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - **Reason**: An agent that only knew about X would stop at the sign-in page.
   - **Progress**: Done. Public text does not name infrastructure.
 
+- **Email sign-in driver**: `.cursor/skills/verify-kompyutah/scripts/email-otp.mjs` runs OTP sign-up, OTP sign-in, magic-link confirm, MCP OAuth for both, and the negative cases against a base URL and the capture token.
+  - **Reason**: Nightly can send mail only to verified addresses, so an agent needs a capture mailbox and a script it can rerun.
+  - **Progress**: Done. The script is the check. It is not a substitute for a human reading one real Cloudflare message.
+
 ### Fixed
 
 - **Email proof does not take over an unverified X-only user**: OTP and magic-link sign-in return the same invalid-code error when the mailbox belongs to a user whose only account is X and whose email is not verified. The user row, the X account row, and existing sessions stay as they are. A verified email still signs into that user and keeps the X account.
