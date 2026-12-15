@@ -20,6 +20,7 @@ import {
   emailRateLimitEnabled,
   type EmailSendKind,
 } from "./mail/email-limit"
+import { rejectXOnlyUnverifiedProof } from "./mail/x-only-guard"
 
 const OTP_SECONDS = 300
 const OTP_ATTEMPTS = 3
@@ -98,6 +99,12 @@ export function createAuth(
     },
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
+        await rejectXOnlyUnverifiedProof(
+          ctx.path,
+          ctx.body,
+          ctx.query,
+          ctx.context.internalAdapter
+        )
         if (!emailRateLimitEnabled()) return
         const kind: EmailSendKind | null =
           ctx.path === "/email-otp/send-verification-otp"
