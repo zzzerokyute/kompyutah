@@ -1,10 +1,10 @@
-import { randomUUID } from "node:crypto"
-
 import { desktopIsIdle, type DesktopCommand } from "@kompyutah/domain"
 import { db, type LockClient } from "@kompyutah/db"
 import { and, eq } from "drizzle-orm"
 
 import { desktop } from "@kompyutah/db/schema"
+
+import { pauseIdleDesktop } from "./idle-pause"
 
 const LOCK_KEY1 = 14012
 const LOCK_KEY2 = 6
@@ -35,6 +35,7 @@ export async function tickScheduler(input: {
   const rows = await db
     .select({
       id: desktop.id,
+      sandboxId: desktop.sandboxId,
       lastActiveAt: desktop.lastActiveAt,
       hostId: desktop.hostId,
     })
@@ -45,18 +46,18 @@ export async function tickScheduler(input: {
   for (const row of rows) {
     if (!placedOnLocalHost(row.hostId)) continue
     if (!desktopIsIdle(row.lastActiveAt, input.now, input.idleMs)) continue
+    const outcome = await pauseIdleDesktop({
+      desktopId: row.id,
+      sandboxId: row.sandboxId,
+      publish: input.publish,
+    })
+    if (outcome !== "paused") continue
     const claimed = await db
       .update(desktop)
       .set({ status: "paused", vncUrl: null })
       .where(and(eq(desktop.id, row.id), eq(desktop.status, "running")))
       .returning({ id: desktop.id })
-    if (claimed.length !== 1) continue
-    await input.publish({
-      commandId: randomUUID(),
-      desktopId: row.id,
-      action: "ensure-paused",
-    })
-    paused += 1
+    if (claimed.length === 1) paused += 1
   }
   return { locked: true, paused }
 }

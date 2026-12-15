@@ -21,5 +21,14 @@ This directory is the maintained source for verifying user-facing Kompyutah beha
 
 - [Home](./home.md) covers the marketing page and the signed-out desktop link.
 - [Sign-in](./sign-in.md) covers `/auth/sign-in` rendering.
+- [Email OTP](./email-otp.md) covers email codes, magic links, and MCP OAuth after either one.
 - [Desktop](./desktop.md) covers the signed-out gate. A guest and VNC frame need a session and a runtime.
 - [Docs](./docs.md) covers `/docs` and the MCP install heading.
+- [Idle pause](./idle-pause.md) covers the scheduler stopping the guest VM, then a resume that keeps the disk.
+- [Legacy desktop](./legacy-desktop.md) covers a sandbox named `desk-<userId>` that was published on loopback.
+
+## Nightly and prod
+
+Nightly is the Coolify devel environment on the Docker network `kompyutah-nightly`. Prod is the Coolify destination `kompyutah-prod`, on a private network, with no published VNC ports. Drive those from a shell on the host, reached by SSH over the tailnet, plus a signed-in test session. Do not record hostnames, addresses, tokens, or secrets.
+
+The scheduler idle window is `DESKTOP_IDLE_MS` (default `1200000`). A nightly idle-pause drive sets that variable to `1000` on the scheduler only, then restarts the scheduler. Put it back to `1200000` when the drive ends. Host-agent must be `HOST_AGENT_RUNTIME=microsandbox`. New sandboxes bind VNC with `MICROSANDBOX_VNC_BIND` (nightly uses `0.0.0.0`). The stored name is `desktop.sandbox_id`. A missing sandbox returns `MSB_SANDBOX_MISSING` and does not create a replacement.

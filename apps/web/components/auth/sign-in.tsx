@@ -38,6 +38,7 @@ import {
   InputGroupInput
 } from "@/components/ui/input-group"
 import { useSignInContinuation } from "@/lib/auth/use-sign-in-continuation"
+import { EmailCodePanel } from "./email-code-panel"
 import { cn } from "cn"
 import { isAuthFormFieldInvalid, useAuthForm } from "./auth-form"
 import { LastUsedBadge } from "./last-login-method/last-used-badge"
@@ -160,6 +161,8 @@ export function SignIn({
               )}
             </>
           )}
+
+          <EmailCodePanel />
 
           {emailAndPassword.enabled && (
             <form.AppForm>

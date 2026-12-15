@@ -3,7 +3,10 @@ import * as schema from "@kompyutah/db/schema"
 import { parseServerEnv } from "@kompyutah/secrets"
 
 import { createAuth } from "./config"
+import { logMailMode } from "./mail/policy"
 import { mcpEndpoint } from "./paths"
+
+logMailMode(process.env)
 
 const database = createDb(pool, schema)
 

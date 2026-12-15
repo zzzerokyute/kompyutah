@@ -5,7 +5,9 @@
   "exports": {
     ".": "./src/index.ts",
     "./paths": "./src/paths.ts",
-    "./config": "./src/config.ts"
+    "./config": "./src/config.ts",
+    "./mail/capture": "./src/mail/capture-store.ts",
+    "./mail/capture-auth": "./src/mail/capture-auth.ts"
   },
   "dependencies": {
     "@better-auth/cimd": "1.7.29",

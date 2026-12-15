@@ -30,6 +30,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { emailOtpPlugin } from "@better-auth-ui/core/plugins/email-otp"
 import { useResendCooldown } from "@/lib/auth/use-resend-cooldown"
+import { currentOAuthQuery } from "@/lib/auth/oauth-continuation"
 import { useSignInContinuation } from "@/lib/auth/use-sign-in-continuation"
 import { cn } from "cn"
 import {
@@ -128,10 +129,12 @@ export function EmailOtp({
   const verifyCode = async (completedCode: string) => {
     if (isPending || isSigningIn) return
 
+    const oauthQuery = currentOAuthQuery()
     await signInEmailOtp({
       email: form.state.values.email,
       otp: completedCode,
-      fetchOptions
+      fetchOptions,
+      ...(oauthQuery ? { oauth_query: oauthQuery } : {})
     })
   }
 

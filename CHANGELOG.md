@@ -7,7 +7,44 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Mail sender**: A sender interface picks Cloudflare Email Sending or a capture store. Capture is off unless `MAIL_CAPTURE=on` and `MAIL_CAPTURE_TOKEN` are both set, and `KOMPYUTAH_DEPLOYMENT=production` refuses it. `GET /api/mail-capture` returns stored messages for a bearer token. Cloudflare errors map to `recipient_not_verified` (10208), `domain_not_onboarded` (10204), `setup_in_progress` (10206), and `throttled` (429).
+  - **Reason**: Email sign-in needs a real sender, and non-production runs need a mailbox an agent can read without calling Cloudflare.
+  - **Progress**: Done for the sender, capture store, and error mapping. Sign-in plugins are not wired yet.
+
+- **Email OTP and magic link**: Better Auth email OTP (hashed, 300 seconds, 3 attempts, open sign-up) and magic link (hashed token, open sign-up) send through the mail sender. Password sign-up stays closed. Production rate limits use the `rateLimit` table, per IP on the plugin windows and per email (3 OTP sends and 5 magic links per 60 seconds). `KOMPYUTAH_AUTH_RATE_LIMIT=on` enables the same limits outside production.
+  - **Reason**: A person or an agent needs to sign in with email, and the limiter has to survive more than one process.
+  - **Progress**: Done for the server plugins and the rate-limit table. The sign-in page and the magic-link confirm step are not in this change.
+
+- **Email sign-in on the sign-in page**: The sign-in page sends an email code or a magic link. A code sign-in posts `oauth_query` when the page URL carries the signed OAuth query. A magic link sets `callbackURL` to the authorize URL so the OAuth flow continues after the link is opened.
+  - **Reason**: MCP consent returns 400 when the signed query is dropped, and the magic-link sender drops unknown fields.
+  - **Progress**: Done for the sign-in page. The link still verifies on the first GET.
+
+- **Magic link confirm step**: The email points at `/auth/magic-link/confirm`. GET shows Continue and does not spend the token. POST verifies it. A second POST fails.
+  - **Reason**: The token is spent on the first GET of the verify URL, so a mail scanner can burn it.
+  - **Progress**: Done.
+
+- **Agent docs mention email sign-in**: `llms.txt` and the public connect docs say an agent signs in with X or email, then finishes OAuth consent.
+  - **Reason**: An agent that only knew about X would stop at the sign-in page.
+  - **Progress**: Done. Public text does not name infrastructure.
+
+- **Email sign-in driver**: `.cursor/skills/verify-kompyutah/scripts/email-otp.mjs` runs OTP sign-up, OTP sign-in, magic-link confirm, MCP OAuth for both, and the negative cases against a base URL and the capture token.
+  - **Reason**: Nightly can send mail only to verified addresses, so an agent needs a capture mailbox and a script it can rerun.
+  - **Progress**: Done. The script is the check. It is not a substitute for a human reading one real Cloudflare message.
+
 ### Fixed
+
+- **Email proof does not take over an unverified X-only user**: OTP and magic-link sign-in return the same invalid-code error when the mailbox belongs to a user whose only account is X and whose email is not verified. The user row, the X account row, and existing sessions stay as they are. A verified email still signs into that user and keeps the X account.
+  - **Reason**: Better Auth otherwise deletes every account and session on that user and signs the email proof in as them.
+  - **Progress**: Done. The driver seeds an X-only unverified user and a verified X user.
+
+- **Idle pause stops the guest before the row is marked paused**: The scheduler sends `ensure-paused` as a NATS request to `rpc.host.local` with `sandboxId` set to `desktop.sandbox_id`. host-agent stops that sandbox and keeps the disk. The row becomes `paused` and `vnc_url` is cleared only after the reply phase is `paused`. A failure logs `IDLE_PAUSE_FAILED` and leaves the row `running`.
+  - **Reason**: The tick wrote `paused` and then published `ensure-paused` on `cmd.host.local`. The host-agent command subscription only updated its running count. It never called pause, so the VM stayed running. The command also omitted `sandbox_id`, so a legacy `desk-<userId>` name would not have been the one that stopped.
+  - **Progress**: Done. `pnpm lint` passed. `pnpm exec tsc --noEmit -p tsconfig.json` and `pnpm exec tsc --noEmit -p apps/web` passed. `pnpm test` with no `DATABASE_URL` passed, 178 tests, 0 failures. A host error reply such as `MSB_NOT_FOUND` is logged on `IDLE_PAUSE_FAILED` with that code and the host detail. `sandboxId is missing` is only the parse failure of a success reply, and a row with no `sandbox_id` still logs `desktop has no sandbox_id`. That run skips `nats.test.ts`, `tick.test.ts`, `place.test.ts`, `host-placement.test.ts`, `desktop-facts.test.ts`, and `*.live.test.ts`. `pnpm build` finished, 23 static pages. Postgres was down, so Better Auth logged `ECONNREFUSED` to `127.0.0.1:5432` while generating pages and the build still exited 0. The idle-pause test stubs the microsandbox client and imports `pauseIdleDesktop` from a module that does not load the database. No live guest was started.
+- **The web image inlines the PostHog client env**: `apps/web/Dockerfile` accepts `NEXT_PUBLIC_POSTHOG_KEY`, `NEXT_PUBLIC_POSTHOG_HOST`, and `NEXT_PUBLIC_POSTHOG_UI_HOST` as build args and sets them before `pnpm build`. An empty key still leaves analytics off.
+  - **Reason**: Next inlines `NEXT_PUBLIC_*` at build time. The image build never received those variables, so the client bundle could not see a key that was set only on the running container.
+  - **Progress**: Done. The same lint, typecheck, test, and build run exited 0. The image build was not executed in this environment.
 
 - **A desktop keeps the sandbox named in `sandbox_id`**: host-agent uses `desktop.sandbox_id` when it is set, including a legacy `desk-<userId>` name. `desk-<desktopId>` is derived only when the row has no sandbox id, and that name is written back on the existing save path. If the stored sandbox is gone, start returns `MSB_SANDBOX_MISSING` and does not create an empty VM.
   - **Reason**: Production desktops were created as `desk-<userId>`. The host derived `desk-<desktopId>`, missed the paused sandbox, and `connectOrCreate` built a new empty one.
