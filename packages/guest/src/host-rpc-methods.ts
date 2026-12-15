@@ -2,15 +2,28 @@ import { randomUUID } from "node:crypto"
 
 import type { HostGuestReply, HostGuestRequest } from "@kompyutah/domain"
 
-import { sandboxRefFromHostReply } from "./host-runtime-reply"
+import { microsandboxVncUrl } from "./address"
 import {
   DesktopRuntimeError,
-  microsandboxVncUrl,
   type DesktopCommandResult,
   type DesktopRuntime,
   type DesktopSandboxRef,
   type ObservedSandbox,
-} from "@kompyutah/guest"
+} from "./types"
+
+export function sandboxRefFromHostReply(reply: HostGuestReply): {
+  sandboxId: string
+  vncPort: number
+} {
+  if (reply.phase !== "running") {
+    throw new DesktopRuntimeError(
+      "Host agent did not return a running desktop",
+      502,
+      "DESKTOP_RUNTIME_ERROR"
+    )
+  }
+  return { sandboxId: reply.sandboxId, vncPort: reply.vncPort }
+}
 
 const NOT_CONFIGURED = {
   status: 503 as const,

@@ -7,7 +7,7 @@ import { desktop } from "@kompyutah/db/schema"
 import { env } from "@/server/env"
 
 import { askHost } from "./host-rpc"
-import { createHostRpcMethods } from "./host-runtime-methods"
+import { createHostRpcMethods } from "@kompyutah/guest"
 import { DesktopRuntimeError, type DesktopRuntime } from "@kompyutah/guest"
 
 async function desktopIdForUser(userId: string): Promise<string> {

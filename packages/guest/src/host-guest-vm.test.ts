@@ -2,12 +2,11 @@ import assert from "node:assert/strict"
 import { createRequire } from "node:module"
 import test from "node:test"
 
-import { guestErrorPayload } from "../../../../host-agent/src/answer"
 import { parseHostGuestRequest } from "@kompyutah/contracts"
 import type { HostGuestReply, HostGuestRequest } from "@kompyutah/domain"
-import { DesktopRuntimeError } from "@kompyutah/guest"
 
-import { createHostRpcMethods } from "./host-runtime-methods"
+import { guestErrorPayload } from "../../../apps/host-agent/src/answer"
+import { createHostRpcMethods, DesktopRuntimeError } from "./index"
 
 process.env.HOST_AGENT_RUNTIME = "microsandbox"
 process.env.MICROSANDBOX_DESKTOP_IMAGE = "desktop:local"
@@ -27,7 +26,7 @@ const snapFiles = new Map<string, Map<string, string>>()
 
 function installRestoreBuilder(): void {
   const require = createRequire(
-    new URL("../../../../../packages/guest/package.json", import.meta.url)
+    new URL("../package.json", import.meta.url)
   )
   const native = require("microsandbox/native") as {
     RestoreBuilder: unknown
@@ -160,7 +159,9 @@ test("screenshot, files, restore, and delete use the mocked guest", async () => 
   installRestoreBuilder()
   const { Checkpoint, Sandbox, SandboxNotFoundError, SnapshotNotFoundError } =
     await import("microsandbox")
-  const { answerGuest } = await import("../../../../host-agent/src/answer")
+  const { answerGuest } = await import(
+    "../../../apps/host-agent/src/answer"
+  )
   const snaps = new Set<string>(["snap-disk"])
   snapFiles.set("snap-disk", new Map([["/root/note", "from-snap"]]))
   const originalRemove = Checkpoint.remove

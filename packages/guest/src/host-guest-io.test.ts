@@ -1,15 +1,11 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 
-import {
-  answerGuest,
-  guestErrorPayload,
-} from "../../../../host-agent/src/answer"
 import { parseHostGuestRequest } from "@kompyutah/contracts"
 import type { HostGuestReply, HostGuestRequest } from "@kompyutah/domain"
-import { DesktopRuntimeError } from "@kompyutah/guest"
 
-import { createHostRpcMethods } from "./host-runtime-methods"
+import { answerGuest, guestErrorPayload } from "../../../apps/host-agent/src/answer"
+import { createHostRpcMethods, DesktopRuntimeError } from "./index"
 
 process.env.HOST_AGENT_RUNTIME = "fake"
 
