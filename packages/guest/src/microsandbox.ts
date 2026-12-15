@@ -539,7 +539,7 @@ export function createMicrosandboxRuntime(
           )
         }
         const name = options?.name ?? `snap-${sandboxId}`
-        const mode = options?.mode === "filesystem" ? "filesystem" : "full"
+        const mode = options?.mode === "full" ? "full" : "filesystem"
         const captured = await captureMicrosandboxCheckpoint(
           () =>
             sandbox.snapshotWith(name, (capture) =>
