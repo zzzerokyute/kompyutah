@@ -40,6 +40,7 @@ services:
       MICROSANDBOX_VNC_HOST: host-agent
       MICROSANDBOX_VNC_BIND: 0.0.0.0
       HEALTH_PORT: "3010"
+    restart: unless-stopped
     depends_on:
       nats:
         condition: service_healthy
@@ -73,6 +74,7 @@ services:
       BETTER_AUTH_SECRET: replace-with-openssl-rand-base64-32
       NEXT_PUBLIC_APP_URL: http://127.0.0.1:3000
       HEALTH_PORT: "3011"
+    restart: unless-stopped
     depends_on:
       postgres:
         condition: service_healthy
@@ -96,6 +98,7 @@ services:
       NEXT_PUBLIC_APP_URL: http://127.0.0.1:3000
       NEXT_PUBLIC_REALTIME_URL: http://127.0.0.1:3001
       REALTIME_VNC: fake
+    restart: unless-stopped
     ports:
       - "3001:3001"
     depends_on:
@@ -117,6 +120,7 @@ services:
       BETTER_AUTH_SECRET: replace-with-openssl-rand-base64-32
       NEXT_PUBLIC_APP_URL: http://localhost:3000
       NEXT_PUBLIC_REALTIME_URL: http://localhost:3001
+    restart: unless-stopped
     ports:
       - "3000:3000"
     depends_on:

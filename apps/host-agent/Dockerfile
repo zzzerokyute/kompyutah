@@ -16,5 +16,5 @@ COPY --from=deps /repo /repo
 WORKDIR /repo/apps/host-agent
 ENV NODE_ENV=production
 EXPOSE 3010
-HEALTHCHECK --interval=5s --timeout=3s --retries=12 CMD node -e "fetch('http://127.0.0.1:3010/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+HEALTHCHECK --interval=5s --timeout=3s --start-period=180s --retries=12 CMD node -e "fetch('http://127.0.0.1:3010/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 CMD ["node", "--experimental-strip-types", "--import", "/repo/scripts/register-ts-hooks.mjs", "src/main.ts"]

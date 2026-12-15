@@ -35,6 +35,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Secret loading waits for a late vault, then exits if it never answers**: The first vault read retries DNS (`EAI_AGAIN`, `ENOTFOUND`), connection failures, timeouts, and HTTP 5xx for up to three minutes with backoff and jitter. HTTP 4xx and a missing token fail immediately. A failed read is not kept, so a later call tries again. Web `register` exits non-zero when loading secrets throws, because Next otherwise logs the hook error and keeps serving. `compose.apps.yaml` restarts web, host-agent, realtime, and scheduler unless stopped. Each image healthcheck has a three-minute start period so that wait is not marked unhealthy.
+  - **Reason**: After a host reboot the web process started before the vault name resolved. The hook failed once, Next stayed up, and the container sat unhealthy until a manual restart.
+  - **Progress**: Done. The four app entrypoints already call `loadProcessSecrets` (`apps/web/instrumentation.ts`, `apps/host-agent/src/main.ts`, `apps/realtime/src/main.ts`, `apps/scheduler/src/main.ts`, `apps/scheduler/src/control.ts`).
+
 - **Restore stops the previous sandbox after the row points at the new one**: `kill` takes the desktop id, and snapshot restore passes the row id. The host `ensure-stopped` no longer looks up `desktop.sandbox_id`, which already holds the new sandbox. A failed stop is logged as `RESTORE_PREVIOUS_SANDBOX_KEPT` and leaves the new sandbox in place. A failed restore still does not stop the old sandbox.
   - **Reason**: After two restores one desktop had three running VMs. The lookup threw once the row was updated, and the error was discarded.
   - **Progress**: Done. Pause, terminate, observe, and snapshot still use the sandbox id currently stored on the row, so they do not hit this lookup.
