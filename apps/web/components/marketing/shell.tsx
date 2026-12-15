@@ -19,6 +19,7 @@ import {
 } from "@/components/marketing/hero-sound"
 import { authClient } from "@/lib/auth-client"
 import { CONNECT_LINKS, CONTACT_EMAIL } from "@/lib/official-links"
+import { SECURITY_POLICY_URL } from "@/lib/security-txt"
 
 type Toast = { title: string; message: string } | null
 type PenTone = "sumi" | "crimson" | "pen"
@@ -373,6 +374,16 @@ export function MarketingShell({ children }: { children: React.ReactNode }) {
                         >
                           disclaimer
                         </Link>
+                      </li>
+                      <li>
+                        <a
+                          href={SECURITY_POLICY_URL}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="transition-colors hover:text-[var(--fg-ink)]"
+                        >
+                          security
+                        </a>
                       </li>
                       <li>
                         <a
