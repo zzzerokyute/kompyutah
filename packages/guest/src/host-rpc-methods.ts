@@ -148,11 +148,11 @@ export function createHostRpcMethods(input: {
         action: "ensure-paused",
       })
     },
-    async kill(sandboxId) {
-      const desktopId = await input.desktopIdForSandbox(sandboxId)
+    async kill(sandboxId, desktopId) {
+      const id = desktopId ?? (await input.desktopIdForSandbox(sandboxId))
       await ask({
         commandId: randomUUID(),
-        desktopId,
+        desktopId: id,
         sandboxId,
         action: "ensure-stopped",
       })

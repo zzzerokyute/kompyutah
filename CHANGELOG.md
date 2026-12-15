@@ -35,6 +35,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Restore stops the previous sandbox after the row points at the new one**: `kill` takes the desktop id, and snapshot restore passes the row id. The host `ensure-stopped` no longer looks up `desktop.sandbox_id`, which already holds the new sandbox. A failed stop is logged as `RESTORE_PREVIOUS_SANDBOX_KEPT` and leaves the new sandbox in place. A failed restore still does not stop the old sandbox.
+  - **Reason**: After two restores one desktop had three running VMs. The lookup threw once the row was updated, and the error was discarded.
+  - **Progress**: Done. Pause, terminate, observe, and snapshot still use the sandbox id currently stored on the row, so they do not hit this lookup.
+
 - **A desktop checkpoint saves the disk**: Capture no longer calls a full memory fork. The desktop's VNC services are managed jobs, and microsandbox refuses a full fork while those jobs are active. A paused sandbox is not running, so a full snapshot is refused there too. The saved checkpoint is the disk. Open memory was already dropped by pause.
   - **Reason**: Nightly `capture-snapshot` failed on a running desktop with `full capture and fork are unavailable while managed jobs are active`, and on a paused desktop with `full snapshots require a running sandbox`.
   - **Progress**: Done. The pre-split path used the same `.full()` capture and did not stop the jobs.

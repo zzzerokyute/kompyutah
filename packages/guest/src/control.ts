@@ -36,7 +36,26 @@ export async function replaceDesktopSandbox<
   ) {
     try {
       await input.removePrevious(input.previousSandboxId)
-    } catch {}
+    } catch (error) {
+      const detail =
+        error instanceof Error
+          ? error.message
+          : "remove previous sandbox failed"
+      const hostCode =
+        error instanceof Error &&
+        "code" in error &&
+        typeof error.code === "string"
+          ? error.code
+          : undefined
+      console.error(
+        JSON.stringify({
+          code: "RESTORE_PREVIOUS_SANDBOX_KEPT",
+          sandboxId: input.previousSandboxId,
+          ...(hostCode ? { hostCode } : {}),
+          detail,
+        })
+      )
+    }
   }
   return created
 }

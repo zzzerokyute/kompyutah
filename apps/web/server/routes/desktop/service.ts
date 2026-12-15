@@ -1149,7 +1149,7 @@ export async function restoreDesktopSnapshot(
           .returning()
         updatedRow = updated
       },
-      removePrevious: (sandboxId) => runtime.kill(sandboxId),
+      removePrevious: (sandboxId) => runtime.kill(sandboxId, row.id),
     })
 
     if (!updatedRow) {
