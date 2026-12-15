@@ -8,7 +8,10 @@ Fixes go to the live service at https://kompyutah.com and to the latest `main` b
 
 ## Reporting
 
-Email [security@kompyutah.com](mailto:security@kompyutah.com).
+Use either private channel:
+
+- email [security@kompyutah.com](mailto:security@kompyutah.com)
+- GitHub private vulnerability reporting: open the repository's [Security tab](https://github.com/zzzerokyute/kompyutah/security) and choose "Report a vulnerability"
 
 Please do not open a public issue, pull request, or social post for a vulnerability.
 
