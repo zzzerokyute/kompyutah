@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Mail sender**: A sender interface picks Cloudflare Email Sending or a capture store. Capture is off unless `MAIL_CAPTURE=on` and `MAIL_CAPTURE_TOKEN` are both set, and `KOMPYUTAH_DEPLOYMENT=production` refuses it. `GET /api/mail-capture` returns stored messages for a bearer token. Cloudflare errors map to `recipient_not_verified` (10208), `domain_not_onboarded` (10204), `setup_in_progress` (10206), and `throttled` (429).
+  - **Reason**: Email sign-in needs a real sender, and non-production runs need a mailbox an agent can read without calling Cloudflare.
+  - **Progress**: Done for the sender, capture store, and error mapping. Sign-in plugins are not wired yet.
+
 ### Fixed
 
 - **Idle pause stops the guest before the row is marked paused**: The scheduler sends `ensure-paused` as a NATS request to `rpc.host.local` with `sandboxId` set to `desktop.sandbox_id`. host-agent stops that sandbox and keeps the disk. The row becomes `paused` and `vnc_url` is cleared only after the reply phase is `paused`. A failure logs `IDLE_PAUSE_FAILED` and leaves the row `running`.

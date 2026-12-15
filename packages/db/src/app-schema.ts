@@ -10,6 +10,18 @@ import {
 
 import { user } from "./auth-schema"
 
+export const mailCapture = pgTable(
+  "mail_capture",
+  {
+    id: text("id").primaryKey(),
+    recipient: text("recipient").notNull(),
+    subject: text("subject").notNull(),
+    body: text("body").notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [index("mail_capture_recipient_idx").on(table.recipient)]
+)
+
 export const host = pgTable("host", {
   id: text("id").primaryKey(),
   agentUrl: text("agent_url").notNull(),
