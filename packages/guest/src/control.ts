@@ -36,7 +36,26 @@ export async function replaceDesktopSandbox<
   ) {
     try {
       await input.removePrevious(input.previousSandboxId)
-    } catch {}
+    } catch (error) {
+      const detail =
+        error instanceof Error
+          ? error.message
+          : "remove previous sandbox failed"
+      const hostCode =
+        error instanceof Error &&
+        "code" in error &&
+        typeof error.code === "string"
+          ? error.code
+          : undefined
+      console.error(
+        JSON.stringify({
+          code: "RESTORE_PREVIOUS_SANDBOX_KEPT",
+          sandboxId: input.previousSandboxId,
+          ...(hostCode ? { hostCode } : {}),
+          detail,
+        })
+      )
+    }
   }
   return created
 }
@@ -83,6 +102,34 @@ export function applyCheckpointMode<T extends { full(): T }>(
   mode: "full" | "filesystem"
 ): T {
   return mode === "full" ? options.full() : options
+}
+
+export async function removeSnapshotAndGroup(input: {
+  snapshotId: string
+  getCheckpoint: (id: string) => Promise<{ group: string | null }>
+  removeCheckpoint: (id: string) => Promise<void>
+  getGroup: (name: string) => Promise<{ remove: () => Promise<unknown> }>
+  missing: (error: unknown) => boolean
+}): Promise<boolean> {
+  let groupName: string | null = null
+  let removed = false
+  try {
+    const checkpoint = await input.getCheckpoint(input.snapshotId)
+    groupName = checkpoint.group
+    await input.removeCheckpoint(input.snapshotId)
+    removed = true
+  } catch (error) {
+    if (!input.missing(error)) throw error
+  }
+  const group = groupName && groupName.length > 0 ? groupName : input.snapshotId
+  try {
+    const history = await input.getGroup(group)
+    await history.remove()
+    removed = true
+  } catch (error) {
+    if (!input.missing(error)) throw error
+  }
+  return removed
 }
 
 export async function captureMicrosandboxCheckpoint(

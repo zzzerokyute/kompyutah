@@ -11,7 +11,7 @@ import {
 import { connect, StringCodec } from "nats"
 
 import { loadProcessSecrets } from "@kompyutah/secrets"
-import { answerGuest } from "./answer"
+import { answerGuest, guestErrorPayload } from "./answer"
 import {
   hostCapacity,
   trackDesktopCommand,
@@ -146,20 +146,9 @@ for await (const message of rpc) {
     )
     if (message.reply) message.respond(sc.encode(JSON.stringify(reply)))
   } catch (error) {
-    const detail =
-      error instanceof Error ? error.message : "guest request failed"
-    const code =
-      error instanceof Error &&
-      "code" in error &&
-      typeof error.code === "string"
-        ? error.code
-        : undefined
-    const status =
-      error instanceof Error &&
-      "status" in error &&
-      typeof error.status === "number"
-        ? error.status
-        : undefined
+    const payload = guestErrorPayload(error)
+    const detail = typeof payload === "string" ? payload : payload.message
+    const code = typeof payload === "string" ? undefined : payload.code
     console.log(
       JSON.stringify({
         failed: true,
@@ -171,9 +160,7 @@ for await (const message of rpc) {
     if (message.reply) {
       message.respond(
         sc.encode(
-          code
-            ? JSON.stringify({ code, message: detail, status: status ?? 502 })
-            : detail
+          typeof payload === "string" ? payload : JSON.stringify(payload)
         )
       )
     }

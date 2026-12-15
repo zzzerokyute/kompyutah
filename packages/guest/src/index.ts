@@ -25,9 +25,14 @@ export {
 } from "./address"
 export { microsandboxVncPort } from "@kompyutah/desktop"
 export {
+  createHostRpcMethods,
+  sandboxRefFromHostReply,
+} from "./host-rpc-methods"
+export {
   applyCheckpointMode,
   bindRestoredSandbox,
   captureMicrosandboxCheckpoint,
+  removeSnapshotAndGroup,
   replaceDesktopSandbox,
   stopSandboxBounded,
   waitUntilSandboxStopped,

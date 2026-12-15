@@ -988,7 +988,7 @@ export async function createDesktopSnapshot(
   }
 
   const cleanName = input.name.trim().slice(0, 80) || "checkpoint"
-  const mode = input.mode === "filesystem" ? "filesystem" : "full"
+  const mode = "filesystem" as const
 
   try {
     const created = await runtime.snapshot(row.sandboxId, {
@@ -1149,7 +1149,7 @@ export async function restoreDesktopSnapshot(
           .returning()
         updatedRow = updated
       },
-      removePrevious: (sandboxId) => runtime.kill(sandboxId),
+      removePrevious: (sandboxId) => runtime.kill(sandboxId, row.id),
     })
 
     if (!updatedRow) {
