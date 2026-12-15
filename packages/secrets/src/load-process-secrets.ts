@@ -2,14 +2,29 @@ import { existsSync, readFileSync } from "node:fs"
 import { resolve } from "node:path"
 
 import { parseServerEnv, type ServerEnv } from "./parse-server-env"
+import {
+  isTransientSecretsError,
+  secretsErrorCode,
+  secretsErrorStatus,
+  secretsRetryBudgetMs,
+  secretsRetryWaitMs,
+} from "./secrets-retry"
 
 const VAULT_SECRET_PATH = "/v1/secret/data/kompyutah"
 
 let boot: Promise<ServerEnv> | undefined
 
 export function loadProcessSecrets(): Promise<ServerEnv> {
-  boot ??= readProcessSecrets()
-  return boot
+  if (boot) return boot
+  const pending = readProcessSecrets().then(
+    (value) => value,
+    (error: unknown) => {
+      if (boot === pending) boot = undefined
+      throw error
+    }
+  )
+  boot = pending
+  return pending
 }
 
 async function readProcessSecrets(): Promise<ServerEnv> {
@@ -50,18 +65,67 @@ export function applyEnvFile(env: NodeJS.ProcessEnv, filePath: string): void {
   }
 }
 
-async function readVaultSecret(
+class VaultStatusError extends Error {
+  readonly status: number
+
+  constructor(status: number) {
+    super(`Vault read failed (${status})`)
+    this.name = "VaultStatusError"
+    this.status = status
+  }
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms)
+  })
+}
+
+async function readVaultSecretOnce(
   addr: string,
   token: string
 ): Promise<Record<string, string>> {
-  if (token === "") throw new Error("VAULT_TOKEN is missing")
   const base = addr.endsWith("/") ? addr.slice(0, -1) : addr
   const response = await fetch(`${base}${VAULT_SECRET_PATH}`, {
     headers: { "X-Vault-Token": token },
     signal: AbortSignal.timeout(3_000),
   })
-  if (!response.ok) throw new Error(`Vault read failed (${response.status})`)
+  if (!response.ok) throw new VaultStatusError(response.status)
   return secretData(await response.json())
+}
+
+async function readVaultSecret(
+  addr: string,
+  token: string
+): Promise<Record<string, string>> {
+  if (token === "") throw new Error("VAULT_TOKEN is missing")
+  const started = Date.now()
+  const budget = secretsRetryBudgetMs()
+  let failedAttempts = 0
+  for (;;) {
+    try {
+      return await readVaultSecretOnce(addr, token)
+    } catch (error) {
+      if (!isTransientSecretsError(error)) throw error
+      const remaining = budget - (Date.now() - started)
+      if (remaining <= 0) throw error
+      failedAttempts += 1
+      const waitMs = Math.min(
+        secretsRetryWaitMs(failedAttempts, Math.random()),
+        remaining
+      )
+      console.error(
+        JSON.stringify({
+          event: "secrets_load_retry",
+          attempt: failedAttempts,
+          waitMs,
+          code: secretsErrorCode(error) ?? null,
+          status: secretsErrorStatus(error) ?? null,
+        })
+      )
+      await sleep(waitMs)
+    }
+  }
 }
 
 function secretData(body: unknown): Record<string, string> {
