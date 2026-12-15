@@ -13,7 +13,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - **Reason**: Email sign-in needs a real sender, and non-production runs need a mailbox an agent can read without calling Cloudflare.
   - **Progress**: Done for the sender, capture store, and error mapping. Sign-in plugins are not wired yet.
 
+- **Email OTP and magic link**: Better Auth email OTP (hashed, 300 seconds, 3 attempts, open sign-up) and magic link (hashed token, open sign-up) send through the mail sender. Password sign-up stays closed. Production rate limits use the `rateLimit` table, per IP on the plugin windows and per email (3 OTP sends and 5 magic links per 60 seconds). `KOMPYUTAH_AUTH_RATE_LIMIT=on` enables the same limits outside production.
+  - **Reason**: A person or an agent needs to sign in with email, and the limiter has to survive more than one process.
+  - **Progress**: Done for the server plugins and the rate-limit table. The sign-in page and the magic-link confirm step are not in this change.
+
 ### Fixed
+
+- **Email proof does not take over an unverified X-only user**: OTP and magic-link sign-in return the same invalid-code error when the mailbox belongs to a user whose only account is X and whose email is not verified. The user row, the X account row, and existing sessions stay as they are. A verified email still signs into that user and keeps the X account.
+  - **Reason**: Better Auth otherwise deletes every account and session on that user and signs the email proof in as them.
+  - **Progress**: Done for the before hook. The browser driver case lands with the verification script.
 
 - **Idle pause stops the guest before the row is marked paused**: The scheduler sends `ensure-paused` as a NATS request to `rpc.host.local` with `sandboxId` set to `desktop.sandbox_id`. host-agent stops that sandbox and keeps the disk. The row becomes `paused` and `vnc_url` is cleared only after the reply phase is `paused`. A failure logs `IDLE_PAUSE_FAILED` and leaves the row `running`.
   - **Reason**: The tick wrote `paused` and then published `ensure-paused` on `cmd.host.local`. The host-agent command subscription only updated its running count. It never called pause, so the VM stayed running. The command also omitted `sandbox_id`, so a legacy `desk-<userId>` name would not have been the one that stopped.

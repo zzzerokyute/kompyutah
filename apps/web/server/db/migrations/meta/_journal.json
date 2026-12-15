@@ -64,6 +64,13 @@
       "when": 1797200000000,
       "tag": "0008_mail_capture",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797201000000,
+      "tag": "0009_rate_limit",
+      "breakpoints": true
     }
   ]
 }
