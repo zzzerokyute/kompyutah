@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Copy prompt button width**: The hero stacks `copy prompt`, `copied`, and `copy failed` in one grid cell. Hidden labels use `visibility: hidden`, so the button stays as wide as the longest label.
+  - **Reason**: Switching the label was shifting the hero row.
+  - **Progress**: Done.
+
 ### Added
 
 - **Hero copy prompt**: The landing hero keeps `open your desktop` and replaces `watch it work` and `install mcp` with `copy prompt` and `read the docs`. `copy prompt` copies a four-line agent prompt that points at `/llms.txt`, then shows `copied` or `copy failed` for two seconds. `/llms.txt` is `text/plain` and lists the MCP endpoint, email or X sign-in, OAuth consent, and the MCP tool names.

@@ -517,12 +517,28 @@ export function Hero({
                   aria-live="polite"
                   className="btn-paper inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium"
                 >
-                  {promptPhase === "copied" ? (
-                    <Check className="size-3.5" aria-hidden />
-                  ) : (
-                    <Copy className="size-3.5" aria-hidden />
-                  )}
-                  <span>{copyPromptLabel(promptPhase)}</span>
+                  <span className="inline-grid size-3.5 shrink-0" aria-hidden>
+                    <Check
+                      className={`col-start-1 row-start-1 size-3.5 ${promptPhase === "copied" ? "" : "invisible"}`}
+                    />
+                    <Copy
+                      className={`col-start-1 row-start-1 size-3.5 ${promptPhase === "copied" ? "invisible" : ""}`}
+                    />
+                  </span>
+                  <span className="inline-grid">
+                    {(["idle", "copied", "failed"] as const).map((phase) => {
+                      const active = phase === promptPhase
+                      return (
+                        <span
+                          key={phase}
+                          className={`col-start-1 row-start-1 ${active ? "" : "invisible"}`}
+                          aria-hidden={active ? undefined : true}
+                        >
+                          {copyPromptLabel(phase)}
+                        </span>
+                      )
+                    })}
+                  </span>
                 </button>
                 <Link
                   href="/docs"
