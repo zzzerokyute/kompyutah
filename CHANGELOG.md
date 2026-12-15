@@ -15,6 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Vulnerability disclosure**: `SECURITY.md` describes how to report a vulnerability in private, what is in scope, and that there is no bug bounty and no security audit. `GET /.well-known/security.txt` and `GET /security.txt` return `text/plain` with the contact, expiry, policy, language, and canonical URL. The marketing footer links to the policy.
+  - **Reason**: People asking about a security audit need a disclosure path before any review exists.
+  - **Progress**: Done. This is a disclosure policy, not an audit.
+
 - **Hero copy prompt**: The landing hero keeps `open your desktop` and replaces `watch it work` and `install mcp` with `copy prompt` and `read the docs`. `copy prompt` copies a four-line agent prompt that points at `/llms.txt`, then shows `copied` or `copy failed` for two seconds. `/llms.txt` is `text/plain` and lists the MCP endpoint, email or X sign-in, OAuth consent, and the MCP tool names.
   - **Reason**: An agent should be able to connect from a pasted prompt, and the overview it fetches has to match the server.
   - **Progress**: Done.
