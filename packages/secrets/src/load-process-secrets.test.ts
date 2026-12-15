@@ -22,9 +22,25 @@ const present = {
   DATABASE_URL: "postgres://kompyutah:kompyutah@localhost:5432/kompyutah",
 }
 
-if (process.env.BOOT_FIXTURE === "1") {
+if (process.env.BOOT_FIXTURE === "1" || process.env.BOOT_FIXTURE === "twice") {
   const { loadProcessSecrets } = await import("./load-process-secrets")
   try {
+    if (process.env.BOOT_FIXTURE === "twice") {
+      let first = "loaded"
+      try {
+        await loadProcessSecrets()
+      } catch {
+        first = "failed"
+      }
+      const parsed = await loadProcessSecrets()
+      process.stdout.write(
+        JSON.stringify({
+          first,
+          database: parsed.DATABASE_URL,
+        })
+      )
+      process.exit(0)
+    }
     const parsed = await loadProcessSecrets()
     process.stdout.write(
       JSON.stringify({
@@ -38,6 +54,13 @@ if (process.env.BOOT_FIXTURE === "1") {
     process.stderr.write(message)
     process.exit(1)
   }
+}
+
+if (process.env.BOOT_FIXTURE === "instrumentation") {
+  const { register } = await import("../../../apps/web/instrumentation")
+  await register()
+  process.stdout.write("still-running")
+  process.exit(0)
 }
 
 const root = fileURLToPath(new URL("../../..", import.meta.url))
@@ -75,12 +98,13 @@ function boot(
 }
 
 function childEnv(
-  extra: Record<string, string | undefined>
+  extra: Record<string, string | undefined>,
+  fixture = "1"
 ): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = {
     PATH: process.env.PATH,
     HOME: process.env.HOME,
-    BOOT_FIXTURE: "1",
+    BOOT_FIXTURE: fixture,
     NODE_ENV: extra.NODE_ENV === "production" ? "production" : "development",
   }
   for (const [key, value] of Object.entries(extra)) {
@@ -96,9 +120,22 @@ function writeEnv(dir: string, values: Record<string, string>) {
 }
 
 function listen(
-  secret: Record<string, string>
+  secret: Record<string, string>,
+  options?: {
+    port?: number
+    onRequest?: (index: number) => number | undefined
+  }
 ): Promise<{ url: string; close: () => Promise<void> }> {
+  let requests = 0
   const server: Server = createServer((req, res) => {
+    const index = requests
+    requests += 1
+    const override = options?.onRequest?.(index)
+    if (override !== undefined) {
+      res.writeHead(override)
+      res.end()
+      return
+    }
     if (req.headers["x-vault-token"] !== "test-token") {
       res.writeHead(403)
       res.end()
@@ -113,7 +150,7 @@ function listen(
     res.end(JSON.stringify({ data: { data: secret } }))
   })
   return new Promise((resolve, reject) => {
-    server.listen(0, "127.0.0.1", () => {
+    server.listen(options?.port ?? 0, "127.0.0.1", () => {
       const address = server.address()
       if (address === null || typeof address === "string") {
         reject(new Error("vault test server has no port"))
@@ -213,6 +250,172 @@ test("Vault replaces the same key from the env file", async () => {
     assert.equal(result.status, 0, result.stderr)
     assert.equal(JSON.parse(result.stdout).database, accepted.DATABASE_URL)
     assert.equal(JSON.parse(result.stdout).database, vaultUrl)
+  } finally {
+    await vault.close()
+  }
+})
+
+function freePort(): Promise<number> {
+  const server = createServer()
+  return new Promise((resolve, reject) => {
+    server.listen(0, "127.0.0.1", () => {
+      const address = server.address()
+      if (address === null || typeof address === "string") {
+        reject(new Error("no port"))
+        return
+      }
+      const port = address.port
+      server.close((error) => (error ? reject(error) : resolve(port)))
+    })
+  })
+}
+
+test("a vault client error is not retried", async () => {
+  const vault = await listen(present, { onRequest: () => 401 })
+  try {
+    const dir = mkdtempSync(join(tmpdir(), "kompyutah-vault-"))
+    const started = Date.now()
+    const result = await boot(
+      dir,
+      childEnv({ VAULT_ADDR: vault.url, VAULT_TOKEN: "test-token" })
+    )
+    assert.equal(result.status, 1)
+    assert.match(result.stderr, /Vault read failed \(401\)/)
+    assert.equal(result.stderr.includes("secrets_load_retry"), false)
+    assert.equal(result.stderr.includes("test-token"), false)
+    assert.ok(Date.now() - started < 3_000)
+  } finally {
+    await vault.close()
+  }
+})
+
+test("a vault 503 is retried and then accepted", async () => {
+  let failures = 0
+  const vault = await listen(present, {
+    onRequest: () => {
+      if (failures < 2) {
+        failures += 1
+        return 503
+      }
+      return undefined
+    },
+  })
+  try {
+    const dir = mkdtempSync(join(tmpdir(), "kompyutah-vault-"))
+    const result = await boot(
+      dir,
+      childEnv({ VAULT_ADDR: vault.url, VAULT_TOKEN: "test-token" })
+    )
+    assert.equal(result.status, 0, result.stderr)
+    assert.equal(JSON.parse(result.stdout).database, present.DATABASE_URL)
+    assert.match(result.stderr, /secrets_load_retry/)
+    assert.equal(result.stderr.includes("test-token"), false)
+    assert.equal(failures, 2)
+  } finally {
+    await vault.close()
+  }
+})
+
+test("a failed vault read is not kept as the loaded secret", async () => {
+  let failures = 0
+  const vault = await listen(present, {
+    onRequest: () => {
+      if (failures < 1) {
+        failures += 1
+        return 500
+      }
+      return undefined
+    },
+  })
+  try {
+    const dir = mkdtempSync(join(tmpdir(), "kompyutah-vault-"))
+    const result = await boot(
+      dir,
+      childEnv(
+        {
+          VAULT_ADDR: vault.url,
+          VAULT_TOKEN: "test-token",
+          SECRETS_RETRY_BUDGET_MS: "0",
+        },
+        "twice"
+      )
+    )
+    assert.equal(result.status, 0, result.stderr)
+    const body = JSON.parse(result.stdout) as {
+      first: string
+      database: string
+    }
+    assert.equal(body.first, "failed")
+    assert.equal(body.database, present.DATABASE_URL)
+  } finally {
+    await vault.close()
+  }
+})
+
+test("an unreachable vault that answers later is loaded without a restart", async () => {
+  const port = await freePort()
+  const dir = mkdtempSync(join(tmpdir(), "kompyutah-vault-"))
+  const started = Date.now()
+  const pending = boot(
+    dir,
+    childEnv({
+      VAULT_ADDR: `http://127.0.0.1:${port}`,
+      VAULT_TOKEN: "test-token",
+    })
+  )
+  await new Promise((resolve) => setTimeout(resolve, 20_000))
+  const vault = await listen(present, { port })
+  try {
+    const result = await pending
+    const elapsed = Date.now() - started
+    assert.equal(result.status, 0, result.stderr)
+    assert.equal(JSON.parse(result.stdout).database, present.DATABASE_URL)
+    assert.match(result.stderr, /secrets_load_retry/)
+    assert.match(result.stderr, /ECONNREFUSED/)
+    assert.equal(result.stderr.includes("test-token"), false)
+    assert.ok(elapsed >= 20_000)
+    assert.ok(elapsed < 90_000)
+  } finally {
+    await vault.close()
+  }
+})
+
+test("an unreachable vault exits non-zero when the retry budget is spent", async () => {
+  const port = await freePort()
+  const dir = mkdtempSync(join(tmpdir(), "kompyutah-vault-"))
+  const started = Date.now()
+  const result = await boot(
+    dir,
+    childEnv({
+      VAULT_ADDR: `http://127.0.0.1:${port}`,
+      VAULT_TOKEN: "test-token",
+      SECRETS_RETRY_BUDGET_MS: "1500",
+    })
+  )
+  const elapsed = Date.now() - started
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /fetch failed/)
+  assert.match(result.stderr, /secrets_load_retry/)
+  assert.equal(result.stderr.includes("test-token"), false)
+  assert.ok(elapsed >= 1_500)
+  assert.ok(elapsed < 15_000)
+})
+
+test("a failed instrumentation hook exits instead of staying up", async () => {
+  const vault = await listen(present, { onRequest: () => 403 })
+  try {
+    const dir = mkdtempSync(join(tmpdir(), "kompyutah-vault-"))
+    const result = await boot(
+      dir,
+      childEnv(
+        { VAULT_ADDR: vault.url, VAULT_TOKEN: "test-token" },
+        "instrumentation"
+      )
+    )
+    assert.equal(result.status, 1)
+    assert.equal(result.stdout.includes("still-running"), false)
+    assert.match(result.stderr, /secrets_load_failed/)
+    assert.equal(result.stderr.includes("test-token"), false)
   } finally {
     await vault.close()
   }
