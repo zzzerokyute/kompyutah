@@ -785,7 +785,7 @@ export function DesktopConsole({
     try {
       const res = await api.desktop.snapshots.post({
         name: clean,
-        mode: "full",
+        mode: "filesystem",
       })
       if (res.error) {
         setErrorMessage(

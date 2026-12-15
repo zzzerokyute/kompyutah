@@ -1,8 +1,5 @@
 import "server-only"
 
-import { randomUUID } from "node:crypto"
-
-import type { HostGuestReply } from "@kompyutah/domain"
 import { eq } from "drizzle-orm"
 
 import { db } from "@/server/db"
@@ -10,29 +7,8 @@ import { desktop } from "@kompyutah/db/schema"
 import { env } from "@/server/env"
 
 import { askHost } from "./host-rpc"
-import { sandboxRefFromHostReply } from "./host-runtime-reply"
-import {
-  DesktopRuntimeError,
-  microsandboxVncUrl,
-  type DesktopCommandResult,
-  type DesktopRuntime,
-  type DesktopSandboxRef,
-  type ObservedSandbox,
-} from "@kompyutah/guest"
-
-const NOT_CONFIGURED = {
-  status: 503 as const,
-  code: "HOST_AGENT_NOT_CONFIGURED",
-  message: "The host agent is not available.",
-}
-
-function unsupported(method: string): never {
-  throw new DesktopRuntimeError(
-    `${method} is not a host RPC`,
-    502,
-    "DESKTOP_RUNTIME_ERROR"
-  )
-}
+import { createHostRpcMethods } from "@kompyutah/guest"
+import { DesktopRuntimeError, type DesktopRuntime } from "@kompyutah/guest"
 
 async function desktopIdForUser(userId: string): Promise<string> {
   const [row] = await db
@@ -66,150 +42,11 @@ async function desktopIdForSandbox(sandboxId: string): Promise<string> {
   return row.id
 }
 
-function observedPhase(phase: string): ObservedSandbox {
-  switch (phase) {
-    case "running":
-    case "paused":
-    case "stopped":
-    case "crashed":
-    case "missing":
-      return phase
-    case "starting":
-    case "pausing":
-      return "running"
-    default:
-      return "crashed"
-  }
-}
-
-function commandResult(reply: HostGuestReply): DesktopCommandResult {
-  return {
-    stdout: reply.stdout ?? "",
-    stderr: reply.stderr ?? "",
-    exitCode: reply.exitCode ?? 0,
-  }
-}
-
 export function createHostRpcRuntime(): DesktopRuntime {
-  return {
-    kind: "microsandbox",
-    isConfigured: () => true,
-    notConfigured: NOT_CONFIGURED,
-    async create(input) {
-      const desktopId = await desktopIdForUser(input.userId)
-      const reply = await askHost({
-        commandId: randomUUID(),
-        desktopId,
-        action: "ensure-running",
-      })
-      return sandboxRefFromHostReply(reply)
-    },
-    async restore() {
-      return unsupported("restore")
-    },
-    async get(sandboxId) {
-      const desktopId = await desktopIdForSandbox(sandboxId)
-      const reply = await askHost({
-        commandId: randomUUID(),
-        desktopId,
-        sandboxId,
-        action: "status",
-      })
-      if (reply.sandboxId === null || reply.phase === "missing") return null
-      if (reply.phase === "running") {
-        return { sandboxId: reply.sandboxId, state: "running" }
-      }
-      if (
-        reply.phase === "paused" ||
-        reply.phase === "stopped" ||
-        reply.phase === "crashed"
-      ) {
-        return { sandboxId: reply.sandboxId, state: "paused" }
-      }
-      return null
-    },
-    async observe(sandboxId) {
-      const desktopId = await desktopIdForSandbox(sandboxId)
-      const reply = await askHost({
-        commandId: randomUUID(),
-        desktopId,
-        sandboxId,
-        action: "observe",
-      })
-      return observedPhase(reply.phase)
-    },
-    async resume(sandboxId): Promise<DesktopSandboxRef> {
-      const desktopId = await desktopIdForSandbox(sandboxId)
-      const reply = await askHost({
-        commandId: randomUUID(),
-        desktopId,
-        sandboxId,
-        action: "ensure-running",
-      })
-      return sandboxRefFromHostReply(reply)
-    },
-    async pause(sandboxId) {
-      const desktopId = await desktopIdForSandbox(sandboxId)
-      await askHost({
-        commandId: randomUUID(),
-        desktopId,
-        sandboxId,
-        action: "ensure-paused",
-      })
-    },
-    async kill(sandboxId) {
-      const desktopId = await desktopIdForSandbox(sandboxId)
-      await askHost({
-        commandId: randomUUID(),
-        desktopId,
-        sandboxId,
-        action: "ensure-stopped",
-      })
-    },
-    vncUrl(sandboxId, _domain, options) {
-      return microsandboxVncUrl(sandboxId, env.MICROSANDBOX_VNC_HOST, options)
-    },
-    async snapshot(sandboxId, options) {
-      const desktopId = await desktopIdForSandbox(sandboxId)
-      const reply = await askHost({
-        commandId: randomUUID(),
-        desktopId,
-        sandboxId,
-        action: "capture-snapshot",
-        ...(options?.name ? { snapshotId: options.name } : {}),
-      })
-      const snapshotId = reply.stdout
-      if (!snapshotId) {
-        throw new DesktopRuntimeError(
-          "Host agent did not return a snapshot id",
-          502,
-          "DESKTOP_RUNTIME_ERROR"
-        )
-      }
-      return { snapshotId, names: [snapshotId] }
-    },
-    async deleteSnapshot() {
-      return unsupported("deleteSnapshot")
-    },
-    async run(sandboxId, command) {
-      const desktopId = await desktopIdForSandbox(sandboxId)
-      const reply = await askHost({
-        commandId: randomUUID(),
-        desktopId,
-        sandboxId,
-        action: "shell",
-        command,
-      })
-      return commandResult(reply)
-    },
-    async readFile() {
-      return unsupported("readFile")
-    },
-    async writeFile() {
-      return unsupported("writeFile")
-    },
-    async screenshot() {
-      return unsupported("screenshot")
-    },
-  }
+  return createHostRpcMethods({
+    ask: askHost,
+    desktopIdForUser,
+    desktopIdForSandbox,
+    vncHost: env.MICROSANDBOX_VNC_HOST,
+  })
 }

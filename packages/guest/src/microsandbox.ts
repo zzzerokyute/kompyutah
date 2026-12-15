@@ -4,6 +4,7 @@ import {
   Checkpoint,
   Sandbox,
   SandboxNotFoundError,
+  Snapshot,
   SnapshotNotFoundError,
 } from "microsandbox"
 import { RestoreBuilder } from "microsandbox/native"
@@ -27,6 +28,7 @@ import {
   bindRestoredSandbox,
   applyCheckpointMode,
   captureMicrosandboxCheckpoint,
+  removeSnapshotAndGroup,
   stopSandboxBounded,
   waitUntilSandboxStopped,
 } from "./control"
@@ -539,7 +541,7 @@ export function createMicrosandboxRuntime(
           )
         }
         const name = options?.name ?? `snap-${sandboxId}`
-        const mode = options?.mode === "filesystem" ? "filesystem" : "full"
+        const mode = options?.mode === "full" ? "full" : "filesystem"
         const captured = await captureMicrosandboxCheckpoint(
           () =>
             sandbox.snapshotWith(name, (capture) =>
@@ -554,10 +556,14 @@ export function createMicrosandboxRuntime(
     },
     async deleteSnapshot(snapshotId) {
       try {
-        await Checkpoint.remove(snapshotId)
-        return true
+        return await removeSnapshotAndGroup({
+          snapshotId,
+          getCheckpoint: (id) => Checkpoint.get(id),
+          removeCheckpoint: (id) => Checkpoint.remove(id),
+          getGroup: (name) => Snapshot.get(name),
+          missing: (error) => error instanceof SnapshotNotFoundError,
+        })
       } catch (error) {
-        if (error instanceof SnapshotNotFoundError) return false
         fail(error, "MSB_SNAPSHOT_DELETE_FAILED")
       }
     },

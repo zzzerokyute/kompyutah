@@ -91,7 +91,10 @@ export async function answerMicrosandbox(
 ): Promise<HostGuestReply> {
   const { microsandboxName } = await import("@kompyutah/guest")
   const guest = await runtime()
-  const sandboxId = request.sandboxId ?? microsandboxName(request.desktopId)
+  const sandboxId =
+    "sandboxId" in request && request.sandboxId
+      ? request.sandboxId
+      : microsandboxName(request.desktopId)
   switch (request.action) {
     case "ensure-running": {
       if (request.sandboxId) {
@@ -169,6 +172,55 @@ export async function answerMicrosandbox(
         stderr: result.stderr,
         exitCode: result.exitCode,
       })
+    }
+    case "screenshot": {
+      const png = await guest.screenshot(sandboxId, request.desktopId)
+      const phase = await guest.observe(sandboxId)
+      return replyFor(sandboxId, phase, { stdout: png })
+    }
+    case "read-file": {
+      const text = await guest.readFile(
+        sandboxId,
+        request.path,
+        request.desktopId
+      )
+      const phase = await guest.observe(sandboxId)
+      return replyFor(sandboxId, phase, { stdout: text })
+    }
+    case "write-file": {
+      await guest.writeFile(
+        sandboxId,
+        request.path,
+        request.content,
+        request.desktopId
+      )
+      const phase = await guest.observe(sandboxId)
+      return replyFor(sandboxId, phase, { stdout: "", exitCode: 0 })
+    }
+    case "restore-snapshot": {
+      const created = await guest.restore({
+        snapshotId: request.snapshotId,
+        userId: request.desktopId,
+      })
+      if (typeof created.vncPort !== "number") {
+        throw new Error(
+          `sandbox ${created.sandboxId} is running without a VNC port`
+        )
+      }
+      return {
+        sandboxId: created.sandboxId,
+        phase: "running",
+        vncPort: created.vncPort,
+      }
+    }
+    case "delete-snapshot": {
+      const removed = await guest.deleteSnapshot(request.snapshotId)
+      return {
+        sandboxId: null,
+        phase: "stopped",
+        stdout: removed ? "true" : "false",
+        exitCode: removed ? 0 : 1,
+      }
     }
     default: {
       const unreachable: never = request
