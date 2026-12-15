@@ -11,6 +11,19 @@ function escapeHtml(value: string): string {
     .replaceAll('"', "&quot;")
 }
 
+function requestOrigin(request: Request): string {
+  const forwarded = request.headers.get("x-forwarded-host")
+  const host =
+    (forwarded ?? request.headers.get("host") ?? "").split(",")[0]?.trim() ?? ""
+  if (host !== "") {
+    const proto = (request.headers.get("x-forwarded-proto") ?? "http")
+      .split(",")[0]
+      ?.trim()
+    return `${proto}://${host}`
+  }
+  return new URL(request.url).origin
+}
+
 function sameOriginCallback(value: string, origin: string): string {
   if (value.trim() === "") return `${origin}/`
   try {
@@ -25,11 +38,12 @@ function sameOriginCallback(value: string, origin: string): string {
 }
 
 export function GET(request: Request) {
+  const origin = requestOrigin(request)
   const url = new URL(request.url)
   const token = url.searchParams.get("token") ?? ""
   const callbackURL = sameOriginCallback(
     url.searchParams.get("callbackURL") ?? "",
-    url.origin
+    origin
   )
   const html = `<!doctype html>
 <html lang="en">
@@ -53,19 +67,19 @@ export function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const url = new URL(request.url)
+  const origin = requestOrigin(request)
   const form = await request.formData()
   const token = String(form.get("token") ?? "")
   const callbackURL = sameOriginCallback(
     String(form.get("callbackURL") ?? ""),
-    url.origin
+    origin
   )
   if (token === "") {
     return new Response("This sign-in link is no longer valid.", {
       status: 400,
     })
   }
-  const verify = new URL(`${authBasePath}/magic-link/verify`, url.origin)
+  const verify = new URL(`${authBasePath}/magic-link/verify`, origin)
   verify.searchParams.set("token", token)
   verify.searchParams.set("callbackURL", callbackURL)
   const response = await fetch(verify, {
@@ -81,6 +95,13 @@ export async function POST(request: Request) {
   }
   const location = response.headers.get("location")
   if (location && response.status >= 300 && response.status < 400) {
+    const failed = new URL(location, origin).searchParams.has("error")
+    if (failed) {
+      return new Response("This sign-in link is no longer valid.", {
+        status: 400,
+        headers,
+      })
+    }
     headers.set("location", location)
     return new Response(null, { status: response.status, headers })
   }
