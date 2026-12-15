@@ -734,6 +734,121 @@ async function caseNegative() {
   })
 }
 
+async function seedXUser(email, verified) {
+  const userId = randomBytes(12).toString("hex")
+  const accountRowId = randomBytes(12).toString("hex")
+  const sessionId = randomBytes(12).toString("hex")
+  await withDb(async (client) => {
+    await client.query(
+      `INSERT INTO "user" (id, name, email, email_verified, created_at, updated_at)
+       VALUES ($1, 'X User', $2, $3, now(), now())`,
+      [userId, email, verified]
+    )
+    await client.query(
+      `INSERT INTO account (id, account_id, provider_id, user_id, created_at, updated_at)
+       VALUES ($1, $2, 'twitter', $3, now(), now())`,
+      [accountRowId, `tw-${accountRowId}`, userId]
+    )
+    await client.query(
+      `INSERT INTO session (id, expires_at, token, created_at, updated_at, user_id)
+       VALUES ($1, now() + interval '1 day', $2, now(), now(), $3)`,
+      [sessionId, randomBytes(16).toString("hex"), userId]
+    )
+  })
+  return userId
+}
+
+async function xRows(email) {
+  return withDb(async (client) => {
+    const users = await client.query(
+      `SELECT id, email_verified FROM "user" WHERE email = $1 ORDER BY id`,
+      [email]
+    )
+    const ids = users.rows.map((row) => row.id)
+    const accounts = await client.query(
+      `SELECT id, provider_id, user_id FROM account WHERE user_id = ANY($1::text[]) ORDER BY id`,
+      [ids]
+    )
+    const sessions = await client.query(
+      `SELECT id, user_id FROM session WHERE user_id = ANY($1::text[]) ORDER BY id`,
+      [ids]
+    )
+    return {
+      users: users.rows,
+      accounts: accounts.rows,
+      sessions: sessions.rows,
+    }
+  })
+}
+
+async function caseXOnly() {
+  const transcript = []
+  const blockedEmail = emailAddress("x-only")
+  const userId = await seedXUser(blockedEmail, false)
+  const before = await xRows(blockedEmail)
+  await sendOtp(transcript, blockedEmail)
+  const otp = otpFrom(await waitMail(blockedEmail))
+  const otpTry = await signOtp(transcript, new Jar(), blockedEmail, otp)
+  const link = await openMagic(transcript, blockedEmail, `${ORIGIN}/`)
+  const parsed = new URL(link)
+  const posted = await http(
+    transcript,
+    "x-only-magic-post",
+    `${ORIGIN}/auth/magic-link/confirm`,
+    {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        token: parsed.searchParams.get("token") ?? "",
+        callbackURL: parsed.searchParams.get("callbackURL") ?? `${ORIGIN}/`,
+      }),
+    }
+  )
+  const after = await xRows(blockedEmail)
+  const blockedOk =
+    otpTry.response.status >= 400 &&
+    posted.response.status >= 400 &&
+    JSON.stringify(before) === JSON.stringify(after) &&
+    after.users.length === 1 &&
+    after.users[0].id === userId &&
+    after.users[0].email_verified === false &&
+    after.accounts.length === 1 &&
+    after.accounts[0].provider_id === "twitter" &&
+    after.sessions.length === 1
+
+  const verifiedEmail = emailAddress("x-verified")
+  const verifiedId = await seedXUser(verifiedEmail, true)
+  await sendOtp(transcript, verifiedEmail)
+  const verified = await signOtp(
+    transcript,
+    new Jar(),
+    verifiedEmail,
+    otpFrom(await waitMail(verifiedEmail))
+  )
+  const kept = await xRows(verifiedEmail)
+  const verifiedOk =
+    verified.response.status === 200 &&
+    kept.users.length === 1 &&
+    kept.users[0].id === verifiedId &&
+    kept.users[0].email_verified === true &&
+    kept.accounts.length === 1 &&
+    kept.accounts[0].provider_id === "twitter" &&
+    kept.sessions.length >= 1
+
+  record({
+    id: "x-only-unverified-blocked",
+    ok: blockedOk,
+    note: `otp ${otpTry.response.status} magic ${posted.response.status}`,
+    transcript,
+  })
+  record({
+    id: "x-verified-email-signin",
+    ok: verifiedOk,
+    note: `sign ${verified.response.status}`,
+    transcript: [],
+  })
+}
+
 async function caseRateLimit() {
   const transcript = []
   const email = emailAddress("rate")
@@ -772,6 +887,7 @@ async function main() {
   await mcpFlow("otp")
   await mcpFlow("magic")
   await caseNegative()
+  await caseXOnly()
   const summary = results.map(({ id, ok, note }) => ({
     id,
     pass: ok ? "PASS" : "FAIL",

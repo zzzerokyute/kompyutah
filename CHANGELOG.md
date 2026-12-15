@@ -37,7 +37,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Email proof does not take over an unverified X-only user**: OTP and magic-link sign-in return the same invalid-code error when the mailbox belongs to a user whose only account is X and whose email is not verified. The user row, the X account row, and existing sessions stay as they are. A verified email still signs into that user and keeps the X account.
   - **Reason**: Better Auth otherwise deletes every account and session on that user and signs the email proof in as them.
-  - **Progress**: Done for the before hook. The browser driver case lands with the verification script.
+  - **Progress**: Done. The driver seeds an X-only unverified user and a verified X user.
 
 - **Idle pause stops the guest before the row is marked paused**: The scheduler sends `ensure-paused` as a NATS request to `rpc.host.local` with `sandboxId` set to `desktop.sandbox_id`. host-agent stops that sandbox and keeps the disk. The row becomes `paused` and `vnc_url` is cleared only after the reply phase is `paused`. A failure logs `IDLE_PAUSE_FAILED` and leaves the row `running`.
   - **Reason**: The tick wrote `paused` and then published `ensure-paused` on `cmd.host.local`. The host-agent command subscription only updated its running count. It never called pause, so the VM stayed running. The command also omitted `sandbox_id`, so a legacy `desk-<userId>` name would not have been the one that stopped.

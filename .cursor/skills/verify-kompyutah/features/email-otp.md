@@ -36,5 +36,7 @@ Exit 0. Every case prints `PASS`:
 - wrong OTP, expired OTP, and exhausted attempts are rejected
 - password sign-up stays closed
 - X sign-in is not closed
+- an X-only user with an unverified email is rejected by OTP and by magic link, and the user, X account, and session rows stay the same
+- an X user with a verified email still signs in by OTP and keeps the X account
 
 Do not record tokens, codes, or mailbox bodies in the repo.
