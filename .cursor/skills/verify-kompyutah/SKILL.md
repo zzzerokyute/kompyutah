@@ -70,6 +70,8 @@ Pass for home is status 200 and the saved body contains `open your desktop`.
 
 Feature recipes live in `features/`. Read `features/README.md` first.
 
+Email OTP and magic link, including MCP OAuth after either one, are `features/email-otp.md`. The driver is `scripts/email-otp.mjs`. It needs `KOMPYUTAH_ORIGIN` and `MAIL_CAPTURE_TOKEN`.
+
 ## Evidence
 
 Write proof under `.cursor/skills/verify-kompyutah/artifacts/<feature>/`. Keep the action and the resulting state: response status plus body excerpt, or a browser snapshot that shows the heading after the click. Do not treat a process start as proof.

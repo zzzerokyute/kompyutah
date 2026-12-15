@@ -21,6 +21,7 @@ This directory is the maintained source for verifying user-facing Kompyutah beha
 
 - [Home](./home.md) covers the marketing page and the signed-out desktop link.
 - [Sign-in](./sign-in.md) covers `/auth/sign-in` rendering.
+- [Email OTP](./email-otp.md) covers email codes, magic links, and MCP OAuth after either one.
 - [Desktop](./desktop.md) covers the signed-out gate. A guest and VNC frame need a session and a runtime.
 - [Docs](./docs.md) covers `/docs` and the MCP install heading.
 - [Idle pause](./idle-pause.md) covers the scheduler stopping the guest VM, then a resume that keeps the disk.
