@@ -92,7 +92,53 @@ export function parseHostGuestRequest(value: unknown): HostGuestRequest {
       ...optionalSandboxId(record),
     }
   }
+  if (action === "screenshot") {
+    return { commandId, desktopId, action, ...optionalSandboxId(record) }
+  }
+  if (action === "read-file" || action === "write-file") {
+    const path = requiredText(record, "path")
+    if (action === "read-file") {
+      return {
+        commandId,
+        desktopId,
+        action,
+        path,
+        ...optionalSandboxId(record),
+      }
+    }
+    return {
+      commandId,
+      desktopId,
+      action,
+      path,
+      content: requireString(record, "content"),
+      ...optionalSandboxId(record),
+    }
+  }
+  if (action === "restore-snapshot") {
+    return {
+      commandId,
+      desktopId,
+      action,
+      snapshotId: requiredText(record, "snapshotId"),
+      ...optionalSandboxId(record),
+    }
+  }
+  if (action === "delete-snapshot") {
+    return {
+      commandId,
+      desktopId,
+      action,
+      snapshotId: requiredText(record, "snapshotId"),
+    }
+  }
   throw new Error("unknown action")
+}
+
+function requiredText(record: Record<string, unknown>, key: string): string {
+  const value = requireString(record, key)
+  if (value.length === 0) throw new Error(`${key} is missing`)
+  return value
 }
 
 function optionalSandboxId(record: Record<string, unknown>): {

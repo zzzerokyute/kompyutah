@@ -76,6 +76,80 @@ test("parseDesktopCommand rejects a host guest action", () => {
   )
 })
 
+test("file, screenshot, and snapshot requests round-trip", () => {
+  const read = {
+    commandId: "cmd-r",
+    desktopId: "desktop-1",
+    sandboxId: "desk-1",
+    action: "read-file" as const,
+    path: "/root/note",
+  }
+  const write = {
+    commandId: "cmd-w",
+    desktopId: "desktop-1",
+    sandboxId: "desk-1",
+    action: "write-file" as const,
+    path: "/root/note",
+    content: "",
+  }
+  const shot = {
+    commandId: "cmd-s",
+    desktopId: "desktop-1",
+    sandboxId: "desk-1",
+    action: "screenshot" as const,
+  }
+  const restore = {
+    commandId: "cmd-v",
+    desktopId: "desktop-1",
+    action: "restore-snapshot" as const,
+    snapshotId: "snap-1",
+  }
+  const remove = {
+    commandId: "cmd-d",
+    desktopId: "snap-1",
+    action: "delete-snapshot" as const,
+    snapshotId: "snap-1",
+  }
+  for (const request of [read, write, shot, restore, remove]) {
+    assert.deepEqual(
+      parseHostGuestRequest(JSON.parse(JSON.stringify(request))),
+      request
+    )
+  }
+})
+
+test("a file request without a path throws", () => {
+  assert.throws(
+    () =>
+      parseHostGuestRequest({
+        commandId: "cmd-1",
+        desktopId: "desktop-1",
+        action: "read-file",
+        path: "",
+      }),
+    /path is missing/
+  )
+  assert.throws(
+    () =>
+      parseHostGuestRequest({
+        commandId: "cmd-1",
+        desktopId: "desktop-1",
+        action: "write-file",
+        path: "/root/note",
+      }),
+    /content is missing/
+  )
+  assert.throws(
+    () =>
+      parseHostGuestRequest({
+        commandId: "cmd-1",
+        desktopId: "desktop-1",
+        action: "delete-snapshot",
+      }),
+    /snapshotId is missing/
+  )
+})
+
 test("a shell request without a command throws", () => {
   assert.throws(
     () =>

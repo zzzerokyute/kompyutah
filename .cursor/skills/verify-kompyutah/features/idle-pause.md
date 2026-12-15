@@ -1,6 +1,6 @@
 # Idle pause
 
-The scheduler asks host-agent to stop an idle guest. The desktop row becomes `paused` only after that reply. The sandbox record and its disk stay.
+The scheduler asks host-agent to stop an idle guest. The desktop row becomes `paused` only after that reply. The sandbox record and its disk stay. Guest memory does not. Open tabs and processes are gone on resume. That is expected.
 
 ## Preconditions
 

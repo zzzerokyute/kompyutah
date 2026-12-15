@@ -29,7 +29,7 @@ host-agent also reads `HOST_ID`, `HOST_AGENT_RUNTIME` (`fake` or `microsandbox`)
 
 scheduler also reads `HEALTH_PORT`, `DESKTOP_IDLE_MS` (default `1200000`, `0` turns idle pause off), `DESKTOP_RECONCILE_MS`, and `HOST_CAPACITY_HEARTBEAT_MS`.
 
-Idle pause sends `ensure-paused` as a NATS request to `rpc.host.local`, with `sandboxId` set to `desktop.sandbox_id`. host-agent stops that sandbox and keeps its disk. The scheduler sets the row to `paused` and clears `vnc_url` only after the reply phase is `paused`. A failed reply leaves the row `running` and logs `IDLE_PAUSE_FAILED`. This path does not send `ensure-stopped`, which deletes the sandbox.
+Idle pause sends `ensure-paused` as a NATS request to `rpc.host.local`, with `sandboxId` set to `desktop.sandbox_id`. host-agent stops that sandbox and keeps its disk. Guest memory is not kept, so open tabs and processes are gone on resume. That is expected. The scheduler sets the row to `paused` and clears `vnc_url` only after the reply phase is `paused`. A failed reply leaves the row `running` and logs `IDLE_PAUSE_FAILED`. This path does not send `ensure-stopped`, which deletes the sandbox.
 
 `NATS_URL` may include a token or a user and password. That is the NATS auth. The process logs the host only. Vault is read when `VAULT_ADDR` is set (`VAULT_TOKEN` for the local dev server). Snapshot bytes go to RustFS.
 

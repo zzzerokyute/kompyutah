@@ -35,6 +35,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Host agent answers screenshot, file, and snapshot restore RPCs**: `screenshot`, `read-file`, `write-file`, `restore-snapshot`, and `delete-snapshot` run on the host-agent. The web runtime client calls them instead of rejecting the method. A screenshot is base64 PNG in the reply. A missing checkpoint delete returns false. Restore returns the new running sandbox and its VNC port. Idle pause still keeps the disk and drops guest memory, so open tabs and processes are gone on resume.
+  - **Reason**: The host-agent split left those methods on `unsupported()`, and `desktop_screenshot` failed in production.
+  - **Progress**: Done. The pause leak from before the scheduler request/reply change is already fixed on this branch: the row is marked `paused` only after `ensure-paused` replies `paused`. No second pause bug was confirmed.
+
 - **Email proof does not take over an unverified X-only user**: OTP and magic-link sign-in return the same invalid-code error when the mailbox belongs to a user whose only account is X and whose email is not verified. The user row, the X account row, and existing sessions stay as they are. A verified email still signs into that user and keeps the X account.
   - **Reason**: Better Auth otherwise deletes every account and session on that user and signs the email proof in as them.
   - **Progress**: Done. The driver seeds an X-only unverified user and a verified X user.

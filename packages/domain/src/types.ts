@@ -50,6 +50,40 @@ export type HostGuestRequest =
       action: "shell"
       command: string
     }
+  | {
+      commandId: string
+      desktopId: string
+      sandboxId?: string
+      action: "screenshot"
+    }
+  | {
+      commandId: string
+      desktopId: string
+      sandboxId?: string
+      action: "read-file"
+      path: string
+    }
+  | {
+      commandId: string
+      desktopId: string
+      sandboxId?: string
+      action: "write-file"
+      path: string
+      content: string
+    }
+  | {
+      commandId: string
+      desktopId: string
+      sandboxId?: string
+      action: "restore-snapshot"
+      snapshotId: string
+    }
+  | {
+      commandId: string
+      desktopId: string
+      action: "delete-snapshot"
+      snapshotId: string
+    }
 
 export type IdleGuestPhase =
   | "stopped"
