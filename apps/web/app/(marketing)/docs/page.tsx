@@ -36,8 +36,8 @@ export default function DocsPage() {
           </h1>
           <p className="mt-3 text-base leading-relaxed text-[var(--fg-muted)]">
             Point a client at this deployment&apos;s MCP endpoint. When it asks
-            you to sign in, approve the request in the browser. Do not paste an
-            API key.
+            you to sign in, use X or an email code or link, then approve the
+            request in the browser. Do not paste an API key.
           </p>
           <p className="mt-3 text-base leading-relaxed text-[var(--fg-muted)]">
             Claude is the Anthropic section: Claude Code runs on your machine,

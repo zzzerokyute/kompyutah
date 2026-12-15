@@ -25,6 +25,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - **Reason**: The token is spent on the first GET of the verify URL, so a mail scanner can burn it.
   - **Progress**: Done.
 
+- **Agent docs mention email sign-in**: `llms.txt` and the public connect docs say an agent signs in with X or email, then finishes OAuth consent.
+  - **Reason**: An agent that only knew about X would stop at the sign-in page.
+  - **Progress**: Done. Public text does not name infrastructure.
+
 ### Fixed
 
 - **Email proof does not take over an unverified X-only user**: OTP and magic-link sign-in return the same invalid-code error when the mailbox belongs to a user whose only account is X and whose email is not verified. The user row, the X account row, and existing sessions stay as they are. A verified email still signs into that user and keeps the X account.

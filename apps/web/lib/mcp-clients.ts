@@ -283,7 +283,7 @@ export function renderDocsMarkdown(endpoint: string): string {
 
 The MCP endpoint for this deployment is \`${endpoint}\`.
 
-Sign in with OAuth when the client asks. Do not paste an API key or Authorization header. Kompyutah publishes OAuth metadata at \`/.well-known/oauth-protected-resource\` and \`/.well-known/oauth-authorization-server\`.
+Sign in with OAuth when the client asks. Do not paste an API key or Authorization header. The browser sign-in page accepts X or an email code or email link. After that login, approve the consent screen. Kompyutah publishes OAuth metadata at \`/.well-known/oauth-protected-resource\` and \`/.well-known/oauth-authorization-server\`.
 
 Clients that connect from their own cloud (Claude Desktop connectors, ChatGPT on the web) need this URL on public HTTPS, port 443. A CLI on your machine can use the URL of the deployment you are signed in to.
 
@@ -298,7 +298,7 @@ export function renderLlmsTxt(origin: string): string {
 
 > A persistent cloud desktop for one person. An AI client drives it through one OAuth-protected MCP endpoint, and the same desktop is visible in the browser over VNC.
 
-Each account has one Linux desktop. Files on its disk survive a pause, and the live session starts again afterward. The MCP server for this deployment is \`${origin}${MCP_PATH}\`. OAuth discovery stays at \`/.well-known/oauth-protected-resource\` and \`/.well-known/oauth-authorization-server\`.
+Each account has one Linux desktop. Files on its disk survive a pause, and the live session starts again afterward. Sign in with X or with email. An email code and an email link both create an account on first use. Password sign-up stays closed. The MCP server for this deployment is \`${origin}${MCP_PATH}\`. OAuth discovery stays at \`/.well-known/oauth-protected-resource\` and \`/.well-known/oauth-authorization-server\`.
 
 Base URL: ${base}
 
