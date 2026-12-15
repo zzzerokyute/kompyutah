@@ -21,6 +21,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - **Reason**: MCP consent returns 400 when the signed query is dropped, and the magic-link sender drops unknown fields.
   - **Progress**: Done for the sign-in page. The link still verifies on the first GET.
 
+- **Magic link confirm step**: The email points at `/auth/magic-link/confirm`. GET shows Continue and does not spend the token. POST verifies it. A second POST fails.
+  - **Reason**: The token is spent on the first GET of the verify URL, so a mail scanner can burn it.
+  - **Progress**: Done.
+
 ### Fixed
 
 - **Email proof does not take over an unverified X-only user**: OTP and magic-link sign-in return the same invalid-code error when the mailbox belongs to a user whose only account is X and whose email is not verified. The user row, the X account row, and existing sessions stay as they are. A verified email still signs into that user and keeps the X account.

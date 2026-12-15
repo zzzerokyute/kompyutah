@@ -14,6 +14,7 @@ import { PLAN_CATALOG } from "@kompyutah/plans"
 import * as schema from "@kompyutah/db/schema"
 
 import { authBasePath, mcpEndpoint } from "./paths"
+import { magicLinkConfirmUrl } from "./mail/confirm-url"
 import { deliverMail, logMailFailure } from "./mail/deliver"
 import {
   consumeEmailSendLimit,
@@ -243,7 +244,7 @@ export function createAuth(
           await sendAuthMail({
             to: email,
             subject: "Kompyutah sign-in link",
-            text: url,
+            text: magicLinkConfirmUrl(url),
           })
         },
       }),
