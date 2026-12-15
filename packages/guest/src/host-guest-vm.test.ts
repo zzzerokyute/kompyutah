@@ -157,18 +157,38 @@ type Builder = {
 
 test("screenshot, files, restore, and delete use the mocked guest", async () => {
   installRestoreBuilder()
-  const { Checkpoint, Sandbox, SandboxNotFoundError, SnapshotNotFoundError } =
-    await import("microsandbox")
+  const {
+    Checkpoint,
+    Sandbox,
+    SandboxNotFoundError,
+    Snapshot,
+    SnapshotNotFoundError,
+  } = await import("microsandbox")
   const { answerGuest } = await import(
     "../../../apps/host-agent/src/answer"
   )
   const snaps = new Set<string>(["snap-disk"])
+  const groups = new Set<string>(["snap-disk"])
   snapFiles.set("snap-disk", new Map([["/root/note", "from-snap"]]))
   const originalRemove = Checkpoint.remove
+  const originalCheckpointGet = Checkpoint.get
+  const originalGroupGet = Snapshot.get
+  Checkpoint.get = (async (id: string) => {
+    if (!snaps.has(id)) throw new SnapshotNotFoundError(id)
+    return { group: id }
+  }) as typeof Checkpoint.get
   Checkpoint.remove = (async (id: string) => {
     if (!snaps.has(id)) throw new SnapshotNotFoundError(id)
     snaps.delete(id)
   }) as typeof Checkpoint.remove
+  Snapshot.get = (async (name: string) => {
+    if (!groups.has(name)) throw new SnapshotNotFoundError(name)
+    return {
+      async remove() {
+        groups.delete(name)
+      },
+    }
+  }) as unknown as typeof Snapshot.get
 
   const original = {
     get: Sandbox.get,
@@ -264,8 +284,11 @@ test("screenshot, files, restore, and delete use the mocked guest", async () => 
     assert.equal(await guest.deleteSnapshot("snap-disk"), true)
     assert.equal(await guest.deleteSnapshot("snap-disk"), false)
     assert.equal(snaps.has("snap-disk"), false)
+    assert.equal(groups.has("snap-disk"), false)
   } finally {
+    Checkpoint.get = originalCheckpointGet
     Checkpoint.remove = originalRemove
+    Snapshot.get = originalGroupGet
     Sandbox.get = original.get
     Sandbox.listWith = original.listWith
     Sandbox.startDetached = original.startDetached
