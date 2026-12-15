@@ -32,6 +32,7 @@ export {
   applyCheckpointMode,
   bindRestoredSandbox,
   captureMicrosandboxCheckpoint,
+  removeSnapshotAndGroup,
   replaceDesktopSandbox,
   stopSandboxBounded,
   waitUntilSandboxStopped,

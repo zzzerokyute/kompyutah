@@ -92,3 +92,60 @@ test("an explicit full capture still reports the managed-job refusal", async () 
   }
 })
 
+test("delete removes the checkpoint and its group, and a second delete is false", async () => {
+  const members = new Map<string, string>([["chk-1", "snap-desk"]])
+  const groups = new Set<string>(["snap-desk"])
+  Checkpoint.get = (async (id: string) => {
+    const group = members.get(id)
+    if (group === undefined) throw new SnapshotNotFoundError(id)
+    return { group }
+  }) as typeof Checkpoint.get
+  Checkpoint.remove = (async (id: string) => {
+    if (!members.has(id)) throw new SnapshotNotFoundError(id)
+    members.delete(id)
+  }) as typeof Checkpoint.remove
+  Snapshot.get = (async (name: string) => {
+    if (!groups.has(name)) throw new SnapshotNotFoundError(name)
+    return {
+      async remove() {
+        groups.delete(name)
+      },
+    }
+  }) as unknown as typeof Snapshot.get
+  try {
+    const guest = runtime()
+    assert.equal(await guest.deleteSnapshot("chk-1"), true)
+    assert.equal(members.has("chk-1"), false)
+    assert.equal(groups.has("snap-desk"), false)
+    assert.equal(await guest.deleteSnapshot("chk-1"), false)
+  } finally {
+    Checkpoint.get = original.checkpointGet
+    Checkpoint.remove = original.checkpointRemove
+    Snapshot.get = original.groupGet
+  }
+})
+
+test("delete removes a group directory left after its checkpoint is already gone", async () => {
+  const groups = new Set<string>(["snap-left"])
+  Checkpoint.get = (async (id: string) => {
+    throw new SnapshotNotFoundError(id)
+  }) as typeof Checkpoint.get
+  Checkpoint.remove = original.checkpointRemove
+  Snapshot.get = (async (name: string) => {
+    if (!groups.has(name)) throw new SnapshotNotFoundError(name)
+    return {
+      async remove() {
+        groups.delete(name)
+      },
+    }
+  }) as unknown as typeof Snapshot.get
+  try {
+    assert.equal(await runtime().deleteSnapshot("snap-left"), true)
+    assert.equal(groups.has("snap-left"), false)
+    assert.equal(await runtime().deleteSnapshot("snap-left"), false)
+  } finally {
+    Checkpoint.get = original.checkpointGet
+    Checkpoint.remove = original.checkpointRemove
+    Snapshot.get = original.groupGet
+  }
+})

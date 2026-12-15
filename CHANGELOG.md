@@ -39,6 +39,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - **Reason**: Nightly `capture-snapshot` failed on a running desktop with `full capture and fork are unavailable while managed jobs are active`, and on a paused desktop with `full snapshots require a running sandbox`.
   - **Progress**: Done. The pre-split path used the same `.full()` capture and did not stop the jobs.
 
+- **Deleting a checkpoint removes its snapshot group**: `deleteSnapshot` removes the checkpoint and the named group directory. A second delete is false. A group left behind after the checkpoint is already gone is removed too.
+  - **Reason**: Checkpoint removal left about 8 KB of group metadata on disk.
+  - **Progress**: Done.
+
 - **Host agent answers screenshot, file, and snapshot restore RPCs**: The web client for these calls lives in `@kompyutah/guest`, and the tests live there too, so the web image does not import host-agent. `screenshot`, `read-file`, `write-file`, `restore-snapshot`, and `delete-snapshot` run on the host-agent. The web runtime client calls them instead of rejecting the method. A screenshot is base64 PNG in the reply. A missing checkpoint delete returns false. Restore returns the new running sandbox and its VNC port. Idle pause still keeps the disk and drops guest memory, so open tabs and processes are gone on resume.
   - **Reason**: The host-agent split left those methods on `unsupported()`, and `desktop_screenshot` failed in production.
   - **Progress**: Done. The pause leak from before the scheduler request/reply change is already fixed on this branch: the row is marked `paused` only after `ensure-paused` replies `paused`. No second pause bug was confirmed.
