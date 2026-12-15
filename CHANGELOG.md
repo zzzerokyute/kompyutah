@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Hero copy prompt**: The landing hero keeps `open your desktop` and replaces `watch it work` and `install mcp` with `copy prompt` and `read the docs`. `copy prompt` copies a four-line agent prompt that points at `/llms.txt`, then shows `copied` or `copy failed` for two seconds. `/llms.txt` is `text/plain` and lists the MCP endpoint, email or X sign-in, OAuth consent, and the MCP tool names.
+  - **Reason**: An agent should be able to connect from a pasted prompt, and the overview it fetches has to match the server.
+  - **Progress**: Done.
+
 - **Mail sender**: A sender interface picks Cloudflare Email Sending or a capture store. Capture is off unless `MAIL_CAPTURE=on` and `MAIL_CAPTURE_TOKEN` are both set, and `KOMPYUTAH_DEPLOYMENT=production` refuses it. `GET /api/mail-capture` returns stored messages for a bearer token. Cloudflare errors map to `recipient_not_verified` (10208), `domain_not_onboarded` (10204), `setup_in_progress` (10206), and `throttled` (429).
   - **Reason**: Email sign-in needs a real sender, and non-production runs need a mailbox an agent can read without calling Cloudflare.
   - **Progress**: Done for the sender, capture store, and error mapping. Sign-in plugins are not wired yet.

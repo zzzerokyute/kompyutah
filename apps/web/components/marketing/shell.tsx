@@ -43,10 +43,6 @@ export function useMarketingSession() {
   return useContext(MarketingSessionContext)
 }
 
-export function requestSandboxTask(name: string) {
-  window.dispatchEvent(new CustomEvent("kompyutah-spawn", { detail: name }))
-}
-
 export function MarketingShell({ children }: { children: React.ReactNode }) {
   const { data: session, isPending } = authClient.useSession()
   const isSignedIn = Boolean(session?.user)
@@ -76,18 +72,6 @@ export function MarketingShell({ children }: { children: React.ReactNode }) {
     setClock(formatClock())
     const interval = window.setInterval(() => setClock(formatClock()), 15_000)
     return () => window.clearInterval(interval)
-  }, [])
-
-  useEffect(() => {
-    function onSpawn(event: Event) {
-      const name = (event as CustomEvent<string>).detail
-      document.getElementById("sandbox")?.scrollIntoView({ behavior: "smooth" })
-      window.setTimeout(() => {
-        window.dispatchEvent(new CustomEvent("kompyutah-run", { detail: name }))
-      }, 420)
-    }
-    window.addEventListener("kompyutah-spawn", onSpawn)
-    return () => window.removeEventListener("kompyutah-spawn", onSpawn)
   }, [])
 
   return (
