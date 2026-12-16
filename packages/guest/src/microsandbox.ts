@@ -397,9 +397,16 @@ export function createMicrosandboxRuntime(
     name: string,
     desktopId: string,
     reason: string,
-    slot: { reason?: string }
+    slot: { reason?: string },
+    recovered?: string | null
   ): void {
-    const line = resumeDiskLog({ code, sandboxId: name, desktopId, reason })
+    const line = resumeDiskLog({
+      code,
+      sandboxId: name,
+      desktopId,
+      reason,
+      recovered,
+    })
     console.log(line)
     slot.reason = line
   }
@@ -428,13 +435,14 @@ export function createMicrosandboxRuntime(
       unpark: () => disk.unpark(name),
       onFresh: () =>
         remember("DESKTOP_FRESH_DISK", name, desktopId, "no-data", slot),
-      onReattach: () =>
+      onReattach: (recovered) =>
         remember(
           "DESKTOP_DISK_REATTACHED",
           name,
           desktopId,
           "existing-disk",
-          slot
+          slot,
+          recovered
         ),
     })
     const port = await boundVncPort(name)
@@ -474,6 +482,7 @@ export function createMicrosandboxRuntime(
         )
       const name = microsandboxRestoreName(input.userId)
       const port = await allocatePort()
+      const priorDisk = await activeDiskLayout().readState(name)
       try {
         await bindRestoredSandbox({
           snapshotId: input.snapshotId,
@@ -496,7 +505,17 @@ export function createMicrosandboxRuntime(
               killWithTimeout: (timeoutMs) =>
                 leftover.killWithTimeout(timeoutMs),
             })
-            await Sandbox.remove(name)
+            if (priorDisk === "absent") {
+              await Sandbox.remove(name)
+            } else {
+              console.error(
+                JSON.stringify({
+                  code: "MSB_RESTORE_CLEANUP_KEPT",
+                  sandboxId: name,
+                  reason: "sandbox directory already had a disk",
+                })
+              )
+            }
           }
         } catch {}
         raiseIfPortTaken(input.userId, name, port, error)

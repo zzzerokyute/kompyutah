@@ -3,7 +3,12 @@ import test from "node:test"
 
 import { Sandbox, SandboxNotFoundError } from "microsandbox"
 
+import { mkdtemp, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+
 import { answerMicrosandbox } from "../../../apps/host-agent/src/microsandbox"
+import { reportedVncPort } from "../../../apps/web/server/lib/desktop-runtime/vnc-port"
 import { setDiskLayoutForTests, type DiskState } from "./recover-disk"
 
 process.env.MICROSANDBOX_IMAGE = "desktop:local"
@@ -201,6 +206,7 @@ test("a missing catalog with a disk reattaches and stop does not delete it", asy
     },
     async dropHold() {
       if (disk === "hold") disk = "user-data"
+      return join("/recovered", name)
     },
     async unpark() {
       disk = "user-data"
@@ -221,7 +227,13 @@ test("a missing catalog with a disk reattaches and stop does not delete it", asy
       })
       assert.equal(reply.sandboxId, name)
       assert.equal(reply.phase, "running")
+      if (reply.phase !== "running") return
+      const bound = world.get(name)?.port
+      const stale = bound === 20_111 ? 20_112 : 20_111
+      assert.equal(reply.vncPort, bound)
+      assert.equal(reportedVncPort(stale, reply.vncPort), bound)
       assert.match(lines.join("\n"), /DESKTOP_DISK_REATTACHED/)
+      assert.match(lines.join("\n"), /recovered/)
       assert.equal(world.get(name)?.marker, "survived")
       assert.equal(calls.remove, 0)
       const stopped = await answerMicrosandbox({
@@ -240,6 +252,57 @@ test("a missing catalog with a disk reattaches and stop does not delete it", asy
     }
   } finally {
     setDiskLayoutForTests(null)
+  }
+})
+
+test("a registered crashed sandbox restarts in place and leaves upper.ext4", async () => {
+  const root = await mkdtemp(join(tmpdir(), "msb-crashed-"))
+  const previousHome = process.env.MSB_HOME
+  process.env.MSB_HOME = root
+  const name = "desk-crashed-disk"
+  const diskPath = join(root, "sandboxes", name, "upper.ext4")
+  await mkdir(join(root, "sandboxes", name), { recursive: true })
+  await writeFile(diskPath, "needs-journal")
+  const calls = { remove: 0, restart: 0, start: 0, create: 0 }
+  const world = new Map<string, Row>()
+  install(world, calls)
+  world.set(name, {
+    name,
+    port: 20_100,
+    bind: "127.0.0.1",
+    status: "crashed",
+    marker: "survived",
+    removed: false,
+  })
+  Sandbox.builder = (() => {
+    calls.create += 1
+    throw new Error("crashed resume must not create")
+  }) as unknown as typeof Sandbox.builder
+  Sandbox.remove = (async () => {
+    calls.remove += 1
+    throw new Error("crashed resume must not remove")
+  }) as unknown as typeof Sandbox.remove
+  try {
+    const reply = await answerMicrosandbox({
+      commandId: "cmd-crashed-disk",
+      desktopId: "desktop-crashed-disk",
+      sandboxId: name,
+      action: "ensure-running",
+    })
+    assert.equal(reply.phase, "running")
+    assert.equal(reply.sandboxId, name)
+    assert.equal(calls.restart, 1)
+    assert.equal(calls.create, 0)
+    assert.equal(calls.remove, 0)
+    assert.equal(calls.start, 0)
+    assert.equal(await readFile(diskPath, "utf8"), "needs-journal")
+    await assert.rejects(() => stat(join(root, "sandboxes", `${name}.hold`)))
+    await assert.rejects(() => stat(join(root, "recovered")))
+  } finally {
+    if (previousHome === undefined) delete process.env.MSB_HOME
+    else process.env.MSB_HOME = previousHome
+    setDiskLayoutForTests(null)
+    await rm(root, { recursive: true, force: true })
   }
 })
 

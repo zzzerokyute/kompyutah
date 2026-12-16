@@ -19,10 +19,10 @@ export type ResumeOps = {
   createEmpty: () => Promise<void>
   stopKeepingDisk: () => Promise<void>
   restoreHeldDisk: () => Promise<void>
-  dropHold: () => Promise<void>
+  dropHold: () => Promise<string | null>
   unpark: () => Promise<void>
   onFresh: () => void
-  onReattach: () => void
+  onReattach: (recovered: string | null) => void
 }
 
 export function assertSandboxName(name: string): void {
@@ -80,7 +80,7 @@ export function createFilesystemDiskLayout(root = sandboxHome()): {
   readState(name: string): Promise<DiskState>
   park(name: string): Promise<void>
   restore(name: string): Promise<void>
-  dropHold(name: string): Promise<void>
+  dropHold(name: string): Promise<string | null>
   unpark(name: string): Promise<void>
 } {
   return {
@@ -122,11 +122,20 @@ export function createFilesystemDiskLayout(root = sandboxHome()): {
       }
     },
     async dropHold(name) {
-      await rm(sandboxHoldDir(name, root), { recursive: true, force: true })
+      const held = sandboxHoldDir(name, root)
+      let recovered: string | null = null
+      if (await pathExists(held)) {
+        const stamp = new Date().toISOString().replace(/[:.]/g, "-")
+        const dest = join(root, "recovered", `${name}-${stamp}`)
+        await mkdir(join(root, "recovered"), { recursive: true })
+        await rename(held, dest)
+        recovered = dest
+      }
       const live = sandboxDir(name, root)
       for (const file of DISK_FILES) {
         await rm(join(live, `${file}.empty`), { force: true })
       }
+      return recovered
     },
     async unpark(name) {
       const live = sandboxDir(name, root)
@@ -167,12 +176,14 @@ export function resumeDiskLog(input: {
   sandboxId: string
   desktopId: string
   reason: string
+  recovered?: string | null
 }): string {
   return JSON.stringify({
     code: input.code,
     sandboxId: input.sandboxId,
     desktopId: input.desktopId,
     reason: input.reason,
+    ...(input.recovered ? { recovered: input.recovered } : {}),
   })
 }
 
@@ -219,8 +230,8 @@ export async function runResume(
     await ops.stopKeepingDisk()
     await ops.restoreHeldDisk()
     await ops.startRegistered()
-    await ops.dropHold()
-    ops.onReattach()
+    const recovered = await ops.dropHold()
+    ops.onReattach(recovered)
     return "reattach"
   })
 }

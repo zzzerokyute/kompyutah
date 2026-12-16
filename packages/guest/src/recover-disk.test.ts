@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { mkdtemp, readFile, rm, writeFile, mkdir } from "node:fs/promises"
+import { mkdtemp, readFile, rm, writeFile, mkdir, stat } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import test from "node:test"
@@ -16,8 +16,12 @@ test("filesystem layout parks a disk and restore puts the same bytes back", asyn
   try {
     const layout = createFilesystemDiskLayout(root)
     const live = join(root, "sandboxes", "desk-1")
-    await mkdir(live, { recursive: true })
+    await mkdir(join(live, "jobs-v1", "x"), { recursive: true })
     await writeFile(join(live, "upper.ext4"), "user-files")
+    await writeFile(
+      join(live, "jobs-v1", "x", "output.jsonl"),
+      "agent-output\n"
+    )
     assert.equal(await layout.readState("desk-1"), "user-data")
     await layout.park("desk-1")
     assert.equal(await layout.readState("desk-1"), "hold")
@@ -25,9 +29,19 @@ test("filesystem layout parks a disk and restore puts the same bytes back", asyn
     await writeFile(join(live, "upper.ext4"), "empty")
     await layout.restore("desk-1")
     assert.equal(await readFile(join(live, "upper.ext4"), "utf8"), "user-files")
-    await layout.dropHold("desk-1")
+    const recovered = await layout.dropHold("desk-1")
     assert.equal(await layout.readState("desk-1"), "user-data")
     await assert.rejects(() => readFile(join(live, "upper.ext4.empty")))
+    assert.ok(recovered)
+    assert.match(recovered ?? "", /\/recovered\/desk-1-/)
+    assert.equal(
+      await readFile(
+        join(recovered ?? "", "jobs-v1", "x", "output.jsonl"),
+        "utf8"
+      ),
+      "agent-output\n"
+    )
+    await assert.rejects(() => stat(join(root, "sandboxes", "desk-1.hold")))
   } finally {
     await rm(root, { recursive: true, force: true })
   }
@@ -75,6 +89,7 @@ function harness(start: {
     },
     dropHold: async () => {
       if (disk === "hold") disk = "user-data"
+      return null
     },
     unpark: async () => {
       disk = "user-data"
@@ -164,7 +179,7 @@ test("two resumes of one desktop create one sandbox", async () => {
     },
     stopKeepingDisk: async () => {},
     restoreHeldDisk: async () => {},
-    dropHold: async () => {},
+    dropHold: async () => null,
     unpark: async () => {},
     onFresh: () => {},
     onReattach: () => {},
