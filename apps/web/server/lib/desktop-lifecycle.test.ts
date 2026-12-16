@@ -13,11 +13,22 @@ const {
   reconcileDesktopStatus,
   shouldAttachDesktopStream,
   shouldStopDuringReconcile,
+  desktopFieldsAfterStop,
   snapshotRowAfterDelete,
   startClaimIsOpen,
 } = (await import(
   new URL("./desktop-lifecycle.ts", import.meta.url).href
 )) as typeof LifecycleModule
+
+test("a stop keeps the sandbox id so the next start finds the same disk", () => {
+  assert.deepEqual(desktopFieldsAfterStop("desk-user"), {
+    sandboxId: "desk-user",
+    vncUrl: null,
+    status: "stopped",
+    takeoverActive: false,
+    takeoverByUserId: null,
+  })
+})
 
 test("a running row with a crashed or missing vm becomes error and can be opened again", () => {
   assert.deepEqual(

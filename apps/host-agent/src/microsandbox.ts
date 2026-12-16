@@ -3,7 +3,6 @@ import type {
   HostGuestRequest,
   IdleGuestPhase,
 } from "@kompyutah/domain"
-import { DesktopRuntimeError } from "@kompyutah/guest"
 
 type GuestRuntime = Awaited<ReturnType<typeof loadRuntime>>
 
@@ -97,44 +96,22 @@ export async function answerMicrosandbox(
       : microsandboxName(request.desktopId)
   switch (request.action) {
     case "ensure-running": {
-      if (request.sandboxId) {
-        const live = await guest.get(request.sandboxId)
-        if (!live) {
-          throw new DesktopRuntimeError(
-            `Microsandbox desktop ${request.sandboxId} does not exist`,
-            404,
-            "MSB_SANDBOX_MISSING"
-          )
-        }
-        const resumed = await guest.resume(
-          request.sandboxId,
-          undefined,
-          request.desktopId
-        )
-        if (typeof resumed.vncPort !== "number") {
-          throw new Error(
-            `sandbox ${resumed.sandboxId} is running without a VNC port`
-          )
-        }
-        return {
-          sandboxId: resumed.sandboxId,
-          phase: "running",
-          vncPort: resumed.vncPort,
-        }
-      }
-      const created = await guest.create({
-        templateId: imageName(),
-        userId: request.desktopId,
-      })
-      if (typeof created.vncPort !== "number") {
+      const started = request.sandboxId
+        ? await guest.resume(request.sandboxId, undefined, request.desktopId)
+        : await guest.create({
+            templateId: imageName(),
+            userId: request.desktopId,
+          })
+      if (typeof started.vncPort !== "number") {
         throw new Error(
-          `sandbox ${created.sandboxId} is running without a VNC port`
+          `sandbox ${started.sandboxId} is running without a VNC port`
         )
       }
       return {
-        sandboxId: created.sandboxId,
+        sandboxId: started.sandboxId,
         phase: "running",
-        vncPort: created.vncPort,
+        vncPort: started.vncPort,
+        ...(started.bootReason ? { stderr: started.bootReason } : {}),
       }
     }
     case "ensure-paused": {

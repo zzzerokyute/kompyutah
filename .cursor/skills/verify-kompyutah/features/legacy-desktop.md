@@ -24,7 +24,7 @@ Write `echo survived > "$HOME/legacy-marker"` in that guest, then stop the sandb
 1. Sign in as that user and open the desktop.
 2. The running sandbox name is the seeded `desk-<userId>` name. No second sandbox named `desk-<desktopId>` exists.
 3. The marker file still contains `survived`.
-4. If the stored sandbox was deleted first, start fails with `MSB_SANDBOX_MISSING` and does not create a sandbox.
+4. If the catalog entry and the sandbox directory are both gone, start logs `DESKTOP_FRESH_DISK` with reason `no-data` and creates a sandbox with the stored name. If the directory still has `upper.ext4` or `rootfs.raw`, start logs `DESKTOP_DISK_REATTACHED` and boots that disk.
 
 ## Proof
 
