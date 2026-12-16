@@ -7,6 +7,7 @@ export type DesktopSandboxRef = {
   sandboxId: string
   domain?: string
   vncPort?: number
+  bootReason?: string
 }
 export type DesktopSandboxState = "running" | "paused"
 export type { ObservedSandbox }

@@ -39,6 +39,7 @@ import {
   parseMemAvailableMib,
   reconcileDesktopStatus,
   shouldStopDuringReconcile,
+  desktopFieldsAfterStop,
   snapshotRowAfterDelete,
 } from "@/server/lib/desktop-lifecycle"
 import { replaceDesktopSandbox } from "@kompyutah/guest"
@@ -404,18 +405,14 @@ export async function startOrResumeDesktop(
 
     if (sandboxId) {
       const live = await runtime.get(sandboxId)
-      if (!live) {
-        throw new DesktopRuntimeError(
-          `Microsandbox desktop ${sandboxId} does not exist`,
-          404,
-          "MSB_SANDBOX_MISSING"
-        )
-      } else if (live.state === "paused") {
+      if (!live || live.state === "paused") {
         const resumed = await runtime.resume(sandboxId, timeoutSeconds)
         sandboxId = resumed.sandboxId
         domain = resumed.domain
         vncPort = reportedVncPort(vncPort, resumed.vncPort)
-        actionLabel = `resumed desktop (${sandboxId})`
+        actionLabel = resumed.bootReason
+          ? `resumed desktop (${sandboxId}): ${resumed.bootReason}`
+          : `resumed desktop (${sandboxId})`
       }
     } else {
       const created = await runtime.create({
@@ -657,11 +654,15 @@ export async function terminateDesktop(
     const [updated] = await db
       .update(desktop)
       .set({
-        sandboxId: null,
-        vncUrl: null,
-        status: "stopped",
-        takeoverActive: false,
-        takeoverByUserId: null,
+        ...(runtime.kind === "microsandbox"
+          ? desktopFieldsAfterStop(previousSandboxId)
+          : {
+              sandboxId: null,
+              vncUrl: null,
+              status: "stopped" as const,
+              takeoverActive: false,
+              takeoverByUserId: null,
+            }),
         lastActiveAt: new Date(),
       })
       .where(eq(desktop.id, row.id))

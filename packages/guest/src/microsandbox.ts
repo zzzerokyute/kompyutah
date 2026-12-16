@@ -33,9 +33,11 @@ import {
   waitUntilSandboxStopped,
 } from "./control"
 import { memoryReleaseSteps } from "@kompyutah/domain"
+import { activeDiskLayout, resumeDiskLog, runResume } from "./recover-disk"
 import {
   DesktopRuntimeError,
   type DesktopRuntime,
+  type DesktopSandboxRef,
   type ObservedSandbox,
 } from "./types"
 
@@ -206,6 +208,19 @@ async function settledStatus(sandbox: Sandbox): Promise<string> {
   return sandbox.status()
 }
 
+async function restartCrashed(
+  sandbox: Sandbox,
+  name: string
+): Promise<Sandbox> {
+  const restart = (
+    sandbox as Sandbox & {
+      restart?: (options: { detached: boolean }) => Promise<Sandbox>
+    }
+  ).restart
+  if (!restart) return Sandbox.startDetached(name)
+  return restart.call(sandbox, { detached: true })
+}
+
 async function runningSandbox(
   name: string,
   onStartError?: (error: unknown) => void | Promise<void>
@@ -222,11 +237,10 @@ async function runningSandbox(
   try {
     if (status === "paused") {
       await sandbox.resume()
-    } else if (
-      status === "stopped" ||
-      status === "crashed" ||
-      status === "created"
-    ) {
+    } else if (status === "crashed") {
+      sandbox = await restartCrashed(sandbox, name)
+      status = await settledStatus(sandbox)
+    } else if (status === "stopped" || status === "created") {
       sandbox = await Sandbox.startDetached(name)
       status = await settledStatus(sandbox)
     }
@@ -355,6 +369,89 @@ export function createMicrosandboxRuntime(
     })
   }
 
+  async function bootNew(name: string, desktopId: string): Promise<void> {
+    const port = await allocatePort()
+    try {
+      const sandbox = await Sandbox.builder(name)
+        .image(image)
+        .cpus(config.cpus)
+        .memory(config.memoryMib)
+        .rootDisk(ROOT_DISK_MIB)
+        .portBind(config.vncBind, port, 6080)
+        .detached(true)
+        .pullPolicy("if-missing")
+        .connectOrCreate()
+      await sandbox.detach()
+      await startNamed(name, desktopId, port)
+    } catch (error) {
+      if (error instanceof ImageNotFoundError) {
+        fail(error, "MSB_IMAGE_MISSING")
+      }
+      raiseIfPortTaken(desktopId, name, port, error)
+      fail(error, "MSB_CREATE_FAILED")
+    }
+  }
+
+  function remember(
+    code: "DESKTOP_FRESH_DISK" | "DESKTOP_DISK_REATTACHED",
+    name: string,
+    desktopId: string,
+    reason: string,
+    slot: { reason?: string }
+  ): void {
+    const line = resumeDiskLog({ code, sandboxId: name, desktopId, reason })
+    console.log(line)
+    slot.reason = line
+  }
+
+  async function ensureNamed(
+    name: string,
+    desktopId: string
+  ): Promise<DesktopSandboxRef> {
+    const disk = activeDiskLayout()
+    const slot: { reason?: string } = {}
+    await runResume(name, {
+      registered: async () => (await openSandbox(name)) !== null,
+      disk: () => disk.readState(name),
+      startRegistered: async () => {
+        await startNamed(name, desktopId)
+      },
+      park: () => disk.park(name),
+      createEmpty: () => bootNew(name, desktopId),
+      stopKeepingDisk: async () => {
+        const sandbox = await openSandbox(name)
+        if (!sandbox) return
+        await stopKeepingDisk(sandbox)
+      },
+      restoreHeldDisk: () => disk.restore(name),
+      dropHold: () => disk.dropHold(name),
+      unpark: () => disk.unpark(name),
+      onFresh: () =>
+        remember("DESKTOP_FRESH_DISK", name, desktopId, "no-data", slot),
+      onReattach: () =>
+        remember(
+          "DESKTOP_DISK_REATTACHED",
+          name,
+          desktopId,
+          "existing-disk",
+          slot
+        ),
+    })
+    const port = await boundVncPort(name)
+    if (port === null) {
+      throw new DesktopRuntimeError(
+        `Microsandbox desktop ${name} has no published VNC port`,
+        502,
+        "MSB_VNC_PORT_MISSING"
+      )
+    }
+    return {
+      sandboxId: name,
+      vncPort: port,
+      ...(slot.reason ? { bootReason: slot.reason } : {}),
+    }
+  }
+
   return {
     kind: "microsandbox",
     isConfigured: () => image.length > 0,
@@ -366,41 +463,7 @@ export function createMicrosandboxRuntime(
           503,
           NOT_CONFIGURED.code
         )
-      const name = microsandboxName(input.userId)
-      const existing = await openSandbox(name)
-      if (existing) {
-        await startNamed(name, input.userId)
-        const port = await boundVncPort(name)
-        if (port === null) {
-          throw new DesktopRuntimeError(
-            `Microsandbox desktop ${name} has no published VNC port`,
-            502,
-            "MSB_VNC_PORT_MISSING"
-          )
-        }
-        return { sandboxId: name, vncPort: port }
-      }
-      const port = await allocatePort()
-      try {
-        const sandbox = await Sandbox.builder(name)
-          .image(image)
-          .cpus(config.cpus)
-          .memory(config.memoryMib)
-          .rootDisk(ROOT_DISK_MIB)
-          .portBind(config.vncBind, port, 6080)
-          .detached(true)
-          .pullPolicy("if-missing")
-          .connectOrCreate()
-        await sandbox.detach()
-        await startNamed(name, input.userId, port)
-        return { sandboxId: name, vncPort: port }
-      } catch (error) {
-        if (error instanceof ImageNotFoundError) {
-          fail(error, "MSB_IMAGE_MISSING")
-        }
-        raiseIfPortTaken(input.userId, name, port, error)
-        fail(error, "MSB_CREATE_FAILED")
-      }
+      return ensureNamed(microsandboxName(input.userId), input.userId)
     },
     async restore(input) {
       if (!image)
@@ -472,16 +535,7 @@ export function createMicrosandboxRuntime(
     },
     async resume(sandboxId, _timeoutSeconds, desktopId = "") {
       try {
-        await startNamed(sandboxId, desktopId)
-        const port = await boundVncPort(sandboxId)
-        if (port === null) {
-          throw new DesktopRuntimeError(
-            `Microsandbox desktop ${sandboxId} has no published VNC port`,
-            502,
-            "MSB_VNC_PORT_MISSING"
-          )
-        }
-        return { sandboxId, vncPort: port }
+        return await ensureNamed(sandboxId, desktopId)
       } catch (error) {
         fail(error, "MSB_RESUME_FAILED")
       }
@@ -521,7 +575,6 @@ export function createMicrosandboxRuntime(
           stopWithTimeout: (timeoutMs) => sandbox.stopWithTimeout(timeoutMs),
           killWithTimeout: (timeoutMs) => sandbox.killWithTimeout(timeoutMs),
         })
-        await Sandbox.remove(sandboxId)
       } catch (error) {
         if (error instanceof SandboxNotFoundError) return
         fail(error, "MSB_KILL_FAILED")

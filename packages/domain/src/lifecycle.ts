@@ -91,6 +91,22 @@ export function startClaimIsOpen(input: {
   return transitionGraceExpired(input.updatedAt, input.now, input.graceMs)
 }
 
+export function desktopFieldsAfterStop(sandboxId: string): {
+  sandboxId: string
+  vncUrl: null
+  status: "stopped"
+  takeoverActive: false
+  takeoverByUserId: null
+} {
+  return {
+    sandboxId,
+    vncUrl: null,
+    status: "stopped",
+    takeoverActive: false,
+    takeoverByUserId: null,
+  }
+}
+
 export function snapshotRowAfterDelete(input: {
   configured: boolean
   removed?: boolean

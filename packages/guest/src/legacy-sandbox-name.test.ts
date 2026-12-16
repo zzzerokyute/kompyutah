@@ -34,9 +34,7 @@ function install(world: Map<string, Row>) {
     },
     async config() {
       return {
-        portsTcp: [
-          { hostPort: row.port, guestPort: 6080, hostBind: row.bind },
-        ],
+        portsTcp: [{ hostPort: row.port, guestPort: 6080, hostBind: row.bind }],
       }
     },
     async modify(options: {
@@ -160,7 +158,10 @@ test("ensure-running resumes a legacy desk-<userId> sandbox", async () => {
   const legacy = "desk-6lyzutytm5gtufc00pj0r7ho8dsriqjz"
   const desktopId = "desktop-new-id"
   const world = new Map<string, Row>([
-    [legacy, { name: legacy, port: 20_779, bind: "127.0.0.1", status: "stopped" }],
+    [
+      legacy,
+      { name: legacy, port: 20_779, bind: "127.0.0.1", status: "stopped" },
+    ],
   ])
   builds.length = 0
   install(world)
@@ -178,29 +179,31 @@ test("ensure-running resumes a legacy desk-<userId> sandbox", async () => {
   assert.equal(world.has(microsandboxName(desktopId)), false)
 })
 
-test("a missing stored sandbox is MSB_SANDBOX_MISSING and is not created", async () => {
+test("a stored sandbox with no disk and no catalog becomes a fresh desktop under that name", async () => {
   const legacy = "desk-6lyzutytm5gtufc00pj0r7ho8dsriqjz"
   const world = new Map<string, Row>()
   builds.length = 0
   install(world)
-  await assert.rejects(
-    () =>
-      answerMicrosandbox({
-        commandId: "cmd-missing",
-        desktopId: "desktop-new-id",
-        sandboxId: legacy,
-        action: "ensure-running",
-      }),
-    (error: unknown) => {
-      assert.equal(
-        error instanceof Error && "code" in error ? error.code : "",
-        "MSB_SANDBOX_MISSING"
-      )
-      return true
-    }
-  )
-  assert.deepEqual(builds, [])
-  assert.equal(world.size, 0)
+  const lines: string[] = []
+  const original = console.log
+  console.log = (line: unknown) => {
+    lines.push(String(line))
+  }
+  try {
+    const reply = await answerMicrosandbox({
+      commandId: "cmd-missing",
+      desktopId: "desktop-new-id",
+      sandboxId: legacy,
+      action: "ensure-running",
+    })
+    assert.equal(reply.sandboxId, legacy)
+    assert.equal(reply.phase, "running")
+    assert.equal(world.has(microsandboxName("desktop-new-id")), false)
+    assert.match(lines.join("\n"), /DESKTOP_FRESH_DISK/)
+    assert.match(lines.join("\n"), /no-data/)
+  } finally {
+    console.log = original
+  }
 })
 
 test("a new desktop is created as desk-<desktopId>", async () => {

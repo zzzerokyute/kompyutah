@@ -25,7 +25,7 @@ The scheduler asks host-agent to stop an idle guest. The desktop row becomes `pa
 ## Failures
 
 - The row is `paused` while the sandbox is still `running`. That is the bug this recipe exists to catch.
-- The sandbox name is missing, or a new empty sandbox appeared. Record `MSB_SANDBOX_MISSING` if the start returned it.
+- The sandbox name changed, or a new empty sandbox replaced a disk that was still present. A missing catalog entry with no disk logs `DESKTOP_FRESH_DISK`.
 - Do not call a stop that deletes the sandbox. Idle pause only stops it.
 
 ## Proof
