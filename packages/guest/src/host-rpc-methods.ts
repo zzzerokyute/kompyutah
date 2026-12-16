@@ -86,7 +86,10 @@ export function createHostRpcMethods(input: {
         desktopId,
         action: "ensure-running",
       })
-      return sandboxRefFromHostReply(reply)
+      return {
+        ...sandboxRefFromHostReply(reply),
+        ...(reply.stderr ? { bootReason: reply.stderr } : {}),
+      }
     },
     async restore(restoreInput) {
       const desktopId = await input.desktopIdForUser(restoreInput.userId)
@@ -137,7 +140,10 @@ export function createHostRpcMethods(input: {
         sandboxId,
         action: "ensure-running",
       })
-      return sandboxRefFromHostReply(reply)
+      return {
+        ...sandboxRefFromHostReply(reply),
+        ...(reply.stderr ? { bootReason: reply.stderr } : {}),
+      }
     },
     async pause(sandboxId) {
       const desktopId = await input.desktopIdForSandbox(sandboxId)

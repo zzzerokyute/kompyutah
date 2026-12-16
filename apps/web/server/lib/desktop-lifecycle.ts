@@ -20,6 +20,7 @@ export {
   reconcileDesktopStatus,
   shouldAttachDesktopStream,
   shouldStopDuringReconcile,
+  desktopFieldsAfterStop,
   snapshotRowAfterDelete,
   startClaimIsOpen,
   transitionGraceExpired,
