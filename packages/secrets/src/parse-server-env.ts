@@ -29,6 +29,8 @@ const serverEnvSpec = {
   E2B_API_KEY: str({ default: "" }),
   E2B_SANDBOX_URL: str({ default: "" }),
   E2B_DESKTOP_TEMPLATE: str({ default: "base" }),
+  PAYMENT_SERVICE_URL: str({ default: "" }),
+  PAYMENT_SERVICE_TOKEN: str({ default: "" }),
 }
 
 export type ServerEnv = CleanedEnv<typeof serverEnvSpec>

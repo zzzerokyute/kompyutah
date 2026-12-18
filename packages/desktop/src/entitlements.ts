@@ -1,13 +1,11 @@
 import { and, count, eq, gte, ne } from "drizzle-orm"
 
+import { bestGrant, liveGrants } from "@kompyutah/billing"
 import { db } from "@kompyutah/db"
-import {
-  desktopAuditLog,
-  desktopSnapshot,
-  member,
-} from "@kompyutah/db/schema"
+import { desktopAuditLog, desktopSnapshot, member } from "@kompyutah/db/schema"
 import {
   PLAN_CATALOG,
+  TEAM_MAX_MEMBERS,
   entitlementsForRuntime,
   getPlanEntitlements,
   type EntitlementSummary,
@@ -23,11 +21,15 @@ function startOfUtcDay(): Date {
 
 export async function resolveUserEntitlements(
   userId: string,
-  _activeOrganizationId?: string | null
+  activeOrganizationId?: string | null
 ): Promise<EntitlementSummary> {
   const dayStart = startOfUtcDay()
 
-  const [mcpCountRows, snapshotCountRows] = await Promise.all([
+  const [memberships, mcpCountRows, snapshotCountRows] = await Promise.all([
+    db
+      .select({ organizationId: member.organizationId })
+      .from(member)
+      .where(eq(member.userId, userId)),
     db
       .select({ total: count() })
       .from(desktopAuditLog)
@@ -45,18 +47,30 @@ export async function resolveUserEntitlements(
       .where(eq(desktopSnapshot.userId, userId)),
   ])
 
+  const grants = await liveGrants([
+    userId,
+    ...memberships.map((m) => m.organizationId),
+  ])
+  const grant = bestGrant(grants, userId, activeOrganizationId)
   const limits = entitlementsForRuntime(
-    getPlanEntitlements("free"),
+    getPlanEntitlements(grant?.plan ?? "free"),
     parseServerEnv(process.env).NODE_ENV
   )
 
   return {
-    planId: "free",
+    planId: grant?.plan ?? "free",
     planName: limits.name,
-    subscriptionStatus: null,
-    source: "free",
-    sourceOrganizationId: null,
-    seats: null,
+    subscriptionStatus: grant ? "active" : null,
+    rail: grant?.rail ?? null,
+    endsAt: grant?.endsAt ?? null,
+    source: !grant
+      ? "free"
+      : grant.referenceId === userId
+        ? "user"
+        : "organization",
+    sourceOrganizationId:
+      grant && grant.referenceId !== userId ? grant.referenceId : null,
+    seats: grant?.seats ?? null,
     limits,
     usage: {
       mcpCallsToday: Number(mcpCountRows[0]?.total ?? 0),
@@ -67,24 +81,30 @@ export async function resolveUserEntitlements(
 
 export async function resolveOrgEntitlement(organizationId: string): Promise<{
   planId: "team" | "free"
-  subscriptionStatus: string | null
+  subscriptionStatus: "active" | null
   seatsLimit: number
   maxMembers: number
   memberCount: number
   sharedTakeoverEnabled: boolean
 }> {
-  const memberCountRows = await db
-    .select({ total: count() })
-    .from(member)
-    .where(eq(member.organizationId, organizationId))
+  const [grants, memberCountRows] = await Promise.all([
+    liveGrants([organizationId]),
+    db
+      .select({ total: count() })
+      .from(member)
+      .where(eq(member.organizationId, organizationId)),
+  ])
+  const team = grants.find((grant) => grant.plan === "team")
   const memberCount = Number(memberCountRows[0]?.total ?? 0)
 
   return {
-    planId: "free",
-    subscriptionStatus: null,
-    seatsLimit: PLAN_CATALOG.free.maxOrgSeatsDefault,
-    maxMembers: PLAN_CATALOG.free.maxOrgSeatsDefault,
+    planId: team ? "team" : "free",
+    subscriptionStatus: team ? "active" : null,
+    seatsLimit: team
+      ? Math.max(team.seats ?? memberCount, memberCount)
+      : PLAN_CATALOG.free.maxOrgSeatsDefault,
+    maxMembers: team ? TEAM_MAX_MEMBERS : PLAN_CATALOG.free.maxOrgSeatsDefault,
     memberCount,
-    sharedTakeoverEnabled: false,
+    sharedTakeoverEnabled: Boolean(team),
   }
 }

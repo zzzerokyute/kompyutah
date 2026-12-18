@@ -7,7 +7,8 @@ import { APIError, createAuthMiddleware } from "better-auth/api"
 import type { NodePgDatabase } from "drizzle-orm/node-postgres"
 import { emailOTP, jwt, magicLink, organization } from "better-auth/plugins"
 
-import { PLAN_CATALOG } from "@kompyutah/plans"
+import { liveGrants } from "@kompyutah/billing"
+import { PLAN_CATALOG, TEAM_MAX_MEMBERS } from "@kompyutah/plans"
 import * as schema from "@kompyutah/db/schema"
 
 import { authBasePath, mcpEndpoint } from "./paths"
@@ -113,7 +114,12 @@ export function createAuth(
         },
         invitationExpiresIn: 60 * 60 * 24 * 7,
         cancelPendingInvitationsOnReInvite: true,
-        membershipLimit: PLAN_CATALOG.free.maxOrgSeatsDefault,
+        async membershipLimit(_user, org) {
+          const grants = await liveGrants([org.id])
+          return grants.some((grant) => grant.plan === "team")
+            ? TEAM_MAX_MEMBERS
+            : PLAN_CATALOG.free.maxOrgSeatsDefault
+        },
         async sendInvitationEmail(data) {
           const inviteUrl = `${appOrigin}/auth/accept-invitation?invitationId=${encodeURIComponent(data.id)}`
           console.info(

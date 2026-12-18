@@ -12,6 +12,7 @@
   "dependencies": {
     "@better-auth/cimd": "1.7.29",
     "@better-auth/mcp": "1.7.29",
+    "@kompyutah/billing": "workspace:*",
     "@kompyutah/db": "workspace:*",
     "@kompyutah/plans": "workspace:*",
     "@kompyutah/secrets": "workspace:*",

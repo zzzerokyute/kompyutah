@@ -33,6 +33,8 @@ function buildFallbackDesktop(
       planId: "free",
       planName: PLAN_CATALOG.free.name,
       subscriptionStatus: null,
+      rail: null,
+      endsAt: null,
       source: "free",
       sourceOrganizationId: null,
       seats: null,

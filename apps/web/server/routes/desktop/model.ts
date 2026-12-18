@@ -13,6 +13,7 @@ export type ViewerRole = "owner" | "admin" | "member"
 
 const NullableString = t.Union([t.String(), t.Null()])
 const NullableNumber = t.Union([t.Number(), t.Null()])
+const SubscriptionStatus = t.Union([t.Literal("active"), t.Null()])
 
 const StatusSchema = t.Union([
   t.Literal("stopped"),
@@ -70,7 +71,9 @@ export const DesktopModels = {
   Entitlement: t.Object({
     planId: PlanIdSchema,
     planName: t.String(),
-    subscriptionStatus: NullableString,
+    subscriptionStatus: SubscriptionStatus,
+    rail: t.Union([t.Literal("dodo"), t.Literal("komp"), t.Null()]),
+    endsAt: NullableString,
     source: t.Union([
       t.Literal("free"),
       t.Literal("user"),
@@ -130,7 +133,7 @@ export const DesktopModels = {
   }),
   OrgEntitlement: t.Object({
     planId: t.Union([t.Literal("free"), t.Literal("team")]),
-    subscriptionStatus: NullableString,
+    subscriptionStatus: SubscriptionStatus,
     seatsLimit: t.Number(),
     maxMembers: t.Number(),
     memberCount: t.Number(),
@@ -160,7 +163,7 @@ export const DesktopModels = {
     viewerRole: ViewerRoleSchema,
     orgEntitlement: t.Object({
       planId: t.Union([t.Literal("free"), t.Literal("team")]),
-      subscriptionStatus: NullableString,
+      subscriptionStatus: SubscriptionStatus,
       seatsLimit: t.Number(),
       maxMembers: t.Number(),
       memberCount: t.Number(),

@@ -4,6 +4,7 @@ packages:
   - packages/db
   - packages/secrets
   - packages/plans
+  - packages/billing
   - packages/auth
   - packages/desktop
   - packages/guest

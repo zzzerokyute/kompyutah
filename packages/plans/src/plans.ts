@@ -18,7 +18,9 @@ export type PlanEntitlements = {
 export type EntitlementSummary = {
   planId: PlanId
   planName: string
-  subscriptionStatus: string | null
+  subscriptionStatus: "active" | null
+  rail: "dodo" | "komp" | null
+  endsAt: string | null
   source: "free" | "user" | "organization"
   sourceOrganizationId: string | null
   seats: number | null
@@ -28,6 +30,9 @@ export type EntitlementSummary = {
     snapshotCount: number
   }
 }
+
+/** Member cap of an organization with a live Team grant. */
+export const TEAM_MAX_MEMBERS = 100
 
 export const PLAN_RANK: Record<PlanId, number> = {
   free: 0,
