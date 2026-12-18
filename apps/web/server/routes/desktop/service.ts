@@ -55,7 +55,6 @@ import {
 import type { ObservedSandbox } from "@/server/lib/desktop-runtime"
 import {
   configuredDesktopTemplateId,
-  isStripeConfigured,
   resolveOrgEntitlement,
   resolveUserEntitlements,
 } from "@kompyutah/desktop/server"
@@ -206,7 +205,6 @@ async function buildOwnerDesktopResponse(
   activeOrganizationId?: string | null
 ): Promise<DesktopResponse> {
   const runtimeConfigured = getDesktopRuntime().isConfigured()
-  const stripeConfigured = isStripeConfigured()
   const [entitlement, owner] = await Promise.all([
     resolveUserEntitlements(userId, activeOrganizationId),
     getDesktopOwner(userId),
@@ -219,7 +217,6 @@ async function buildOwnerDesktopResponse(
       snapshots: [],
       entitlement,
       runtimeConfigured,
-      stripeConfigured,
       mcpUrl: mcpEndpointUrl(),
       owner,
       viewerRole: "owner",
@@ -249,7 +246,6 @@ async function buildOwnerDesktopResponse(
     snapshots,
     entitlement,
     runtimeConfigured,
-    stripeConfigured,
     mcpUrl: mcpEndpointUrl(),
     owner,
     viewerRole: "owner",
@@ -1522,7 +1518,6 @@ export async function getTeamMemberDesktop(
         snapshots: [],
         entitlement,
         runtimeConfigured: getDesktopRuntime().isConfigured(),
-        stripeConfigured: isStripeConfigured(),
         mcpUrl: "",
         owner,
         viewerRole,
@@ -1556,7 +1551,6 @@ export async function getTeamMemberDesktop(
       snapshots,
       entitlement,
       runtimeConfigured: getDesktopRuntime().isConfigured(),
-      stripeConfigured: isStripeConfigured(),
       mcpUrl: "",
       owner,
       viewerRole,

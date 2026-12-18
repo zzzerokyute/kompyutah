@@ -11,7 +11,6 @@ const organizationPaths = new Set<string>([
   "settings",
   "people",
   "teams",
-  "billing",
 ])
 
 export default async function OrganizationPage({

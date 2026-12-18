@@ -1,5 +1,3 @@
-import type { BillingPlan } from "@better-auth-ui/core/plugins/billing"
-
 export type PlanId = "free" | "personal" | "team"
 
 export type PlanEntitlements = {
@@ -101,54 +99,3 @@ export function normalizePlanId(value: string | null | undefined): PlanId {
   if (lower === "team") return "team"
   return "free"
 }
-
-export const BILLING_PLANS_USER: BillingPlan[] = [
-  {
-    id: "personal",
-    name: "Personal",
-    description:
-      "7-day free trial · Unlimited MCP calls, 10 desktop snapshots, and 30-day audit history.",
-    highlighted: true,
-    prices: [
-      {
-        id: "personal-monthly",
-        amount: 1900,
-        currency: "usd",
-        interval: "month",
-      },
-    ],
-    features: [
-      "1 cloud desktop (2 vCPU, 1536 MiB RAM, 8 GiB disk)",
-      "Unlimited MCP tool calls per day",
-      "Up to 10 instant checkpoint snapshots",
-      "Live browser VNC view & instant cursor takeover",
-      "30-day session audit trail",
-    ],
-  },
-]
-
-export const BILLING_PLANS_ORG: BillingPlan[] = [
-  {
-    id: "team",
-    name: "Team",
-    description:
-      "Per seat · Shared team VNC observation, admin takeover handoff, and 25 snapshots per desktop.",
-    highlighted: true,
-    seatBased: true,
-    prices: [
-      {
-        id: "team-monthly",
-        amount: 3900,
-        currency: "usd",
-        interval: "month",
-      },
-    ],
-    features: [
-      "1 persistent cloud desktop per team member",
-      "Shared browser VNC observation & admin handoff",
-      "Up to 25 instant checkpoint snapshots per desktop",
-      "Unlimited MCP tool calls & role controls",
-      "90-day session audit trail",
-    ],
-  },
-]

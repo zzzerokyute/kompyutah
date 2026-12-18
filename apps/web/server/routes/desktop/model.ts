@@ -227,7 +227,6 @@ export const DesktopResponseSchema = t.Object({
   snapshots: t.Array(DesktopModels.Snapshot),
   entitlement: DesktopModels.Entitlement,
   runtimeConfigured: t.Boolean(),
-  stripeConfigured: t.Boolean(),
   mcpUrl: t.String(),
   owner: DesktopModels.DesktopOwner,
   viewerRole: ViewerRoleSchema,
@@ -242,7 +241,6 @@ export type DesktopResponse = {
   snapshots: SnapshotDto[]
   entitlement: EntitlementSummary
   runtimeConfigured: boolean
-  stripeConfigured: boolean
   mcpUrl: string
   owner: DesktopOwnerDto
   viewerRole: ViewerRole

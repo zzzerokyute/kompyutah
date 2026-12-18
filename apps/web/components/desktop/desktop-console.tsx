@@ -1489,9 +1489,6 @@ export function DesktopConsole({
                   <dt className="text-[var(--fg-muted)]">plan</dt>
                   <dd className="text-right text-[var(--fg-ink)]">
                     {data.entitlement.planName.toLowerCase()}
-                    {data.entitlement.subscriptionStatus === "trialing"
-                      ? " (trial)"
-                      : ""}
                   </dd>
                   <dt className="text-[var(--fg-muted)]">mcp today</dt>
                   <dd className="text-right text-[var(--fg-ink)] tabular-nums">

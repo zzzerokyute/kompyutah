@@ -8,12 +8,10 @@ import type { ReactNode } from "react"
 
 import { AuthProvider } from "@/components/auth/auth-provider"
 import { PostHogUser } from "@/components/posthog-user"
-import { billingPlugin } from "@/lib/auth/billing-plugin"
 import { oauthProviderPlugin } from "@/lib/auth/oauth-provider-plugin"
 import { organizationPlugin } from "@/lib/auth/organization-plugin"
 import { themePlugin } from "@/lib/auth/theme-plugin"
 import { authClient } from "@/lib/auth-client"
-import { kompyutahBillingAdapter } from "@/lib/billing-adapter"
 import { getQueryClient } from "@/lib/query-client"
 
 export function Providers({ children }: { children: ReactNode }) {
@@ -29,11 +27,6 @@ export function Providers({ children }: { children: ReactNode }) {
           themePlugin({ useTheme }),
           oauthProviderPlugin(),
           organizationPlugin({ teams: true }),
-          billingPlugin({
-            adapter: kompyutahBillingAdapter,
-            user: true,
-            organization: true,
-          }),
         ]}
         socialProviders={["twitter"]}
         redirectTo="/desktop"

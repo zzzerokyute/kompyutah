@@ -43,7 +43,6 @@ function buildFallbackDesktop(
       },
     },
     runtimeConfigured: false,
-    stripeConfigured: false,
     mcpUrl: MCP_PATH,
     owner: {
       id: userId,

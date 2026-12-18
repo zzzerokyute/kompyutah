@@ -24,7 +24,6 @@ export {
   touchDesktopInput,
 } from "./stream"
 export {
-  isStripeConfigured,
   resolveOrgEntitlement,
   resolveUserEntitlements,
 } from "./entitlements"

@@ -2,7 +2,6 @@ import { Elysia, t } from "elysia"
 
 import type { EntitlementSummary } from "@kompyutah/plans"
 import {
-  isStripeConfigured,
   resolveOrgEntitlement,
   resolveUserEntitlements,
 } from "@kompyutah/desktop/server"
@@ -13,7 +12,6 @@ import {
 } from "@/server/routes/desktop/model"
 
 export type BillingSummaryResponse = {
-  stripeConfigured: boolean
   entitlement: EntitlementSummary
   organization: OrgEntitlementDto | null
 }
@@ -29,7 +27,6 @@ export const billingRoutes = new Elysia({ prefix: "/billing" })
       }),
       response: {
         200: t.Object({
-          stripeConfigured: t.Boolean(),
           entitlement: DesktopModels.Entitlement,
           organization: t.Union([DesktopModels.OrgEntitlement, t.Null()]),
         }),
@@ -44,7 +41,6 @@ export const billingRoutes = new Elysia({ prefix: "/billing" })
       ])
 
       return {
-        stripeConfigured: isStripeConfigured(),
         entitlement,
         organization,
       }

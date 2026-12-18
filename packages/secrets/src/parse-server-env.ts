@@ -29,10 +29,6 @@ const serverEnvSpec = {
   E2B_API_KEY: str({ default: "" }),
   E2B_SANDBOX_URL: str({ default: "" }),
   E2B_DESKTOP_TEMPLATE: str({ default: "base" }),
-  STRIPE_SECRET_KEY: str({ default: "" }),
-  STRIPE_WEBHOOK_SECRET: str({ default: "" }),
-  STRIPE_PRICE_PERSONAL_MONTHLY: str({ default: "" }),
-  STRIPE_PRICE_TEAM_SEAT_MONTHLY: str({ default: "" }),
 }
 
 export type ServerEnv = CleanedEnv<typeof serverEnvSpec>
