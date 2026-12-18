@@ -73,8 +73,10 @@ source "$secret_file"
 FORK_ENV=""
 if [[ -n "${KOMPPAY_DIR:-}" && -f "$KOMPPAY_DIR/.cursor/skills/verify-komppay/run/fork.env" ]]; then
   FORK_ENV="$KOMPPAY_DIR/.cursor/skills/verify-komppay/run/fork.env"
+  set -a
   # shellcheck disable=SC1090
   source "$FORK_ENV"
+  set +a
 fi
 
 export NODE_ENV=development
@@ -119,6 +121,18 @@ if has_part app && [[ "$STACK_SPLIT" == "1" ]]; then
 fi
 
 # Billing and chain. Empty payment env means billing is off (everyone is Free).
+# With PAYMENT_SERVICE_DIR set, ask the sibling skill for its client env. Its script
+# prints PAYMENT_SERVICE_URL and PAYMENT_SERVICE_TOKEN lines. Env set by hand wins.
+if [[ -z "${PAYMENT_SERVICE_URL:-}" && -n "${PAYMENT_SERVICE_DIR:-}" ]]; then
+  client_env="$PAYMENT_SERVICE_DIR/.cursor/skills/verify-payment-service/scripts/client-env.sh"
+  if [[ -f "$client_env" ]]; then
+    while IFS= read -r line; do
+      case "$line" in
+        PAYMENT_SERVICE_URL=* | PAYMENT_SERVICE_TOKEN=*) export "${line?}" ;;
+      esac
+    done < <(bash "$client_env" 2>/dev/null)
+  fi
+fi
 export PAYMENT_SERVICE_URL="${PAYMENT_SERVICE_URL:-}"
 export PAYMENT_SERVICE_TOKEN="${PAYMENT_SERVICE_TOKEN:-}"
 export NEXT_PUBLIC_ROBINHOOD_RPC_URL="${NEXT_PUBLIC_ROBINHOOD_RPC_URL:-${FORK_RPC_URL:-}}"
