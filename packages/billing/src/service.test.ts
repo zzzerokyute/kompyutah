@@ -1,7 +1,12 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 
-import { bestGrant, createPaymentClient, type Grant } from "./service"
+import {
+  bestGrant,
+  createPaymentClient,
+  PaymentServiceError,
+  type Grant,
+} from "./service"
 
 const USER = "user-1"
 const ORG = "org-1"
@@ -187,4 +192,56 @@ test("on a tie the active organization wins, then any organization over the user
 
 test("no grants means no plan", () => {
   assert.equal(bestGrant([], USER, ORG), null)
+})
+
+test("a $KOMP rail that is off parses without its contract or price", async () => {
+  const { fetchStub } = stubService(() =>
+    Response.json({
+      card: {
+        enabled: true,
+        plans: {
+          personal: { priceCents: 1900 },
+          team: { priceCents: 3900, perSeat: true },
+        },
+      },
+      komp: {
+        enabled: false,
+        chainId: 4663,
+        contract: null,
+        token: "0x11582724a2ff273b156a88e349b453c6c4288ab4",
+        discountBps: null,
+        pricePerMonth: null,
+        plans: ["personal"],
+      },
+    })
+  )
+  const { service } = client(fetchStub, { now: 0 })
+  const offers = await service.offers()
+  assert.deepEqual(offers.komp, { enabled: false })
+  assert.equal(offers.card.plans.personal.priceCents, 1900)
+})
+
+test("a $KOMP rail that is on must carry its contract and price", async () => {
+  const { fetchStub } = stubService(() =>
+    Response.json({
+      card: {
+        enabled: true,
+        plans: {
+          personal: { priceCents: 1900 },
+          team: { priceCents: 3900, perSeat: true },
+        },
+      },
+      komp: {
+        enabled: true,
+        chainId: 4663,
+        contract: null,
+        token: "0x11582724a2ff273b156a88e349b453c6c4288ab4",
+        discountBps: 2000,
+        pricePerMonth: "1000",
+        plans: ["personal"],
+      },
+    })
+  )
+  const { service } = client(fetchStub, { now: 0 })
+  await assert.rejects(service.offers(), PaymentServiceError)
 })

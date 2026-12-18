@@ -30,15 +30,18 @@ const OffersSchema = t.Object({
       team: t.Object({ priceCents: t.Number(), perSeat: t.Literal(true) }),
     }),
   }),
-  komp: t.Object({
-    enabled: t.Boolean(),
-    chainId: t.Number(),
-    contract: Hex,
-    token: Hex,
-    discountBps: t.Number(),
-    pricePerMonth: t.String(),
-    plans: t.Array(t.Literal("personal")),
-  }),
+  komp: t.Union([
+    t.Object({
+      enabled: t.Literal(true),
+      chainId: t.Number(),
+      contract: Hex,
+      token: Hex,
+      discountBps: t.Number(),
+      pricePerMonth: t.String(),
+      plans: t.Array(t.Literal("personal")),
+    }),
+    t.Object({ enabled: t.Literal(false) }),
+  ]),
 })
 
 const SummarySchema = t.Object({
@@ -106,10 +109,21 @@ async function readOffers(): Promise<Offers | null> {
 function serviceFailure(error: unknown) {
   if (!(error instanceof PaymentServiceError)) throw error
   console.warn(`[kompyutah:billing] checkout failed: ${error.message}`)
-  return {
-    code: "PAYMENT_SERVICE_ERROR",
-    message: "Checkout is unavailable right now. Try again in a minute.",
-  }
+  return error.status === 503
+    ? ({
+        status: 503,
+        body: {
+          code: "RAIL_DISABLED",
+          message: "This payment option is unavailable right now.",
+        },
+      } as const)
+    : ({
+        status: 502,
+        body: {
+          code: "PAYMENT_SERVICE_ERROR",
+          message: "Checkout is unavailable right now. Try again in a minute.",
+        },
+      } as const)
 }
 
 const notConfigured = {
@@ -211,7 +225,8 @@ export const billingRoutes = new Elysia({ prefix: "/billing" })
         )
         return { checkoutUrl }
       } catch (error) {
-        return status(502, serviceFailure(error))
+        const failure = serviceFailure(error)
+        return status(failure.status, failure.body)
       }
     }
   )
@@ -247,7 +262,8 @@ export const billingRoutes = new Elysia({ prefix: "/billing" })
           months: body.months,
         })
       } catch (error) {
-        return status(502, serviceFailure(error))
+        const failure = serviceFailure(error)
+        return status(failure.status, failure.body)
       }
     }
   )

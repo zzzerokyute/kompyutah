@@ -21,15 +21,18 @@ export type Offers = {
       team: { priceCents: number; perSeat: true }
     }
   }
-  komp: {
-    enabled: boolean
-    chainId: number
-    contract: Address
-    token: Address
-    discountBps: number
-    pricePerMonth: string
-    plans: "personal"[]
-  }
+  /** Contract, discount and price exist only while the rail is on. */
+  komp:
+    | {
+        enabled: true
+        chainId: number
+        contract: Address
+        token: Address
+        discountBps: number
+        pricePerMonth: string
+        plans: "personal"[]
+      }
+    | { enabled: false }
 }
 
 export type CardCheckoutRequest = {
@@ -143,8 +146,6 @@ export function parseOffers(body: unknown): Offers {
   const card = obj(root.card, "card offer")
   const cardPlans = obj(card.plans, "card plans")
   const komp = obj(root.komp, "komp offer")
-  const discountBps = int(komp.discountBps, "komp discountBps")
-  if (discountBps < 0 || discountBps > 10_000) bad("komp discountBps")
   return {
     card: {
       enabled: bool(card.enabled, "card enabled"),
@@ -164,18 +165,26 @@ export function parseOffers(body: unknown): Offers {
         },
       },
     },
-    komp: {
-      enabled: bool(komp.enabled, "komp enabled"),
-      chainId: int(komp.chainId, "komp chainId"),
-      contract: hex(komp.contract, 20, "komp contract"),
-      token: hex(komp.token, 20, "komp token"),
-      discountBps,
-      pricePerMonth: wei(komp.pricePerMonth, "komp pricePerMonth"),
-      plans:
-        Array.isArray(komp.plans) && komp.plans.includes("personal")
-          ? ["personal"]
-          : [],
-    },
+    komp: bool(komp.enabled, "komp enabled")
+      ? parseKompOffer(komp)
+      : { enabled: false },
+  }
+}
+
+function parseKompOffer(komp: Json): Offers["komp"] {
+  const discountBps = int(komp.discountBps, "komp discountBps")
+  if (discountBps < 0 || discountBps > 10_000) bad("komp discountBps")
+  return {
+    enabled: true,
+    chainId: int(komp.chainId, "komp chainId"),
+    contract: hex(komp.contract, 20, "komp contract"),
+    token: hex(komp.token, 20, "komp token"),
+    discountBps,
+    pricePerMonth: wei(komp.pricePerMonth, "komp pricePerMonth"),
+    plans:
+      Array.isArray(komp.plans) && komp.plans.includes("personal")
+        ? ["personal"]
+        : [],
   }
 }
 

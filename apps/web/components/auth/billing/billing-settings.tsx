@@ -338,9 +338,11 @@ function PayWithKomp({
 }) {
   const [months, setMonths] = useState(1)
   const [step, setStep] = useState<KompStep | null>(null)
-  const komp = offers.komp
-  const forPlan = komp.plans.includes("personal") && summary.plan === "personal"
-  const enabled = komp.enabled && forPlan
+  const forPersonal = summary.plan === "personal"
+  const komp =
+    offers.komp.enabled && offers.komp.plans.includes("personal")
+      ? offers.komp
+      : null
   const cardCents = offers.card.plans.personal.priceCents
 
   const pay = useMutation({
@@ -365,7 +367,7 @@ function PayWithKomp({
   })
 
   return (
-    <Card className={enabled ? undefined : "opacity-70"}>
+    <Card className={forPersonal && komp ? undefined : "opacity-70"}>
       <CardHeader>
         <div className="flex items-start justify-between gap-3">
           <div className="flex flex-col gap-1">
@@ -377,13 +379,21 @@ function PayWithKomp({
               Personal, paid ahead from your wallet on Robinhood Chain.
             </CardDescription>
           </div>
-          {forPlan && komp.discountBps > 0 && (
+          {forPersonal && komp && komp.discountBps > 0 && (
             <Badge>{formatDiscount(komp.discountBps)}</Badge>
           )}
         </div>
       </CardHeader>
       <CardContent className="flex flex-1 flex-col gap-4">
-        {forPlan ? (
+        {!forPersonal ? (
+          <p className="text-sm text-muted-foreground">
+            $KOMP pays for Personal only. Team is paid by card.
+          </p>
+        ) : !komp ? (
+          <p className="text-sm text-muted-foreground">
+            $KOMP payments are unavailable right now.
+          </p>
+        ) : (
           <>
             <div className="flex flex-col gap-1">
               <div>
@@ -408,7 +418,7 @@ function PayWithKomp({
               <NativeSelect
                 id="billing-komp-months"
                 value={String(months)}
-                disabled={!enabled || pay.isPending}
+                disabled={pay.isPending}
                 onChange={(event) => {
                   setMonths(Number(event.target.value))
                 }}
@@ -423,16 +433,7 @@ function PayWithKomp({
             <p className="text-sm tabular-nums">
               Total {formatKomp(kompTotalWei(komp.pricePerMonth, months))} KOMP
             </p>
-            {!komp.enabled && (
-              <p className="text-sm text-muted-foreground">
-                $KOMP payments are unavailable right now.
-              </p>
-            )}
           </>
-        ) : (
-          <p className="text-sm text-muted-foreground">
-            $KOMP pays for Personal only. Team is paid by card.
-          </p>
         )}
         {step && (
           <p className="flex items-center gap-2 text-sm">
@@ -448,7 +449,7 @@ function PayWithKomp({
         <Button
           className="w-full"
           variant="outline"
-          disabled={!enabled || busy || pay.isPending}
+          disabled={!forPersonal || !komp || busy || pay.isPending}
           onClick={() => {
             pay.mutate()
           }}
