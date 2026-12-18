@@ -11,7 +11,7 @@ import {
   signUpAndConnect,
   wholeKomp,
 } from "./komp-flow.mjs"
-import { driveDesktop } from "./desktop-msb.mjs"
+import { driveDesktop, sessionLimitSecondsOf } from "./desktop-msb.mjs"
 
 async function desktopLimits(page) {
   const response = await page.request.get(`${ORIGIN}/api/desktop`)
@@ -106,6 +106,16 @@ await runDriver("paid-limits", async (run) => {
     "the frame painted without a reload",
     desktop.reloads.length === 0,
     desktop.reloads
+  )
+  const sessionSeconds = sessionLimitSecondsOf(desktop.row)
+  check(
+    "the paid desktop's session ends 3600 s after boot (Free: 1800)",
+    sessionSeconds !== null && Math.abs(sessionSeconds - 3600) <= 60,
+    {
+      sessionSeconds,
+      bootedAt: desktop.row?.last_active_at,
+      sessionEndsAt: desktop.row?.session_ends_at,
+    }
   )
   summary.sandboxId = desktop.row?.sandbox_id ?? null
   summary.bootSeconds = desktop.bootSeconds
