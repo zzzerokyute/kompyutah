@@ -153,9 +153,28 @@ function rejectedByUser(error: unknown): boolean {
   )
 }
 
+/**
+ * viem turns a node's "insufficient funds" answer into InsufficientFundsError,
+ * somewhere in the chain of causes. Matched by name, because a wallet such as
+ * the burner can throw it from its own copy of viem.
+ */
+function lacksGas(error: unknown): boolean {
+  return causes(error).some(
+    (cause) =>
+      cause !== null &&
+      typeof cause === "object" &&
+      "name" in cause &&
+      cause.name === "InsufficientFundsError"
+  )
+}
+
+export const NO_GAS_MESSAGE =
+  "This wallet needs ETH on Robinhood Chain to pay the network fee. Add some ETH to it, then try again."
+
 export function walletErrorMessage(error: unknown): string {
   if (error instanceof WalletError) return error.message
   if (rejectedByUser(error)) return "You cancelled the request in your wallet."
+  if (lacksGas(error)) return NO_GAS_MESSAGE
   if (
     error &&
     typeof error === "object" &&

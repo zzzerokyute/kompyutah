@@ -11,6 +11,8 @@ import {
 } from "./komp-pay-state"
 
 const HASH = `0x${"ab".repeat(32)}` as const
+const WALLET = "0x0000000000000000000000000000000000000001"
+const WEI = BigInt(1)
 
 function run(events: KompPayEvent[], from: KompPayState = kompPayIdle) {
   return events.reduce(kompPayReducer, from)
@@ -88,6 +90,7 @@ test("a wallet short of the total cannot pay, before anything is signed", () => 
     balance: BigInt(5),
     balanceFailed: false,
     total: BigInt(6),
+    gas: WEI,
   })
   assert.equal(short.status, "short")
   assert.equal(kompCanPay(short), false)
@@ -97,6 +100,7 @@ test("a wallet short of the total cannot pay, before anything is signed", () => 
     balance: BigInt(6),
     balanceFailed: false,
     total: BigInt(6),
+    gas: WEI,
   })
   assert.equal(exact.status, "ready")
   assert.equal(kompCanPay(exact), true)
@@ -108,6 +112,7 @@ test("no wallet, or a balance still loading, cannot pay yet", () => {
     balance: undefined,
     balanceFailed: false,
     total: BigInt(1),
+    gas: undefined,
   })
   assert.equal(none.status, "disconnected")
   assert.equal(kompCanPay(none), false)
@@ -117,6 +122,7 @@ test("no wallet, or a balance still loading, cannot pay yet", () => {
     balance: undefined,
     balanceFailed: false,
     total: BigInt(1),
+    gas: undefined,
   })
   assert.equal(loading.status, "checking")
   assert.equal(kompCanPay(loading), false)
@@ -128,7 +134,49 @@ test("an unreadable balance still lets the wallet try, which checks again", () =
     balance: undefined,
     balanceFailed: true,
     total: BigInt(1),
+    gas: undefined,
   })
   assert.equal(unknown.status, "unknown")
   assert.equal(kompCanPay(unknown), true)
+})
+
+test("a wallet with $KOMP but no ETH for the fee cannot pay, before anything is signed", () => {
+  const noGas = kompReadiness({
+    address: WALLET,
+    balance: BigInt(6),
+    balanceFailed: false,
+    total: BigInt(6),
+    gas: BigInt(0),
+  })
+  assert.deepEqual(noGas, {
+    status: "ready",
+    balance: BigInt(6),
+    total: BigInt(6),
+    noGas: true,
+  })
+  assert.equal(kompCanPay(noGas), false)
+
+  const shortAndNoGas = kompReadiness({
+    address: WALLET,
+    balance: BigInt(5),
+    balanceFailed: false,
+    total: BigInt(6),
+    gas: BigInt(0),
+  })
+  assert.equal(shortAndNoGas.status, "short")
+  assert.equal(shortAndNoGas.status === "short" && shortAndNoGas.noGas, true)
+  assert.equal(kompCanPay(shortAndNoGas), false)
+})
+
+test("any ETH, or an ETH balance not read yet, leaves Pay to the wallet", () => {
+  for (const gas of [WEI, undefined]) {
+    const readiness = kompReadiness({
+      address: WALLET,
+      balance: BigInt(6),
+      balanceFailed: false,
+      total: BigInt(6),
+      gas,
+    })
+    assert.equal(kompCanPay(readiness), true, String(gas))
+  }
 })

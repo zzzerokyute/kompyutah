@@ -15,6 +15,7 @@ import { isAddress, type Hash } from "viem"
 import {
   WagmiProvider,
   useAccount,
+  useBalance,
   useConfig,
   useDisconnect,
   useReadContract,
@@ -134,11 +135,17 @@ function KompCard({ komp, cardCents, busy, onSent }: KompCheckoutProps) {
     args: account.address ? [account.address] : undefined,
     query: { enabled: Boolean(token && account.address) },
   })
+  const gas = useBalance({
+    chainId: komp.chainId,
+    address: account.address,
+    query: { enabled: Boolean(account.address) },
+  })
   const readiness = kompReadiness({
     address: account.address,
     balance: balance.data,
     balanceFailed: balance.isError,
     total,
+    gas: gas.data?.value,
   })
   const working = kompPayBusy(pay)
   const step = progress(pay)
@@ -163,6 +170,7 @@ function KompCard({ komp, cardCents, busy, onSent }: KompCheckoutProps) {
       dispatch({ type: "failed", message: walletErrorMessage(error) })
     } finally {
       void balance.refetch()
+      void gas.refetch()
     }
   }
 
@@ -342,6 +350,17 @@ function WalletSummary({
           </AlertDescription>
         </Alert>
       )}
+      {(readiness.status === "ready" || readiness.status === "short") &&
+        readiness.noGas && (
+          <Alert variant="destructive" data-testid="komp-no-gas">
+            <AlertTitle>No ETH for the network fee</AlertTitle>
+            <AlertDescription>
+              This wallet has no ETH on Robinhood Chain. Paying sends a
+              transaction, and its network fee is paid in ETH. Add some ETH to
+              this wallet on Robinhood Chain, then pay.
+            </AlertDescription>
+          </Alert>
+        )}
     </div>
   )
 }

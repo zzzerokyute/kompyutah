@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A $KOMP wallet with no ETH for gas gets a plain answer**: the $KOMP card reads the wallet's ETH on the payment chain. With none at all it shows "No ETH for the network fee" and keeps Pay disabled, as "Not enough $KOMP" does. If the wallet still fails for lack of gas, the card says "This wallet needs ETH on Robinhood Chain to pay the network fee. Add some ETH to it, then try again." (`walletErrorMessage` in `apps/web/lib/billing/komp-wallet.ts` finds viem's `InsufficientFundsError` in the cause chain).
+  - **Reason**: A wallet holding only $KOMP could press Pay and got viem's raw "The total cost (gas * gas fee + value) of executing this transaction exceeds the balance of the account." Only an empty balance blocks Pay: the fee depends on the gas market and on whether an approval is needed, so a small balance is left to the wallet, and its error is explained.
+  - **Progress**: Done. A unit test drives `payWithKomp` against a node that refuses the transaction for insufficient funds, and the verify skill's `komp-no-gas` driver checks both the alert at zero ETH and the message at 1 wei.
+
 - **No React "Cannot update a component" warning from the $KOMP card**: the wagmi config sets `ssr: true` (`apps/web/lib/billing/wagmi-config.ts`), so wagmi rehydrates and reconnects once in an effect.
   - **Reason**: With `ssr: false`, wagmi's `<Hydrate>` calls `reconnect()` on every render of the provider. Each time the billing page re-rendered the $KOMP card's providers, as it does around a Pay click, the wallet store was written during render, React logged "Cannot update a component (`KompCard`) while rendering a different component (`Hydrate`)", and the wallet started a fresh reconnect.
   - **Progress**: Done. A unit test renders the providers three times and fails if the wallet state changes during render. The billing drivers in the verify skill now fail on any such console error.

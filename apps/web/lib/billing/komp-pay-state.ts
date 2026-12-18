@@ -56,31 +56,46 @@ export function kompPayReducer(
   }
 }
 
-/** Whether the connected wallet can pay `total`, known before any signing. */
+/**
+ * Whether the connected wallet can pay `total`, known before any signing.
+ * `noGas` is true when the wallet holds no ETH at all on the payment chain,
+ * so it cannot pay any network fee. Only zero counts: the fee depends on the
+ * gas market and on whether an approval is needed, so a small balance that
+ * turns out too low is left to the wallet, whose error the card explains.
+ */
 export type KompReadiness =
   | { status: "disconnected" }
   | { status: "checking" }
   | { status: "unknown" }
-  | { status: "short"; balance: bigint; total: bigint }
-  | { status: "ready"; balance: bigint; total: bigint }
+  | { status: "short"; balance: bigint; total: bigint; noGas: boolean }
+  | { status: "ready"; balance: bigint; total: bigint; noGas: boolean }
 
 export function kompReadiness(input: {
   address: string | undefined
   balance: bigint | undefined
   balanceFailed: boolean
   total: bigint
+  /** The wallet's ETH on the payment chain, undefined until it is read. */
+  gas: bigint | undefined
 }): KompReadiness {
-  const { address, balance, balanceFailed, total } = input
+  const { address, balance, balanceFailed, total, gas } = input
   if (!address) return { status: "disconnected" }
   if (balance === undefined) {
     return balanceFailed ? { status: "unknown" } : { status: "checking" }
   }
+  const noGas = gas === BigInt(0)
   return balance < total
-    ? { status: "short", balance, total }
-    : { status: "ready", balance, total }
+    ? { status: "short", balance, total, noGas }
+    : { status: "ready", balance, total, noGas }
 }
 
-/** Paying is offered when the balance covers the total, or could not be read. */
+/**
+ * Paying is offered when the balance covers the total and the wallet has
+ * ETH for the fee, or when the balance could not be read.
+ */
 export function kompCanPay(readiness: KompReadiness): boolean {
-  return readiness.status === "ready" || readiness.status === "unknown"
+  return (
+    (readiness.status === "ready" && !readiness.noGas) ||
+    readiness.status === "unknown"
+  )
 }

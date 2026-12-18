@@ -87,6 +87,7 @@ export async function readWallet(page) {
     balanceText,
     balanceKomp: whole === undefined ? null : Number(whole.replaceAll(",", "")),
     insufficient: await text("komp-insufficient"),
+    noGas: await text("komp-no-gas"),
     wrongChain: await text("komp-wrong-chain"),
     total: await text("komp-total"),
     payVisible: await visible("komp-pay"),
