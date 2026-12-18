@@ -1,4 +1,7 @@
-/** The parts of komppay's KompPay contract the browser calls. */
+/**
+ * The parts of komppay's KompPay contract the browser calls, copied from the
+ * komppay build output (out/KompPay.sol/KompPay.json).
+ */
 export const kompPayAbi = [
   {
     type: "function",
@@ -27,6 +30,8 @@ export const kompPayAbi = [
       { name: "payer", type: "address", indexed: true },
       { name: "months", type: "uint8", indexed: false },
       { name: "amount", type: "uint256", indexed: false },
+      { name: "burned", type: "uint256", indexed: false },
+      { name: "toTreasury", type: "uint256", indexed: false },
       { name: "newExpiry", type: "uint256", indexed: false },
     ],
   },
