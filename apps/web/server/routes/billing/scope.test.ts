@@ -53,6 +53,19 @@ test("the card checkout carries the session's email and the scope's reference", 
   })
 })
 
+test("a user with no name checks out under their email", () => {
+  const scope = resolveBillingScope(USER, undefined, null)
+  assert.ok(scope.ok)
+  const nameless = { email: "ada@example.com", name: " " }
+  assert.deepEqual(
+    cardCheckoutRequest(nameless, scope, undefined, 0).customer,
+    {
+      email: "ada@example.com",
+      name: "ada@example.com",
+    }
+  )
+})
+
 test("a Team checkout buys at least one seat per member and at most 100", () => {
   const scope = resolveBillingScope(USER, ORG, "owner")
   assert.ok(scope.ok)

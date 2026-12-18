@@ -80,7 +80,10 @@ export async function resolveUserEntitlements(
   }
 }
 
-export async function resolveOrgEntitlement(organizationId: string): Promise<{
+export async function resolveOrgEntitlement(
+  organizationId: string,
+  opts: { fresh?: boolean } = {}
+): Promise<{
   planId: "team" | "free"
   subscriptionStatus: "active" | null
   seatsLimit: number
@@ -89,7 +92,7 @@ export async function resolveOrgEntitlement(organizationId: string): Promise<{
   sharedTakeoverEnabled: boolean
 }> {
   const [grants, memberCountRows] = await Promise.all([
-    liveGrants([organizationId]),
+    liveGrants([organizationId], opts),
     db
       .select({ total: count() })
       .from(member)

@@ -164,7 +164,7 @@ export const billingRoutes = new Elysia({ prefix: "/billing" })
           { fresh }
         ),
         scope.kind === "organization"
-          ? resolveOrgEntitlement(scope.referenceId)
+          ? resolveOrgEntitlement(scope.referenceId, { fresh })
           : Promise.resolve(null),
       ])
       const current = grants.find((grant) => grant.plan === scope.plan)
