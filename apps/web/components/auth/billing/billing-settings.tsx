@@ -26,6 +26,8 @@ import { kompTxUrl } from "@/lib/billing/chains"
 import {
   PENDING_MAX_MS,
   clearPending,
+  planEnd,
+  planEndMoved,
   readPending,
   savePending,
   type PendingCheckout,
@@ -439,8 +441,7 @@ export function BillingSettings({
 
   useEffect(() => {
     if (!pending || !summary.data) return
-    const endsAt = summary.data.current?.endsAt ?? null
-    if (endsAt !== null && endsAt !== pending.endsAtBefore) {
+    if (planEndMoved(summary.data.current?.endsAt, pending.endsAtBefore)) {
       clearPending()
       setPending(null)
       toast.success("Payment received. Your plan is active.")
@@ -456,7 +457,7 @@ export function BillingSettings({
       ...next,
       scope,
       startedAt: Date.now(),
-      endsAtBefore: summary.data?.current?.endsAt ?? null,
+      endsAtBefore: planEnd(summary.data?.current?.endsAt),
     }
     savePending(value)
     setPending(value)

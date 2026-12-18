@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Extending a paid plan waits for the payment before saying it landed**: the billing page compares the plan end before and after a checkout by instant (`planEnd` and `planEndMoved` in `apps/web/lib/billing/pending.ts`), not by `!==`.
+  - **Reason**: Eden turns ISO strings in API responses into `Date` objects, so the plan end from any two polls was never `===`. A user who already had a plan and paid again got "Payment received. Your plan is active." on the first poll, before the payment service had seen the transaction; the page then stopped polling and kept showing the old paid-through date until a reload. Seen in real Chromium by the verify skill's `komp-allowance` driver: the toast came at 09:34:30.2 while the paid-through date stayed Jan 17, and the service settled the payment later.
+  - **Progress**: Done. `komp-allowance` now waits for one poll before the payment confirms and checks the page is still waiting with no toast; it fails on the old code and passes on the new. A first purchase (no plan end before) was not affected.
+
 - **Billing toasts show on the settings pages**: `app/settings/layout.tsx` and `app/organization/layout.tsx` render the Sonner `<Toaster />`. Before, only the desktop console mounted one, so "Payment received. Your plan is active." and every other toast on a settings page never appeared.
   - **Reason**: After a $KOMP payment confirmed, the waiting panel vanished and the plan changed with no message. The verify skill's `billing-komp` driver waited 240 s for the toast and never saw it.
   - **Progress**: Done. With the change the driver sees the toast within seconds of the plan turning Personal. The organization layout gets the same fix by reading the code; no driver covers it.
