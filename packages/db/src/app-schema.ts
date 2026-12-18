@@ -50,6 +50,9 @@ export const desktop = pgTable(
     }),
     sharedWithOrg: boolean("shared_with_org").default(true).notNull(),
     lastActiveAt: timestamp("last_active_at"),
+    // When the plan's session limit (sandboxTimeoutSeconds) runs out for the
+    // guest's current boot. The scheduler pauses a running desktop past it.
+    sessionEndsAt: timestamp("session_ends_at", { withTimezone: true }),
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at")
       .defaultNow()

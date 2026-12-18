@@ -5,6 +5,7 @@ import {
   listSnapshotsForDesktop,
   parseVncHttpPath,
 } from "@kompyutah/desktop/server"
+import { devSessionLimitSeconds } from "@/server/lib/desktop-session-limit"
 import { proxyVncAsset } from "@/server/lib/desktop-vnc/http"
 import { requireAuth } from "@/server/lib/require-auth"
 
@@ -51,10 +52,16 @@ export const desktopRoutes = new Elysia({ prefix: "/desktop" })
         503: DesktopModels.ErrorResponse,
       },
     },
-    async ({ user, session, status }) => {
+    async ({ user, session, status, request }) => {
       const result = await startOrResumeDesktop(
         user.id,
-        session.activeOrganizationId
+        session.activeOrganizationId,
+        {
+          shorterSessionSeconds: devSessionLimitSeconds(
+            request.headers.get("cookie"),
+            process.env.NODE_ENV
+          ),
+        }
       )
       if (!result.ok) {
         return status(result.status, {
