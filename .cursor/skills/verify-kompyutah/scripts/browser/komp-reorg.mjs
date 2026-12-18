@@ -171,12 +171,19 @@ await runDriver("komp-reorg", async (run) => {
     save(dir, "ledger.json", rows)
     const payments = rows.payments ?? []
     const live = (rows.grants ?? []).filter((g) => g.revoked_at === null)
+    const confirmed = payments.filter((p) => p.status === "confirmed")
+    const firstKept = summary.sameSignedTx
+      ? payments.length === 1
+      : payments.length === 2 &&
+        payments.some(
+          (p) => p.status === "reorged" && p.block_hash === firstBlockHash
+        )
     check(
       "the ledger has one confirmed payment, on the new chain's block",
-      payments.length === 1 &&
-        payments[0].status === "confirmed" &&
-        payments[0].block_hash === secondChain.receipt.blockHash &&
-        payments[0].block_hash !== firstBlockHash,
+      firstKept &&
+        confirmed.length === 1 &&
+        confirmed[0].block_hash === secondChain.receipt.blockHash &&
+        confirmed[0].block_hash !== firstBlockHash,
       payments.map((p) => ({
         status: p.status,
         block: p.block_number,
