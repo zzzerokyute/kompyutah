@@ -34,7 +34,7 @@ await runDriver("komp-short", async (run) => {
   )
   check(
     'the card shows "Not enough $KOMP" with the balance and the total',
-    /^Not enough \$KOMP/.test(wallet.insufficient ?? "") &&
+    (wallet.insufficient ?? "").startsWith("Not enough $KOMP") &&
       wallet.insufficient.includes(
         `${wallet.balanceText.replace(/^Balance | KOMP$/g, "")} KOMP`
       ),
