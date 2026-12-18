@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Billing toasts show on the settings pages**: `app/settings/layout.tsx` and `app/organization/layout.tsx` render the Sonner `<Toaster />`. Before, only the desktop console mounted one, so "Payment received. Your plan is active." and every other toast on a settings page never appeared.
+  - **Reason**: After a $KOMP payment confirmed, the waiting panel vanished and the plan changed with no message. The verify skill's `billing-komp` driver waited 240 s for the toast and never saw it.
+  - **Progress**: Done. With the change the driver sees the toast within seconds of the plan turning Personal. The organization layout gets the same fix by reading the code; no driver covers it.
+
 - **KompPay `Subscribed` event in the web ABI**: `apps/web/lib/billing/komppay-abi.ts` now declares `Subscribed` with `burned` and `toTreasury`, as komppay's build output does, and a test fails when the event's topic differs from the one the deployed contract emits (`0x55d2a2f6…fbb03`).
   - **Reason**: The old declaration hashed to a different topic, so any code that decoded KompPay logs with it would never match a real payment.
   - **Progress**: Done. Nothing in the app decoded the event yet.
