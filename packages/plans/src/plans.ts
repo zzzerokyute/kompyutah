@@ -60,7 +60,7 @@ export const PLAN_CATALOG: Record<PlanId, PlanEntitlements> = {
     name: "Personal",
     priceMonthlyCents: 1900,
     perSeat: false,
-    trialDays: 7,
+    trialDays: 0,
     dailyMcpCallsLimit: null,
     maxSnapshots: 10,
     auditRetentionDays: 30,

@@ -57,13 +57,13 @@ Open any browser tab to view `DISPLAY=:99` over VNC in real time:
 
 ## Target Users & Plans
 
-Free is the plan a person can use now. Personal and Team prices are in the catalog. The pricing page locks those cards, and billing settings are off.
+Free is the plan a person can use now. Personal and Team prices are in the catalog. The pricing page locks those cards. Billing settings offer card checkout, and $KOMP for Personal, when the deployment has a payment service. Without one they say billing is not set up.
 
-| Plan     | Price                              | Status | Included                                                                                                               |
-| -------- | ---------------------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------- |
-| Free     | $0                                 | Open   | 1 desktop, 1000 MCP calls per day in production, 1 snapshot, 7-day audit list, shared watch                            |
-| Personal | $19/mo, 7-day trial in the catalog | Locked | Unlimited MCP calls, 10 snapshots, 30-day audit list                                                                   |
-| Team     | $39/seat/mo in the catalog         | Locked | 25 snapshots, 90-day audit list, organization roles, shared watch. Teammate takeover needs an active team subscription |
+| Plan     | Price                      | Status | Included                                                                                                               |
+| -------- | -------------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------- |
+| Free     | $0                         | Open   | 1 desktop, 1000 MCP calls per day in production, 1 snapshot, 7-day audit list, shared watch                            |
+| Personal | $19/mo in the catalog      | Locked | Unlimited MCP calls, 10 snapshots, 30-day audit list                                                                   |
+| Team     | $39/seat/mo in the catalog | Locked | 25 snapshots, 90-day audit list, organization roles, shared watch. Teammate takeover needs an active team subscription |
 
 A desktop is 2 vCPU and 1536 MiB of RAM on microsandbox, with an 8 GiB root disk. The E2B template is 2 vCPU and 2048 MB. Every desktop uses that deployment's one image. There is no per-team image and no team SSO.
 
@@ -128,6 +128,6 @@ Aligned with the current repository structure:
 
 ### Roadmap
 
-- Stripe checkout for Personal and Team.
+- Launch paid Personal and Team on the hosted service: card for both, and $KOMP at a discount for Personal.
 - A choice of desktop image per team. Today every desktop uses the deployment's one image.
 - Team identity SSO. Sign-in today is X, plus email for existing accounts. `sso` on a help request is a login-prompt kind, not organization SSO.

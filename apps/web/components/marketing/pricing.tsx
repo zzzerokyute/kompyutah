@@ -61,7 +61,7 @@ const PLANS: readonly Plan[] = [
     id: "personal",
     name: "personal",
     price: "$19",
-    cadence: "per month · 7-day free trial",
+    cadence: "per month",
     note: "best for everyday use",
     blurb: "your own cloud desktop. it pauses after 20 minutes idle.",
     featuresPrefix: "everything in free, plus",
