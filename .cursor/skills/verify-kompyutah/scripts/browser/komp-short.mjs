@@ -1,7 +1,7 @@
 // A connected burner with less $KOMP than the total sees "Not enough $KOMP", Pay is
 // disabled, and nothing is sent.
 //   bash scripts/drive.sh komp-short
-import { runDriver, shot } from "./lib.mjs"
+import { runBillingDriver, shot } from "./lib.mjs"
 import {
   forkEnv,
   fundAndShow,
@@ -13,7 +13,7 @@ import {
 
 const HELD = 1n
 
-await runDriver("komp-short", async (run) => {
+await runBillingDriver("komp-short", async (run) => {
   const { page, log, dir, check, summary } = run
   const fork = forkEnv()
   const total = await monthlyPrice(fork)

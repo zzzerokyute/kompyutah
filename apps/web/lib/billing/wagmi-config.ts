@@ -52,6 +52,10 @@ export async function createWalletConfig(): Promise<Config> {
       [robinhood.id]: http(),
       [robinhoodTestnet.id]: http(),
     },
-    ssr: false,
+    // Rehydrate and reconnect once, in an effect. With ssr false, wagmi's
+    // <Hydrate> calls reconnect() on every render of the provider, which
+    // writes the wallet store while React renders and makes React warn
+    // "Cannot update a component while rendering a different component".
+    ssr: true,
   })
 }

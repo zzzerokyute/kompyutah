@@ -86,7 +86,16 @@ export async function openBrowser(dir) {
       .catch(() => {})
     await browser.close()
   }
-  return { browser, context, page, close }
+  return { browser, context, page, close, consoleLines }
+}
+
+// React logs this when a render writes state another component reads. It points
+// at a real bug (a store write or setState during render), so billing cases fail
+// on it.
+const RENDER_UPDATE = /Cannot update a component/
+
+function renderUpdates(consoleLines) {
+  return consoleLines.filter((line) => RENDER_UPDATE.test(line))
 }
 
 export async function shot(page, dir, name) {
@@ -253,7 +262,13 @@ export function checker(log) {
 }
 
 // Run one named driver: evidence folder, real Chromium, summary.json and the exit code.
-export async function runDriver(name, body) {
+// With { failOnRenderUpdates: true } the run also fails if the page logged a React
+// "Cannot update a component" error at any point.
+export async function runDriver(
+  name,
+  body,
+  { failOnRenderUpdates = false } = {}
+) {
   const dir = evidenceDir(name)
   const log = makeLog(dir)
   const { checks, check, passed } = checker(log)
@@ -273,6 +288,14 @@ export async function runDriver(name, body) {
   let verdict = 1
   try {
     await body({ ...browser, dir, log, check, summary })
+    if (failOnRenderUpdates) {
+      const found = renderUpdates(browser.consoleLines)
+      check(
+        'the page logged no React "Cannot update a component" error',
+        found.length === 0,
+        found.length ? found : undefined
+      )
+    }
     verdict = passed() && checks.length > 0 ? 0 : 1
   } catch (error) {
     log(`FAIL ${name} ${error.stack ?? error}`)
@@ -292,6 +315,12 @@ export async function runDriver(name, body) {
     console.log(`evidence: ${dir}`)
   }
   process.exit(verdict)
+}
+
+// runDriver for the billing cases: it also fails on React's "Cannot update a
+// component" error.
+export function runBillingDriver(name, body) {
+  return runDriver(name, body, { failOnRenderUpdates: true })
 }
 
 export function save(dir, name, value) {

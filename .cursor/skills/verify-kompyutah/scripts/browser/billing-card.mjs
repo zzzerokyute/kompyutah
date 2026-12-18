@@ -12,7 +12,7 @@ import {
   openBilling,
   readPlanState,
   requireEnv,
-  runDriver,
+  runBillingDriver,
   save,
   serverSummary,
   shot,
@@ -77,7 +77,8 @@ function paymentSucceeded(referenceId, email) {
   }
 }
 
-await runDriver("billing-card", async ({ page, log, dir, check, summary }) => {
+await runBillingDriver("billing-card", async (run) => {
+  const { page, log, dir, check, summary } = run
   requireEnv("PAYMENT_SERVICE_DIR", "PAYMENT_SERVICE_URL", "DATABASE_URL")
   const email = await signUp(page, log)
   const userId = await userIdFor(email)

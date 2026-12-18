@@ -1,7 +1,7 @@
 // Pay for Personal with real $KOMP on the Robinhood Chain fork, through the billing
 // page and its Burner Wallet.
 //   bash scripts/drive.sh billing-komp
-import { runDriver, save } from "./lib.mjs"
+import { runBillingDriver, save } from "./lib.mjs"
 import {
   STEP_ORDER,
   checkPayment,
@@ -17,7 +17,7 @@ import {
 
 const MONTHS = Number(process.env.BILLING_KOMP_MONTHS ?? 1)
 
-await runDriver("billing-komp", async (run) => {
+await runBillingDriver("billing-komp", async (run) => {
   const { page, log, dir, check, summary } = run
   const fork = forkEnv()
   const total = (await monthlyPrice(fork)) * BigInt(MONTHS)

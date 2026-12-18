@@ -3,7 +3,7 @@
 // allowance). Then the same burner key approves one more month outside the page, as a
 // user would from their wallet, and the second payment through the page subscribes only.
 //   bash scripts/drive.sh komp-allowance
-import { runDriver, save, viem } from "./lib.mjs"
+import { runBillingDriver, save, viem } from "./lib.mjs"
 import {
   STEP_ORDER,
   checkPayment,
@@ -22,7 +22,7 @@ import {
 } from "./komp-flow.mjs"
 import { burnerKeyFromPage, waitForBalance } from "./wallet.mjs"
 
-await runDriver("komp-allowance", async (run) => {
+await runBillingDriver("komp-allowance", async (run) => {
   const { page, log, dir, check, summary } = run
   const fork = forkEnv()
   const price = await monthlyPrice(fork)

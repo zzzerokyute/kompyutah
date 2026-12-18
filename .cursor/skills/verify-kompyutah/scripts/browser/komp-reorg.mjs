@@ -6,7 +6,7 @@
 import { execFileSync } from "node:child_process"
 import path from "node:path"
 
-import { runDriver, save, shot } from "./lib.mjs"
+import { runBillingDriver, save, shot } from "./lib.mjs"
 import {
   STEP_ORDER,
   checkPayment,
@@ -51,7 +51,7 @@ function ledger(referenceId) {
   }
 }
 
-await runDriver("komp-reorg", async (run) => {
+await runBillingDriver("komp-reorg", async (run) => {
   const { page, log, dir, check, summary } = run
   const fork = forkEnv()
   const total = await monthlyPrice(fork)

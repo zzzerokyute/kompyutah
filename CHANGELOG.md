@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **No React "Cannot update a component" warning from the $KOMP card**: the wagmi config sets `ssr: true` (`apps/web/lib/billing/wagmi-config.ts`), so wagmi rehydrates and reconnects once in an effect.
+  - **Reason**: With `ssr: false`, wagmi's `<Hydrate>` calls `reconnect()` on every render of the provider. Each time the billing page re-rendered the $KOMP card's providers, as it does around a Pay click, the wallet store was written during render, React logged "Cannot update a component (`KompCard`) while rendering a different component (`Hydrate`)", and the wallet started a fresh reconnect.
+  - **Progress**: Done. A unit test renders the providers three times and fails if the wallet state changes during render. The billing drivers in the verify skill now fail on any such console error.
+
 - **Extending a paid plan waits for the payment before saying it landed**: the billing page compares the plan end before and after a checkout by instant (`planEnd` and `planEndMoved` in `apps/web/lib/billing/pending.ts`), not by `!==`.
   - **Reason**: Eden turns ISO strings in API responses into `Date` objects, so the plan end from any two polls was never `===`. A user who already had a plan and paid again got "Payment received. Your plan is active." on the first poll, before the payment service had seen the transaction; the page then stopped polling and kept showing the old paid-through date until a reload. Seen in real Chromium by the verify skill's `komp-allowance` driver: the toast came at 09:34:30.2 while the paid-through date stayed Jan 17, and the service settled the payment later.
   - **Progress**: Done. `komp-allowance` now waits for one poll before the payment confirms and checks the page is still waiting with no toast; it fails on the old code and passes on the new. A first purchase (no plan end before) was not affected.
