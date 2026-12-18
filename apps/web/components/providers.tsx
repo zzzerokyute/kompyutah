@@ -8,6 +8,7 @@ import type { ReactNode } from "react"
 
 import { AuthProvider } from "@/components/auth/auth-provider"
 import { PostHogUser } from "@/components/posthog-user"
+import { billingPlugin } from "@/lib/auth/billing-plugin"
 import { oauthProviderPlugin } from "@/lib/auth/oauth-provider-plugin"
 import { organizationPlugin } from "@/lib/auth/organization-plugin"
 import { themePlugin } from "@/lib/auth/theme-plugin"
@@ -27,6 +28,7 @@ export function Providers({ children }: { children: ReactNode }) {
           themePlugin({ useTheme }),
           oauthProviderPlugin(),
           organizationPlugin({ teams: true }),
+          billingPlugin(),
         ]}
         socialProviders={["twitter"]}
         redirectTo="/desktop"
