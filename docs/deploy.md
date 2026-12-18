@@ -33,6 +33,8 @@ Idle pause sends `ensure-paused` as a NATS request to `rpc.host.local`, with `sa
 
 `NATS_URL` may include a token or a user and password. That is the NATS auth. The process logs the host only. Vault is read when `VAULT_ADDR` is set (`VAULT_TOKEN` for the local dev server). Snapshot bytes go to RustFS.
 
+Web reads `PAYMENT_SERVICE_URL` and `PAYMENT_SERVICE_TOKEN` for billing. Both empty means billing is off: every user and organization is on Free, and billing settings say billing is not set up. The web server is the only caller of the payment service. Put the service on the internal network and do not publish it. The token is the service's `PAYMENT_SERVICE_TOKEN`, at least 32 characters. Point the service's card return URL at `https://<app>/settings/billing`: the page polls the summary route after a checkout and never grants a plan from the redirect. Entitlements are cached in the web process for 60 seconds per reference set. When the service is down the last known answer is served, and with none the answer is Free.
+
 The web image build also takes `NEXT_PUBLIC_POSTHOG_KEY`, `NEXT_PUBLIC_POSTHOG_HOST`, and `NEXT_PUBLIC_POSTHOG_UI_HOST`. They are inlined into the client bundle. An empty key leaves analytics off. `startPostHog` and `proxy` still do not pass `NEXT_PUBLIC_POSTHOG_UI_HOST` into the client config.
 
 Coolify nightly is the devel environment on the network `kompyutah-nightly`. Coolify prod is the destination `kompyutah-prod`, on a private network, and does not publish VNC ports. Set `MICROSANDBOX_VNC_BIND=0.0.0.0` there so realtime can dial the guest. Do not publish ports 20000–20999.
