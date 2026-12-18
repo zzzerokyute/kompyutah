@@ -1,7 +1,8 @@
 "use client"
 
 import { useMutation, useQuery } from "@tanstack/react-query"
-import { CreditCard, ExternalLink, Wallet } from "lucide-react"
+import { CreditCard, ExternalLink } from "lucide-react"
+import dynamic from "next/dynamic"
 import { useEffect, useState } from "react"
 import { toast } from "sonner"
 
@@ -18,19 +19,10 @@ import {
 } from "@/components/ui/card"
 import { Field, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import {
-  NativeSelect,
-  NativeSelectOption,
-} from "@/components/ui/native-select"
 import { Progress } from "@/components/ui/progress"
 import { Spinner } from "@/components/ui/spinner"
-import {
-  kompTxUrl,
-  payWithKomp,
-  walletErrorMessage,
-  type KompQuote,
-  type KompStep,
-} from "@/lib/billing/komp-wallet"
+import { readApiError } from "@/lib/billing/api-error"
+import { kompTxUrl } from "@/lib/billing/chains"
 import {
   PENDING_MAX_MS,
   clearPending,
@@ -38,43 +30,32 @@ import {
   savePending,
   type PendingCheckout,
 } from "@/lib/billing/pending"
-import {
-  formatDiscount,
-  formatKomp,
-  formatUsd,
-  kompPriceCents,
-  kompTotalWei,
-} from "@/lib/billing/price"
+import { formatUsd } from "@/lib/billing/price"
 import { api } from "@/lib/eden"
 import type { BillingSummaryResponse } from "@/server/routes/billing"
+
+import { KompCardHeader } from "./komp-card-header"
 
 type Summary = BillingSummaryResponse
 type Offers = NonNullable<Summary["offers"]>
 
 const POLL_MS = 4000
-const MONTHS = Array.from({ length: 12 }, (_, index) => index + 1)
 
-const KOMP_STEP: Record<KompStep, string> = {
-  connect: "Connect your wallet.",
-  switch: "Switch your wallet to Robinhood Chain.",
-  approve: "Approve $KOMP in your wallet, then wait for it to confirm.",
-  subscribe: "Confirm the subscription in your wallet.",
-}
-
-function readError(error: unknown, fallback: string): string {
-  if (error && typeof error === "object" && "value" in error) {
-    const value = error.value
-    if (
-      value &&
-      typeof value === "object" &&
-      "message" in value &&
-      typeof value.message === "string"
-    ) {
-      return value.message
-    }
+const KompCheckout = dynamic(
+  () => import("./komp-pay").then((mod) => mod.KompCheckout),
+  {
+    ssr: false,
+    loading: () => (
+      <Card>
+        <KompCardHeader discountBps={null} />
+        <CardContent className="flex min-h-40 items-center justify-center">
+          <Spinner />
+          <span className="sr-only">Loading wallet</span>
+        </CardContent>
+      </Card>
+    ),
   }
-  return fallback
-}
+)
 
 async function fetchSummary(
   organizationId: string | undefined,
@@ -87,7 +68,7 @@ async function fetchSummary(
     },
   })
   if (res.error || !res.data) {
-    throw new Error(readError(res.error, "Billing could not be loaded."))
+    throw new Error(readApiError(res.error, "Billing could not be loaded."))
   }
   // Eden types this route's data as {}; the response schema is SummarySchema.
   return res.data as Summary
@@ -137,14 +118,14 @@ function CurrentPlan({ summary }: { summary: Summary }) {
         <div className="flex items-start justify-between gap-3">
           <div className="flex flex-col gap-1">
             <CardTitle>Current plan</CardTitle>
-            <CardDescription>
+            <CardDescription data-testid="billing-current-plan">
               {current
                 ? `${planName}, paid through ${formatDate(current.endsAt)}.`
                 : "Free."}
             </CardDescription>
           </div>
           {current && (
-            <Badge variant="secondary">
+            <Badge variant="secondary" data-testid="billing-current-rail">
               {current.rail === "komp" ? "$KOMP" : "Card"}
             </Badge>
           )}
@@ -186,7 +167,7 @@ function Waiting({
       ? kompTxUrl(pending.chainId, pending.txHash)
       : null
   return (
-    <Alert>
+    <Alert data-testid="billing-waiting">
       <Spinner />
       <AlertTitle>Waiting for your payment to confirm</AlertTitle>
       <AlertDescription className="flex flex-col gap-2">
@@ -196,7 +177,10 @@ function Waiting({
               Waiting for confirmations on Robinhood Chain. Your plan starts
               when the payment service sees the transaction.
             </span>
-            <span className="font-mono text-xs break-all">
+            <span
+              className="font-mono text-xs break-all"
+              data-testid="billing-waiting-tx"
+            >
               {txUrl ? (
                 <a
                   href={txUrl}
@@ -253,7 +237,7 @@ function PayWithCard({
         ...(isTeam ? { seats } : {}),
       })
       if (res.error || !res.data) {
-        throw new Error(readError(res.error, "Card checkout failed."))
+        throw new Error(readApiError(res.error, "Card checkout failed."))
       }
       return (res.data as { checkoutUrl: string }).checkoutUrl
     },
@@ -336,128 +320,30 @@ function PayWithKomp({
   busy: boolean
   onSent: (txHash: `0x${string}`, chainId: number) => void
 }) {
-  const [months, setMonths] = useState(1)
-  const [step, setStep] = useState<KompStep | null>(null)
-  const forPersonal = summary.plan === "personal"
   const komp =
     offers.komp.enabled && offers.komp.plans.includes("personal")
       ? offers.komp
       : null
-  const cardCents = offers.card.plans.personal.priceCents
-
-  const pay = useMutation({
-    mutationFn: async () => {
-      const res = await api.billing.checkout.komp.post({ months })
-      if (res.error || !res.data) {
-        throw new Error(readError(res.error, "$KOMP checkout failed."))
-      }
-      const quote = res.data as KompQuote
-      try {
-        const hash = await payWithKomp(quote, setStep)
-        return { hash, chainId: quote.chainId }
-      } catch (error) {
-        throw new Error(walletErrorMessage(error))
-      } finally {
-        setStep(null)
-      }
-    },
-    onSuccess: ({ hash, chainId }) => {
-      onSent(hash, chainId)
-    },
-  })
-
+  if (summary.plan === "personal" && komp) {
+    return (
+      <KompCheckout
+        komp={komp}
+        cardCents={offers.card.plans.personal.priceCents}
+        busy={busy}
+        onSent={onSent}
+      />
+    )
+  }
   return (
-    <Card className={forPersonal && komp ? undefined : "opacity-70"}>
-      <CardHeader>
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex flex-col gap-1">
-            <CardTitle className="flex items-center gap-2">
-              <Wallet className="size-4 text-muted-foreground" />
-              Pay with $KOMP
-            </CardTitle>
-            <CardDescription>
-              Personal, paid ahead from your wallet on Robinhood Chain.
-            </CardDescription>
-          </div>
-          {forPersonal && komp && komp.discountBps > 0 && (
-            <Badge>{formatDiscount(komp.discountBps)}</Badge>
-          )}
-        </div>
-      </CardHeader>
+    <Card className="opacity-70">
+      <KompCardHeader discountBps={null} />
       <CardContent className="flex flex-1 flex-col gap-4">
-        {!forPersonal ? (
-          <p className="text-sm text-muted-foreground">
-            $KOMP pays for Personal only. Team is paid by card.
-          </p>
-        ) : !komp ? (
-          <p className="text-sm text-muted-foreground">
-            $KOMP payments are unavailable right now.
-          </p>
-        ) : (
-          <>
-            <div className="flex flex-col gap-1">
-              <div>
-                <span className="text-2xl font-semibold tracking-tight tabular-nums">
-                  {formatUsd(kompPriceCents(cardCents, komp.discountBps))}
-                </span>
-                <span className="ml-1 text-xs text-muted-foreground">
-                  / month
-                </span>
-                {komp.discountBps > 0 && (
-                  <span className="ml-2 text-xs text-muted-foreground line-through tabular-nums">
-                    {formatUsd(cardCents)}
-                  </span>
-                )}
-              </div>
-              <span className="text-sm text-muted-foreground tabular-nums">
-                {formatKomp(komp.pricePerMonth)} KOMP per month
-              </span>
-            </div>
-            <Field className="max-w-48">
-              <FieldLabel htmlFor="billing-komp-months">Months</FieldLabel>
-              <NativeSelect
-                id="billing-komp-months"
-                value={String(months)}
-                disabled={pay.isPending}
-                onChange={(event) => {
-                  setMonths(Number(event.target.value))
-                }}
-              >
-                {MONTHS.map((count) => (
-                  <NativeSelectOption key={count} value={String(count)}>
-                    {count === 1 ? "1 month" : `${count} months`}
-                  </NativeSelectOption>
-                ))}
-              </NativeSelect>
-            </Field>
-            <p className="text-sm tabular-nums">
-              Total {formatKomp(kompTotalWei(komp.pricePerMonth, months))} KOMP
-            </p>
-          </>
-        )}
-        {step && (
-          <p className="flex items-center gap-2 text-sm">
-            <Spinner />
-            {KOMP_STEP[step]}
-          </p>
-        )}
-        {pay.error && (
-          <p className="text-sm text-destructive">{pay.error.message}</p>
-        )}
+        <p className="text-sm text-muted-foreground">
+          {summary.plan === "personal"
+            ? "$KOMP payments are unavailable right now."
+            : "$KOMP pays for Personal only. Team is paid by card."}
+        </p>
       </CardContent>
-      <CardFooter>
-        <Button
-          className="w-full"
-          variant="outline"
-          disabled={!forPersonal || !komp || busy || pay.isPending}
-          onClick={() => {
-            pay.mutate()
-          }}
-        >
-          {pay.isPending ? <Spinner /> : <Wallet />}
-          Pay with $KOMP
-        </Button>
-      </CardFooter>
     </Card>
   )
 }

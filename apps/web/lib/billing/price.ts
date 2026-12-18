@@ -29,16 +29,18 @@ export function kompTotalWei(pricePerMonth: string, months: number): bigint {
 
 /**
  * An 18-decimal token amount in KOMP, with at most `fractionDigits` decimals.
- * A longer fraction is rounded up, so the amount shown is never below the
- * amount charged.
+ * A price rounds up, so the amount shown is never below the amount charged.
+ * A balance rounds down, so the amount shown is never above what is held.
  */
 export function formatKomp(
   amountWei: string | bigint,
-  fractionDigits = 4
+  fractionDigits = 4,
+  round: "up" | "down" = "up"
 ): string {
   const wei = BigInt(amountWei)
   const step = WEI_PER_KOMP / BigInt(10) ** BigInt(fractionDigits)
-  const rounded = ((wei + step - BigInt(1)) / step) * step
+  const rounded =
+    ((round === "up" ? wei + step - BigInt(1) : wei) / step) * step
   const whole = rounded / WEI_PER_KOMP
   const fraction = (rounded % WEI_PER_KOMP)
     .toString()

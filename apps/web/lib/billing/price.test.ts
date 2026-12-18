@@ -40,6 +40,12 @@ test("a long KOMP fraction is rounded up, never down", () => {
   assert.equal(formatKomp("1999999999999999999"), "2")
 })
 
+test("a KOMP balance is rounded down, so it never shows more than is held", () => {
+  assert.equal(formatKomp("1999999999999999999", 4, "down"), "1.9999")
+  assert.equal(formatKomp("1234567890000000000", 4, "down"), "1.2345")
+  assert.equal(formatKomp("1500000000000000000", 4, "down"), "1.5")
+})
+
 test("the KOMP total is the monthly price times the months", () => {
   assert.equal(
     kompTotalWei("1500000000000000000", 3),

@@ -32,8 +32,15 @@ export const kompPayAbi = [
   },
 ] as const
 
-/** ERC-20 approve and allowance, for the $KOMP token. */
+/** ERC-20 approve, allowance and balanceOf, for the $KOMP token. */
 export const erc20Abi = [
+  {
+    type: "function",
+    name: "balanceOf",
+    stateMutability: "view",
+    inputs: [{ name: "owner", type: "address" }],
+    outputs: [{ name: "", type: "uint256" }],
+  },
   {
     type: "function",
     name: "approve",
