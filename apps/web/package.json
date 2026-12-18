@@ -20,6 +20,7 @@
     "@better-auth/oauth-provider": "1.7.29",
     "@elysia/eden": "^1.4.10",
     "@kompyutah/auth": "workspace:*",
+    "@kompyutah/billing": "workspace:*",
     "@kompyutah/contracts": "workspace:*",
     "@kompyutah/db": "workspace:*",
     "@kompyutah/desktop": "workspace:*",

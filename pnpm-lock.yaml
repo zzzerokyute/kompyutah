@@ -146,6 +146,9 @@ importers:
       '@kompyutah/auth':
         specifier: workspace:*
         version: link:../../packages/auth
+      '@kompyutah/billing':
+        specifier: workspace:*
+        version: link:../../packages/billing
       '@kompyutah/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts

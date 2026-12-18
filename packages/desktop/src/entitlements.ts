@@ -21,7 +21,8 @@ function startOfUtcDay(): Date {
 
 export async function resolveUserEntitlements(
   userId: string,
-  activeOrganizationId?: string | null
+  activeOrganizationId?: string | null,
+  opts: { fresh?: boolean } = {}
 ): Promise<EntitlementSummary> {
   const dayStart = startOfUtcDay()
 
@@ -47,10 +48,10 @@ export async function resolveUserEntitlements(
       .where(eq(desktopSnapshot.userId, userId)),
   ])
 
-  const grants = await liveGrants([
-    userId,
-    ...memberships.map((m) => m.organizationId),
-  ])
+  const grants = await liveGrants(
+    [userId, ...memberships.map((m) => m.organizationId)],
+    opts
+  )
   const grant = bestGrant(grants, userId, activeOrganizationId)
   const limits = entitlementsForRuntime(
     getPlanEntitlements(grant?.plan ?? "free"),
