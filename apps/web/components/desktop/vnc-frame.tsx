@@ -1,0 +1,155 @@
+"use client"
+
+import { useEffect, useRef, useState, type RefObject } from "react"
+
+import {
+  DISPLAY_WAIT_MS,
+  displayAnswered,
+  displayIsProbeable,
+  waitForDisplay,
+} from "@/lib/desktop-display"
+
+type Phase = "waiting" | "ready" | "unreachable"
+
+// Loads that came back as something other than noVNC's page (the proxy's 502 JSON)
+// before the frame gives up and shows the error.
+const MAX_BAD_LOADS = 3
+
+type VncFrameProps = {
+  src: string
+  frameRef: RefObject<HTMLIFrameElement | null>
+  className: string
+  boxClassName: string
+}
+
+/**
+ * The desktop's noVNC frame. It is set only once the display answers through the
+ * app's VNC proxy, and shows a connecting state until then. After a bounded wait
+ * it shows an error with a retry button instead of a 502 body.
+ */
+export function VncFrame({
+  src,
+  frameRef,
+  className,
+  boxClassName,
+}: VncFrameProps) {
+  const [round, setRound] = useState(0)
+  const [result, setResult] = useState<{ key: string; phase: Phase } | null>(
+    null
+  )
+  const badLoads = useRef(0)
+  const key = `${round}:${src}`
+  const phase: Phase = result?.key === key ? result.phase : "waiting"
+
+  useEffect(() => {
+    let cancelled = false
+    const probeable = displayIsProbeable(src, window.location.origin)
+    const settle = async (): Promise<void> => {
+      const outcome = probeable
+        ? await waitForDisplay({
+            probe: async () => {
+              const response = await fetch(src, {
+                cache: "no-store",
+                credentials: "same-origin",
+              })
+              void response.body?.cancel().catch(() => {})
+              return displayAnswered(
+                response.status,
+                response.headers.get("content-type")
+              )
+            },
+            sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+            now: () => Date.now(),
+            cancelled: () => cancelled,
+          })
+        : "ready"
+      if (outcome !== "cancelled" && !cancelled) {
+        setResult({ key, phase: outcome })
+      }
+    }
+    void settle()
+    return () => {
+      cancelled = true
+    }
+  }, [src, key])
+
+  function retry() {
+    badLoads.current = 0
+    setRound((value) => value + 1)
+  }
+
+  // The display can answer the probe and still fail the frame's own load a moment
+  // later. Same-origin frames can be read: anything but an HTML page means wait again.
+  function checkLoad() {
+    let html = true
+    try {
+      const doc = frameRef.current?.contentDocument
+      html = !doc || doc.contentType === "text/html"
+    } catch {
+      html = true
+    }
+    if (html) {
+      badLoads.current = 0
+      return
+    }
+    badLoads.current += 1
+    if (badLoads.current >= MAX_BAD_LOADS) {
+      setResult({ key, phase: "unreachable" })
+      return
+    }
+    setRound((value) => value + 1)
+  }
+
+  if (phase === "ready") {
+    return (
+      <iframe
+        ref={frameRef}
+        src={src}
+        title="Kompyutah Cloud Desktop"
+        allow="clipboard-read; clipboard-write"
+        className={className}
+        onLoad={checkLoad}
+      />
+    )
+  }
+
+  if (phase === "unreachable") {
+    // z-20 keeps retry above the console's read-only overlay (z-10), which covers
+    // the frame while the viewer is only watching.
+    return (
+      <div
+        role="alert"
+        data-testid="desktop-display-unreachable"
+        className={`${boxClassName} relative z-20 flex flex-col items-center justify-center gap-3 bg-black px-6 text-center`}
+      >
+        <p className="text-sm font-medium text-white">
+          the desktop display is not answering
+        </p>
+        <p className="max-w-sm text-xs leading-relaxed text-neutral-400">
+          the desktop is running, but its screen did not come up within{" "}
+          {Math.round(DISPLAY_WAIT_MS / 1000)} seconds.
+        </p>
+        <button
+          type="button"
+          onClick={retry}
+          data-testid="desktop-display-retry"
+          className="rounded-full bg-white px-3 py-1.5 font-mono text-[11px] font-medium text-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+        >
+          retry display
+        </button>
+      </div>
+    )
+  }
+
+  return (
+    <div
+      role="status"
+      data-testid="desktop-display-connecting"
+      className={`${boxClassName} flex items-center justify-center bg-black px-6 text-center`}
+    >
+      <p className="animate-pulse font-mono text-xs text-neutral-300">
+        connecting to the desktop display…
+      </p>
+    </div>
+  )
+}

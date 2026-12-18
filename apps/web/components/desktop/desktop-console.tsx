@@ -24,6 +24,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react"
 import { OrganizationSwitcher } from "@/components/auth/organization/organization-switcher"
 import { DesktopControlBar } from "@/components/desktop/desktop-control-bar"
 import { HandoffBanner } from "@/components/desktop/handoff-banner"
+import { VncFrame } from "@/components/desktop/vnc-frame"
 import { Toaster } from "@/components/ui/sonner"
 import { InkToggle, usePaperInk } from "@/components/ink-toggle"
 import {
@@ -134,6 +135,8 @@ const focusRing =
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-cobalt)]"
 const AUDIT_PREVIEW = 3
 const SNAPSHOT_PREVIEW = 1
+const vncBoxClassName =
+  "h-[min(46svh,720px)] min-h-[220px] w-full sm:h-[min(68vh,720px)] sm:min-h-[480px]"
 // shortcut: opening "earlier" dumps the rest of the tape on the page, cap it if tapes regularly pass ~20
 const paperPill = `btn-paper inline-flex min-h-9 items-center gap-1.5 px-2.5 py-1 font-mono text-[11px] font-medium disabled:cursor-not-allowed disabled:opacity-45 ${focusRing}`
 
@@ -1238,12 +1241,11 @@ export function DesktopConsole({
               {isRunning && desktop?.vncUrl ? (
                 <>
                   <div className="relative bg-black">
-                    <iframe
-                      ref={vncFrameRef}
+                    <VncFrame
+                      frameRef={vncFrameRef}
                       src={desktop.vncUrl}
-                      title="Kompyutah Cloud Desktop"
-                      allow="clipboard-read; clipboard-write"
-                      className={`block h-[min(46svh,720px)] min-h-[220px] w-full border-0 bg-black sm:h-[min(68vh,720px)] sm:min-h-[480px] ${
+                      boxClassName={vncBoxClassName}
+                      className={`${vncBoxClassName} block border-0 bg-black ${
                         data.readOnly ? "pointer-events-none select-none" : ""
                       }`}
                     />
