@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+
+- **Landing hero music and anime video**: The home page no longer embeds the YouTube hero backdrop or plays its soundtrack. The header mute control and the hero sound provider are gone with it.
+  - **Reason**: The landing page should open without background music or the anime video.
+  - **Progress**: Done. `pnpm typecheck` passed. `pnpm exec oxlint --deny-warnings` passed. `pnpm test` passed, 227 tests, 0 failures. `pnpm build` finished, 25 static pages. Postgres was down, so Better Auth logged `ECONNREFUSED` while generating pages and the build still exited 0. The home page at `http://127.0.0.1:3000/` rendered the heading and `open your desktop` with no YouTube iframe and no mute control. The sandbox product demo video stayed.
+
 ### Fixed
 
 - **A paused or stopped desktop resumes onto its existing disk**: Resume starts a sandbox that is running, paused, stopped, or crashed. A crashed sandbox is restarted in place. If the catalog entry is gone and `upper.ext4` or `rootfs.raw` is still in the sandbox directory, resume registers a VM on that directory and puts the original disk back before the desktop is returned. If the catalog entry and the disk are both gone, resume creates a new sandbox under the stored name and logs `DESKTOP_FRESH_DISK` with reason `no-data`. Stop and idle pause keep the sandbox id and do not remove the sandbox directory. Two resumes of the same name share one lock.
