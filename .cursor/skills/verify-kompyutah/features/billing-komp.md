@@ -65,7 +65,7 @@ The burner's nonce goes back with the revert, so the second payment signs to the
 
 Read the limits as Free (`GET /api/desktop` with the session, and the billing page), pay with $KOMP, read them again, then boot a desktop as the paid user. Pass: the billing page's "Desktop snapshots" goes from `0 / 1` to `0 / 10`; `GET /api/desktop` goes from plan `free` to `personal`, `sandboxTimeoutSeconds` 1800 to 3600, `maxSnapshots` 1 to 10, `auditRetentionDays` 7 to 30; the desktop boots on microsandbox (row `running`, a live noVNC frame, no reload) and its console shows `checkpoints 0/10`. Then, on the agent machine, `scripts/msb-proof.sh <sandbox id>` from `steps.log`.
 
-Daily MCP calls are unlimited for both plans under `next dev` (`entitlementsForRuntime`), so that limit is not shown. The microsandbox runtime takes `timeoutSeconds` and does not use it (`packages/guest/src/microsandbox.ts`), so the longer timeout is a number in the API, not a behaviour a guest shows.
+Daily MCP calls are unlimited for both plans under `next dev` (`entitlementsForRuntime`), so that limit is not shown. The session limit is enforced by the scheduler, which pauses a desktop once its `session_ends_at` passes. `paid-limits` checks the session is 1800 s for Free and 3600 s for Personal; `features/desktop-msb.md` proves the pause live with a short limit.
 
 ### `burner-prod`
 
