@@ -52,6 +52,7 @@ await runBillingDriver("komp-allowance", async (run) => {
   const firstPlan = await confirmPersonal(run, "first")
 
   const {
+    createPublicClient,
     createWalletClient,
     defineChain,
     http,
@@ -100,13 +101,16 @@ await runBillingDriver("komp-allowance", async (run) => {
     functionName: "approve",
     args: [fork.kompPay, price],
   })
-  const approved = await rpc(fork.rpcUrl, "eth_getTransactionReceipt", [
-    approveTx,
-  ])
+  // The node can answer the hash before the receipt is readable.
+  const approved = await createPublicClient({
+    chain,
+    transport: http(fork.rpcUrl),
+  }).waitForTransactionReceipt({ hash: approveTx, timeout: 30_000 })
+  const allowance = await allowanceOf()
   check(
     "the wallet approved one month for KompPay outside the page",
-    approved?.status === "0x1" && (await allowanceOf()) === price,
-    { approveTx }
+    approved.status === "success" && allowance === price,
+    { approveTx, status: approved.status, allowance: String(allowance) }
   )
   summary.outsideApproveTx = approveTx
 
