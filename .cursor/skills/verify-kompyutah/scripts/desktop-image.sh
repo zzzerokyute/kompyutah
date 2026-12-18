@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build the microsandbox desktop image with Docker and load it into msb.
 # Run once per machine that runs host-agent, and again when infra/e2b/desktop-template changes.
-# A cold build took about 6 minutes on an M-series Mac. The load is about a minute.
+# A cold build took about 6 minutes on an M-series Mac. The load took about 20 s.
 set -euo pipefail
 
 SKILL="$(cd "$(dirname "$0")/.." && pwd)"

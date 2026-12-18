@@ -1,13 +1,13 @@
 ---
 name: verify-kompyutah
-description: Drive the Kompyutah Next.js app the way a user does. Use to prove home, sign-in, docs, and the desktop gate, and to doctor a local instance before trusting it.
+description: Drive the Kompyutah Next.js app the way a user does. Use to prove home, sign-in, docs, the desktop gate, a real microsandbox desktop, and a $KOMP payment, and to stand up and doctor the full local stack (Docker infra, host-agent on msb, scheduler, realtime, web, payment service, Robinhood Chain fork) before trusting it.
 ---
 
 # Verify Kompyutah
 
 The product is four processes: web, realtime, host-agent, and scheduler. Local HTTP checks use the web app at `http://127.0.0.1:3000`. A signed-out `/desktop` visit redirects to sign-in. That redirect is the proof for the gate. It is not proof that a desktop booted.
 
-Postgres holds the desktop rows. NATS carries host RPC and facts. When `NATS_URL` contains a token or user and password, that is the NATS auth. Vault is optional and is read only when `VAULT_ADDR` is set. RustFS holds snapshot objects. `launch.sh` starts Postgres and the web process only. `mise run dev` starts the web app, a fake host-agent, one scheduler, and realtime. A guest proof needs host-agent with `HOST_AGENT_RUNTIME=microsandbox`.
+Postgres holds the desktop rows. NATS carries host RPC and facts. When `NATS_URL` contains a token or user and password, that is the NATS auth. Vault is optional and is read only when `VAULT_ADDR` is set. RustFS holds snapshot objects. `launch.sh` starts Postgres and the web process only. `mise run dev` starts the web app, a fake host-agent, one scheduler, and realtime. A guest proof needs host-agent with `HOST_AGENT_RUNTIME=microsandbox`. `scripts/stack.sh` starts all of it for real, across two machines when Docker and `msb` live on one and the browser on another. See Real stack.
 
 Coolify nightly is the devel environment on the network named `kompyutah-nightly`. Coolify prod is the destination named `kompyutah-prod`, on a private network that does not publish VNC ports. Reach those hosts over the tailnet. Do not write hostnames, addresses, tokens, or secrets into this skill or its artifacts.
 
@@ -32,6 +32,66 @@ bash .cursor/skills/verify-kompyutah/scripts/cleanup.sh
 ```
 
 Cleanup kills the pid in `run/dev.pid` and its children. It stops Postgres only when this launch started it (`run/compose.started`). It does not delete `.cursor/skills/verify-kompyutah/artifacts/`.
+
+## Real stack
+
+`scripts/stack.sh up|down|status` starts the parts named in `STACK_PARTS` on the machine it runs on, and records every pid, compose service and guest it started under `run/`:
+
+- `infra`: `postgres`, `nats`, `vault`, `rustfs` from `compose.yaml` (project `kompyutah`), only those not already running. If Docker publishes them on loopback only, a `tcp-forward.mjs` process forwards ports 5432, 4222 and 8222 from the LAN address so the app machine can reach them. Writes `run/infra.env` with that address.
+- `agent`: `msb doctor`, then host-agent with `HOST_AGENT_RUNTIME=microsandbox` (health on 3010). The guest image must already be loaded: `scripts/desktop-image.sh` builds it with Docker and runs `msb image load` (about 6 minutes cold, once per machine).
+- `app`: `pnpm db:migrate`, scheduler (health 3011), realtime (3001), and `pnpm dev` (3000).
+
+A machine with `docker` and `msb` defaults to `infra agent`, any other to `app`. One machine with all of them sets `STACK_PARTS="infra agent app"`. `stack-env.sh` holds the env every process gets. It generates `BETTER_AUTH_SECRET` and `MAIL_CAPTURE_TOKEN` into `run/secrets.env` once and never prints them.
+
+The browser origin is `http://localhost:3000`, not `127.0.0.1`. `next dev` serves HMR, and so hydration, only to `localhost` unless `next.config` sets `allowedDevOrigins`. Both are secure contexts. Realtime is `http://localhost:3001`, the same host name, so the session cookie reaches it.
+
+### Split machines (Docker and msb on one, Linux and the browser on the other)
+
+Chosen layout on a Mac with Docker and `msb` plus a Linux VM: infra and host-agent on the Mac, scheduler, realtime, web, Playwright and Chromium in the VM. That is the internal-network shape in `docs/deploy.md`: host-agent binds each guest's noVNC port on the Mac's LAN address (`MICROSANDBOX_VNC_BIND`) and publishes that address as `host.vnc_host`. Web and realtime in the VM keep `MICROSANDBOX_VNC_HOST` at loopback, so the iframe stays on the app origin, and dial `host.vnc_host` for the frame and the websocket. Web gets `DESKTOP_MEMORY_HEADROOM_MIB=0` because its `/proc/meminfo` is not the guest's host. The guest's noVNC port and the forwarded Postgres and NATS ports are open to the LAN while the stack runs.
+
+Copy the checkout to the app machine with `scripts/mirror.sh <source> <dest>`. It keeps the receiver's own `run/` and `artifacts/`, so `stack.sh down` there can still find its pids. It also carries the infra machine's `run/infra.env` and `run/secrets.env` across. A git worktree's `.git` file is copied as is, so git does not work in the copy, and `pnpm install` prints a husky warning there. Nothing here needs git.
+
+Cold machine to a driven desktop, image already loaded and dependencies installed. On the Mac, from the repo root:
+
+```bash
+bash .cursor/skills/verify-kompyutah/scripts/stack.sh up          # 16 s
+bash .cursor/skills/verify-kompyutah/scripts/stack-doctor.sh
+```
+
+In the VM:
+
+```bash
+bash <mount>/.cursor/skills/verify-kompyutah/scripts/mirror.sh <mount> ~/work/kompyutah-verify
+cd ~/work/kompyutah-verify && mise x node@22 -- pnpm install --frozen-lockfile
+export KOMPPAY_DIR=<komppay checkout> PAYMENT_SERVICE_DIR=<payment service checkout>   # optional, for billing
+bash .cursor/skills/verify-kompyutah/scripts/stack.sh up          # about 10 s
+bash .cursor/skills/verify-kompyutah/scripts/stack-doctor.sh
+bash .cursor/skills/verify-kompyutah/scripts/drive.sh desktop-msb # 8 to 15 s to a live frame
+```
+
+Back on the Mac: `bash .cursor/skills/verify-kompyutah/scripts/msb-proof.sh <sandbox id>`. Measured end to end: about 40 s. The first time on a machine add the image build (about 6 minutes), the `msb image load` (about 20 s) and `scripts/browser/setup.sh` (installs `playwright-core` into `run/pw`).
+
+Teardown: `stack.sh down` on the app machine, then on the infra machine. Down stops only recorded pids (by process group), the guests `msb-proof.sh` recorded (stopped, disks kept), and the compose services this launch started. Other compose projects on the same Docker keep running.
+
+### Stack doctor
+
+```bash
+bash .cursor/skills/verify-kompyutah/scripts/stack-doctor.sh
+```
+
+One line per piece: Postgres (a real query), NATS `/healthz`, host-agent `/healthz`, and where the machine runs them, `msb doctor` and the desktop image, scheduler `/healthz`, realtime `/healthz`, web `GET /` with `kompyutah` in the body, and the `host` row `local` seen in the last 30 s. Then the payment service `GET /healthz` at `PAYMENT_SERVICE_URL` (and a non-empty token), the fork at `NEXT_PUBLIC_ROBINHOOD_RPC_URL` with chain id `0x1237` (4663), and code at `KOMPPAY_ADDRESS` and at the $KOMP token. Billing and fork lines are `skip` when their env is empty. `STACK_REQUIRE_BILLING=1` turns those skips into FAILs. Exit 0 means every checked piece is up.
+
+### Env
+
+Sibling repos are found only through env: `KOMPPAY_DIR` (its `verify-komppay/run/fork.env` gives `FORK_RPC_URL`, `KOMPPAY_ADDRESS`, `KOMP_TREASURY`, `KOMP_BURN_BPS`, and its `fund.sh` and `mine.sh`) and `PAYMENT_SERVICE_DIR` (its `verify-payment-service/scripts/client-env.sh` gives `PAYMENT_SERVICE_URL` and `PAYMENT_SERVICE_TOKEN`). Set any of `PAYMENT_SERVICE_URL`, `PAYMENT_SERVICE_TOKEN`, `NEXT_PUBLIC_ROBINHOOD_RPC_URL` and `KOMPPAY_ADDRESS` by hand to override. Others: `STACK_PARTS`, `STACK_INFRA_HOST` (the infra machine's address, else discovered), `STACK_NODE` (default `mise x node@22 --`), `STACK_SERVICES`, `KOMPYUTAH_ORIGIN`, `STACK_HEADED=1` (show Chromium), `PLAYWRIGHT_CORE` (use another playwright-core).
+
+### Browser drivers
+
+`scripts/drive.sh <name>` runs `scripts/browser/<name>.mjs` with the stack env, in real Chromium from Playwright's build (new headless, `STACK_HEADED=1` for a window). Each run writes `artifacts/<name>/<time>/` with `steps.log`, screenshots, `console.txt` and a Playwright `trace.zip`. Shared steps are in `scripts/browser/lib.mjs`: `signUp` (the real sign-in page and the app's mail capture), `openBilling`, `readPlanState`. The wallet step is `connectWallet` in `scripts/browser/wallet.mjs`, alone so a new wallet UI swaps one file.
+
+- `plan`: sign up, open billing, record the plan.
+- `desktop-msb`: [features/desktop-msb.md](features/desktop-msb.md).
+- `billing-komp`: [features/billing-komp.md](features/billing-komp.md).
 
 ## Doctor
 
@@ -76,7 +136,7 @@ Email OTP and magic link, including MCP OAuth after either one, are `features/em
 
 Write proof under `.cursor/skills/verify-kompyutah/artifacts/<feature>/`. Keep the action and the resulting state: response status plus body excerpt, or a browser snapshot that shows the heading after the click. Do not treat a process start as proof.
 
-Mocks are not used for home, sign-in, or docs. The desktop guest is unproven when `msb doctor` fails. Say so. Do not claim a VNC frame from the redirect alone.
+Mocks are not used for home, sign-in, docs, the desktop, or billing. The desktop guest is unproven when `msb doctor` fails. Say so. A desktop is proven only by all three of: the row `running` in Postgres, the sandbox in `msb ls --running`, and a screenshot of a painted noVNC frame. Do not claim a VNC frame from the redirect alone.
 
 Idle pause and a legacy sandbox are nightly recipes in `features/`. They need a test session and SSH over the tailnet. They check the desktop row and the microsandbox VM. The web redirect is not a substitute.
 
@@ -94,6 +154,12 @@ test -f .cursor/skills/verify-kompyutah/artifacts/home/home.html && echo evidenc
 - `bash .cursor/skills/verify-kompyutah/scripts/doctor.sh`
 - `bash .cursor/skills/verify-kompyutah/scripts/cleanup.sh`
 - `node --test .cursor/skills/verify-kompyutah/scripts/doctor.test.mjs`
+- `bash .cursor/skills/verify-kompyutah/scripts/stack.sh up|down|status`
+- `bash .cursor/skills/verify-kompyutah/scripts/stack-doctor.sh`
+- `bash .cursor/skills/verify-kompyutah/scripts/drive.sh plan|desktop-msb|billing-komp`
+- `bash .cursor/skills/verify-kompyutah/scripts/msb-proof.sh <sandbox id>`
+- `bash .cursor/skills/verify-kompyutah/scripts/desktop-image.sh [--force]`
+- `bash .cursor/skills/verify-kompyutah/scripts/mirror.sh <source> <dest>`
 - Perf timing: `node scripts/perf/time-command.mjs --times 5 --label tsc -- mise exec -- pnpm exec tsc --noEmit --incremental false`
 - In-process baseline: `node scripts/perf/in-process.mjs`
 
