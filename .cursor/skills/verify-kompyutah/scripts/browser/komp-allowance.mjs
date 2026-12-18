@@ -135,6 +135,23 @@ await runDriver("komp-allowance", async (run) => {
   })
   check("second: the allowance is spent again", (await allowanceOf()) === 0n)
   const before = firstPlan.server.current?.endsAt
+  const unconfirmedPoll = await page
+    .waitForResponse((r) => r.url().includes("/api/billing/summary?fresh=1"), {
+      timeout: 15_000,
+    })
+    .then((r) => r.json())
+    .catch(() => null)
+  await page.waitForTimeout(1000)
+  const toastEarly = await page
+    .getByText("Payment received. Your plan is active.")
+    .isVisible()
+  check(
+    "second: a poll before the payment confirms keeps the page waiting, with no toast",
+    unconfirmedPoll?.current?.endsAt === before &&
+      (await page.getByTestId("billing-waiting").isVisible()) &&
+      !toastEarly,
+    { polledEndsAt: unconfirmedPoll?.current?.endsAt ?? null, toastEarly }
+  )
   const toast = page
     .getByText("Payment received. Your plan is active.")
     .waitFor({ timeout: 240_000 })

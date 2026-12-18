@@ -46,7 +46,7 @@ Fund the burner, then set its ETH to zero with `anvil_setBalance`: the state of 
 
 ### `komp-allowance`
 
-Fund two months. Pay once through the page (approve, then subscribe, which spends the allowance) and see Personal. Then the same burner key, read from `burnerWallet.pk`, approves one month for KompPay outside the page, as a user would from their wallet. Pass: the second payment through the page shows `quote > connect > subscribe` with no approve, the burner sends exactly one transaction, the receipt and split checks pass again, and "paid through" moves forward by a month (for example Jan 17 to Feb 16).
+Fund two months. Pay once through the page (approve, then subscribe, which spends the allowance) and see Personal. Then the same burner key, read from `burnerWallet.pk`, approves one month for KompPay outside the page, as a user would from their wallet. Pass: the second payment through the page shows `quote > connect > subscribe` with no approve, the burner sends exactly one transaction, the receipt and split checks pass again, and "paid through" moves forward by a month (for example Jan 17 to Feb 16). Before mining, the driver waits for one `?fresh=1` poll that still carries the old plan end and checks the page is still waiting with no "Payment received" toast. That check caught a page bug: Eden parses ISO dates into `Date` objects, so the page compared plan ends by reference and toasted on the first poll of any extension.
 
 ### `komp-reorg`
 

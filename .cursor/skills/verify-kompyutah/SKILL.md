@@ -87,7 +87,7 @@ Sibling repos are found only through env: `KOMPPAY_DIR` (its `verify-komppay/run
 
 ### Browser drivers
 
-`scripts/drive.sh <name>` runs `scripts/browser/<name>.mjs` with the stack env, in real Chromium from Playwright's build (new headless, `STACK_HEADED=1` for a window). Each run writes `artifacts/<name>/<time>/` with `steps.log`, `summary.json` (verdict and every check), screenshots, `console.txt` and a Playwright `trace.zip`, and exits 0 only on PASS. Shared steps are in `scripts/browser/lib.mjs` (`signUp`, `openBilling`, `readPlanState`, `serverSummary`, `runDriver`), `scripts/browser/wallet.mjs` (the connect dialog and the burner) and `scripts/browser/komp-flow.mjs` (fund, pay through the page, read the payment back from the fork, wait for the plan).
+`scripts/drive.sh <name>` runs `scripts/browser/<name>.mjs` with the stack env, in real Chromium from Playwright's build (new headless, `STACK_HEADED=1` for a window). Each run writes `artifacts/<name>/<time>/` with `steps.log`, `summary.json` (verdict and every check), screenshots, `console.txt`, `billing-summary-answers.json` (every billing summary answer the page got, with its time and plan end) and a Playwright `trace.zip`, and exits 0 only on PASS. Shared steps are in `scripts/browser/lib.mjs` (`signUp`, `openBilling`, `readPlanState`, `serverSummary`, `runDriver`), `scripts/browser/wallet.mjs` (the connect dialog and the burner) and `scripts/browser/komp-flow.mjs` (fund, pay through the page, read the payment back from the fork, wait for the plan).
 
 - `plan`: sign up, open billing, record the plan.
 - `desktop-msb`: [features/desktop-msb.md](features/desktop-msb.md).

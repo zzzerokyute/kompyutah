@@ -238,6 +238,10 @@ export async function payThroughPage(
   )
   await shot(page, dir, `${label}-waiting`)
   save(dir, `${label}-quote.json`, quote)
+  const pending = await page.evaluate(() =>
+    window.sessionStorage.getItem("kompyutah.billing.pending")
+  )
+  save(dir, `${label}-pending.json`, pending ?? "null")
   return { quote, steps, txHash, error: null }
 }
 

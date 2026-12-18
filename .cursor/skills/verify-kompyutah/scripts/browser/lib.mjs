@@ -259,6 +259,17 @@ export async function runDriver(name, body) {
   const { checks, check, passed } = checker(log)
   const browser = await openBrowser(dir)
   const summary = {}
+  const billingAnswers = []
+  browser.page.on("response", async (response) => {
+    if (!response.url().includes("/api/billing/summary")) return
+    const body = await response.json().catch(() => null)
+    billingAnswers.push({
+      at: new Date().toISOString(),
+      query: new URL(response.url()).search,
+      status: response.status(),
+      current: body?.current ?? null,
+    })
+  })
   let verdict = 1
   try {
     await body({ ...browser, dir, log, check, summary })
@@ -274,6 +285,8 @@ export async function runDriver(name, body) {
       ...summary,
       checks,
     })
+    if (billingAnswers.length)
+      save(dir, "billing-summary-answers.json", billingAnswers)
     log(`${verdict === 0 ? "PASS" : "FAIL"} ${name}`)
     await browser.close()
     console.log(`evidence: ${dir}`)
