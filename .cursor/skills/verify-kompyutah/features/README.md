@@ -26,7 +26,8 @@ These are for `launch.sh` (Postgres and web only). The full stack (infra, host-a
 - [Email OTP](./email-otp.md) covers email codes, magic links, and MCP OAuth after either one.
 - [Desktop](./desktop.md) covers the signed-out gate. A guest and VNC frame need a session and a runtime.
 - [Desktop on microsandbox](./desktop-msb.md) covers a fresh Free user booting a real guest, the running row, `msb`, and a live noVNC frame. It also says what a plan does and does not unlock.
-- [Pay with $KOMP](./billing-komp.md) covers a fresh user paying for Personal with real $KOMP on the fork, the burn and treasury split on chain, and the plan turning active.
+- [Pay with $KOMP](./billing-komp.md) covers the billing page's wallet UI with its Burner Wallet: a fresh user paying for Personal with real $KOMP on the fork, the burn and treasury split on chain, the plan turning active, too little $KOMP, no gas, an allowance that skips approve, a reorg, the limits a paid user gets on a real desktop, and a production build without the burner.
+- [Pay with Card](./billing-card.md) covers a signed `payment.succeeded` webhook turning a signed-in user Personal with the Card badge, and what "Pay with Card" does without Dodo keys.
 - [Docs](./docs.md) covers `/docs` and the MCP install heading.
 - [Idle pause](./idle-pause.md) covers the scheduler stopping the guest VM, then a resume that keeps the disk.
 - [Legacy desktop](./legacy-desktop.md) covers a sandbox named `desk-<userId>` that was published on loopback.

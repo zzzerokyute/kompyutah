@@ -62,6 +62,61 @@ async function canvasStats(frame) {
   })
 }
 
+async function probe(url) {
+  const started = Date.now()
+  try {
+    const response = await fetch(url, { signal: AbortSignal.timeout(5000) })
+    return { url, status: response.status, ms: Date.now() - started }
+  } catch (error) {
+    return {
+      url,
+      error: String(error.cause?.code ?? error.message),
+      ms: Date.now() - started,
+    }
+  }
+}
+
+// When the frame shows no noVNC: what the iframe loaded, the desktop row, and whether
+// noVNC answers right now on the guest's published port and through the app's proxy.
+async function frameDiagnosis(page, frameSelector, userId) {
+  const src = await page
+    .locator(frameSelector)
+    .getAttribute("src")
+    .catch(() => null)
+  const row = await desktopRow(userId).catch(() => null)
+  const direct =
+    row?.vnc_host && row?.vnc_port
+      ? await probe(`http://${row.vnc_host}:${row.vnc_port}/vnc.html`)
+      : null
+  let proxied = null
+  if (src) {
+    const url = new URL(src, ORIGIN).toString()
+    const started = Date.now()
+    const response = await page.request
+      .get(url, { timeout: 5000 })
+      .catch((error) => ({ error }))
+    proxied = response.error
+      ? {
+          url,
+          error: String(response.error.message).slice(0, 200),
+          ms: Date.now() - started,
+        }
+      : {
+          url,
+          status: response.status(),
+          body: (await response.text()).slice(0, 200),
+          ms: Date.now() - started,
+        }
+  }
+  return {
+    at: new Date().toISOString(),
+    iframeSrc: src,
+    row,
+    noVncDirect: direct,
+    noVncThroughApp: proxied,
+  }
+}
+
 export async function driveDesktop({ page, log, dir, userId }) {
   await page.goto(`${ORIGIN}/desktop`)
   await page.waitForURL(`${ORIGIN}/desktop`, { timeout: 30_000 })
@@ -109,6 +164,7 @@ export async function driveDesktop({ page, log, dir, userId }) {
       reloads.push({
         afterSeconds: Math.round((Date.now() - startedAt) / 1000),
         iframeBody: body,
+        ...(await frameDiagnosis(page, frameSelector, userId)),
       })
       log(
         `iframe has no noVNC canvas, body ${JSON.stringify(body)}; reloading the page`

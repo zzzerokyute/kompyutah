@@ -182,31 +182,103 @@ export async function openBilling(page, log) {
   log("billing settings open")
 }
 
-// Plan state as the page shows it, from the "Current plan" card and the checkout area.
+// Plan state as the page shows it: the "Current plan" card and the checkout area.
 export async function readPlanState(page) {
   const main = page.locator("main")
-  await main
-    .getByText("Current plan", { exact: true })
-    .waitFor({ timeout: 30_000 })
+  const plan = page.getByTestId("billing-current-plan")
+  await plan.waitFor({ timeout: 30_000 })
   const card = page
     .locator("[data-slot=card]", { hasText: "Current plan" })
     .first()
   const text = (await card.innerText()).replace(/\s+/g, " ").trim()
+  const planText = (await plan.innerText()).trim()
+  const badge = page.getByTestId("billing-current-rail")
+  const railText = (await badge.count())
+    ? (await badge.innerText()).trim()
+    : null
   const body = await main.innerText()
-  let plan = "unknown"
-  if (/Personal, paid through/.test(text)) plan = "personal"
-  else if (/Team, paid through/.test(text)) plan = "team"
-  else if (/Free\./.test(text)) plan = "free"
+  let name = "unknown"
+  if (planText.startsWith("Personal, paid through")) name = "personal"
+  else if (planText.startsWith("Team, paid through")) name = "team"
+  else if (planText === "Free.") name = "free"
+  const snapshots = text.match(
+    /Desktop snapshots (\d+) (?:\/ (\d+)|· unlimited)/
+  )
+  const mcp = text.match(/MCP tool calls today (\d+) (?:\/ (\d+)|· unlimited)/)
   return {
-    plan,
-    rail: /\$KOMP/.test(text) ? "komp" : /\bCard\b/.test(text) ? "card" : null,
+    plan: name,
+    paidThrough: planText.match(/paid through (.+)\.$/)?.[1] ?? null,
+    rail: railText === "$KOMP" ? "komp" : railText === "Card" ? "card" : null,
+    snapshotLimit: snapshots
+      ? snapshots[2]
+        ? Number(snapshots[2])
+        : null
+      : undefined,
+    mcpDailyLimit: mcp ? (mcp[2] ? Number(mcp[2]) : null) : undefined,
     billingConfigured: !/Billing is not set up on this server/.test(body),
     checkoutAvailable: !/Checkout is unavailable right now/.test(body),
     kompOffered:
-      /Pay with \$KOMP/.test(body) &&
+      (await page.getByTestId("komp-checkout").count()) > 0 &&
       !/\$KOMP payments are unavailable/.test(body),
     text,
   }
+}
+
+// The same plan as the server answers it, with this browser's session.
+export async function serverSummary(page) {
+  const response = await page.request.get(
+    `${ORIGIN}/api/billing/summary?fresh=1`
+  )
+  const body = await response.json().catch(() => null)
+  return {
+    status: response.status(),
+    current: body?.current ?? null,
+    limits: body?.entitlement?.limits ?? null,
+  }
+}
+
+// One list of named checks per run. Each is logged as it happens.
+export function checker(log) {
+  const checks = []
+  const check = (name, ok, detail) => {
+    checks.push({ name, ok: Boolean(ok), detail })
+    const shown =
+      detail === undefined
+        ? ""
+        : ` ${typeof detail === "string" ? detail : JSON.stringify(detail)}`
+    log(`${ok ? "ok  " : "FAIL"} ${name}${shown}`)
+    return Boolean(ok)
+  }
+  return { check, checks, passed: () => checks.every((c) => c.ok) }
+}
+
+// Run one named driver: evidence folder, real Chromium, summary.json and the exit code.
+export async function runDriver(name, body) {
+  const dir = evidenceDir(name)
+  const log = makeLog(dir)
+  const { checks, check, passed } = checker(log)
+  const browser = await openBrowser(dir)
+  const summary = {}
+  let verdict = 1
+  try {
+    await body({ ...browser, dir, log, check, summary })
+    verdict = passed() && checks.length > 0 ? 0 : 1
+  } catch (error) {
+    log(`FAIL ${name} ${error.stack ?? error}`)
+    summary.error = String(error)
+    await shot(browser.page, dir, "error").catch(() => {})
+  } finally {
+    save(dir, "summary.json", {
+      case: name,
+      verdict: verdict === 0 ? "PASS" : "FAIL",
+      ...summary,
+      checks,
+    })
+    log(`${verdict === 0 ? "PASS" : "FAIL"} ${name}`)
+    await browser.close()
+    console.log(`evidence: ${dir}`)
+  }
+  process.exit(verdict)
 }
 
 export function save(dir, name, value) {

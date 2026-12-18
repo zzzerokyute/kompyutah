@@ -1,6 +1,6 @@
 ---
 name: verify-kompyutah
-description: Drive the Kompyutah Next.js app the way a user does. Use to prove home, sign-in, docs, the desktop gate, a real microsandbox desktop, and a $KOMP payment, and to stand up and doctor the full local stack (Docker infra, host-agent on msb, scheduler, realtime, web, payment service, Robinhood Chain fork) before trusting it.
+description: Drive the Kompyutah Next.js app the way a user does. Use to prove home, sign-in, docs, the desktop gate, a real microsandbox desktop, paying with $KOMP through the RainbowKit wallet dialog and its burner wallet, the card rail, and the paid limits, and to stand up and doctor the full local stack (Docker infra, host-agent on msb, scheduler, realtime, web, payment service, Robinhood Chain fork) before trusting it.
 ---
 
 # Verify Kompyutah
@@ -61,8 +61,8 @@ bash .cursor/skills/verify-kompyutah/scripts/stack-doctor.sh
 In the VM:
 
 ```bash
-bash <mount>/.cursor/skills/verify-kompyutah/scripts/mirror.sh <mount> ~/work/kompyutah-verify
-cd ~/work/kompyutah-verify && mise x node@22 -- pnpm install --frozen-lockfile
+bash <mount>/.cursor/skills/verify-kompyutah/scripts/mirror.sh <mount> ~/work/kompyutah
+cd ~/work/kompyutah && mise x node@22 -- pnpm install --frozen-lockfile
 export KOMPPAY_DIR=<komppay checkout> PAYMENT_SERVICE_DIR=<payment service checkout>   # optional, for billing
 bash .cursor/skills/verify-kompyutah/scripts/stack.sh up          # about 10 s
 bash .cursor/skills/verify-kompyutah/scripts/stack-doctor.sh
@@ -87,11 +87,58 @@ Sibling repos are found only through env: `KOMPPAY_DIR` (its `verify-komppay/run
 
 ### Browser drivers
 
-`scripts/drive.sh <name>` runs `scripts/browser/<name>.mjs` with the stack env, in real Chromium from Playwright's build (new headless, `STACK_HEADED=1` for a window). Each run writes `artifacts/<name>/<time>/` with `steps.log`, screenshots, `console.txt` and a Playwright `trace.zip`. Shared steps are in `scripts/browser/lib.mjs`: `signUp` (the real sign-in page and the app's mail capture), `openBilling`, `readPlanState`. The wallet step is `connectWallet` in `scripts/browser/wallet.mjs`, alone so a new wallet UI swaps one file.
+`scripts/drive.sh <name>` runs `scripts/browser/<name>.mjs` with the stack env, in real Chromium from Playwright's build (new headless, `STACK_HEADED=1` for a window). Each run writes `artifacts/<name>/<time>/` with `steps.log`, `summary.json` (verdict and every check), screenshots, `console.txt` and a Playwright `trace.zip`, and exits 0 only on PASS. Shared steps are in `scripts/browser/lib.mjs` (`signUp`, `openBilling`, `readPlanState`, `serverSummary`, `runDriver`), `scripts/browser/wallet.mjs` (the connect dialog and the burner) and `scripts/browser/komp-flow.mjs` (fund, pay through the page, read the payment back from the fork, wait for the plan).
 
 - `plan`: sign up, open billing, record the plan.
 - `desktop-msb`: [features/desktop-msb.md](features/desktop-msb.md).
-- `billing-komp`: [features/billing-komp.md](features/billing-komp.md).
+- `billing-komp`, `komp-short`, `komp-no-gas`, `komp-allowance`, `komp-reorg`, `paid-limits`, and `burner-prod` through `scripts/prod-burner.sh`: [features/billing-komp.md](features/billing-komp.md).
+- `billing-card`: [features/billing-card.md](features/billing-card.md).
+
+## From cold machines to every proof
+
+One path, in the order to run it. Machine A has Docker and `msb` (here a Mac), machine B is Linux with the browser (here the Ubuntu VM). One machine with everything runs every step there with `STACK_PARTS="infra agent app"`. Use the same checkout on both: B mirrors A's.
+
+What the sibling skills must have done first, on B unless noted:
+
+- komppay (`KOMPPAY_DIR`): `verify-komppay/scripts/fork.sh` once, so `run/fork.env` exists. `fresh-fork.sh` below restarts it.
+- payment service (`PAYMENT_SERVICE_DIR`): `verify-payment-service/scripts/db.sh up` on A once (its Postgres), then `scripts/launch.sh` on B with `KOMPPAY_DIR` exported. Its `run/secrets.env` holds the webhook key `billing-card` signs with. `fresh-fork.sh` relaunches it.
+
+On A, from the repo root, once per machine: `mise x node@22 -- pnpm install --frozen-lockfile` and `bash .cursor/skills/verify-kompyutah/scripts/desktop-image.sh`. Then:
+
+```bash
+bash .cursor/skills/verify-kompyutah/scripts/stack.sh up          # infra and host-agent
+```
+
+On B (`<mount>` is A's checkout as B sees it):
+
+```bash
+bash <mount>/.cursor/skills/verify-kompyutah/scripts/mirror.sh <mount> ~/work/kompyutah
+cd ~/work/kompyutah && mise x node@22 -- pnpm install --frozen-lockfile
+export KOMPPAY_DIR=<komppay checkout> PAYMENT_SERVICE_DIR=<payment service checkout>
+bash .cursor/skills/verify-kompyutah/scripts/fresh-fork.sh       # fork at the head, service relaunched, about 30 s
+bash .cursor/skills/verify-kompyutah/scripts/stack.sh up         # db:migrate, scheduler, realtime, next dev
+STACK_REQUIRE_BILLING=1 bash .cursor/skills/verify-kompyutah/scripts/stack-doctor.sh
+D=.cursor/skills/verify-kompyutah/scripts/drive.sh
+bash $D billing-komp      # fresh burner while the fork is under 10 minutes old
+bash $D komp-short
+bash $D komp-no-gas
+bash $D komp-allowance
+bash $D komp-reorg        # rolls the shared fork back
+bash $D paid-limits       # pays, then boots a desktop as the paid user
+bash $D billing-card
+bash $D desktop-msb
+bash .cursor/skills/verify-kompyutah/scripts/prod-burner.sh      # production build, no Burner Wallet
+```
+
+Back on A, for each sandbox id the desktop drivers print: `bash .cursor/skills/verify-kompyutah/scripts/msb-proof.sh <sandbox id>`.
+
+`stack.sh up` on B reads `KOMPPAY_DIR` and `PAYMENT_SERVICE_DIR` when it starts `next dev`. `NEXT_PUBLIC_ROBINHOOD_RPC_URL` (the fork's `FORK_RPC_URL`) and `NEXT_PUBLIC_KOMP_BURNER=1` are inlined then, so changing either needs `stack.sh down` and `up` on B. A later `fresh-fork.sh` needs no web restart.
+
+The $KOMP drivers pick the burner by the fork's age (`FORK_STARTED_AT`): a key the page makes itself while the fork is under 10 minutes old, else a warmed anvil dev key. `summary.json` says which (`burner.mode`). See features/billing-komp.md. To prove the fresh path on demand, run `fresh-fork.sh` right before the driver.
+
+Env the drivers read: `KOMPPAY_DIR`, `PAYMENT_SERVICE_DIR` (or `PAYMENT_SERVICE_URL` and `PAYMENT_SERVICE_TOKEN`), `BURNER_MODE` (`auto`, `fresh`, `warmed`), `BURNER_FRESH_MAX_AGE_S` (600), `BILLING_KOMP_MONTHS` (1), `BILLING_GRANT_TIMEOUT_MS` (240000), `REORG_FREE_TIMEOUT_MS` (240000), `DESKTOP_BOOT_TIMEOUT_MS` (300000), `PROD_PORT` (3002), `STACK_HEADED=1`.
+
+Moving the stack to another checkout that keeps the same Docker volumes: copy the old checkout's `run/secrets.env` into the new checkout's skill folder on A (`mirror.sh` carries it to B) before `stack.sh up` on B. Better Auth encrypted its JWKS with that `BETTER_AUTH_SECRET`; a new secret makes every session lookup answer 500 "Failed to decrypt private key".
 
 ## Doctor
 
@@ -156,7 +203,9 @@ test -f .cursor/skills/verify-kompyutah/artifacts/home/home.html && echo evidenc
 - `node --test .cursor/skills/verify-kompyutah/scripts/doctor.test.mjs`
 - `bash .cursor/skills/verify-kompyutah/scripts/stack.sh up|down|status`
 - `bash .cursor/skills/verify-kompyutah/scripts/stack-doctor.sh`
-- `bash .cursor/skills/verify-kompyutah/scripts/drive.sh plan|desktop-msb|billing-komp`
+- `bash .cursor/skills/verify-kompyutah/scripts/drive.sh plan|desktop-msb|billing-komp|komp-short|komp-no-gas|komp-allowance|komp-reorg|paid-limits|billing-card`
+- `bash .cursor/skills/verify-kompyutah/scripts/fresh-fork.sh`
+- `bash .cursor/skills/verify-kompyutah/scripts/prod-burner.sh`
 - `bash .cursor/skills/verify-kompyutah/scripts/msb-proof.sh <sandbox id>`
 - `bash .cursor/skills/verify-kompyutah/scripts/desktop-image.sh [--force]`
 - `bash .cursor/skills/verify-kompyutah/scripts/mirror.sh <source> <dest>`
