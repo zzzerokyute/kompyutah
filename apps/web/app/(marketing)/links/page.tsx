@@ -6,9 +6,9 @@ import { CONNECT_LINKS } from "@/lib/official-links"
 import { pageMetadata } from "@/lib/site"
 
 export const metadata = pageMetadata({
-  title: "official links",
+  absoluteTitle: "Official Kompyutah links",
   description:
-    "Official Kompyutah accounts, the Robinhood Chain contract, and contact. Any other link, airdrop, eligibility checker, or direct message is fake.",
+    "The official Kompyutah accounts, contract address, and contact email. Any other link, airdrop, eligibility checker, or direct message is fake.",
   path: "/links",
 })
 

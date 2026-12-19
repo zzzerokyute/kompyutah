@@ -2,9 +2,9 @@ import { LegalDoc } from "@/components/marketing/legal-doc"
 import { pageMetadata } from "@/lib/site"
 
 export const metadata = pageMetadata({
-  title: "privacy",
+  absoluteTitle: "Kompyutah privacy policy",
   description:
-    "How Kompyutah collects, isolates, stores, and protects account data, persistent cloud desktops, and audit logs.",
+    "How Kompyutah handles account data, cloud desktops, and audit logs.",
   path: "/legal/privacy",
 })
 
@@ -15,7 +15,7 @@ export default function PrivacyPage() {
       filename="privacy.md"
       title="privacy policy"
       subtitle="how kompyutah handles your account details, isolated cloud desktop state, and session audit logs."
-      lastUpdated="Dec 1, 2026"
+      lastUpdated="Dec 19, 2026"
     >
       <section>
         <h2>1. information we collect</h2>
@@ -25,15 +25,16 @@ export default function PrivacyPage() {
         </p>
         <ul>
           <li>
-            <strong>Account &amp; authentication data:</strong> the display
-            name, email, and identifiers on the X profile you use to sign in,
-            stored by Better Auth. Email and password sign-up is not offered.
+            <strong>Account &amp; authentication data:</strong> your email
+            address, display name, and, if you sign in with X, the identifiers
+            on that X profile. You can sign in with X, an email code, or an
+            email link. Password sign-up is not offered.
           </li>
           <li>
             <strong>Billing metadata:</strong> subscription status, plan tier,
-            seat count, and Stripe customer/subscription IDs. Full payment card
-            numbers are handled directly by Stripe and are never stored on
-            Kompyutah servers.
+            and Stripe customer/subscription IDs. Full payment card numbers are
+            handled directly by Stripe and are never stored on Kompyutah
+            servers.
           </li>
           <li>
             <strong>Workspace &amp; operational telemetry:</strong> desktop
@@ -46,17 +47,15 @@ export default function PrivacyPage() {
       <section>
         <h2>2. isolated cloud desktops &amp; vnc streaming</h2>
         <p>
-          Each user&apos;s cloud desktop runs inside a dedicated,
-          hardware-isolated microVM with its own home directory, Chromium
-          profile on disk, and saved checkpoints.
+          Each user&apos;s cloud desktop runs in its own isolated virtual
+          machine with its own home directory, Chromium profile on disk, and
+          saved checkpoints.
         </p>
         <p className="mt-2.5">
-          Live browser VNC streams (`DISPLAY=:99`) are proxied over an
-          authenticated connection so you can observe your desktop. Teammates
-          can watch a shared desktop. Taking control of someone else&apos;s
-          desktop requires a team subscription, which is not available yet.
-          Kompyutah does not sell, share, or use your private desktop files,
-          browser sessions, or VNC frames to train third-party AI models.
+          The live desktop view is sent over an authenticated connection so you
+          can watch your desktop. Kompyutah does not sell, share, or use your
+          private desktop files, browser sessions, or live view frames to train
+          third-party AI models.
         </p>
       </section>
 
@@ -75,10 +74,6 @@ export default function PrivacyPage() {
             <strong>Personal:</strong> 30 days in the audit list, when that plan
             is active.
           </li>
-          <li>
-            <strong>Team:</strong> 90 days in the audit list, when that plan is
-            active.
-          </li>
         </ul>
       </section>
 
@@ -95,8 +90,8 @@ export default function PrivacyPage() {
       <section>
         <h2>5. deletion, export &amp; your rights</h2>
         <p>
-          You can pause or delete desktop snapshots and clear workspace state
-          from your account controls. To request full account deletion or a copy
+          You can pause your desktop and delete desktop snapshots from your
+          desktop page. To request full account deletion or a copy
           of your personal data, email{" "}
           <a
             href="mailto:contact@kompyutah.com"

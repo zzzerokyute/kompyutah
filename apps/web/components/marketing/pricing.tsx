@@ -15,7 +15,6 @@ import {
 import { useMarketingSession } from "@/components/marketing/shell"
 import { DESKTOP_IDLE_MINUTES } from "@kompyutah/desktop"
 import { GITHUB_URL } from "@/lib/github-url"
-import { settingsBillingPath } from "@/lib/settings-billing"
 
 type Plan = {
   id: string
@@ -40,15 +39,15 @@ const PLANS: readonly Plan[] = [
     name: "free",
     price: "$0",
     cadence: "free forever, no card needed",
-    note: "best for trying it out",
-    blurb: "see what a persistent cloud desktop feels like.",
+    note: "",
+    blurb: "try a persistent cloud desktop for your agent.",
     featuresPrefix: "includes",
     features: [
-      `1 persistent cloud desktop (${DESKTOP_IDLE_MINUTES}-min idle pause)`,
-      "1000 MCP tool calls per day",
-      "1 instant checkpoint snapshot",
-      "Live browser VNC view & instant takeover",
-      "7-day audit trail & 2-seat team preview",
+      `1 persistent cloud desktop that pauses after ${DESKTOP_IDLE_MINUTES} minutes idle`,
+      "1000 mcp tool calls per day",
+      "1 snapshot",
+      "live view in your browser, and take over anytime",
+      "7-day audit log",
     ],
     cta: "start free",
     href: "/auth/sign-up",
@@ -61,44 +60,22 @@ const PLANS: readonly Plan[] = [
     id: "personal",
     name: "personal",
     price: "$19",
-    cadence: "per month · 7-day free trial",
-    note: "best for everyday use",
-    blurb: "your own cloud desktop. it pauses after 20 minutes idle.",
+    cadence: "per month, planned",
+    note: "",
+    blurb: "for daily agent work. not available yet.",
     featuresPrefix: "everything in free, plus",
     features: [
-      "1 cloud desktop (2 vCPU, 1536 MiB RAM, 8 GiB disk)",
-      "Unlimited MCP tool calls per day",
-      "10 instant checkpoint snapshots",
-      "Live browser VNC view & instant cursor takeover",
-      "30-day session audit trail",
+      "1 cloud desktop with 2 cpu, 1.5 gb ram, and 8 gb disk",
+      "unlimited mcp tool calls per day",
+      "10 snapshots",
+      "live view in your browser, and take over anytime",
+      "30-day audit log",
     ],
-    cta: "start personal desktop",
+    cta: "coming later",
     href: "/auth/sign-up",
-    signedInCta: "manage personal plan",
-    signedInHref: settingsBillingPath,
+    signedInCta: "coming later",
+    signedInHref: "/desktop",
     primary: true,
-    locked: true,
-  },
-  {
-    id: "team",
-    name: "team",
-    price: "$39",
-    cadence: "per seat, per month",
-    note: "best for teams",
-    blurb: "one isolated desktop per member with shared vnc.",
-    featuresPrefix: "everything in personal, plus",
-    features: [
-      "1 persistent cloud desktop per team member",
-      "Shared browser VNC observation & admin handoff",
-      "25 instant checkpoint snapshots per desktop",
-      "Unlimited MCP calls & role controls",
-      "90-day audit trail & team workspaces",
-    ],
-    cta: "create team workspace",
-    href: "/auth/sign-up",
-    signedInCta: "manage team plan",
-    signedInHref: "/organization/billing",
-    primary: false,
     locked: true,
   },
 ]
@@ -114,7 +91,7 @@ export function Pricing() {
               pricing
             </span>
             <h2 className="mt-4 text-3xl font-semibold tracking-tight text-white drop-shadow-xs sm:text-4xl">
-              kompyutah, your way
+              start free
             </h2>
             <p className="mt-2.5 text-base text-white/90">
               free is open now. paid plans are still in the works.
@@ -123,7 +100,7 @@ export function Pricing() {
 
           <StaggerGroup
             stagger={0.07}
-            className="grid grid-cols-1 items-stretch gap-5 lg:grid-cols-3"
+            className="mx-auto grid max-w-3xl grid-cols-1 items-stretch gap-5 lg:grid-cols-2"
           >
             {PLANS.map((plan) => {
               const card = (
@@ -141,7 +118,7 @@ export function Pricing() {
                   ) : null}
                   {plan.locked ? (
                     <div className="pointer-events-none absolute -top-3 left-1/2 z-20 -translate-x-1/2 rounded-full border border-white/40 bg-white/95 px-3 py-0.5 font-mono text-[10.5px] font-medium text-[#374151] shadow-sm">
-                      later
+                      coming later
                     </div>
                   ) : null}
 
@@ -167,9 +144,11 @@ export function Pricing() {
                       <p className="mt-1 text-sm text-[var(--fg-muted)]">
                         {plan.blurb}
                       </p>
-                      <p className="mt-0.5 font-mono text-[11px] text-[var(--fg-muted)]">
-                        {plan.note}
-                      </p>
+                      {plan.note ? (
+                        <p className="mt-0.5 font-mono text-[11px] text-[var(--fg-muted)]">
+                          {plan.note}
+                        </p>
+                      ) : null}
 
                       <div className="relative mt-6">
                         <div
@@ -193,14 +172,20 @@ export function Pricing() {
                       </div>
 
                       <div className="mt-6">
-                        <SpringTap className="inline-block">
-                          <Link
-                            href={isSignedIn ? plan.signedInHref : plan.href}
-                            className={`${plan.primary ? "btn-aqua" : "btn-paper"} inline-flex items-center justify-center px-8 py-2.5 text-base font-medium`}
-                          >
-                            {isSignedIn ? plan.signedInCta : plan.cta}
-                          </Link>
-                        </SpringTap>
+                        {plan.locked ? (
+                          <span className="btn-paper inline-flex items-center justify-center px-8 py-2.5 text-base font-medium">
+                            coming later
+                          </span>
+                        ) : (
+                          <SpringTap className="inline-block">
+                            <Link
+                              href={isSignedIn ? plan.signedInHref : plan.href}
+                              className={`${plan.primary ? "btn-aqua" : "btn-paper"} inline-flex items-center justify-center px-8 py-2.5 text-base font-medium`}
+                            >
+                              {isSignedIn ? plan.signedInCta : plan.cta}
+                            </Link>
+                          </SpringTap>
+                        )}
                       </div>
                     </div>
                   </div>

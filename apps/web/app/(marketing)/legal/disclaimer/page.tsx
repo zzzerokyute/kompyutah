@@ -2,9 +2,9 @@ import { LegalDoc } from "@/components/marketing/legal-doc"
 import { pageMetadata } from "@/lib/site"
 
 export const metadata = pageMetadata({
-  title: "disclaimer",
+  absoluteTitle: "Kompyutah disclaimer",
   description:
-    "Important disclaimers regarding AI agent autonomy, third-party websites, snapshot durability, and service availability.",
+    "What to know about AI agent actions, third-party websites, snapshots, and service availability.",
   path: "/legal/disclaimer",
 })
 
@@ -15,17 +15,17 @@ export default function DisclaimerPage() {
       filename="disclaimer.md"
       title="disclaimer"
       subtitle="what to keep in mind when letting autonomous ai agents drive a persistent cloud desktop."
-      lastUpdated="Dec 1, 2026"
+      lastUpdated="Dec 19, 2026"
     >
       <section>
         <h2>1. ai agent autonomy &amp; human oversight</h2>
         <p>
-          Kompyutah provides the isolated cloud desktop, MCP tool bridge, and
-          live VNC human-takeover controls. However, any AI model or client you
-          connect operates autonomously based on your prompts and permissions.
-          You remain solely responsible for reviewing, supervising, and
-          approving actions your agents take — including purchases, messages,
-          code pushes, or account changes.
+          Kompyutah provides the isolated cloud desktop, MCP tools, and live
+          human-takeover controls. However, any AI model or client you connect
+          operates autonomously based on your prompts and permissions. You
+          remain solely responsible for reviewing, supervising, and approving
+          actions your agents take, including purchases, messages, code pushes,
+          and account changes.
         </p>
       </section>
 
@@ -46,7 +46,7 @@ export default function DisclaimerPage() {
         <p>
           Kompyutah is actively evolving. While desktops persist{" "}
           <code className="font-mono text-xs text-[var(--fg-ink)]">/home</code>{" "}
-          storage and support instant checkpoint snapshots, you should maintain
+          storage and support checkpoint snapshots, you should maintain
           independent backups (such as Git repositories or external exports) for
           irreplaceable code, credentials, or critical files.
         </p>
@@ -55,8 +55,8 @@ export default function DisclaimerPage() {
       <section>
         <h2>4. no warranty</h2>
         <p>
-          Kompyutah is provided on an &ldquo;as is&rdquo; and &ldquo;as
-          available&rdquo; basis without warranties of any kind, whether express
+          Kompyutah is provided on an &quot;as is&quot; and &quot;as
+          available&quot; basis without warranties of any kind, whether express
           or implied, including merchantability, fitness for a particular
           purpose, or uninterrupted uptime.
         </p>

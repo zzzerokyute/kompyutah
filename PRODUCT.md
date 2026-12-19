@@ -1,6 +1,6 @@
 # Kompyutah
 
-A persistent cloud desktop for your AI agent — one machine per user, driven through one MCP endpoint, and watched or controlled live in the browser over VNC.
+A persistent cloud desktop for your AI agent. It gives one machine per user, driven through one MCP endpoint, and watched or controlled live in the browser over VNC.
 
 ---
 
@@ -29,7 +29,7 @@ Each person gets an isolated Linux GUI desktop. The display is X11, with a termi
 
 ### 2. One MCP endpoint
 
-Zero local daemon or fragile local browser driver. Point Claude Desktop, Cursor, or any MCP-compatible client at one authenticated URL:
+There is nothing to install on the person's computer. Point Claude Desktop, Cursor, or any MCP-compatible client at one authenticated URL:
 
 `APP_URL` is that deployment's origin (`NEXT_PUBLIC_APP_URL`).
 
@@ -43,11 +43,11 @@ Zero local daemon or fragile local browser driver. Point Claude Desktop, Cursor,
 }
 ```
 
-Through that single endpoint, the agent receives unified browser (`desktop_browser` via `agent-browser` CDP), native UI (`desktop_ui` via `agent-desktop` AT-SPI), coordinate GUI, shell, file, and VM snapshot tools (`desktop_screenshot`, `desktop_click`, `desktop_type`, `desktop_shell`, `desktop_file`, `desktop_snapshot`).
+Through that single endpoint, the agent receives browser (`desktop_browser`), native UI (`desktop_ui`), screenshot, click, type, shell, file, snapshot, and human-help tools (`desktop_screenshot`, `desktop_click`, `desktop_type`, `desktop_shell`, `desktop_file`, `desktop_snapshot`, `request_human`, `check_human_status`, `submit_code`).
 
 ### 3. Live browser VNC & human takeover
 
-Open any browser tab to view `DISPLAY=:99` over VNC in real time:
+Open any browser tab to view the desktop over VNC in real time:
 
 - **Watch** what the agent is clicking, typing, and running.
 - **Take over** the cursor and keyboard. Mutating tools stay blocked while you hold control. Screenshot, browser, and UI reads still run, except during a pending 2FA, passkey, or SSO help request.
@@ -57,13 +57,12 @@ Open any browser tab to view `DISPLAY=:99` over VNC in real time:
 
 ## Target Users & Plans
 
-Free is the plan a person can use now. Personal and Team prices are in the catalog. The pricing page locks those cards, and billing settings are off.
+Free is the plan a person can use now. A paid Personal plan is planned. The pricing page locks that card.
 
-| Plan     | Price                              | Status | Included                                                                                                               |
-| -------- | ---------------------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------- |
-| Free     | $0                                 | Open   | 1 desktop, 1000 MCP calls per day in production, 1 snapshot, 7-day audit list, shared watch                            |
-| Personal | $19/mo, 7-day trial in the catalog | Locked | Unlimited MCP calls, 10 snapshots, 30-day audit list                                                                   |
-| Team     | $39/seat/mo in the catalog         | Locked | 25 snapshots, 90-day audit list, organization roles, shared watch. Teammate takeover needs an active team subscription |
+| Plan     | Price                              | Status | Included                                                                              |
+| -------- | ---------------------------------- | ------ | ------------------------------------------------------------------------------------- |
+| Free     | $0                                 | Open   | 1 desktop, 1000 MCP calls per day in production, 1 snapshot, 7-day audit list         |
+| Personal | $19/mo, 7-day trial in the catalog | Locked | Unlimited MCP calls, 10 snapshots, 30-day audit list                                  |
 
 A desktop is 2 vCPU and 1536 MiB of RAM on microsandbox, with an 8 GiB root disk. The E2B template is 2 vCPU and 2048 MB. Every desktop uses that deployment's one image. There is no per-team image and no team SSO.
 
@@ -71,9 +70,9 @@ A desktop is 2 vCPU and 1536 MiB of RAM on microsandbox, with an 8 GiB root disk
 
 ## Primary User Flows
 
-1. **Sign up & authenticate**: New users sign in via X (Twitter) OAuth through Better Auth (`/auth/sign-in`). Existing email accounts can still sign in with email and password. New email sign-up, password reset, and email verification are disabled.
+1. **Sign up & authenticate**: New users sign in with X, an email code, or an email link. Email code and email link create an account on first use. Password sign-up is disabled.
 2. **Provision or resume desktop**: On first launch, Kompyutah boots the desktop from the deployment image. A later visit starts that same sandbox again. Files on the disk remain. The live session starts over, and Chrome opens `about:blank`.
-3. **Connect an AI client**: User copies their personal `mcp.json` snippet and pastes it into their MCP client. No local agent install is required.
+3. **Connect an AI client**: User copies the `mcp.json` snippet with the kompyutah MCP URL and pastes it into their MCP client. No local agent install is required.
 4. **Watch & step in over VNC**: User watches the agent execute tasks in `/desktop` via the browser VNC frame, clicks **take over** whenever human input is needed (e.g., approving a login), and releases control back to the agent.
 5. **Checkpoint & audit**: User inspects the tool-call and human-handoff audit trail, or saves/restores desktop snapshots before risky runs.
 
@@ -97,20 +96,20 @@ Aligned with the current repository structure:
   - Auth routes under `apps/web/app/auth/[path]/` and account settings under `apps/web/app/settings/[path]/`.
 - **API & Auth (`apps/web/server/`)**
   - Elysia v2 mounted at `/api` (`apps/web/server/index.ts`), forwarding `/api/auth/*` to Better Auth.
-  - Better Auth configured in `apps/web/server/auth.config.ts` (Twitter/X OAuth, email sign-in for existing accounts, email sign-up disabled) backed by PostgreSQL 17 (`compose.yaml`) and Drizzle ORM (`apps/web/server/db/schema.ts`).
+  - Better Auth configured in `packages/auth/src/config.ts` (X sign-in, email code, and email link; password sign-up disabled) backed by PostgreSQL 17 (`compose.yaml`) and Drizzle ORM (`apps/web/server/db/schema.ts`).
 - **Desktop Runtime**
   - The default is microsandbox on a Linux host with `/dev/kvm`. `DESKTOP_RUNTIME=e2b` selects the self-hosted E2B Embed stack in `infra/e2b/compose.yaml`, which runs Firecracker microVMs.
   - Next.js records the desktop and asks the host-agent over NATS. The host-agent starts and stops the guest. One scheduler pauses idle desktops. The realtime process serves the audit stream and the VNC websocket.
   - Idle pause stops the microsandbox VM and keeps the sandbox disk. Guest memory is not kept, so open tabs and processes are gone on resume. That is expected. The E2B stack is the optional path. It includes the client proxy, the `base-template` service, Vector, and ClickHouse.
 - **Agent & Browser Bridges (`apps/web/server/routes/mcp/`, `infra/e2b/desktop-template/`)**
-  - **MCP Server**: Per-user authenticated MCP endpoint exposing `desktop_browser` (`agent-browser` attached via CDP to persistent headed Chromium on `127.0.0.1:9222`), `desktop_ui` (`agent-desktop` over D-Bus/AT-SPI), and coordinate/shell/file/snapshot fallbacks (`desktop_screenshot`, `desktop_click`, `desktop_type`, `desktop_shell`, `desktop_file`, `desktop_snapshot`).
-  - **VNC Browser Proxy**: The realtime process authenticates the websocket and streams `DISPLAY=:99` to the browser. Takeover blocks mutating MCP tools while a person holds control. Screenshot, browser, and UI reads are blocked only during a 2FA, passkey, or SSO help request. `desktop_status` and `check_human_status` do not write audit rows.
+  - **MCP Server**: Authenticated MCP endpoint exposing `desktop_browser`, `desktop_ui`, and coordinate/shell/file/snapshot/human-help tools (`desktop_screenshot`, `desktop_click`, `desktop_type`, `desktop_shell`, `desktop_file`, `desktop_snapshot`, `request_human`, `check_human_status`, `submit_code`).
+  - **VNC Browser Proxy**: The realtime process authenticates the websocket and streams the live desktop to the browser. Takeover blocks mutating MCP tools while a person holds control. Screenshot, browser, and UI reads are blocked only during a 2FA, passkey, or SSO help request. `desktop_status` and `check_human_status` do not write audit rows.
 
 ---
 
 ## Brand & Design Principles
 
-- **Voice**: Calm, lowercase, direct, and technically honest — no manufactured hype or disposable SaaS buzzwords.
+- **Voice**: Calm, lowercase, direct, and technically honest. No manufactured hype or disposable SaaS buzzwords.
 - **Visual Language**: Heyclicky-inspired desktop-collage ergonomics blended with a soyacomu-inspired anime-tech zine aesthetic:
   - Warm sketchbook paper (`#FAF9F5`) and midnight ink (`#12151B`) over a subtle cyan graph-paper grid.
   - Clean OS window chrome (`Inter` + `Geist Mono`), tactile Aqua/paper pills, and die-cut anime spot illustrations (`public/art/`).
@@ -122,12 +121,12 @@ Aligned with the current repository structure:
 
 ### Implemented Today
 
-- Marketing landing page with three pricing cards. Free is open. Personal and Team are locked.
-- Better Auth with PostgreSQL 17 and Drizzle, including X sign-in, email sign-in for existing accounts, and organizations. New email sign-up is off.
+- Marketing landing page with Free open and Personal locked.
+- Better Auth with PostgreSQL 17 and Drizzle, including X sign-in, email code, email link, and organizations. Email code and email link create an account on first use. Password sign-up is disabled.
 - Desktop lifecycle on microsandbox by default, with optional E2B. Idle pause, snapshots, `/desktop` VNC, MCP tools, takeover, and the audit list are in the app.
 
 ### Roadmap
 
-- Stripe checkout for Personal and Team.
-- A choice of desktop image per team. Today every desktop uses the deployment's one image.
-- Team identity SSO. Sign-in today is X, plus email for existing accounts. `sso` on a help request is a login-prompt kind, not organization SSO.
+- Stripe checkout for Personal.
+- A choice of desktop image. Today every desktop uses the deployment's one image.
+- Organization identity SSO. Sign-in today is X, an email code, or an email link. `sso` on a help request is a login-prompt kind, not organization SSO.
