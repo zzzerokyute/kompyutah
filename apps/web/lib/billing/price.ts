@@ -6,7 +6,7 @@ export function kompPriceCents(cardPriceCents: number, discountBps: number) {
   return Math.round((cardPriceCents * (BPS - discountBps)) / BPS)
 }
 
-/** "$19" for whole dollars, "$15.20" otherwise. */
+/** "$19" for whole dollars, "$16.15" otherwise. */
 export function formatUsd(cents: number): string {
   const whole = cents % 100 === 0
   return new Intl.NumberFormat("en-US", {

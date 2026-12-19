@@ -236,7 +236,7 @@ test("a $KOMP rail that is on must carry its contract and price", async () => {
         chainId: 4663,
         contract: null,
         token: "0x11582724a2ff273b156a88e349b453c6c4288ab4",
-        discountBps: 2000,
+        discountBps: 1500,
         pricePerMonth: "1000",
         plans: ["personal"],
       },

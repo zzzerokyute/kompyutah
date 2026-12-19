@@ -10,20 +10,20 @@ import {
 } from "./price"
 
 test("the $KOMP price is the card price less the discount", () => {
-  assert.equal(kompPriceCents(1900, 2000), 1520)
+  assert.equal(kompPriceCents(1900, 1500), 1615)
   assert.equal(kompPriceCents(1900, 0), 1900)
   assert.equal(kompPriceCents(1900, 10_000), 0)
-  assert.equal(kompPriceCents(1999, 1500), 1699)
+  assert.equal(kompPriceCents(1999, 1250), 1749)
 })
 
 test("dollar amounts drop the cents only when they are zero", () => {
   assert.equal(formatUsd(1900), "$19")
-  assert.equal(formatUsd(1520), "$15.20")
-  assert.equal(formatUsd(1699), "$16.99")
+  assert.equal(formatUsd(1615), "$16.15")
+  assert.equal(formatUsd(1749), "$17.49")
 })
 
 test("the discount badge shows the percent", () => {
-  assert.equal(formatDiscount(2000), "20% off")
+  assert.equal(formatDiscount(1500), "15% off")
   assert.equal(formatDiscount(1250), "12.5% off")
 })
 
