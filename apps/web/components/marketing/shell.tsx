@@ -14,10 +14,6 @@ import {
 
 import { AnnouncementBar } from "@/components/marketing/announcement-bar"
 import { FolderWordmark } from "@/components/marketing/folder-wordmark"
-import {
-  HeroSoundButton,
-  HeroSoundProvider,
-} from "@/components/marketing/hero-sound"
 import { SPRING_BOUNCY } from "@/components/marketing/motion-primitives"
 import { authClient } from "@/lib/auth-client"
 import { CONNECT_LINKS, CONTACT_EMAIL } from "@/lib/official-links"
@@ -80,393 +76,388 @@ export function MarketingShell({ children }: { children: React.ReactNode }) {
   return (
     <MarketingSessionContext.Provider value={{ isSignedIn, isPending }}>
       <ToastContext.Provider value={showToast}>
-        <HeroSoundProvider>
-          <MotionConfig reducedMotion="user">
+        <MotionConfig reducedMotion="user">
+          <div
+            data-marketing
+            data-ink={ink ? "ink" : "paper"}
+            className="antialiased"
+          >
             <div
-              data-marketing
-              data-ink={ink ? "ink" : "paper"}
-              className="antialiased"
+              role="status"
+              aria-live="polite"
+              className="pointer-events-none fixed right-5 bottom-5 z-50 max-w-xs"
+            >
+              <AnimatePresence mode="wait">
+                {toast ? (
+                  <motion.div
+                    key={`${toast.title}-${toast.message}`}
+                    initial={{ opacity: 0, y: 18, scale: 0.92 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: 10, scale: 0.95 }}
+                    transition={SPRING_BOUNCY}
+                    className="os-window pointer-events-auto flex items-start gap-2.5 px-4 py-3"
+                  >
+                    <Pencil
+                      className="mt-0.5 size-3.5 shrink-0 text-[var(--accent-cobalt)]"
+                      aria-hidden
+                    />
+                    <div>
+                      <p className="text-xs font-semibold tracking-tight">
+                        {toast.title}
+                      </p>
+                      <p className="font-mono mt-0.5 text-[11px] text-[var(--fg-muted)]">
+                        {toast.message}
+                      </p>
+                    </div>
+                  </motion.div>
+                ) : null}
+              </AnimatePresence>
+            </div>
+
+            <div
+              className="pointer-events-none fixed right-2 bottom-7 z-50 -rotate-[32deg]"
+              aria-hidden
             >
               <div
-                role="status"
-                aria-live="polite"
-                className="pointer-events-none fixed right-5 bottom-5 z-50 max-w-xs"
+                className="flex h-8 items-center rounded-full border border-[#c6a36e] px-1.5 shadow-[0_2px_0_rgba(110,74,28,0.22),inset_0_1px_0_rgba(255,255,255,0.55)]"
+                style={{
+                  backgroundColor: "#e8c89a",
+                  backgroundImage:
+                    "repeating-linear-gradient(90deg, transparent 0 2px, rgba(130,88,36,0.16) 2px 3px), repeating-linear-gradient(0deg, transparent 0 2px, rgba(130,88,36,0.16) 2px 3px)",
+                }}
               >
-                <AnimatePresence mode="wait">
-                  {toast ? (
-                    <motion.div
-                      key={`${toast.title}-${toast.message}`}
-                      initial={{ opacity: 0, y: 18, scale: 0.92 }}
-                      animate={{ opacity: 1, y: 0, scale: 1 }}
-                      exit={{ opacity: 0, y: 10, scale: 0.95 }}
-                      transition={SPRING_BOUNCY}
-                      className="os-window pointer-events-auto flex items-start gap-2.5 px-4 py-3"
-                    >
-                      <Pencil
-                        className="mt-0.5 size-3.5 shrink-0 text-[var(--accent-cobalt)]"
-                        aria-hidden
-                      />
-                      <div>
-                        <p className="text-xs font-semibold tracking-tight">
-                          {toast.title}
-                        </p>
-                        <p className="font-mono mt-0.5 text-[11px] text-[var(--fg-muted)]">
-                          {toast.message}
-                        </p>
-                      </div>
-                    </motion.div>
-                  ) : null}
-                </AnimatePresence>
-              </div>
-
-              <div
-                className="pointer-events-none fixed right-2 bottom-7 z-50 -rotate-[32deg]"
-                aria-hidden
-              >
-                <div
-                  className="flex h-8 items-center rounded-full border border-[#c6a36e] px-1.5 shadow-[0_2px_0_rgba(110,74,28,0.22),inset_0_1px_0_rgba(255,255,255,0.55)]"
+                <span
+                  className="rounded-[3px] px-2.5 py-1 font-mono text-[10px] font-medium tracking-wide text-[#6a4524] uppercase"
                   style={{
-                    backgroundColor: "#e8c89a",
+                    backgroundColor: "#f4e4c8",
                     backgroundImage:
-                      "repeating-linear-gradient(90deg, transparent 0 2px, rgba(130,88,36,0.16) 2px 3px), repeating-linear-gradient(0deg, transparent 0 2px, rgba(130,88,36,0.16) 2px 3px)",
+                      "radial-gradient(circle, rgba(150,100,50,0.35) 0.55px, transparent 0.7px)",
+                    backgroundSize: "4px 4px",
                   }}
                 >
-                  <span
-                    className="rounded-[3px] px-2.5 py-1 font-mono text-[10px] font-medium tracking-wide text-[#6a4524] uppercase"
-                    style={{
-                      backgroundColor: "#f4e4c8",
-                      backgroundImage:
-                        "radial-gradient(circle, rgba(150,100,50,0.35) 0.55px, transparent 0.7px)",
-                      backgroundSize: "4px 4px",
-                    }}
-                  >
-                    public preview
-                  </span>
-                </div>
+                  public preview
+                </span>
               </div>
+            </div>
 
-              <AnnouncementBar />
+            <AnnouncementBar />
 
-              <header className="sticky top-0 z-40 h-9 border-b border-[var(--border-subtle)] bg-[var(--bg-paper)]/85 backdrop-blur-md">
-                <div className="relative mx-auto flex h-full max-w-7xl items-center justify-between px-4 text-xs sm:px-6">
-                  <div className="flex items-center gap-5">
-                    <Link
-                      href="/"
-                      className="font-semibold tracking-tight text-[var(--fg-ink)] transition-opacity hover:opacity-75"
-                    >
-                      kompyutah
-                    </Link>
+            <header className="sticky top-0 z-40 h-9 border-b border-[var(--border-subtle)] bg-[var(--bg-paper)]/85 backdrop-blur-md">
+              <div className="relative mx-auto flex h-full max-w-7xl items-center justify-between px-4 text-xs sm:px-6">
+                <div className="flex items-center gap-5">
+                  <Link
+                    href="/"
+                    className="font-semibold tracking-tight text-[var(--fg-ink)] transition-opacity hover:opacity-75"
+                  >
+                    kompyutah
+                  </Link>
+                  <Link
+                    href="/docs"
+                    className="text-[var(--fg-muted)] transition-colors hover:text-[var(--fg-ink)] md:hidden"
+                  >
+                    docs
+                  </Link>
+                  <nav className="hidden items-center gap-4 text-[var(--fg-muted)] md:flex">
                     <Link
                       href="/docs"
-                      className="text-[var(--fg-muted)] transition-colors hover:text-[var(--fg-ink)] md:hidden"
+                      className="transition-colors hover:text-[var(--fg-ink)]"
                     >
                       docs
                     </Link>
-                    <nav className="hidden items-center gap-4 text-[var(--fg-muted)] md:flex">
-                      <Link
-                        href="/docs"
-                        className="transition-colors hover:text-[var(--fg-ink)]"
-                      >
-                        docs
-                      </Link>
-                      <Link
-                        href="/#sandbox"
-                        className="transition-colors hover:text-[var(--fg-ink)]"
-                      >
-                        sandbox
-                      </Link>
-                      <Link
-                        href="/#how-it-works"
-                        className="transition-colors hover:text-[var(--fg-ink)]"
-                      >
-                        how it works
-                      </Link>
-                      <Link
-                        href="/#pricing"
-                        className="transition-colors hover:text-[var(--fg-ink)]"
-                      >
-                        pricing
-                      </Link>
-                      <Link
-                        href="/#faq"
-                        className="transition-colors hover:text-[var(--fg-ink)]"
-                      >
-                        faq
-                      </Link>
-                    </nav>
-                  </div>
+                    <Link
+                      href="/#sandbox"
+                      className="transition-colors hover:text-[var(--fg-ink)]"
+                    >
+                      sandbox
+                    </Link>
+                    <Link
+                      href="/#how-it-works"
+                      className="transition-colors hover:text-[var(--fg-ink)]"
+                    >
+                      how it works
+                    </Link>
+                    <Link
+                      href="/#pricing"
+                      className="transition-colors hover:text-[var(--fg-ink)]"
+                    >
+                      pricing
+                    </Link>
+                    <Link
+                      href="/#faq"
+                      className="transition-colors hover:text-[var(--fg-ink)]"
+                    >
+                      faq
+                    </Link>
+                  </nav>
+                </div>
 
-                  <Link
-                    href="/"
-                    aria-label="kompyutah home"
-                    className="absolute left-1/2 -translate-x-1/2 text-[var(--fg-ink)] transition-transform hover:scale-105"
+                <Link
+                  href="/"
+                  aria-label="kompyutah home"
+                  className="absolute left-1/2 -translate-x-1/2 text-[var(--fg-ink)] transition-transform hover:scale-105"
+                >
+                  <LogoMark />
+                </Link>
+
+                <div className="flex items-center gap-3 sm:gap-4">
+                  <div
+                    aria-hidden="true"
+                    className="hidden items-center gap-2.5 text-[var(--fg-muted)]/80 md:flex"
                   >
-                    <LogoMark />
-                  </Link>
-
-                  <div className="flex items-center gap-3 sm:gap-4">
-                    <div
-                      aria-hidden="true"
-                      className="hidden items-center gap-2.5 text-[var(--fg-muted)]/80 md:flex"
-                    >
-                      <Wifi className="size-3.5" />
-                      <Terminal className="size-3.5" />
-                    </div>
-                    {clock ? (
-                      <span className="hidden font-mono text-[11px] text-[var(--fg-muted)] tabular-nums sm:inline">
-                        {clock}
-                      </span>
-                    ) : null}
-                    <HeroSoundButton />
-                    <button
-                      type="button"
-                      title={
-                        ink ? "Switch to paper mode" : "Switch to ink mode"
-                      }
-                      aria-label={
-                        ink ? "Switch to paper mode" : "Switch to ink mode"
-                      }
-                      aria-pressed={ink}
-                      onClick={toggleInk}
-                      className="flex size-6 items-center justify-center rounded-md text-[var(--fg-muted)] transition-colors hover:bg-[var(--bg-chrome)] hover:text-[var(--fg-ink)]"
-                    >
-                      {ink ? (
-                        <Sun className="size-3.5" aria-hidden />
-                      ) : (
-                        <Moon className="size-3.5" aria-hidden />
-                      )}
-                    </button>
-                    {isSignedIn ? (
-                      <Link
-                        href="/desktop"
-                        className="font-medium text-[var(--accent-cobalt)] transition-opacity hover:opacity-80"
-                      >
-                        open desktop
-                      </Link>
+                    <Wifi className="size-3.5" />
+                    <Terminal className="size-3.5" />
+                  </div>
+                  {clock ? (
+                    <span className="hidden font-mono text-[11px] text-[var(--fg-muted)] tabular-nums sm:inline">
+                      {clock}
+                    </span>
+                  ) : null}
+                  <button
+                    type="button"
+                    title={ink ? "Switch to paper mode" : "Switch to ink mode"}
+                    aria-label={
+                      ink ? "Switch to paper mode" : "Switch to ink mode"
+                    }
+                    aria-pressed={ink}
+                    onClick={toggleInk}
+                    className="flex size-6 items-center justify-center rounded-md text-[var(--fg-muted)] transition-colors hover:bg-[var(--bg-chrome)] hover:text-[var(--fg-ink)]"
+                  >
+                    {ink ? (
+                      <Sun className="size-3.5" aria-hidden />
                     ) : (
-                      <>
-                        {!isPending ? (
-                          <Link
-                            href="/auth/sign-in?redirectTo=%2Fdesktop"
-                            className="hidden text-[var(--fg-muted)] transition-colors hover:text-[var(--fg-ink)] sm:inline"
-                          >
-                            sign in
-                          </Link>
-                        ) : null}
+                      <Moon className="size-3.5" aria-hidden />
+                    )}
+                  </button>
+                  {isSignedIn ? (
+                    <Link
+                      href="/desktop"
+                      className="font-medium text-[var(--accent-cobalt)] transition-opacity hover:opacity-80"
+                    >
+                      open desktop
+                    </Link>
+                  ) : (
+                    <>
+                      {!isPending ? (
                         <Link
                           href="/auth/sign-in?redirectTo=%2Fdesktop"
-                          className="font-medium text-[var(--accent-cobalt)] transition-opacity hover:opacity-80"
+                          className="hidden text-[var(--fg-muted)] transition-colors hover:text-[var(--fg-ink)] sm:inline"
                         >
-                          get kompyutah
+                          sign in
                         </Link>
-                      </>
-                    )}
-                  </div>
-                </div>
-              </header>
-
-              <main>{children}</main>
-
-              <footer
-                id="footer"
-                className="mt-10 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] pt-14 pb-10"
-              >
-                <div className="mx-auto max-w-5xl px-4 sm:px-6">
-                  {/* Upper Band: Brand summary + interactive sketchpad.app */}
-                  <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12">
-                    <div className="space-y-4 lg:col-span-5">
-                      <div className="flex items-center gap-2.5">
-                        <LogoMark />
-                        <span className="text-lg font-semibold tracking-tight">
-                          kompyutah
-                        </span>
-                      </div>
-                      <p className="max-w-sm text-sm leading-relaxed text-[var(--fg-muted)]">
-                        a persistent cloud desktop for your ai agent. driven
-                        over mcp, watched live in your browser.
-                      </p>
-                      <div className="pt-1">
-                        <button
-                          type="button"
-                          onClick={toggleInk}
-                          className="btn-paper inline-flex items-center gap-1.5 px-3 py-1.5 font-mono text-[11px]"
-                        >
-                          {ink ? (
-                            <Sun className="size-3" aria-hidden />
-                          ) : (
-                            <Moon className="size-3" aria-hidden />
-                          )}
-                          <span>{ink ? "paper mode" : "ink mode"}</span>
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="lg:col-span-7">
-                      <DoodlePad clearRef={clearDoodle} inkMode={ink} />
-                    </div>
-                  </div>
-
-                  {/* 4-Column Heyclicky-style Footer Links */}
-                  <div className="mt-14 grid grid-cols-2 gap-8 border-t border-[var(--border-subtle)] pt-12 text-xs sm:grid-cols-4">
-                    <div className="space-y-2.5">
-                      <h3 className="font-semibold tracking-tight text-[var(--fg-ink)]">
-                        product
-                      </h3>
-                      <ul className="space-y-2 text-[var(--fg-muted)]">
-                        <li>
-                          <Link
-                            href="/docs"
-                            className="transition-colors hover:text-[var(--fg-ink)]"
-                          >
-                            docs
-                          </Link>
-                        </li>
-                        <li>
-                          <Link
-                            href="/#sandbox"
-                            className="transition-colors hover:text-[var(--fg-ink)]"
-                          >
-                            sandbox
-                          </Link>
-                        </li>
-                        <li>
-                          <Link
-                            href="/#how-it-works"
-                            className="transition-colors hover:text-[var(--fg-ink)]"
-                          >
-                            how it works
-                          </Link>
-                        </li>
-                        <li>
-                          <Link
-                            href="/#pricing"
-                            className="transition-colors hover:text-[var(--fg-ink)]"
-                          >
-                            pricing
-                          </Link>
-                        </li>
-                        <li>
-                          <Link
-                            href="/#faq"
-                            className="transition-colors hover:text-[var(--fg-ink)]"
-                          >
-                            faq
-                          </Link>
-                        </li>
-                      </ul>
-                    </div>
-
-                    <div className="space-y-2.5">
-                      <h3 className="font-semibold tracking-tight text-[var(--fg-ink)]">
-                        resources
-                      </h3>
-                      <ul className="space-y-2 text-[var(--fg-muted)]">
-                        <li>
-                          <Link
-                            href="/legal/privacy"
-                            className="transition-colors hover:text-[var(--fg-ink)]"
-                          >
-                            privacy
-                          </Link>
-                        </li>
-                        <li>
-                          <Link
-                            href="/legal/terms"
-                            className="transition-colors hover:text-[var(--fg-ink)]"
-                          >
-                            terms
-                          </Link>
-                        </li>
-                        <li>
-                          <Link
-                            href="/legal/disclaimer"
-                            className="transition-colors hover:text-[var(--fg-ink)]"
-                          >
-                            disclaimer
-                          </Link>
-                        </li>
-                        <li>
-                          <a
-                            href={SECURITY_POLICY_URL}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="transition-colors hover:text-[var(--fg-ink)]"
-                          >
-                            security
-                          </a>
-                        </li>
-                        <li>
-                          <a
-                            href={`mailto:${CONTACT_EMAIL}`}
-                            className="transition-colors hover:text-[var(--fg-ink)]"
-                          >
-                            support
-                          </a>
-                        </li>
-                      </ul>
-                    </div>
-
-                    <div className="space-y-2.5">
-                      <h3 className="font-semibold tracking-tight text-[var(--fg-ink)]">
-                        connect
-                      </h3>
-                      <ul className="space-y-2 text-[var(--fg-muted)]">
-                        <li>
-                          <Link
-                            href="/links"
-                            className="transition-colors hover:text-[var(--fg-ink)]"
-                          >
-                            official links
-                          </Link>
-                        </li>
-                        {CONNECT_LINKS.map((item) => (
-                          <li key={item.label}>
-                            <a
-                              href={item.href}
-                              {...(item.external
-                                ? {
-                                    target: "_blank",
-                                    rel: "noopener noreferrer",
-                                  }
-                                : {})}
-                              className="transition-colors hover:text-[var(--fg-ink)]"
-                            >
-                              {item.label}
-                            </a>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-
-                    <div className="space-y-2.5">
-                      <h3 className="font-semibold tracking-tight text-[var(--fg-ink)]">
-                        disclaimer
-                      </h3>
-                      <p className="leading-relaxed text-[var(--fg-muted)] italic">
-                        *kompyutah desktops run in hardware-isolated microVMs —
-                        watch, pause, or wipe your machine anytime*
-                      </p>
+                      ) : null}
                       <Link
-                        href="/legal/disclaimer"
-                        className="inline-block font-mono text-[11px] text-[var(--accent-cobalt)] underline decoration-[var(--border-strong)] underline-offset-4 hover:opacity-80"
+                        href="/auth/sign-in?redirectTo=%2Fdesktop"
+                        className="font-medium text-[var(--accent-cobalt)] transition-opacity hover:opacity-80"
                       >
-                        read full disclaimer →
+                        get kompyutah
                       </Link>
+                    </>
+                  )}
+                </div>
+              </div>
+            </header>
+
+            <main>{children}</main>
+
+            <footer
+              id="footer"
+              className="mt-10 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] pt-14 pb-10"
+            >
+              <div className="mx-auto max-w-5xl px-4 sm:px-6">
+                {/* Upper Band: Brand summary + interactive sketchpad.app */}
+                <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12">
+                  <div className="space-y-4 lg:col-span-5">
+                    <div className="flex items-center gap-2.5">
+                      <LogoMark />
+                      <span className="text-lg font-semibold tracking-tight">
+                        kompyutah
+                      </span>
+                    </div>
+                    <p className="max-w-sm text-sm leading-relaxed text-[var(--fg-muted)]">
+                      a persistent cloud desktop for your ai agent. driven over
+                      mcp, watched live in your browser.
+                    </p>
+                    <div className="pt-1">
+                      <button
+                        type="button"
+                        onClick={toggleInk}
+                        className="btn-paper inline-flex items-center gap-1.5 px-3 py-1.5 font-mono text-[11px]"
+                      >
+                        {ink ? (
+                          <Sun className="size-3" aria-hidden />
+                        ) : (
+                          <Moon className="size-3" aria-hidden />
+                        )}
+                        <span>{ink ? "paper mode" : "ink mode"}</span>
+                      </button>
                     </div>
                   </div>
 
-                  {/* Giant Folder-Art Wordmark + Copyright */}
-                  <div className="mt-14 space-y-6">
-                    <FolderWordmark />
-                    <p className="text-center font-mono text-[11px] text-[var(--fg-muted)]">
-                      © 2026 Kompyutah
-                    </p>
+                  <div className="lg:col-span-7">
+                    <DoodlePad clearRef={clearDoodle} inkMode={ink} />
                   </div>
                 </div>
-              </footer>
-            </div>
-          </MotionConfig>
-        </HeroSoundProvider>
+
+                {/* 4-Column Heyclicky-style Footer Links */}
+                <div className="mt-14 grid grid-cols-2 gap-8 border-t border-[var(--border-subtle)] pt-12 text-xs sm:grid-cols-4">
+                  <div className="space-y-2.5">
+                    <h3 className="font-semibold tracking-tight text-[var(--fg-ink)]">
+                      product
+                    </h3>
+                    <ul className="space-y-2 text-[var(--fg-muted)]">
+                      <li>
+                        <Link
+                          href="/docs"
+                          className="transition-colors hover:text-[var(--fg-ink)]"
+                        >
+                          docs
+                        </Link>
+                      </li>
+                      <li>
+                        <Link
+                          href="/#sandbox"
+                          className="transition-colors hover:text-[var(--fg-ink)]"
+                        >
+                          sandbox
+                        </Link>
+                      </li>
+                      <li>
+                        <Link
+                          href="/#how-it-works"
+                          className="transition-colors hover:text-[var(--fg-ink)]"
+                        >
+                          how it works
+                        </Link>
+                      </li>
+                      <li>
+                        <Link
+                          href="/#pricing"
+                          className="transition-colors hover:text-[var(--fg-ink)]"
+                        >
+                          pricing
+                        </Link>
+                      </li>
+                      <li>
+                        <Link
+                          href="/#faq"
+                          className="transition-colors hover:text-[var(--fg-ink)]"
+                        >
+                          faq
+                        </Link>
+                      </li>
+                    </ul>
+                  </div>
+
+                  <div className="space-y-2.5">
+                    <h3 className="font-semibold tracking-tight text-[var(--fg-ink)]">
+                      resources
+                    </h3>
+                    <ul className="space-y-2 text-[var(--fg-muted)]">
+                      <li>
+                        <Link
+                          href="/legal/privacy"
+                          className="transition-colors hover:text-[var(--fg-ink)]"
+                        >
+                          privacy
+                        </Link>
+                      </li>
+                      <li>
+                        <Link
+                          href="/legal/terms"
+                          className="transition-colors hover:text-[var(--fg-ink)]"
+                        >
+                          terms
+                        </Link>
+                      </li>
+                      <li>
+                        <Link
+                          href="/legal/disclaimer"
+                          className="transition-colors hover:text-[var(--fg-ink)]"
+                        >
+                          disclaimer
+                        </Link>
+                      </li>
+                      <li>
+                        <a
+                          href={SECURITY_POLICY_URL}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="transition-colors hover:text-[var(--fg-ink)]"
+                        >
+                          security
+                        </a>
+                      </li>
+                      <li>
+                        <a
+                          href={`mailto:${CONTACT_EMAIL}`}
+                          className="transition-colors hover:text-[var(--fg-ink)]"
+                        >
+                          support
+                        </a>
+                      </li>
+                    </ul>
+                  </div>
+
+                  <div className="space-y-2.5">
+                    <h3 className="font-semibold tracking-tight text-[var(--fg-ink)]">
+                      connect
+                    </h3>
+                    <ul className="space-y-2 text-[var(--fg-muted)]">
+                      <li>
+                        <Link
+                          href="/links"
+                          className="transition-colors hover:text-[var(--fg-ink)]"
+                        >
+                          official links
+                        </Link>
+                      </li>
+                      {CONNECT_LINKS.map((item) => (
+                        <li key={item.label}>
+                          <a
+                            href={item.href}
+                            {...(item.external
+                              ? {
+                                  target: "_blank",
+                                  rel: "noopener noreferrer",
+                                }
+                              : {})}
+                            className="transition-colors hover:text-[var(--fg-ink)]"
+                          >
+                            {item.label}
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  <div className="space-y-2.5">
+                    <h3 className="font-semibold tracking-tight text-[var(--fg-ink)]">
+                      disclaimer
+                    </h3>
+                    <p className="leading-relaxed text-[var(--fg-muted)] italic">
+                      *kompyutah desktops run in hardware-isolated microVMs —
+                      watch, pause, or wipe your machine anytime*
+                    </p>
+                    <Link
+                      href="/legal/disclaimer"
+                      className="inline-block font-mono text-[11px] text-[var(--accent-cobalt)] underline decoration-[var(--border-strong)] underline-offset-4 hover:opacity-80"
+                    >
+                      read full disclaimer →
+                    </Link>
+                  </div>
+                </div>
+
+                {/* Giant Folder-Art Wordmark + Copyright */}
+                <div className="mt-14 space-y-6">
+                  <FolderWordmark />
+                  <p className="text-center font-mono text-[11px] text-[var(--fg-muted)]">
+                    © 2026 Kompyutah
+                  </p>
+                </div>
+              </div>
+            </footer>
+          </div>
+        </MotionConfig>
       </ToastContext.Provider>
     </MarketingSessionContext.Provider>
   )

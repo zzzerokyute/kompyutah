@@ -44,6 +44,8 @@ import {
   applySyncEntitlementUsage,
   desktopStartDisabled,
   desktopStreamShouldConnect,
+  nextVncFrameSrc,
+  setVncFrameViewOnly,
   shouldRefetchAfterUtcMidnight,
   utcDayKey,
 } from "@/lib/desktop-console"
@@ -200,6 +202,17 @@ export function DesktopConsole({
   const canTerminate = isOwnDesktop && Boolean(desktop?.sandboxId)
   const isViewerHoldingTakeover =
     takeoverActive && desktop?.takeoverByUserId === user.id
+  const vncViewOnly = !isViewerHoldingTakeover
+  const vncViewOnlyRef = useRef(vncViewOnly)
+  vncViewOnlyRef.current = vncViewOnly
+  const vncUrl = isRunning ? (desktop?.vncUrl ?? null) : null
+  const [vncFrameSrc, setVncFrameSrc] = useState(vncUrl)
+  const nextFrameSrc = nextVncFrameSrc({
+    current: vncFrameSrc,
+    next: vncUrl,
+    pageOrigin: typeof window === "undefined" ? "" : window.location.origin,
+  })
+  if (nextFrameSrc !== vncFrameSrc) setVncFrameSrc(nextFrameSrc)
   const billingHref =
     resolvedOrgId && teamDesktops
       ? "/organization/billing"
@@ -296,12 +309,31 @@ export function DesktopConsole({
   }, [handoffKey, data.pendingHelp, takeoverActive, desktop?.takeoverByName])
 
   useEffect(() => {
+    const frame = vncFrameRef.current
+    if (frame) setVncFrameViewOnly(frame, vncViewOnly)
+  }, [vncViewOnly, vncFrameSrc])
+
+  function onVncFrameLoad(event: React.SyntheticEvent<HTMLIFrameElement>) {
+    const frame = event.currentTarget
+    const root = frame.contentDocument?.documentElement
+    if (!root) return
+    const apply = () => setVncFrameViewOnly(frame, vncViewOnlyRef.current)
+    apply()
+    // noVNC reads view_only from the URL when it connects, so a toggle made
+    // before then is applied again once the page reports a connection.
+    new MutationObserver(() => {
+      if (root.classList.contains("noVNC_connected")) apply()
+    }).observe(root, { attributes: true, attributeFilter: ["class"] })
+  }
+
+  useEffect(() => {
     if (!focusVncRef.current || data.readOnly) return
     focusVncRef.current = false
     const frame = vncFrameRef.current
     frame?.focus()
     try {
       frame?.contentWindow?.focus()
+      frame?.contentDocument?.querySelector("canvas")?.focus()
     } catch {
       // A cross-origin stream still receives focus on the iframe element.
     }
@@ -657,10 +689,33 @@ export function DesktopConsole({
     }
   }
 
+  function applyTakeover(active: boolean, byUserId: string | null) {
+    setData((prev) =>
+      prev.desktop
+        ? {
+            ...prev,
+            desktop: {
+              ...prev.desktop,
+              takeoverActive: active,
+              takeoverByUserId: byUserId,
+            },
+            readOnly: !(active && byUserId === user.id),
+          }
+        : prev
+    )
+  }
+
   async function toggleTakeover() {
     setBusyAction("takeover")
     setErrorMessage(null)
     const nextActive = !isViewerHoldingTakeover
+    const before = {
+      active: takeoverActive,
+      byUserId: desktop?.takeoverByUserId ?? null,
+    }
+    if (nextActive) focusVncRef.current = true
+    applyTakeover(nextActive, nextActive ? user.id : null)
+    let ok = false
     try {
       if (isOwnDesktop || !resolvedOrgId) {
         const res = await api.desktop.takeover.post({ active: nextActive })
@@ -688,7 +743,7 @@ export function DesktopConsole({
         const payload = res.data as DesktopResponse | null
         if (payload) setData(payload)
       }
-      await refreshTeamDesktops()
+      ok = true
     } catch (error) {
       setErrorMessage(
         error instanceof Error
@@ -696,8 +751,10 @@ export function DesktopConsole({
           : "Failed to update takeover lock"
       )
     } finally {
+      if (!ok) applyTakeover(before.active, before.byUserId)
       setBusyAction(null)
     }
+    if (ok) void refreshTeamDesktops()
   }
 
   async function settleHandoff(outcome: "done" | "declined") {
@@ -1243,7 +1300,8 @@ export function DesktopConsole({
                   <div className="relative bg-black">
                     <VncFrame
                       frameRef={vncFrameRef}
-                      src={desktop.vncUrl}
+                      src={vncFrameSrc ?? desktop.vncUrl}
+                      onLoad={onVncFrameLoad}
                       boxClassName={vncBoxClassName}
                       className={`${vncBoxClassName} block border-0 bg-black ${
                         data.readOnly ? "pointer-events-none select-none" : ""

@@ -1,6 +1,12 @@
 "use client"
 
-import { useEffect, useRef, useState, type RefObject } from "react"
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ReactEventHandler,
+  type RefObject,
+} from "react"
 
 import {
   DISPLAY_WAIT_MS,
@@ -20,6 +26,8 @@ type VncFrameProps = {
   frameRef: RefObject<HTMLIFrameElement | null>
   className: string
   boxClassName: string
+  /** Runs after each load that came back as the noVNC page or could not be read. */
+  onLoad?: ReactEventHandler<HTMLIFrameElement>
 }
 
 /**
@@ -32,6 +40,7 @@ export function VncFrame({
   frameRef,
   className,
   boxClassName,
+  onLoad,
 }: VncFrameProps) {
   const [round, setRound] = useState(0)
   const [result, setResult] = useState<{ key: string; phase: Phase } | null>(
@@ -80,7 +89,7 @@ export function VncFrame({
 
   // The display can answer the probe and still fail the frame's own load a moment
   // later. Same-origin frames can be read: anything but an HTML page means wait again.
-  function checkLoad() {
+  function checkLoad(): boolean {
     let html = true
     try {
       const doc = frameRef.current?.contentDocument
@@ -90,14 +99,15 @@ export function VncFrame({
     }
     if (html) {
       badLoads.current = 0
-      return
+      return true
     }
     badLoads.current += 1
     if (badLoads.current >= MAX_BAD_LOADS) {
       setResult({ key, phase: "unreachable" })
-      return
+      return false
     }
     setRound((value) => value + 1)
+    return false
   }
 
   if (phase === "ready") {
@@ -108,7 +118,9 @@ export function VncFrame({
         title="Kompyutah Cloud Desktop"
         allow="clipboard-read; clipboard-write"
         className={className}
-        onLoad={checkLoad}
+        onLoad={(event) => {
+          if (checkLoad()) onLoad?.(event)
+        }}
       />
     )
   }

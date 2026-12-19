@@ -753,16 +753,18 @@ export async function setTakeoverState(
     if (updated) row = updated
   }
 
-  await recordAuditEvent({
-    desktopId: row.id,
-    userId,
-    actor: "human",
-    tool: active ? "human.takeover" : "human.release",
-    summary: active
-      ? "human took control — agent mutations paused"
-      : "human released control — agent ready",
-  })
-  await emitDesktopState(row)
+  await Promise.all([
+    recordAuditEvent({
+      desktopId: row.id,
+      userId,
+      actor: "human",
+      tool: active ? "human.takeover" : "human.release",
+      summary: active
+        ? "human took control — agent mutations paused"
+        : "human released control — agent ready",
+    }),
+    emitDesktopState(row),
+  ])
 
   return buildOwnerDesktopResponse(row, userId, activeOrganizationId)
 }
