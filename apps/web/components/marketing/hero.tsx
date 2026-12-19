@@ -274,7 +274,7 @@ export function Hero({
                   <span className="size-2 rounded-full bg-[#28c840]" />
                 </div>
                 <span className="font-mono text-[10px] text-[var(--fg-muted)]">
-                  display-99.vnc
+                  live-desktop.vnc
                 </span>
               </div>
               <div className="bg-[#FAF9F5] p-1">
@@ -440,7 +440,7 @@ export function Hero({
                   transition={{ ...SPRING_GENTLE, delay: 0.24 }}
                   className="font-note mt-2 hidden text-base text-[var(--accent-pen)] lg:inline-block"
                 >
-                  psst — drag the windows &amp; stickers around
+                  psst, drag the windows &amp; stickers around
                 </motion.span>
               )}
             </AnimatePresence>

@@ -6,9 +6,9 @@ import { mcpClientGuides } from "@/lib/mcp-clients"
 import { mcpUrl, pageMetadata } from "@/lib/site"
 
 export const metadata = pageMetadata({
-  title: "docs",
+  absoluteTitle: "Connect an AI agent to Kompyutah",
   description:
-    "Connect Claude, Codex, ChatGPT, Gemini, Cursor, Grok, Hermes, VS Code, or Windsurf to your Kompyutah desktop over OAuth.",
+    "Setup steps for connecting Claude, Codex, ChatGPT, Gemini, Cursor, Grok, Hermes, VS Code, or Windsurf to your Kompyutah desktop over OAuth.",
   path: "/docs",
 })
 
@@ -35,15 +35,14 @@ export default function DocsPage() {
             connect an agent to your desktop.
           </h1>
           <p className="mt-3 text-base leading-relaxed text-[var(--fg-muted)]">
-            Point a client at this deployment&apos;s MCP endpoint. When it asks
-            you to sign in, use X or an email code or link, then approve the
-            request in the browser. Do not paste an API key.
+            Add the MCP endpoint below to your client. When it asks you to sign
+            in, use X, an email code, or an email link, then approve the request
+            in the browser. Do not paste an API key.
           </p>
           <p className="mt-3 text-base leading-relaxed text-[var(--fg-muted)]">
-            Claude is the Anthropic section: Claude Code runs on your machine,
-            and Claude Desktop plus claude.ai connectors call the server from
-            Anthropic&apos;s cloud. The later sections are OpenAI, Gemini,
-            Cursor, Grok, Hermes Agent, VS Code, and Windsurf.
+            The sections below cover Claude Code, Claude Desktop, Codex,
+            ChatGPT, Gemini CLI, Cursor, Grok, Hermes Agent, VS Code, and
+            Windsurf.
           </p>
         </header>
 
@@ -61,8 +60,9 @@ export default function DocsPage() {
             /.well-known/oauth-authorization-server
           </span>
           . A CLI on your machine can use the URL above. Claude Desktop
-          connectors and ChatGPT on the web call the server from their own
-          cloud, so that URL has to be public HTTPS on port 443.
+          connectors and ChatGPT on the web connect from their own servers, so
+          the endpoint has to be a public HTTPS address. The kompyutah.com
+          endpoint meets this.
         </p>
 
         <div className="mt-12 space-y-8">

@@ -1,5 +1,5 @@
-import { redirect } from "next/navigation"
+import { permanentRedirect } from "next/navigation"
 
 export default function LegalIndexPage() {
-  redirect("/legal/privacy")
+  permanentRedirect("/legal/privacy")
 }

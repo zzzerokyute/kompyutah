@@ -27,101 +27,90 @@ const WORKFLOWS: readonly WorkflowCard[] = [
   {
     id: "triage",
     client: "claude desktop",
-    handle: "via /mcp",
+    handle: "via mcp",
     title: "daily pr & linear triage",
     description:
-      "reviews overnight pull requests and updates linear issues inside browser tabs that stayed signed in from yesterday.",
-    tags: "desktop_browser · persistent cookies",
+      "reviews overnight pull requests and updates linear issues in browser tabs that stayed signed in from yesterday.",
+    tags: "browser · saved logins",
     tintClass:
       "bg-gradient-to-b from-[#d8ead9] to-[#e9f3ea] dark:from-[#1f3124] dark:to-[#19261d]",
   },
   {
     id: "metrics",
     client: "cursor",
-    handle: "via /mcp",
-    title: "analytics & stripe check-ins",
+    handle: "via mcp",
+    title: "analytics & billing check-ins",
     description:
-      "opens billing and product dashboards on schedule, exports csvs under $HOME/exports/, and summarizes changes.",
-    tags: "desktop_file · scheduled runs",
+      "opens billing and product dashboards, exports csvs to a folder on the desktop, and summarizes what changed.",
+    tags: "files · browser",
     tintClass:
       "bg-gradient-to-b from-[#dce6f7] to-[#eaf0fb] dark:from-[#1d293e] dark:to-[#172133]",
   },
   {
     id: "handoff",
-    client: "browser vnc",
-    handle: "display=:99 live stream",
-    title: "2fa & sso human handoff",
+    client: "browser",
+    handle: "live view",
+    title: "2fa & sso handoff",
     description:
-      "agent hits an sso prompt and pauses cleanly; you click take over in your browser, approve 2fa, and release control.",
-    tags: "human.takeover() · audit log",
+      "when the agent reaches a sign-in or 2fa prompt, it asks for help. you click take over, approve it, and hand control back.",
+    tags: "take over · audit log",
     tintClass:
       "bg-gradient-to-b from-[#f3dde0] to-[#f8eaec] dark:from-[#362024] dark:to-[#29181b]",
   },
   {
     id: "devserver",
-    client: "mcp shell",
-    handle: "2 vcpu · 1536 mib",
-    title: "long-running builds & tests",
+    client: "terminal",
+    handle: "via mcp",
+    title: "builds & tests in the cloud",
     description:
-      "keeps background dev servers, playwright suites, and compile jobs running in the cloud after the laptop lid closes. those jobs stop when the desktop pauses after 20 minutes idle.",
-    tags: "desktop_shell · pauses when idle",
+      "runs dev servers, browser test suites, and builds in the cloud while your laptop is closed. these jobs stop when the desktop pauses after 20 minutes idle.",
+    tags: "terminal · pauses when idle",
     tintClass:
       "bg-gradient-to-b from-[#d8eef2] to-[#e8f5f8] dark:from-[#1b3036] dark:to-[#152529]",
   },
   {
     id: "snapshots",
-    client: "checkpoint",
-    handle: "instant vm state",
-    title: "snapshot before risky edits",
+    client: "snapshot",
+    handle: "saved state",
+    title: "snapshot before risky changes",
     description:
-      "saves a clean desktop checkpoint before migrations or bulk account updates, then rewinds the whole machine in one click.",
-    tags: "desktop_snapshot · rollback",
+      "saves a snapshot of the desktop before a migration or a bulk update, then restores that snapshot if something breaks.",
+    tags: "snapshot · restore",
     tintClass:
       "bg-gradient-to-b from-[#f4e4d2] to-[#f9efe4] dark:from-[#36291c] dark:to-[#291f15]",
   },
   {
     id: "research",
-    client: "custom mcp agent",
-    handle: "agent-memory/",
-    title: "persistent research workspace",
+    client: "any mcp agent",
+    handle: "via mcp",
+    title: "research workspace that lasts",
     description:
-      "accumulates markdown memos, downloaded pdfs, and browser bookmarks in one dedicated home directory across weeks.",
-    tags: "$HOME · durable disk",
+      "keeps markdown notes, downloaded pdfs, and browser bookmarks in one home folder across weeks.",
+    tags: "files · saved disk",
     tintClass:
       "bg-gradient-to-b from-[#ebe6d3] to-[#f3efe2] dark:from-[#2f2b1f] dark:to-[#242117]",
   },
   {
     id: "portals",
-    client: "headed chromium",
-    handle: "cdp 127.0.0.1:9222",
-    title: "authenticated vendor portals",
+    client: "browser",
+    handle: "via mcp",
+    title: "vendor portals that need a login",
     description:
-      "fills invoices, downloads receipts, and navigates legacy web portals that lack public apis without touching local cookies.",
-    tags: "desktop_browser · cdp bridge",
+      "fills invoices, downloads receipts, and works through older web portals that have no api. your own browser cookies stay on your laptop.",
+    tags: "browser · saved logins",
     tintClass:
       "bg-gradient-to-b from-[#f2dce5] to-[#f8eaef] dark:from-[#341f29] dark:to-[#27171f]",
   },
   {
     id: "gui",
-    client: "native linux gui",
-    handle: "at-spi accessibility",
+    client: "linux desktop",
+    handle: "via mcp",
     title: "desktop apps without apis",
     description:
-      "inspects and drives native x11 applications through accessibility trees, clicks, and keystrokes right alongside the browser.",
-    tags: "desktop_ui · x11 desktop",
+      "reads the windows of linux desktop apps and operates them with clicks and keystrokes, next to the browser.",
+    tags: "desktop apps · clicks and typing",
     tintClass:
       "bg-gradient-to-b from-[#e1e3f5] to-[#edeef9] dark:from-[#22243b] dark:to-[#1a1c2e]",
-  },
-  {
-    id: "team",
-    client: "team workspace",
-    handle: "shared vnc observation",
-    title: "shared team observation",
-    description:
-      "lets teammates watch a shared desktop and review the audit trail. taking control of someone else's desktop needs a team subscription, which is not on sale yet.",
-    tags: "shared vnc · 7-day audit",
-    tintClass:
-      "bg-gradient-to-b from-[#dcecdf] to-[#e9f4eb] dark:from-[#1d3122] dark:to-[#16261a]",
   },
 ] as const
 
@@ -175,7 +164,7 @@ export function WorkflowsGrid() {
           transition={{ ...SPRING_BOUNCY, delay: 0.12 }}
           className="font-note pointer-events-none absolute -top-1 right-4 hidden rounded-full border border-[var(--border-strong)] bg-gradient-to-r from-[#d8f3dc] via-[#fef9c3] to-[#dbeafe] px-3.5 py-0.5 text-base font-bold text-[#161b22] shadow-sm md:block lg:right-[18%]"
         >
-          no laptop hijacking!
+          your laptop stays yours
         </motion.div>
       </div>
 
