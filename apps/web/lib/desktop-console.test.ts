@@ -7,6 +7,8 @@ const {
   applySyncEntitlementUsage,
   desktopStartDisabled,
   desktopStreamShouldConnect,
+  nextVncFrameSrc,
+  setVncFrameViewOnly,
   shouldRefetchAfterUtcMidnight,
   utcDayKey,
 } = (await import(
@@ -57,5 +59,79 @@ test("the desktop is refetched once after UTC midnight", () => {
       now: new Date("2026-12-14T00:00:01.000Z"),
     }),
     true
+  )
+})
+
+const page = "https://app.example.com"
+const watch = `${page}/api/desktop/vnc/d1/vnc.html?autoconnect=true&view_only=true`
+const control = `${page}/api/desktop/vnc/d1/vnc.html?autoconnect=true`
+
+test("a same-origin noVNC frame keeps its src when only view_only changes", () => {
+  assert.equal(
+    nextVncFrameSrc({ current: watch, next: control, pageOrigin: page }),
+    watch
+  )
+  assert.equal(
+    nextVncFrameSrc({ current: control, next: watch, pageOrigin: page }),
+    control
+  )
+})
+
+test("a noVNC frame reloads for another stream, another origin, or none", () => {
+  const other = control.replace("/d1/", "/d2/")
+  assert.equal(
+    nextVncFrameSrc({ current: watch, next: other, pageOrigin: page }),
+    other
+  )
+  const remoteWatch = "https://e2b.example.net/vnc.html?view_only=true"
+  const remoteControl = "https://e2b.example.net/vnc.html"
+  assert.equal(
+    nextVncFrameSrc({
+      current: remoteWatch,
+      next: remoteControl,
+      pageOrigin: page,
+    }),
+    remoteControl
+  )
+  assert.equal(
+    nextVncFrameSrc({ current: watch, next: null, pageOrigin: page }),
+    null
+  )
+  assert.equal(
+    nextVncFrameSrc({ current: null, next: control, pageOrigin: page }),
+    control
+  )
+})
+
+function fakeFrame(checked: boolean) {
+  const control = {
+    checked,
+    changes: 0,
+    dispatchEvent(event: Event) {
+      if (event.type === "change") this.changes += 1
+      return true
+    },
+  }
+  const frame = {
+    contentDocument: {
+      getElementById: (id: string) =>
+        id === "noVNC_setting_view_only" ? control : null,
+    } as unknown as Document,
+  }
+  return { frame, control }
+}
+
+test("view-only flips noVNC's setting in place and fires its change handler", () => {
+  const { frame, control } = fakeFrame(true)
+  setVncFrameViewOnly(frame, false)
+  assert.equal(control.checked, false)
+  assert.equal(control.changes, 1)
+  setVncFrameViewOnly(frame, false)
+  assert.equal(control.changes, 1)
+})
+
+test("view-only does nothing for a frame it cannot read", () => {
+  assert.doesNotThrow(() =>
+    setVncFrameViewOnly({ contentDocument: null }, false)
   )
 })
