@@ -36,6 +36,8 @@ import {
   activityTouchesDesktop,
   admitRunningDesktop,
   DESKTOP_TRANSITION_GRACE_MS,
+  desktopSessionEndsAt,
+  desktopSessionLimitSeconds,
   parseMemAvailableMib,
   reconcileDesktopStatus,
   shouldStopDuringReconcile,
@@ -55,7 +57,6 @@ import {
 import type { ObservedSandbox } from "@/server/lib/desktop-runtime"
 import {
   configuredDesktopTemplateId,
-  isStripeConfigured,
   resolveOrgEntitlement,
   resolveUserEntitlements,
 } from "@kompyutah/desktop/server"
@@ -206,7 +207,6 @@ async function buildOwnerDesktopResponse(
   activeOrganizationId?: string | null
 ): Promise<DesktopResponse> {
   const runtimeConfigured = getDesktopRuntime().isConfigured()
-  const stripeConfigured = isStripeConfigured()
   const [entitlement, owner] = await Promise.all([
     resolveUserEntitlements(userId, activeOrganizationId),
     getDesktopOwner(userId),
@@ -219,7 +219,6 @@ async function buildOwnerDesktopResponse(
       snapshots: [],
       entitlement,
       runtimeConfigured,
-      stripeConfigured,
       mcpUrl: mcpEndpointUrl(),
       owner,
       viewerRole: "owner",
@@ -249,7 +248,6 @@ async function buildOwnerDesktopResponse(
     snapshots,
     entitlement,
     runtimeConfigured,
-    stripeConfigured,
     mcpUrl: mcpEndpointUrl(),
     owner,
     viewerRole: "owner",
@@ -281,7 +279,8 @@ const LOCAL_HOST_ID = "local"
 
 export async function startOrResumeDesktop(
   userId: string,
-  activeOrganizationId?: string | null
+  activeOrganizationId?: string | null,
+  options?: { shorterSessionSeconds?: number | null }
 ): Promise<
   | { ok: true; data: DesktopResponse }
   | {
@@ -301,6 +300,10 @@ export async function startOrResumeDesktop(
     activeOrganizationId
   )
   const timeoutSeconds = entitlement.limits.sandboxTimeoutSeconds
+  const sessionSeconds = desktopSessionLimitSeconds(
+    timeoutSeconds,
+    options?.shorterSessionSeconds
+  )
 
   let [row] = await db
     .select()
@@ -402,10 +405,12 @@ export async function startOrResumeDesktop(
     let domain: string | undefined
     let vncPort = row.vncPort
     let actionLabel = "attached running desktop"
+    let booted = false
 
     if (sandboxId) {
       const live = await runtime.get(sandboxId)
       if (!live || live.state === "paused") {
+        booted = true
         const resumed = await runtime.resume(sandboxId, timeoutSeconds)
         sandboxId = resumed.sandboxId
         domain = resumed.domain
@@ -415,6 +420,7 @@ export async function startOrResumeDesktop(
           : `resumed desktop (${sandboxId})`
       }
     } else {
+      booted = true
       const created = await runtime.create({
         templateId: row.templateId,
         userId,
@@ -433,6 +439,14 @@ export async function startOrResumeDesktop(
       () => runtime.vncUrl(sandboxId, domain)
     )
 
+    // The session limit counts from this boot. Attaching to a guest that is
+    // already running keeps its deadline, so pressing start cannot extend it.
+    const now = new Date()
+    const sessionEndsAt =
+      booted || row.sessionEndsAt === null
+        ? desktopSessionEndsAt(now, sessionSeconds)
+        : row.sessionEndsAt
+
     const [updated] = await db
       .update(desktop)
       .set({
@@ -440,7 +454,8 @@ export async function startOrResumeDesktop(
         status: "running",
         vncUrl,
         vncPort,
-        lastActiveAt: new Date(),
+        lastActiveAt: now,
+        sessionEndsAt,
       })
       .where(eq(desktop.id, row.id))
       .returning()
@@ -1147,6 +1162,10 @@ export async function restoreDesktopSnapshot(
             vncUrl,
             vncPort,
             lastActiveAt: new Date(),
+            sessionEndsAt: desktopSessionEndsAt(
+              new Date(),
+              entitlement.limits.sandboxTimeoutSeconds
+            ),
           })
           .where(eq(desktop.id, row.id))
           .returning()
@@ -1524,7 +1543,6 @@ export async function getTeamMemberDesktop(
         snapshots: [],
         entitlement,
         runtimeConfigured: getDesktopRuntime().isConfigured(),
-        stripeConfigured: isStripeConfigured(),
         mcpUrl: "",
         owner,
         viewerRole,
@@ -1558,7 +1576,6 @@ export async function getTeamMemberDesktop(
       snapshots,
       entitlement,
       runtimeConfigured: getDesktopRuntime().isConfigured(),
-      stripeConfigured: isStripeConfigured(),
       mcpUrl: "",
       owner,
       viewerRole,

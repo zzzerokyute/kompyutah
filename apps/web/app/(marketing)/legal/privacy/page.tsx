@@ -30,10 +30,11 @@ export default function PrivacyPage() {
             stored by Better Auth. Email and password sign-up is not offered.
           </li>
           <li>
-            <strong>Billing metadata:</strong> subscription status, plan tier,
-            seat count, and Stripe customer/subscription IDs. Full payment card
-            numbers are handled directly by Stripe and are never stored on
-            Kompyutah servers.
+            <strong>Billing metadata:</strong> plan tier, seat count, how a plan
+            was paid (card or $KOMP), and the date it is paid through. Full
+            payment card numbers are handled by our card payment provider and
+            are never stored on Kompyutah servers. $KOMP payments are public
+            transactions on Robinhood Chain.
           </li>
           <li>
             <strong>Workspace &amp; operational telemetry:</strong> desktop
@@ -86,7 +87,7 @@ export default function PrivacyPage() {
         <h2>4. third-party subprocessors</h2>
         <p>
           We rely on vetted infrastructure and service providers strictly to
-          deliver the product, including Stripe for billing,
+          deliver the product, including a card payment provider for billing,
           cloud/virtualization infrastructure for hosting isolated desktops, and
           any OAuth provider you explicitly authorize (such as X / Twitter).
         </p>

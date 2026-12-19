@@ -8,6 +8,9 @@ const {
   admitRunningDesktop,
   DESKTOP_TRANSITION_GRACE_MS,
   desktopIsIdle,
+  desktopSessionEndsAt,
+  desktopSessionExpired,
+  desktopSessionLimitSeconds,
   memoryReleaseSteps,
   parseMemAvailableMib,
   reconcileDesktopStatus,
@@ -159,6 +162,35 @@ test("starting a desktop is refused when the host is at the running cap or short
     3072
   )
   assert.equal(parseMemAvailableMib("nope"), null)
+})
+
+test("a Free boot ends 30 minutes after it starts and a Personal boot 60, whatever the activity", () => {
+  const bootedAt = new Date("2026-12-18T10:00:00Z")
+  const free = desktopSessionEndsAt(bootedAt, 1800)
+  const personal = desktopSessionEndsAt(bootedAt, 3600)
+  assert.equal(free?.toISOString(), "2026-12-18T10:30:00.000Z")
+  assert.equal(personal?.toISOString(), "2026-12-18T11:00:00.000Z")
+  assert.equal(
+    desktopSessionExpired(free, new Date("2026-12-18T10:29:59Z")),
+    false
+  )
+  assert.equal(
+    desktopSessionExpired(free, new Date("2026-12-18T10:30:00Z")),
+    true
+  )
+  assert.equal(
+    desktopSessionExpired(personal, new Date("2026-12-18T10:45:00Z")),
+    false
+  )
+  assert.equal(desktopSessionExpired(null, new Date()), false)
+  assert.equal(desktopSessionEndsAt(bootedAt, 0), null)
+})
+
+test("a development override can only shorten the plan's session limit", () => {
+  assert.equal(desktopSessionLimitSeconds(1800, 120), 120)
+  assert.equal(desktopSessionLimitSeconds(1800, 7200), 1800)
+  assert.equal(desktopSessionLimitSeconds(3600, null), 3600)
+  assert.equal(desktopSessionLimitSeconds(3600, Number.NaN), 3600)
 })
 
 test("a running desktop pauses after the idle window, and a fresh agent action resets it", () => {

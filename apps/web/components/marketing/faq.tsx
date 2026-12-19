@@ -56,7 +56,7 @@ const FAQ_ITEMS: readonly FaqItem[] = [
   {
     question: "are paid plans available?",
     answer:
-      "not yet. personal ($19/mo) and team ($39/seat/mo) are in the catalog, and billing settings are off. the open plan is free.",
+      "not yet. personal ($19/mo) and team ($39/seat/mo) are in the catalog. the open plan is free.",
   },
 ] as const
 

@@ -1,56 +1,33 @@
 import { createAuthPlugin } from "@better-auth-ui/core"
-import {
-  type BillingPluginOptions,
-  billingPlugin as coreBillingPlugin
-} from "@better-auth-ui/core/plugins/billing"
+// Registers "billing" as a settings view path (type-only module augmentation).
+import type {} from "@better-auth-ui/core/plugins/billing"
 import { CreditCard } from "lucide-react"
-import { createElement } from "react"
+import { Fragment, createElement } from "react"
 
 import {
   OrganizationBillingSettings,
-  UserBillingSettings
+  UserBillingSettings,
 } from "@/components/auth/billing/billing-settings"
 import { SETTINGS_BILLING_ENABLED } from "@/lib/settings-billing"
 
-const billingLabel = (label: string) =>
-  createElement(
-    "span",
-    { className: "flex items-center gap-1" },
-    createElement(CreditCard),
-    label
-  )
-
-export const billingPlugin = createAuthPlugin(
-  coreBillingPlugin.id,
-  (options: BillingPluginOptions) => {
-    const core = coreBillingPlugin(options)
-    return {
-      ...core,
-      ...(core.user
-        ? {
-            settingsTabs: SETTINGS_BILLING_ENABLED
-              ? [
-                  {
-                    view: "billing" as const,
-                    label: billingLabel(core.localization.billing),
-                    component: UserBillingSettings
-                  }
-                ]
-              : []
-          }
-        : {}),
-      ...(core.organization
-        ? {
-            organizationTabs: [
-              {
-                id: "billing",
-                path: core.viewPaths.settings.billing,
-                label: billingLabel(core.localization.billing),
-                component: OrganizationBillingSettings
-              }
-            ]
-          }
-        : {})
-    }
-  }
+const label = createElement(
+  Fragment,
+  null,
+  createElement(CreditCard, { className: "text-muted-foreground" }),
+  "Billing"
 )
+
+export const billingPlugin = createAuthPlugin("billing", () => ({
+  viewPaths: { settings: { billing: "billing" } },
+  settingsTabs: SETTINGS_BILLING_ENABLED
+    ? [{ view: "billing" as const, label, component: UserBillingSettings }]
+    : [],
+  organizationTabs: [
+    {
+      id: "billing",
+      path: "billing",
+      label,
+      component: OrganizationBillingSettings,
+    },
+  ],
+}))

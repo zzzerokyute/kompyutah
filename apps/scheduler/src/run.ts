@@ -65,6 +65,7 @@ async function tick(): Promise<void> {
         tick: true,
         locked: result.locked,
         paused: result.paused,
+        sessionLimited: result.sessionLimited,
         subject,
         hosts: freshHostIds(capacities.values(), new Date(), heartbeatMs),
       })

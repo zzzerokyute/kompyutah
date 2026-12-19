@@ -36,7 +36,7 @@ You need Node.js 20.9.0 or newer, pnpm 10.34.6, and Docker. `package.json` and `
    mise run dev
    ```
 
-The variable list is in the README and in `.env.example`. Leave Stripe, X OAuth, and E2B empty for a local app with the microsandbox default. A live desktop also needs a Linux host with `/dev/kvm` and the guest image from `infra/microsandbox/README.md`.
+The variable list is in the README and in `.env.example`. Leave the payment service, X OAuth, and E2B empty for a local app with the microsandbox default. A live desktop also needs a Linux host with `/dev/kvm` and the guest image from `infra/microsandbox/README.md`.
 
 ## Commands
 

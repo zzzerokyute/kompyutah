@@ -34,10 +34,6 @@ export function createProcessAuth() {
     {
       mcpResourceUrl,
       appOrigin: originValue,
-      stripeSecretKey: env.STRIPE_SECRET_KEY,
-      stripeWebhookSecret: env.STRIPE_WEBHOOK_SECRET,
-      stripePricePersonalMonthly: env.STRIPE_PRICE_PERSONAL_MONTHLY,
-      stripePriceTeamSeatMonthly: env.STRIPE_PRICE_TEAM_SEAT_MONTHLY,
     }
   )
 }

@@ -97,7 +97,7 @@ async function rejectIfOverDailyQuota(
       })
     }
     const upgrade = SETTINGS_BILLING_ENABLED
-      ? " Upgrade to Personal ($19/mo, 7-day free trial) or Team ($39/seat/mo) at /settings/billing."
+      ? " Upgrade to Personal ($19/mo) or Team ($39/seat/mo) at /settings/billing."
       : ""
     return `Daily free-tier limit reached (${entitlement.usage.mcpCallsToday}/${entitlement.limits.dailyMcpCallsLimit} MCP tool calls today).${upgrade}`
   }

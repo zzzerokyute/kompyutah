@@ -13,6 +13,7 @@ export type ViewerRole = "owner" | "admin" | "member"
 
 const NullableString = t.Union([t.String(), t.Null()])
 const NullableNumber = t.Union([t.Number(), t.Null()])
+const SubscriptionStatus = t.Union([t.Literal("active"), t.Null()])
 
 const StatusSchema = t.Union([
   t.Literal("stopped"),
@@ -70,7 +71,9 @@ export const DesktopModels = {
   Entitlement: t.Object({
     planId: PlanIdSchema,
     planName: t.String(),
-    subscriptionStatus: NullableString,
+    subscriptionStatus: SubscriptionStatus,
+    rail: t.Union([t.Literal("dodo"), t.Literal("komp"), t.Null()]),
+    endsAt: NullableString,
     source: t.Union([
       t.Literal("free"),
       t.Literal("user"),
@@ -130,7 +133,7 @@ export const DesktopModels = {
   }),
   OrgEntitlement: t.Object({
     planId: t.Union([t.Literal("free"), t.Literal("team")]),
-    subscriptionStatus: NullableString,
+    subscriptionStatus: SubscriptionStatus,
     seatsLimit: t.Number(),
     maxMembers: t.Number(),
     memberCount: t.Number(),
@@ -160,7 +163,7 @@ export const DesktopModels = {
     viewerRole: ViewerRoleSchema,
     orgEntitlement: t.Object({
       planId: t.Union([t.Literal("free"), t.Literal("team")]),
-      subscriptionStatus: NullableString,
+      subscriptionStatus: SubscriptionStatus,
       seatsLimit: t.Number(),
       maxMembers: t.Number(),
       memberCount: t.Number(),
@@ -227,7 +230,6 @@ export const DesktopResponseSchema = t.Object({
   snapshots: t.Array(DesktopModels.Snapshot),
   entitlement: DesktopModels.Entitlement,
   runtimeConfigured: t.Boolean(),
-  stripeConfigured: t.Boolean(),
   mcpUrl: t.String(),
   owner: DesktopModels.DesktopOwner,
   viewerRole: ViewerRoleSchema,
@@ -242,7 +244,6 @@ export type DesktopResponse = {
   snapshots: SnapshotDto[]
   entitlement: EntitlementSummary
   runtimeConfigured: boolean
-  stripeConfigured: boolean
   mcpUrl: string
   owner: DesktopOwnerDto
   viewerRole: ViewerRole

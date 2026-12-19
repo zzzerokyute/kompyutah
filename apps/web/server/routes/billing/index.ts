@@ -1,21 +1,138 @@
-import { Elysia, t } from "elysia"
+import { and, count, eq } from "drizzle-orm"
+import { Elysia, t, type UnwrapModels } from "elysia"
 
-import type { EntitlementSummary } from "@kompyutah/plans"
 import {
-  isStripeConfigured,
+  liveGrants,
+  paymentService,
+  PaymentServiceError,
+  type Offers,
+} from "@kompyutah/billing"
+import { db } from "@kompyutah/db"
+import { member } from "@kompyutah/db/schema"
+import {
   resolveOrgEntitlement,
   resolveUserEntitlements,
 } from "@kompyutah/desktop/server"
 import { requireAuth } from "@/server/lib/require-auth"
-import {
-  DesktopModels,
-  type OrgEntitlementDto,
-} from "@/server/routes/desktop/model"
+import { DesktopModels } from "@/server/routes/desktop/model"
 
-export type BillingSummaryResponse = {
-  stripeConfigured: boolean
-  entitlement: EntitlementSummary
-  organization: OrgEntitlementDto | null
+import { cardCheckoutRequest, resolveBillingScope } from "./scope"
+
+const Plan = t.Union([t.Literal("personal"), t.Literal("team")])
+const Rail = t.Union([t.Literal("dodo"), t.Literal("komp")])
+const Hex = t.String({ pattern: "^0x[0-9a-fA-F]+$" })
+
+const OffersSchema = t.Object({
+  card: t.Object({
+    enabled: t.Boolean(),
+    plans: t.Object({
+      personal: t.Object({ priceCents: t.Number() }),
+      team: t.Object({ priceCents: t.Number(), perSeat: t.Literal(true) }),
+    }),
+  }),
+  komp: t.Union([
+    t.Object({
+      enabled: t.Literal(true),
+      chainId: t.Number(),
+      contract: Hex,
+      token: Hex,
+      discountBps: t.Number(),
+      pricePerMonth: t.String(),
+      plans: t.Array(t.Literal("personal")),
+    }),
+    t.Object({ enabled: t.Literal(false) }),
+  ]),
+})
+
+const SummarySchema = t.Object({
+  billingConfigured: t.Boolean(),
+  scope: t.Union([t.Literal("user"), t.Literal("organization")]),
+  plan: Plan,
+  canManage: t.Boolean(),
+  current: t.Union([
+    t.Object({
+      plan: Plan,
+      rail: Rail,
+      seats: t.Union([t.Number(), t.Null()]),
+      endsAt: t.String(),
+    }),
+    t.Null(),
+  ]),
+  offers: t.Union([OffersSchema, t.Null()]),
+  entitlement: DesktopModels.Entitlement,
+  organization: t.Union([DesktopModels.OrgEntitlement, t.Null()]),
+})
+
+export type BillingSummaryResponse = UnwrapModels<{
+  Summary: typeof SummarySchema
+}>["Summary"]
+export type BillingOffers = Offers
+
+const ErrorResponse = DesktopModels.ErrorResponse
+
+async function memberRole(
+  userId: string,
+  organizationId: string | null | undefined
+): Promise<string | null> {
+  if (!organizationId) return null
+  const [row] = await db
+    .select({ role: member.role })
+    .from(member)
+    .where(
+      and(eq(member.organizationId, organizationId), eq(member.userId, userId))
+    )
+    .limit(1)
+  return row?.role ?? null
+}
+
+async function scopeFor(userId: string, organizationId?: string) {
+  return resolveBillingScope(
+    userId,
+    organizationId,
+    await memberRole(userId, organizationId)
+  )
+}
+
+async function readOffers(): Promise<Offers | null> {
+  const service = paymentService()
+  if (!service) return null
+  try {
+    return await service.offers()
+  } catch (error) {
+    console.warn(
+      `[kompyutah:billing] offers unavailable: ${error instanceof Error ? error.message : String(error)}`
+    )
+    return null
+  }
+}
+
+function serviceFailure(error: unknown) {
+  if (!(error instanceof PaymentServiceError)) throw error
+  console.warn(`[kompyutah:billing] checkout failed: ${error.message}`)
+  return error.status === 503
+    ? ({
+        status: 503,
+        body: {
+          code: "RAIL_DISABLED",
+          message: "This payment option is unavailable right now.",
+        },
+      } as const)
+    : ({
+        status: 502,
+        body: {
+          code: "PAYMENT_SERVICE_ERROR",
+          message: "Checkout is unavailable right now. Try again in a minute.",
+        },
+      } as const)
+}
+
+const notConfigured = {
+  code: "BILLING_NOT_CONFIGURED",
+  message: "Billing is not configured on this server.",
+}
+const forbidden = {
+  code: "BILLING_FORBIDDEN",
+  message: "Only an owner or admin can manage this organization's plan.",
 }
 
 export const billingRoutes = new Elysia({ prefix: "/billing" })
@@ -26,27 +143,127 @@ export const billingRoutes = new Elysia({ prefix: "/billing" })
       auth: true,
       query: t.Object({
         organizationId: t.Optional(t.String()),
+        fresh: t.Optional(t.Literal("1")),
+      }),
+      response: {
+        200: SummarySchema,
+        401: ErrorResponse,
+        403: ErrorResponse,
+      },
+    },
+    async ({ user, session, query, status }) => {
+      const scope = await scopeFor(user.id, query.organizationId)
+      if (!scope.ok) return status(403, forbidden)
+      const fresh = query.fresh === "1"
+      const [grants, offers, entitlement, organization] = await Promise.all([
+        liveGrants([scope.referenceId], { fresh }),
+        readOffers(),
+        resolveUserEntitlements(
+          user.id,
+          query.organizationId ?? session.activeOrganizationId,
+          { fresh }
+        ),
+        scope.kind === "organization"
+          ? resolveOrgEntitlement(scope.referenceId, { fresh })
+          : Promise.resolve(null),
+      ])
+      const current = grants.find((grant) => grant.plan === scope.plan)
+      return {
+        billingConfigured: paymentService() !== null,
+        scope: scope.kind,
+        plan: scope.plan,
+        canManage: scope.canManage,
+        current: current
+          ? {
+              plan: current.plan,
+              rail: current.rail,
+              seats: current.seats,
+              endsAt: current.endsAt,
+            }
+          : null,
+        offers,
+        entitlement,
+        organization,
+      }
+    }
+  )
+  .post(
+    "/checkout/card",
+    {
+      auth: true,
+      body: t.Object({
+        organizationId: t.Optional(t.String()),
+        seats: t.Optional(t.Integer({ minimum: 1 })),
+      }),
+      response: {
+        200: t.Object({ checkoutUrl: t.String() }),
+        401: ErrorResponse,
+        403: ErrorResponse,
+        502: ErrorResponse,
+        503: ErrorResponse,
+      },
+    },
+    async ({ user, body, status }) => {
+      const service = paymentService()
+      if (!service) return status(503, notConfigured)
+      const scope = await scopeFor(user.id, body.organizationId)
+      if (!scope.ok || !scope.canManage) return status(403, forbidden)
+      const memberCount =
+        scope.kind === "organization"
+          ? Number(
+              (
+                await db
+                  .select({ total: count() })
+                  .from(member)
+                  .where(eq(member.organizationId, scope.referenceId))
+              )[0]?.total ?? 0
+            )
+          : 0
+      try {
+        const checkoutUrl = await service.checkoutCard(
+          cardCheckoutRequest(user, scope, body.seats, memberCount)
+        )
+        return { checkoutUrl }
+      } catch (error) {
+        const failure = serviceFailure(error)
+        return status(failure.status, failure.body)
+      }
+    }
+  )
+  .post(
+    "/checkout/komp",
+    {
+      auth: true,
+      body: t.Object({
+        months: t.Integer({ minimum: 1, maximum: 12 }),
       }),
       response: {
         200: t.Object({
-          stripeConfigured: t.Boolean(),
-          entitlement: DesktopModels.Entitlement,
-          organization: t.Union([DesktopModels.OrgEntitlement, t.Null()]),
+          chainId: t.Number(),
+          contract: Hex,
+          token: Hex,
+          accountId: Hex,
+          months: t.Number(),
+          pricePerMonth: t.String(),
+          totalAmount: t.String(),
         }),
-        401: DesktopModels.ErrorResponse,
+        401: ErrorResponse,
+        502: ErrorResponse,
+        503: ErrorResponse,
       },
     },
-    async ({ user, session, query }): Promise<BillingSummaryResponse> => {
-      const orgId = query.organizationId ?? session.activeOrganizationId ?? null
-      const [entitlement, organization] = await Promise.all([
-        resolveUserEntitlements(user.id, orgId),
-        orgId ? resolveOrgEntitlement(orgId) : Promise.resolve(null),
-      ])
-
-      return {
-        stripeConfigured: isStripeConfigured(),
-        entitlement,
-        organization,
+    async ({ user, body, status }) => {
+      const service = paymentService()
+      if (!service) return status(503, notConfigured)
+      try {
+        return await service.checkoutKomp({
+          referenceId: user.id,
+          plan: "personal",
+          months: body.months,
+        })
+      } catch (error) {
+        const failure = serviceFailure(error)
+        return status(failure.status, failure.body)
       }
     }
   )
