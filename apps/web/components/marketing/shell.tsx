@@ -435,8 +435,8 @@ export function MarketingShell({ children }: { children: React.ReactNode }) {
                       disclaimer
                     </h3>
                     <p className="leading-relaxed text-[var(--fg-muted)] italic">
-                      *kompyutah desktops run in hardware-isolated microVMs —
-                      watch, pause, or wipe your machine anytime*
+                      *each kompyutah desktop runs in its own isolated virtual
+                      machine. you can watch, pause, or restore it anytime*
                     </p>
                     <Link
                       href="/legal/disclaimer"
@@ -633,7 +633,7 @@ function DoodlePad({
             <span className="size-2.5 rounded-full bg-[#28c840]" />
           </div>
           <span className="font-mono text-[11px] text-[var(--fg-muted)]">
-            sketchpad.app — margin doodle
+            sketchpad.app, margin doodle
           </span>
         </div>
 

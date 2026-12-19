@@ -10,10 +10,10 @@ export { PRIVATE_PATH_PREFIXES }
 export const SITE_NAME = "kompyutah"
 
 export const SITE_TITLE =
-  "kompyutah public preview — a persistent cloud desktop for your ai agent"
+  "Kompyutah: a persistent cloud desktop for your AI agent"
 
 export const SITE_DESCRIPTION =
-  "Give each person a persistent cloud desktop driven through one MCP endpoint, watched and controlled live in the browser over VNC."
+  "Give your AI agent its own Linux desktop in the cloud. It keeps files and logins, connects over one MCP endpoint, and you can watch it live in your browser."
 
 export const PUBLIC_PATHS = [
   "/",
@@ -60,7 +60,7 @@ export function rootMetadata(): Metadata {
     metadataBase: new URL(origin),
     title: {
       default: SITE_TITLE,
-      template: "%s — kompyutah",
+      template: "%s | Kompyutah",
     },
     description: SITE_DESCRIPTION,
     applicationName: SITE_NAME,
