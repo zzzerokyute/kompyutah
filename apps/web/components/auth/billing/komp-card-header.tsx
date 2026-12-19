@@ -9,7 +9,7 @@ import {
 import { formatDiscount } from "@/lib/billing/price"
 
 const KOMP_ROUTING =
-  "Paid to the Kompyutah treasury, a 2-of-3 Safe multisig, through a non-upgradeable contract. Price and fee changes wait 48 hours."
+  "Paid to the Kompyutah treasury, a 2-of-3 Safe multisig, through a non-upgradeable contract. Price and burn-share changes wait 48 hours."
 
 export function KompCardHeader({ discountBps }: { discountBps: number | null }) {
   return (
