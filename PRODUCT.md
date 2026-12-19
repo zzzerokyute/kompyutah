@@ -59,6 +59,8 @@ Open any browser tab to view `DISPLAY=:99` over VNC in real time:
 
 Free is the plan a person can use now. Personal and Team prices are in the catalog. The pricing page locks those cards. Billing settings offer card checkout, and $KOMP for Personal, when the deployment has a payment service. Without one they say billing is not set up.
 
+$KOMP costs 15% less than card, at the discount the payment service offers: $16.15 a month for Personal against $19 by card. A $KOMP payment goes through KompPay, a non-upgradeable contract on Robinhood Chain, to the Kompyutah treasury, a 2-of-3 Safe multisig that also owns the contract. By default all of it goes to the treasury and none is burned. The burn share can be set from 0% to 10%, and a change to it or to the price waits 48 hours. The treasury's target split is policy run from the Safe, not code in the contract: 50% to 60% for compute providers (official Kompyutah servers in Phases 1 and 2, external node operators in Phase 4), 20% to 25% for $KOMP stakers (Phase 3, through a separate contract once recurring revenue is steady), 10% to 15% for partners and ecosystem integrations, and 5% to 10% for a protocol buffer or burn.
+
 | Plan     | Price                      | Status | Included                                                                                                               |
 | -------- | -------------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------- |
 | Free     | $0                         | Open   | 1 desktop, 1000 MCP calls per day in production, 1 snapshot, 7-day audit list, shared watch                            |
