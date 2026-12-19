@@ -282,7 +282,7 @@ function decodeLogs(receipt) {
 }
 
 // The subscribe the page sent, read back from the fork: status, the Subscribed event
-// for the quoted account and amount, and the burn plus treasury split.
+// for the quoted account and amount, and the treasury and burn shares.
 export async function checkPayment(
   fork,
   { txHash, quote, payer, months, check, dir, label = "pay" }
@@ -358,11 +358,24 @@ export async function checkPayment(
   const treasuryTransfer = transfers.find(
     (e) => e.args.to.toLowerCase() === treasury.toLowerCase()
   )
-  check(
-    `${label}: a $KOMP Transfer to the zero address equals burned`,
-    burnTransfer?.args.value === String(burned),
-    burnTransfer?.args
-  )
+  if (burned === 0n) {
+    check(
+      `${label}: no $KOMP Transfer to the zero address when nothing is burned`,
+      burnTransfer === undefined,
+      burnTransfer?.args
+    )
+    check(
+      `${label}: the treasury gets the whole amount`,
+      toTreasury === amount,
+      String(toTreasury)
+    )
+  } else {
+    check(
+      `${label}: a $KOMP Transfer to the zero address equals burned`,
+      burnTransfer?.args.value === String(burned),
+      burnTransfer?.args
+    )
+  }
   check(
     `${label}: a $KOMP Transfer to the treasury equals toTreasury`,
     treasuryTransfer?.args.value === String(toTreasury),

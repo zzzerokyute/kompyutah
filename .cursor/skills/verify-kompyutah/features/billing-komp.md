@@ -31,7 +31,7 @@ Pass:
 
 - The step labels appear in this order: `quote` "Getting a price quote.", `connect` "Checking your wallet.", `approve` "Approve $KOMP in your wallet.", `confirm-approval` "Waiting for the approval to confirm on Robinhood Chain.", `subscribe` "Confirm the subscription in your wallet." (`steps.json`).
 - The tx hash in the waiting panel has a successful receipt on the fork, from the burner to KompPay.
-- Its `Subscribed` log has topic `0x55d2a2f6…fbb03`, the quoted `accountId`, `amount` equal to the quoted total, `burned + toTreasury = amount`, `burned = amount x KOMP_BURN_BPS / 10000`, and $KOMP `Transfer`s to the zero address (`burned`) and to `KOMP_TREASURY` (`toTreasury`) (`pay-receipt.json`).
+- Its `Subscribed` log has topic `0x55d2a2f6…fbb03`, the quoted `accountId`, `amount` equal to the quoted total, `burned + toTreasury = amount`, `burned = amount x KOMP_BURN_BPS / 10000`, a $KOMP `Transfer` to `KOMP_TREASURY` (`toTreasury`), and a $KOMP `Transfer` to the zero address (`burned`) only when `burned` is above 0. With the default `KOMP_BURN_BPS=0` there is no transfer to the zero address and the treasury gets the whole amount (`pay-receipt.json`).
 - After `mine.sh 70` (the service grants past anvil's `finalized`, head minus 64) the page raises "Payment received. Your plan is active.", the Current plan card reads `Personal, paid through <date>.` with the `$KOMP` badge, and `GET /api/billing/summary?fresh=1` has a `personal` grant on the `komp` rail.
 
 About 17 s.
