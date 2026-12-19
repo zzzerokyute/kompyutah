@@ -46,3 +46,50 @@ export function shouldRefetchAfterUtcMidnight(input: {
 }): boolean {
   return utcDayKey(input.now) !== input.fetchedDay
 }
+
+function withoutViewOnly(url: string): string {
+  try {
+    const parsed = new URL(url)
+    parsed.searchParams.delete("view_only")
+    return parsed.toString()
+  } catch {
+    return url
+  }
+}
+
+/**
+ * The iframe src to render. A same-origin noVNC page keeps its current src
+ * when only `view_only` changed, so a takeover flips the setting in place
+ * instead of reloading the page and reconnecting the stream.
+ */
+export function nextVncFrameSrc(input: {
+  current: string | null
+  next: string | null
+  pageOrigin: string
+}): string | null {
+  const { current, next } = input
+  if (!current || !next || current === next) return next
+  if (withoutViewOnly(current) !== withoutViewOnly(next)) return next
+  try {
+    return new URL(next).origin === input.pageOrigin ? current : next
+  } catch {
+    return next
+  }
+}
+
+type VncFrame = {
+  contentDocument: Document | null
+}
+
+/**
+ * Applies view-only to a loaded same-origin noVNC page through its own
+ * settings checkbox, which runs noVNC's `updateViewOnly` handler.
+ */
+export function setVncFrameViewOnly(frame: VncFrame, viewOnly: boolean): void {
+  const control = frame.contentDocument?.getElementById(
+    "noVNC_setting_view_only"
+  ) as HTMLInputElement | null
+  if (!control || control.checked === viewOnly) return
+  control.checked = viewOnly
+  control.dispatchEvent(new Event("change"))
+}
