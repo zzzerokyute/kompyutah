@@ -88,6 +88,7 @@ export function ThesisNote() {
     <section ref={sectionRef} className="relative overflow-x-clip py-20">
       <div className="mx-auto max-w-5xl px-4 sm:px-6">
         <Reveal className="mb-8 text-center">
+          <h2 className="sr-only">the thesis</h2>
           <span className="pill-badge">the thesis</span>
         </Reveal>
 
@@ -122,28 +123,27 @@ export function ThesisNote() {
 
               <div className="space-y-4 p-6 text-[15px] leading-relaxed text-[var(--fg-muted)] sm:p-8 sm:text-base">
                 <p>
-                  we all have access to the same frontier models, yet most
-                  computer-use agents still run in two broken ways.
+                  most computer-use agents run in one of two places today.
                 </p>
                 <p>
-                  either they hijack your personal laptop, or they boot into
-                  blank ephemeral sandboxes with zero memory.
+                  they run on your own laptop, where they share your mouse,
+                  keyboard, and files. or they run in a blank cloud sandbox that
+                  forgets everything between tasks.
                 </p>
                 <p>
-                  we want to give every person one dedicated cloud desktop so
-                  agents can{" "}
+                  we want every person to have{" "}
                   <span className="highlight-marker font-medium text-[var(--fg-ink)]">
-                    break out of fighting your laptop and blank ephemeral
-                    sandboxes.
+                    one cloud desktop for their agents.
                   </span>
                 </p>
                 <p>
-                  one machine that stays signed in, connects over one mcp url,
-                  and lets you take the wheel live in your browser.
+                  that desktop keeps its files and logins, connects to your
+                  agent over one mcp url, and lets you watch or step in from
+                  your browser.
                 </p>
                 <p>
-                  it&apos;s early — try what we have today and let us know what
-                  you build.
+                  kompyutah is in public preview. try it and tell us what you
+                  build.
                   <span
                     aria-hidden="true"
                     className="cursor-blink ml-0.5 inline-block h-4 w-[1.5px] translate-y-0.5 bg-[var(--accent-cobalt)]"

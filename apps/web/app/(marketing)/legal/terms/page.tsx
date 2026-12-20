@@ -2,9 +2,9 @@ import { LegalDoc } from "@/components/marketing/legal-doc"
 import { pageMetadata } from "@/lib/site"
 
 export const metadata = pageMetadata({
-  title: "terms",
+  absoluteTitle: "Kompyutah terms of service",
   description:
-    "Terms governing access to Kompyutah persistent cloud desktops, MCP endpoints, acceptable use, and billing.",
+    "Terms for using Kompyutah cloud desktops and the MCP endpoint, including acceptable use and plans.",
   path: "/legal/terms",
 })
 
@@ -14,8 +14,8 @@ export default function TermsPage() {
       activeTab="terms"
       filename="terms.md"
       title="terms of service"
-      subtitle="rules for using kompyutah persistent cloud desktops, mcp endpoints, and paid plans."
-      lastUpdated="Dec 1, 2026"
+      subtitle="rules for using kompyutah cloud desktops and mcp endpoints."
+      lastUpdated="Dec 19, 2026"
     >
       <section>
         <h2>1. the service</h2>
@@ -61,7 +61,7 @@ export default function TermsPage() {
             spam campaigns.
           </li>
           <li>
-            Attempting to escape microVM isolation or interfere with other
+            Attempting to escape desktop isolation or interfere with other
             users&apos; workloads or host infrastructure.
           </li>
         </ul>
@@ -70,10 +70,9 @@ export default function TermsPage() {
       <section>
         <h2>4. plans, trials &amp; billing</h2>
         <p>
-          Kompyutah currently offers a Free tier, with a daily MCP call limit
-          and an idle timeout. Personal ($19/month) and Team ($39/seat/month)
-          are in the catalog and are not available to start or cancel. Billing
-          settings stay off until that feature ships.
+          Kompyutah currently offers a free plan with 1000 MCP tool calls per
+          day. The desktop pauses after 20 minutes idle. Paid plans are not
+          available yet.
         </p>
       </section>
 

@@ -43,14 +43,14 @@ const AUDIT_TRAIL = [
 ] as const
 
 const LAPTOP_PAINS = [
-  "fighting over your own mouse & keyboard",
-  "giving shell access to your personal files",
-  "losing tabs and state when you close the lid",
+  "the agent shares your mouse and keyboard",
+  "the agent can reach your personal files",
+  "work stops when your laptop sleeps",
 ] as const
 
 const CLOUD_GAINS = [
   "isolated per-user cloud desktop",
-  "persistent logins & working memory",
+  "saved logins and files",
   "watch or intervene from any browser tab",
 ] as const
 
@@ -107,11 +107,11 @@ export function Storyboard({
       <div className="mx-auto max-w-5xl px-4 sm:px-6">
         <Reveal className="mb-14 max-w-2xl">
           <h2 className="text-3xl font-semibold tracking-tight text-[var(--fg-ink)] sm:text-4xl">
-            a computer built to stay on for your agent.
+            a computer that stays on for your agent.
           </h2>
           <p className="mt-2.5 text-base text-[var(--fg-muted)]">
-            files, logins, and browser state persist between sessions—without
-            touching your laptop.
+            files, logins, and browser cookies stay between sessions. none of it
+            runs on your laptop.
           </p>
         </Reveal>
 
@@ -127,7 +127,7 @@ export function Storyboard({
                   </div>
                 </Reveal>
                 <Reveal delay={0.14} y={12} scale={0.94}>
-                  <div className="bubble-peach">still signed in — on it!</div>
+                  <div className="bubble-peach">still signed in. on it!</div>
                 </Reveal>
               </div>
 
@@ -140,9 +140,9 @@ export function Storyboard({
                   still here tomorrow
                 </h3>
                 <p className="mt-2 text-sm leading-relaxed text-[var(--fg-muted)]">
-                  files and the browser profile stay on disk. chromium starts
-                  again at about:blank after idle, and terminal processes are
-                  gone.
+                  files and browser logins stay on disk. after an idle pause,
+                  the browser opens at a blank page and terminal programs have
+                  stopped.
                 </p>
               </Reveal>
             </div>
@@ -217,7 +217,7 @@ export function Storyboard({
                     </div>
 
                     <div className="rounded-lg border border-dashed border-[var(--border-subtle)] bg-[var(--bg-paper)] px-3.5 py-2.5 font-mono text-[11px] text-[var(--fg-muted)]">
-                      $HOME · 2 vCPU · 1536 MiB RAM · 8 GiB disk · DISPLAY=:99
+                      linux desktop · 2 cpu · 1.5 gb ram · 8 gb disk
                     </div>
                   </div>
                 </div>
@@ -294,7 +294,7 @@ export function Storyboard({
                   </div>
                 </Reveal>
                 <Reveal delay={0.14} y={12} scale={0.94}>
-                  <div className="bubble-peach">nope — just one url</div>
+                  <div className="bubble-peach">nope. just one url</div>
                 </Reveal>
               </div>
 
@@ -307,9 +307,10 @@ export function Storyboard({
                   wire any agent with one url
                 </h3>
                 <p className="mt-2 text-sm leading-relaxed text-[var(--fg-muted)]">
-                  zero local daemons or fragile browser drivers. point claude
-                  desktop, cursor, or any mcp client at one authenticated url to
-                  drive browser, native ui, shell, and snapshots.
+                  there is nothing to install on your computer. point claude
+                  desktop, cursor, or any mcp client at one url and sign in. the
+                  agent can then use the browser, desktop apps, terminal, files,
+                  and snapshots.
                 </p>
               </Reveal>
             </div>
@@ -322,26 +323,27 @@ export function Storyboard({
               <div className="flex flex-col items-start gap-2.5">
                 <Reveal delay={0} y={12} scale={0.94}>
                   <div className="bubble-aqua">
-                    2fa prompt popped up — stepping in
+                    2fa prompt popped up. stepping in
                   </div>
                 </Reveal>
                 <Reveal delay={0.14} y={12} scale={0.94}>
-                  <div className="bubble-peach">agent paused cleanly</div>
+                  <div className="bubble-peach">agent paused</div>
                 </Reveal>
               </div>
 
               <Reveal delay={0.2} y={14} className="mt-7">
                 <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-[var(--accent-cobalt)]">
                   <MonitorPlay className="size-3" aria-hidden />
-                  live browser vnc &amp; audit trail
+                  live view &amp; audit log
                 </span>
                 <h3 className="mt-1.5 text-xl font-semibold tracking-tight text-[var(--fg-ink)]">
-                  take the wheel whenever it hesitates
+                  step in when the agent needs you
                 </h3>
                 <p className="mt-2 text-sm leading-relaxed text-[var(--fg-muted)]">
-                  watch the same desktop over browser vnc. solve a 2fa prompt or
-                  edit a file directly, then hand control right back with every
-                  action logged.
+                  watch the same desktop live in your browser. when a 2fa prompt
+                  appears, take control, finish it, and hand control back. while
+                  you hold control, the agent&apos;s clicks and typing are
+                  blocked. the audit log records tool calls and handoffs.
                 </p>
               </Reveal>
             </div>
@@ -479,7 +481,7 @@ export function Storyboard({
                 </div>
 
                 <p className="font-note mt-5 text-base text-[var(--accent-crimson)]">
-                  local agents belong on their own machine
+                  give the agent its own machine
                 </p>
               </div>
             </SpringHover>

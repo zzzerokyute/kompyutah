@@ -22,41 +22,40 @@ const FAQ_ITEMS: readonly FaqItem[] = [
   {
     question: "what is kompyutah?",
     answer:
-      "kompyutah gives you a dedicated linux cloud desktop (x11, headed chromium, a terminal, and a durable home directory) driven through one authenticated mcp endpoint and watched live in your browser over vnc.",
+      "kompyutah gives you a linux desktop in the cloud, with a browser, a terminal, and files that stay saved. your ai agent controls it through one mcp url after you sign in. you can watch it live in your browser.",
   },
   {
     question: "is my desktop & data private?",
     answer:
-      "yes. each user gets an isolated microvm with its own disk, browser profile, and network session. nothing touches your personal laptop, and you can pause, snapshot, or wipe your desktop at any time.",
+      "yes. each account gets its own isolated desktop with its own disk and browser profile. nothing runs on your laptop. you can pause your desktop or save and restore snapshots from your desktop page.",
   },
   {
     question: "how does persistence work when my desktop is idle?",
-    answer:
-      "after 20 minutes with no activity the vm stops and keeps the disk. files and the browser profile stay. chromium starts again at about:blank, and terminal processes are gone.",
+    answer: `after ${DESKTOP_IDLE_MINUTES} minutes with no activity, the desktop pauses and keeps its disk. files and browser logins stay. when it starts again, the browser opens at a blank page and terminal programs have stopped.`,
   },
   {
     question: "which ai clients work with kompyutah?",
     answer:
-      "any mcp-compatible client — including claude desktop, cursor, and custom agent harnesses. copy your personal mcp.json url and connect with zero local daemons or fragile browser drivers.",
+      "any client that supports remote mcp servers, such as claude desktop, claude code, cursor, codex, and chatgpt. add the kompyutah mcp url, https://kompyutah.com/mcp, and sign in with oauth. the docs list setup steps for each client.",
   },
   {
     question: "how does live browser vnc & human takeover work?",
     answer:
-      "open your desktop in any browser tab to watch display=:99 in real time. take over blocks agent writes so you can use the cursor and keyboard. browser and ui reads still run, unless the handoff is 2fa, passkey, or sso. hand control back when you are done.",
+      "open your desktop page to watch the desktop live. click take over to use the mouse and keyboard yourself. while you hold control, the agent cannot click, type, or change files. if you took over for a 2fa, passkey, or sso sign-in, the agent also cannot view the screen until you hand control back.",
   },
   {
     question: "how is this different from running an agent on my laptop?",
-    answer:
-      "running agents locally forces them to fight you for your mouse and keyboard, exposes local ssh keys and personal files, and dies whenever your laptop sleeps. kompyutah isolates the agent on its own cloud desktop. that desktop pauses after 20 minutes idle, which stops the vm.",
+    answer: `an agent on your laptop shares your mouse, keyboard, and files, and it stops when your laptop sleeps. kompyutah gives the agent its own cloud desktop. that desktop pauses after ${DESKTOP_IDLE_MINUTES} minutes idle and keeps its files.`,
   },
   {
     question: "is it free to try? what happens if i hit the daily limit?",
-    answer: `yes. the free plan gives you 1 cloud desktop (${DESKTOP_IDLE_MINUTES}-minute idle pause), 1000 mcp tool calls per day, 1 snapshot, and live browser vnc with no card required. if you hit the daily limit, tool calls stop until the counter resets the next utc day. the desktop and files stay. there is no personal upgrade yet.`,
+    answer:
+      "yes, and no card is needed. free gives you 1 cloud desktop, 1000 mcp tool calls per day, 1 snapshot, a live browser view, and a 7-day audit log. if you reach the daily limit, tool calls stop until the count resets at 00:00 utc. your desktop and files stay.",
   },
   {
     question: "are paid plans available?",
     answer:
-      "not yet. personal ($19/mo) and team ($39/seat/mo) are in the catalog. the open plan is free.",
+      "not yet. free is the only plan you can use today. personal is $19/mo and team is $39/seat/mo in the catalog. we will announce them when they open.",
   },
 ] as const
 
@@ -72,7 +71,7 @@ export function Faq() {
             frequently asked questions
           </h2>
           <p className="mt-2.5 text-base text-[var(--fg-muted)]">
-            what to know about kompyutah, isolation, and getting started.
+            answers about the desktop, privacy, and getting started.
           </p>
         </Reveal>
 

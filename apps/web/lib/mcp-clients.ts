@@ -54,14 +54,14 @@ export function mcpClientGuides(endpoint: string): McpClientGuide[] {
       lab: "Anthropic",
       name: "Claude Desktop",
       summary:
-        "Remote connectors in Claude Desktop and claude.ai are opened by Anthropic's cloud, not by your laptop. The URL has to be public HTTPS on port 443. localhost will not connect.",
+        "Claude Desktop and claude.ai connect to custom connectors from Anthropic's servers, not from your laptop. The endpoint has to be a public HTTPS address.",
       docsUrl:
         "https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp",
       steps: [
         "On a Pro or Max plan, open Customize, then Connectors. Choose Add, then Add custom connector.",
         "Name it kompyutah and paste the endpoint, including /mcp.",
         "When Claude shows the OAuth client choice, pick Use Claude's published identity. Do not add an API key or request header. You do not paste a pre-shared client id. The server can still register a client and issue a client id.",
-        "On Team and Enterprise plans an owner adds the connector under Organization settings, Connectors, Add, Custom, Web. Members then connect it from Customize.",
+        "On organization plans an owner adds the connector under Organization settings, Connectors, Add, Custom, Web. Members then connect it from Customize.",
       ],
       snippets: [
         {
@@ -225,7 +225,7 @@ export function mcpClientGuides(endpoint: string): McpClientGuide[] {
       lab: "GitHub",
       name: "VS Code and Copilot",
       summary:
-        "The Copilot harness reads ~/.copilot/mcp-config.json, or $COPILOT_HOME/mcp-config.json when that variable is set. The older .vscode/mcp.json file belongs to the deprecated local harness.",
+        "Copilot reads ~/.copilot/mcp-config.json, or $COPILOT_HOME/mcp-config.json when that variable is set. The older .vscode/mcp.json file belongs to the deprecated local extension.",
       docsUrl:
         "https://code.visualstudio.com/docs/agents/reference/mcp-configuration",
       steps: [
@@ -285,25 +285,25 @@ The MCP endpoint for this deployment is \`${endpoint}\`.
 
 Sign in with OAuth when the client asks. Do not paste an API key or Authorization header. The browser sign-in page accepts X or an email code or email link. After that login, approve the consent screen. Kompyutah publishes OAuth metadata at \`/.well-known/oauth-protected-resource\` and \`/.well-known/oauth-authorization-server\`.
 
-Clients that connect from their own cloud (Claude Desktop connectors, ChatGPT on the web) need this URL on public HTTPS, port 443. A CLI on your machine can use the URL of the deployment you are signed in to.
+Clients that connect from their own servers, such as Claude Desktop connectors and ChatGPT on the web, need this URL on public HTTPS. A CLI on your machine can use the URL of the deployment you are signed in to.
 
 ${sections.join("\n\n")}
 `
 }
 
 export const MCP_TOOL_LINES = [
-  "desktop_status — status, sandbox id, VNC URL, plan quota, and the takeover lock. This call does not start the desktop.",
-  "desktop_screenshot — PNG of DISPLAY=:99.",
-  "desktop_click — move the pointer and click. Blocked during human takeover.",
-  "desktop_type — type into the focused window, and optionally press Return. Blocked during human takeover.",
-  "desktop_shell — run a shell command. mise is the way to install runtimes and tools. Blocked during human takeover.",
-  "desktop_file — read or write a file. Writes are blocked during human takeover.",
-  "desktop_snapshot — list, create, or restore a VM snapshot. Create and restore are blocked during human takeover.",
-  "desktop_browser — drive the persistent headed browser on DISPLAY=:99. Reads still work during human takeover.",
-  "desktop_ui — inspect and operate Linux windows through the accessibility tree. Reads still work during human takeover.",
-  "request_human — ask the person to finish 2FA, a captcha, SSO, a push approval, or a passkey. Do not guess or resend.",
-  "check_human_status — pending, resolved, declined, or expired for one help request. Poll again.",
-  "submit_code — type a 2FA code for one pending request_human id on the same page and tab. The code is not written to the audit log.",
+  "desktop_status: status, sandbox id, live view URL, plan quota, and the takeover lock. This call does not start the desktop.",
+  "desktop_screenshot: take a PNG screenshot of the desktop.",
+  "desktop_click: move the pointer and click. Blocked during human takeover.",
+  "desktop_type: type into the focused window, and optionally press Return. Blocked during human takeover.",
+  "desktop_shell: run a shell command. mise is the way to install runtimes and tools. Blocked during human takeover.",
+  "desktop_file: read or write a file. Writes are blocked during human takeover.",
+  "desktop_snapshot: list, create, or restore a desktop snapshot. Create and restore are blocked during human takeover.",
+  "desktop_browser: drive the desktop's browser. Reads still work during human takeover.",
+  "desktop_ui: inspect and operate Linux windows through the accessibility tree. Reads still work during human takeover.",
+  "request_human: ask the person to finish 2FA, a captcha, SSO, a push approval, or a passkey. Do not guess or resend.",
+  "check_human_status: pending, resolved, declined, or expired for one help request. Poll again.",
+  "submit_code: type a 2FA code for one pending request_human id on the same page and tab. The code is not written to the audit log.",
 ] as const
 
 export function renderLlmsTxt(origin: string): string {
@@ -315,7 +315,9 @@ export function renderLlmsTxt(origin: string): string {
 
 > A persistent cloud desktop for one person. An agent drives it through one OAuth-protected MCP endpoint, and the same desktop is visible in the browser over VNC.
 
-Each account has one Linux desktop. Files on its disk survive a pause, and the live session starts again afterward.
+Each account has one Linux desktop. Files and browser logins on its disk survive a pause. Open tabs and running programs do not.
+
+Free plan: 1000 MCP tool calls per day, 1 snapshot, and a 7-day audit log. The desktop pauses after 20 minutes idle.
 
 MCP endpoint: ${endpoint}
 

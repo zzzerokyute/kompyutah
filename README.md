@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="apps/web/public/art/readme-banner.png" alt="Kompyutah — persistent cloud desktop for your AI agent" width="100%" />
+<img src="apps/web/public/art/readme-banner.png" alt="Kompyutah, a persistent cloud desktop for your AI agent" width="100%" />
 
 ![License: MIT OR Apache-2.0](https://img.shields.io/badge/License-MIT_OR_Apache--2.0-blue?style=flat-square)
 ![Next.js 16](https://img.shields.io/badge/Next.js-16-000000?style=flat-square)
@@ -41,10 +41,10 @@
 
 Running computer-use agents on a personal laptop exposes local files and fights over the cursor; running them in stateless sandboxes forces re-authentication on every task. Kompyutah gives each user a dedicated, persistent Linux GUI desktop that stays signed in across pauses and connects to any MCP client without a local daemon.
 
-- **Persistent Linux GUI Desktop**: Dedicated Debian Trixie microVM (`debian:trixie`, Xvfb on `DISPLAY=:99`, Openbox, headed Google Chrome Stable on amd64 and Chromium on arm64, CDP at `127.0.0.1:9222`). Files live under `$HOME` (`/home/agent` on the E2B image, `/root` on the microsandbox image). Idle pause stops the microsandbox VM and keeps the sandbox disk. Guest memory is not kept, so open tabs and processes are gone on resume. That is expected.
-- **Single Authenticated MCP Endpoint (`/mcp`)**: OAuth-protected via `@better-auth/mcp`, exposing browser (CDP), native UI (AT-SPI), coordinate GUI, shell, file, and VM snapshot tools. `/api/mcp` still answers as an alias.
+- **Persistent Linux GUI Desktop**: Dedicated Debian Trixie virtual machine with a Linux desktop, a terminal, and a headed Chrome or Chromium browser. Files live under `$HOME` (`/home/agent` on the E2B image, `/root` on the microsandbox image). Idle pause stops the microsandbox VM and keeps the sandbox disk. Guest memory is not kept, so open tabs and processes are gone on resume. That is expected.
+- **Single Authenticated MCP Endpoint (`/mcp`)**: OAuth-protected via `@better-auth/mcp`, exposing browser, native UI, coordinate GUI, shell, file, snapshot, and human-help tools. `/api/mcp` still answers as an alias.
 - **Live Browser VNC & Human Takeover (`/desktop`)**: Real-time `noVNC` stream with an active takeover lock that pauses incoming MCP mutations while a human steps in for 2FA, SSO, or CAPTCHAs, while recording an audit trail.
-- **Auth, Organizations & Billing**: Better Auth (X/Twitter OAuth, plus email sign-in for existing accounts) backed by PostgreSQL 17 + Drizzle ORM, plus plans (`Free`, `Personal`, and `Team`) paid through a private payment service. New email sign-up, password reset, and email verification are disabled.
+- **Auth, Organizations & Billing**: Better Auth with X sign-in, email code, and email link, backed by PostgreSQL 17 + Drizzle ORM, plus plans (`Free`, `Personal`, and `Team`) paid through a private payment service. Email code and email link create an account on first use. Password sign-up is disabled.
 - **Team watch & handoff**: Org members can watch a shared desktop. Takeover handoff is a Team-plan control. Owners can mark a desktop private.
 - **Checkpoints & live audit**: Save, restore, and delete VM snapshots. `/desktop` follows desktop state, audit, and snapshots over SSE.
 
@@ -103,11 +103,11 @@ The console is a paper/ink canvas (`data-marketing`). Theme follows `next-themes
 
 Limits live in [packages/plans/src/plans.ts](packages/plans/src/plans.ts). Paid plans come from a private payment service. With `PAYMENT_SERVICE_URL` empty, everyone is on Free.
 
-| Plan     | Price           | MCP calls / day | Snapshots | Audit   | Shared VNC | Handoff |
-| -------- | --------------- | --------------- | --------- | ------- | ---------- | ------- |
-| Free     | $0              | 1000            | 1         | 7 days  | watch      | no      |
-| Personal | $19 / mo        | unlimited       | 10        | 30 days | watch      | no      |
-| Team     | $39 / seat / mo | unlimited       | 25        | 90 days | watch      | yes     |
+| Plan     | Status       | Price           | MCP calls / day | Snapshots | Audit   | Shared VNC | Handoff |
+| -------- | ------------ | --------------- | --------------- | --------- | ------- | ---------- | ------- |
+| Free     | open         | $0              | 1000            | 1         | 7 days  | watch      | no      |
+| Personal | not launched | $19 / mo        | unlimited       | 10        | 30 days | watch      | no      |
+| Team     | not launched | $39 / seat / mo | unlimited       | 25        | 90 days | watch      | yes     |
 
 The Free catalog allows 1000 MCP calls per day. `entitlementsForRuntime` clears that cap when `NODE_ENV` is `development`, which is how `pnpm dev` runs.
 
@@ -138,17 +138,20 @@ Auth is a session cookie, except MCP which uses OAuth (`@better-auth/mcp`).
 
 All tools are served from `/mcp` via [server/routes/mcp/index.ts](apps/web/server/routes/mcp/index.ts) and respect the active human-takeover lock. `/api/mcp` still answers as an alias.
 
-| Tool                 | Purpose                                                                                       |
-| -------------------- | --------------------------------------------------------------------------------------------- |
-| `desktop_status`     | Inspect desktop runtime state and takeover lock                                               |
-| `desktop_browser`    | Drive persistent Chrome via `agent-browser` over CDP (`127.0.0.1:9222`)                       |
-| `desktop_ui`         | Inspect and interact with Linux UI elements via `agent-desktop` (AT-SPI)                      |
-| `desktop_screenshot` | Capture a screenshot of `DISPLAY=:99`                                                         |
-| `desktop_click`      | Coordinate pointer click fallback on X11                                                      |
-| `desktop_type`       | Type text into the focused window on `DISPLAY=:99`, and press Return when `pressEnter` is set |
-| `desktop_shell`      | Execute shell commands inside the desktop VM                                                  |
-| `desktop_file`       | Read or write the guest path the caller passes                                                |
-| `desktop_snapshot`   | List, create, and restore VM snapshots                                                        |
+| Tool                 | Purpose                                                                                |
+| -------------------- | -------------------------------------------------------------------------------------- |
+| `desktop_status`     | Inspect desktop runtime state and takeover lock                                        |
+| `desktop_browser`    | Drive the desktop browser                                                              |
+| `desktop_ui`         | Inspect and interact with Linux UI elements                                            |
+| `desktop_screenshot` | Capture a screenshot of the desktop                                                    |
+| `desktop_click`      | Coordinate pointer click fallback                                                      |
+| `desktop_type`       | Type text into the focused window, and press Return when `pressEnter` is set           |
+| `desktop_shell`      | Execute shell commands inside the desktop                                              |
+| `desktop_file`       | Read or write the guest path the caller passes                                         |
+| `desktop_snapshot`   | List, create, and restore desktop snapshots                                            |
+| `request_human`      | Ask the person to finish 2FA, a captcha, SSO, a push approval, or a passkey            |
+| `check_human_status` | Read pending, resolved, declined, or expired for one help request                      |
+| `submit_code`        | Type a 2FA code for one pending help request. The code is not written to the audit log |
 
 Connect any MCP-compatible client to your deployment's `/mcp` endpoint:
 
@@ -289,13 +292,13 @@ Pre-commit hooks (Husky + `lint-staged`) automatically run `oxlint` and `oxfmt` 
 
 ## Documentation
 
-- [CONTRIBUTING.md](CONTRIBUTING.md) — Local setup, scripts, and pull request rules
-- [PRODUCT.md](PRODUCT.md) — Product thesis, user flows, and design principles
-- [CHANGELOG.md](CHANGELOG.md) — Required before a PR. Each entry needs a Reason and a Progress line
-- [infra/e2b/README.md](infra/e2b/README.md) — Self-hosted E2B Embed setup notes
-- [infra/e2b/desktop-template/README.md](infra/e2b/desktop-template/README.md) — `kompyutah-desktop` image stack and build guide
-- [docs/deploy.md](docs/deploy.md) — One image per process, env names, and the internal network
-- [AGENTS.md](AGENTS.md) — Next.js notes for coding agents
+- [CONTRIBUTING.md](CONTRIBUTING.md): Local setup, scripts, and pull request rules
+- [PRODUCT.md](PRODUCT.md): Product thesis, user flows, and design principles
+- [CHANGELOG.md](CHANGELOG.md): Required before a PR. Each entry needs a Reason and a Progress line
+- [infra/e2b/README.md](infra/e2b/README.md): Self-hosted E2B Embed setup notes
+- [infra/e2b/desktop-template/README.md](infra/e2b/desktop-template/README.md): `kompyutah-desktop` image stack and build guide
+- [docs/deploy.md](docs/deploy.md): One image per process, env names, and the internal network
+- [AGENTS.md](AGENTS.md): Next.js notes for coding agents
 
 ## License
 
