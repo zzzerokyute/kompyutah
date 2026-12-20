@@ -33,6 +33,8 @@ function buildFallbackDesktop(
       planId: "free",
       planName: PLAN_CATALOG.free.name,
       subscriptionStatus: null,
+      rail: null,
+      endsAt: null,
       source: "free",
       sourceOrganizationId: null,
       seats: null,
@@ -43,7 +45,6 @@ function buildFallbackDesktop(
       },
     },
     runtimeConfigured: false,
-    stripeConfigured: false,
     mcpUrl: MCP_PATH,
     owner: {
       id: userId,

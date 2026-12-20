@@ -1,36 +1,12 @@
 "use client"
 
-import {
-  type BillingAdapter,
-  type BillingInterval,
-  type BillingPlan,
-  type BillingScope,
-  followBillingAction,
-  billingPlugin
-} from "@better-auth-ui/core/plugins/billing"
-import { useAuth, useAuthPlugin, useSession } from "@better-auth-ui/react"
-import {
-  useBillingCheckout,
-  useBillingPlans,
-  useBillingPortal,
-  useBillingState,
-  useCancelBillingSubscription,
-  useRestoreBillingSubscription,
-  useUpdateBillingSeats
-} from "@better-auth-ui/react/plugins/billing"
-import { Check, CreditCard, ExternalLink, RotateCcw, X } from "lucide-react"
-import { useState } from "react"
+import { useMutation, useQuery } from "@tanstack/react-query"
+import { CreditCard, ExternalLink } from "lucide-react"
+import dynamic from "next/dynamic"
+import { useEffect, useState } from "react"
+import { toast } from "sonner"
 
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogMedia,
-  AlertDialogTitle
-} from "@/components/ui/alert-dialog"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -39,477 +15,509 @@ import {
   CardDescription,
   CardFooter,
   CardHeader,
-  CardTitle
+  CardTitle,
 } from "@/components/ui/card"
 import { Field, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Progress } from "@/components/ui/progress"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue
-} from "@/components/ui/select"
 import { Spinner } from "@/components/ui/spinner"
-import { cn } from "cn"
+import { readApiError } from "@/lib/billing/api-error"
+import { kompTxUrl } from "@/lib/billing/chains"
+import {
+  PENDING_MAX_MS,
+  clearPending,
+  planEnd,
+  planEndMoved,
+  readPending,
+  savePending,
+  type PendingCheckout,
+} from "@/lib/billing/pending"
+import { formatUsd } from "@/lib/billing/price"
+import { api } from "@/lib/eden"
+import type { BillingSummaryResponse } from "@/server/routes/billing"
 
-type SubscriptionAction = "cancel" | "restore"
+import { KompCardHeader } from "./komp-card-header"
 
-export type BillingSettingsProps = {
-  adapter: BillingAdapter
-  scope: BillingScope
-  className?: string
+type Summary = BillingSummaryResponse
+type Offers = NonNullable<Summary["offers"]>
+
+const POLL_MS = 4000
+
+const KompCheckout = dynamic(
+  () => import("./komp-pay").then((mod) => mod.KompCheckout),
+  {
+    ssr: false,
+    loading: () => (
+      <Card>
+        <KompCardHeader discountBps={null} />
+        <CardContent className="flex min-h-40 items-center justify-center">
+          <Spinner />
+          <span className="sr-only">Loading wallet</span>
+        </CardContent>
+      </Card>
+    ),
+  }
+)
+
+async function fetchSummary(
+  organizationId: string | undefined,
+  fresh: boolean
+): Promise<Summary> {
+  const res = await api.billing.summary.get({
+    query: {
+      ...(organizationId ? { organizationId } : {}),
+      ...(fresh ? { fresh: "1" as const } : {}),
+    },
+  })
+  if (res.error || !res.data) {
+    throw new Error(readApiError(res.error, "Billing could not be loaded."))
+  }
+  // Eden types this route's data as {}; the response schema is SummarySchema.
+  return res.data as Summary
 }
 
-const formatPrice = (amount: number, currency: string) => {
-  const fractionDigits =
-    new Intl.NumberFormat(undefined, {
-      style: "currency",
-      currency
-    }).resolvedOptions().maximumFractionDigits ?? 2
-  const divisor = 10 ** fractionDigits
-
-  return new Intl.NumberFormat(undefined, {
-    style: "currency",
-    currency,
-    maximumFractionDigits: amount % divisor === 0 ? 0 : fractionDigits
-  }).format(amount / divisor)
-}
-
-const availableIntervals = (plans: BillingPlan[]) =>
-  Array.from(
-    new Set(plans.flatMap((plan) => plan.prices.map((price) => price.interval)))
+function formatDate(iso: string): string {
+  return new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(
+    new Date(iso)
   )
+}
 
-function PlanCard({
-  plan,
-  interval,
-  currentPlanId,
-  isPending,
-  onChoose
-}: {
-  plan: BillingPlan
-  interval: BillingInterval
-  currentPlanId?: string
-  isPending: boolean
-  onChoose: (plan: BillingPlan, priceId: string) => void
-}) {
-  const { localization } = useAuthPlugin(billingPlugin)
-  const price = plan.prices.find((entry) => entry.interval === interval)
-  if (!price) return null
-  const isCurrent = currentPlanId === plan.id
-  const suffix =
-    price.interval === "month"
-      ? localization.perMonth
-      : price.interval === "year"
-        ? localization.perYear
-        : localization.oneTime
+function CurrentPlan({ summary }: { summary: Summary }) {
+  const current = summary.current
+  const planName = current
+    ? current.plan === "team"
+      ? "Team"
+      : "Personal"
+    : "Free"
+  const usage =
+    summary.scope === "organization" && summary.organization
+      ? [
+          {
+            id: "seats",
+            label: "Team seats",
+            used: summary.organization.memberCount,
+            limit: summary.organization.seatsLimit,
+          },
+        ]
+      : [
+          {
+            id: "mcp",
+            label: "MCP tool calls today",
+            used: summary.entitlement.usage.mcpCallsToday,
+            limit: summary.entitlement.limits.dailyMcpCallsLimit,
+          },
+          {
+            id: "snapshots",
+            label: "Desktop snapshots",
+            used: summary.entitlement.usage.snapshotCount,
+            limit: summary.entitlement.limits.maxSnapshots,
+          },
+        ]
 
   return (
-    <Card
-      className={cn(
-        "relative h-full",
-        plan.highlighted && "border-primary/50 bg-primary/5"
-      )}
-    >
+    <Card>
       <CardHeader>
         <div className="flex items-start justify-between gap-3">
-          <div className="flex min-w-0 flex-col gap-1">
-            <CardTitle>{plan.name}</CardTitle>
-            {plan.description && (
-              <CardDescription>{plan.description}</CardDescription>
-            )}
+          <div className="flex flex-col gap-1">
+            <CardTitle>Current plan</CardTitle>
+            <CardDescription data-testid="billing-current-plan">
+              {current
+                ? `${planName}, paid through ${formatDate(current.endsAt)}.`
+                : "Free."}
+            </CardDescription>
           </div>
-          {plan.highlighted && <Badge>{localization.popular}</Badge>}
+          {current && (
+            <Badge variant="secondary" data-testid="billing-current-rail">
+              {current.rail === "komp" ? "$KOMP" : "Card"}
+            </Badge>
+          )}
         </div>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-4">
+        {usage.map((row) => (
+          <div key={row.id} className="flex flex-col gap-2">
+            <div className="flex items-center justify-between gap-3 text-sm">
+              <span className="font-medium">{row.label}</span>
+              <span className="text-muted-foreground tabular-nums">
+                {row.limit === null
+                  ? `${row.used} · unlimited`
+                  : `${row.used} / ${row.limit}`}
+              </span>
+            </div>
+            <Progress
+              value={
+                row.limit ? Math.min(100, (row.used / row.limit) * 100) : 0
+              }
+              aria-label={row.label}
+            />
+          </div>
+        ))}
+      </CardContent>
+    </Card>
+  )
+}
+
+function Waiting({
+  pending,
+  onStop,
+}: {
+  pending: PendingCheckout
+  onStop: () => void
+}) {
+  const txUrl =
+    pending.txHash && pending.chainId
+      ? kompTxUrl(pending.chainId, pending.txHash)
+      : null
+  return (
+    <Alert data-testid="billing-waiting">
+      <Spinner />
+      <AlertTitle>Waiting for your payment to confirm</AlertTitle>
+      <AlertDescription className="flex flex-col gap-2">
+        {pending.txHash ? (
+          <>
+            <span>
+              Waiting for confirmations on Robinhood Chain. Your plan starts
+              when the payment service sees the transaction.
+            </span>
+            <span
+              className="font-mono text-xs break-all"
+              data-testid="billing-waiting-tx"
+            >
+              {txUrl ? (
+                <a
+                  href={txUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 underline underline-offset-4"
+                >
+                  {pending.txHash}
+                  <ExternalLink className="size-3" />
+                </a>
+              ) : (
+                pending.txHash
+              )}
+            </span>
+          </>
+        ) : (
+          <span>This page updates when the card payment lands.</span>
+        )}
+        <span>
+          <Button variant="ghost" size="sm" onClick={onStop}>
+            Stop waiting
+          </Button>
+        </span>
+      </AlertDescription>
+    </Alert>
+  )
+}
+
+function PayWithCard({
+  organizationId,
+  summary,
+  offers,
+  busy,
+  onPaid,
+}: {
+  organizationId: string | undefined
+  summary: Summary
+  offers: Offers
+  busy: boolean
+  onPaid: () => void
+}) {
+  const isTeam = summary.plan === "team"
+  const memberCount = summary.organization?.memberCount ?? 1
+  const [seats, setSeats] = useState(Math.max(1, memberCount))
+  const priceCents = isTeam
+    ? offers.card.plans.team.priceCents
+    : offers.card.plans.personal.priceCents
+  const enabled = offers.card.enabled
+
+  const checkout = useMutation({
+    mutationFn: async () => {
+      const res = await api.billing.checkout.card.post({
+        ...(organizationId ? { organizationId } : {}),
+        ...(isTeam ? { seats } : {}),
+      })
+      if (res.error || !res.data) {
+        throw new Error(readApiError(res.error, "Card checkout failed."))
+      }
+      return (res.data as { checkoutUrl: string }).checkoutUrl
+    },
+    onSuccess: (checkoutUrl) => {
+      onPaid()
+      window.location.assign(checkoutUrl)
+    },
+  })
+
+  return (
+    <Card className={enabled ? undefined : "opacity-70"}>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <CreditCard className="size-4 text-muted-foreground" />
+          Pay with Card
+        </CardTitle>
+        <CardDescription>
+          {isTeam ? "Team" : "Personal"}, billed monthly.
+        </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-1 flex-col gap-4">
         <div>
-          <span className="text-2xl font-semibold tracking-tight">
-            {formatPrice(price.amount, price.currency)}
+          <span className="text-2xl font-semibold tracking-tight tabular-nums">
+            {formatUsd(priceCents)}
           </span>
-          <span className="ml-1 text-xs text-muted-foreground">{suffix}</span>
+          <span className="ml-1 text-xs text-muted-foreground">
+            {isTeam ? "per seat / month" : "/ month"}
+          </span>
         </div>
-        {plan.features?.length ? (
-          <ul className="flex flex-col gap-2 text-sm">
-            {plan.features.map((feature) => (
-              <li key={feature} className="flex items-start gap-2">
-                <Check className="mt-0.5 size-4 shrink-0 text-emerald-600" />
-                <span>{feature}</span>
-              </li>
-            ))}
-          </ul>
-        ) : null}
+        {isTeam && (
+          <Field className="max-w-40">
+            <FieldLabel htmlFor="billing-seats">Seats</FieldLabel>
+            <Input
+              id="billing-seats"
+              type="number"
+              min={memberCount}
+              max={100}
+              value={seats}
+              onChange={(event) => {
+                setSeats(
+                  Math.max(memberCount, event.target.valueAsNumber || 1)
+                )
+              }}
+            />
+          </Field>
+        )}
+        {!enabled && (
+          <p className="text-sm text-muted-foreground">
+            Card payments are unavailable right now.
+          </p>
+        )}
+        {checkout.error && (
+          <p className="text-sm text-destructive">{checkout.error.message}</p>
+        )}
       </CardContent>
       <CardFooter>
         <Button
           className="w-full"
-          variant={isCurrent ? "outline" : "default"}
-          disabled={isCurrent || isPending}
+          disabled={!enabled || busy || checkout.isPending}
           onClick={() => {
-            onChoose(plan, price.id)
+            checkout.mutate()
           }}
         >
-          {isCurrent ? localization.currentPlan : localization.choosePlan}
+          {checkout.isPending ? <Spinner /> : <CreditCard />}
+          Pay with Card
         </Button>
       </CardFooter>
     </Card>
   )
 }
 
-function SeatsEditor({
-  seats,
-  isPending,
-  onSave
+function PayWithKomp({
+  summary,
+  offers,
+  busy,
+  onSent,
 }: {
-  seats: number
-  isPending: boolean
-  onSave: (seats: number) => void
+  summary: Summary
+  offers: Offers
+  busy: boolean
+  onSent: (txHash: `0x${string}`, chainId: number) => void
 }) {
-  const { localization } = useAuthPlugin(billingPlugin)
-  const [value, setValue] = useState(seats)
-
+  const komp =
+    offers.komp.enabled && offers.komp.plans.includes("personal")
+      ? offers.komp
+      : null
+  if (summary.plan === "personal" && komp) {
+    return (
+      <KompCheckout
+        komp={komp}
+        cardCents={offers.card.plans.personal.priceCents}
+        busy={busy}
+        onSent={onSent}
+      />
+    )
+  }
   return (
-    <div className="flex items-end gap-2">
-      <Field className="max-w-40">
-        <FieldLabel htmlFor="billing-seats">{localization.seats}</FieldLabel>
-        <Input
-          id="billing-seats"
-          type="number"
-          min={1}
-          value={value}
-          onChange={(event) => {
-            setValue(Math.max(1, event.target.valueAsNumber || 1))
+    <Card className="opacity-70">
+      <KompCardHeader discountBps={null} />
+      <CardContent className="flex flex-1 flex-col gap-4">
+        <p className="text-sm text-muted-foreground">
+          {summary.plan === "personal"
+            ? "$KOMP payments are unavailable right now."
+            : "$KOMP pays for Personal only. Team is paid by card."}
+        </p>
+      </CardContent>
+    </Card>
+  )
+}
+
+function Checkout({
+  organizationId,
+  summary,
+  busy,
+  onStart,
+}: {
+  organizationId: string | undefined
+  summary: Summary
+  busy: boolean
+  onStart: (next: Pick<PendingCheckout, "rail" | "txHash" | "chainId">) => void
+}) {
+  if (!summary.billingConfigured) {
+    return (
+      <Alert>
+        <AlertTitle>Billing is not set up on this server</AlertTitle>
+        <AlertDescription>
+          Paid plans are not available here. Everyone is on the Free plan.
+        </AlertDescription>
+      </Alert>
+    )
+  }
+  if (!summary.canManage) {
+    return (
+      <Alert>
+        <AlertTitle>Ask an owner or admin</AlertTitle>
+        <AlertDescription>
+          Only an owner or admin can change this organization&apos;s plan.
+        </AlertDescription>
+      </Alert>
+    )
+  }
+  if (!summary.offers) {
+    return (
+      <Alert>
+        <AlertTitle>Checkout is unavailable right now</AlertTitle>
+        <AlertDescription>Try again in a minute.</AlertDescription>
+      </Alert>
+    )
+  }
+  return (
+    <section
+      className="flex flex-col gap-3"
+      aria-labelledby="billing-pay-heading"
+    >
+      <h3 id="billing-pay-heading" className="text-sm font-semibold">
+        {summary.current ? "Extend your plan" : "Upgrade"}
+      </h3>
+      <div className="grid gap-3 md:grid-cols-2">
+        <PayWithCard
+          organizationId={organizationId}
+          summary={summary}
+          offers={summary.offers}
+          busy={busy}
+          onPaid={() => {
+            onStart({ rail: "card" })
           }}
         />
-      </Field>
-      <Button
-        size="sm"
-        variant="outline"
-        disabled={isPending || value === seats}
-        onClick={() => {
-          onSave(value)
-        }}
-      >
-        {isPending && <Spinner />}
-        {localization.updateSeats}
-      </Button>
-    </div>
+        <PayWithKomp
+          summary={summary}
+          offers={summary.offers}
+          busy={busy}
+          onSent={(txHash, chainId) => {
+            onStart({ rail: "komp", txHash, chainId })
+          }}
+        />
+      </div>
+    </section>
   )
 }
 
 export function BillingSettings({
-  adapter,
-  scope,
-  className
-}: BillingSettingsProps) {
-  const { localization } = useAuthPlugin(billingPlugin)
-  const plans = useBillingPlans(adapter, scope)
-  const state = useBillingState(adapter, scope)
-  const checkout = useBillingCheckout(adapter, scope)
-  const portal = useBillingPortal(adapter, scope)
-  const cancelSubscription = useCancelBillingSubscription(adapter, scope)
-  const restoreSubscription = useRestoreBillingSubscription(adapter, scope)
-  const updateSeats = useUpdateBillingSeats(adapter, scope)
-  const [interval, setInterval] = useState<BillingInterval>("month")
-  const [action, setAction] = useState<SubscriptionAction>()
-  const subscription = state.data?.subscription
-  const intervals = availableIntervals(plans.data ?? [])
-  const resolvedInterval = intervals.includes(interval)
-    ? interval
-    : (intervals[0] ?? "month")
-  const isActionPending =
-    cancelSubscription.isPending || restoreSubscription.isPending
+  organizationId,
+}: {
+  organizationId?: string
+}) {
+  const scope = organizationId ? `organization:${organizationId}` : "user"
+  const [pending, setPending] = useState<PendingCheckout | null>(null)
 
-  const handleAction = () => {
-    if (!subscription || !action) return
-    const mutation =
-      action === "cancel" ? cancelSubscription : restoreSubscription
-    mutation.mutate(subscription.id, {
-      onSuccess: (result) => {
-        setAction(undefined)
-        followBillingAction(result)
-      }
-    })
+  useEffect(() => {
+    setPending(readPending(scope))
+  }, [scope])
+
+  const polling = pending !== null
+  const summary = useQuery({
+    queryKey: ["billing-summary", scope],
+    queryFn: () => fetchSummary(organizationId, polling),
+    refetchInterval: polling ? POLL_MS : false,
+  })
+
+  useEffect(() => {
+    if (!pending || !summary.data) return
+    if (planEndMoved(summary.data.current?.endsAt, pending.endsAtBefore)) {
+      clearPending()
+      setPending(null)
+      toast.success("Payment received. Your plan is active.")
+    } else if (Date.now() - pending.startedAt > PENDING_MAX_MS) {
+      clearPending()
+      setPending(null)
+      toast.info("No payment has landed yet. It shows here once it confirms.")
+    }
+  }, [pending, summary.data])
+
+  const start = (next: Pick<PendingCheckout, "rail" | "txHash" | "chainId">) => {
+    const value: PendingCheckout = {
+      ...next,
+      scope,
+      startedAt: Date.now(),
+      endsAtBefore: planEnd(summary.data?.current?.endsAt),
+    }
+    savePending(value)
+    setPending(value)
   }
 
   return (
-    <div className={cn("flex flex-col gap-6", className)}>
+    <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-1">
-        <h2 className="text-base font-semibold">{localization.billing}</h2>
+        <h2 className="text-base font-semibold">Billing</h2>
         <p className="text-sm text-muted-foreground">
-          {localization.billingDescription}
+          {organizationId
+            ? "The Team plan for this organization."
+            : "Your Personal plan."}
         </p>
       </div>
 
-      <Card>
-        <CardHeader>
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <CardTitle>{localization.subscription}</CardTitle>
-              <CardDescription>
-                {subscription
-                  ? (subscription.planName ?? subscription.planId)
-                  : localization.noSubscriptionDescription}
-              </CardDescription>
-            </div>
-            {subscription && (
-              <Badge variant="secondary">{subscription.status}</Badge>
-            )}
-          </div>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-4">
-          {state.isPending ? (
-            <div className="flex min-h-20 items-center justify-center">
-              <Spinner />
-              <span className="sr-only">{localization.loadingBilling}</span>
-            </div>
-          ) : subscription ? (
-            <>
-              {subscription.currentPeriodEnd && (
-                <p className="text-sm text-muted-foreground">
-                  {(subscription.cancelAtPeriodEnd
-                    ? localization.endsOn
-                    : localization.renewsOn
-                  ).replace(
-                    "{{date}}",
-                    new Intl.DateTimeFormat(undefined, {
-                      dateStyle: "medium"
-                    }).format(subscription.currentPeriodEnd)
-                  )}
-                </p>
-              )}
-              {typeof subscription.seats === "number" &&
-                adapter.supports.seats && (
-                  <SeatsEditor
-                    key={subscription.id}
-                    seats={subscription.seats}
-                    isPending={updateSeats.isPending}
-                    onSave={(seats) => {
-                      updateSeats.mutate(
-                        { subscriptionId: subscription.id, seats },
-                        { onSuccess: followBillingAction }
-                      )
-                    }}
-                  />
-                )}
-            </>
-          ) : (
-            <p className="text-sm text-muted-foreground">
-              {localization.noSubscription}
-            </p>
-          )}
-        </CardContent>
-        <CardFooter className="flex-wrap gap-2">
-          <Button
-            variant="outline"
-            disabled={portal.isPending}
-            onClick={() => {
-              portal.mutate(undefined, { onSuccess: followBillingAction })
-            }}
-          >
-            {portal.isPending ? <Spinner /> : <ExternalLink />}
-            {localization.manageBilling}
-          </Button>
-          {subscription?.cancelAtPeriodEnd && adapter.supports.restore ? (
-            <Button
-              variant="outline"
-              onClick={() => {
-                setAction("restore")
-              }}
-            >
-              <RotateCcw />
-              {localization.restoreSubscription}
-            </Button>
-          ) : subscription && adapter.supports.cancel ? (
-            <Button
-              variant="ghost"
-              onClick={() => {
-                setAction("cancel")
-              }}
-            >
-              <X />
-              {localization.cancelSubscription}
-            </Button>
-          ) : null}
-        </CardFooter>
-      </Card>
-
-      {state.data?.usage.length ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>{localization.usage}</CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-4">
-            {state.data.usage.map((usage) => (
-              <div key={usage.id} className="flex flex-col gap-2">
-                <div className="flex items-center justify-between gap-3 text-sm">
-                  <span className="font-medium">{usage.label}</span>
-                  <span className="text-muted-foreground">
-                    {usage.limit
-                      ? `${usage.used} / ${usage.limit}${usage.unit ? ` ${usage.unit}` : ""}`
-                      : localization.used.replace(
-                          "{{used}}",
-                          String(usage.used)
-                        )}
-                  </span>
-                </div>
-                <Progress
-                  value={
-                    usage.limit
-                      ? Math.min(100, (usage.used / usage.limit) * 100)
-                      : 0
-                  }
-                  aria-label={usage.label}
-                />
-              </div>
-            ))}
-          </CardContent>
-        </Card>
-      ) : null}
-
-      <section
-        className="flex flex-col gap-3"
-        aria-labelledby="billing-plans-heading"
-      >
-        <div className="flex items-end justify-between gap-3">
-          <h3 id="billing-plans-heading" className="text-sm font-semibold">
-            {localization.plans}
-          </h3>
-          {intervals.length > 1 && (
-            <Select
-              value={resolvedInterval}
-              onValueChange={(value) => {
-                const nextInterval = intervals.find(
-                  (candidateInterval) => candidateInterval === value
-                )
-                if (nextInterval) setInterval(nextInterval)
-              }}
-            >
-              <SelectTrigger className="w-36" aria-label={localization.plans}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {intervals.map((entry) => (
-                  <SelectItem key={entry} value={entry}>
-                    {entry === "month"
-                      ? localization.perMonth
-                      : entry === "year"
-                        ? localization.perYear
-                        : localization.oneTime}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          )}
+      {summary.isPending ? (
+        <div className="flex min-h-40 items-center justify-center">
+          <Spinner />
+          <span className="sr-only">Loading billing</span>
         </div>
-        {plans.isPending ? (
-          <div className="flex min-h-40 items-center justify-center">
-            <Spinner />
-            <span className="sr-only">{localization.loadingBilling}</span>
-          </div>
-        ) : (
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-            {plans.data?.map((plan) => (
-              <PlanCard
-                key={plan.id}
-                plan={plan}
-                interval={resolvedInterval}
-                currentPlanId={subscription?.planId}
-                isPending={checkout.isPending}
-                onChoose={(selectedPlan, priceId) => {
-                  checkout.mutate(
-                    {
-                      planId: selectedPlan.id,
-                      priceId,
-                      seats: selectedPlan.seatBased ? 1 : undefined
-                    },
-                    { onSuccess: followBillingAction }
-                  )
-                }}
-              />
-            ))}
-          </div>
-        )}
-      </section>
-
-      <AlertDialog
-        open={Boolean(action)}
-        onOpenChange={(open) => {
-          if (!open) {
-            setAction(undefined)
-          }
-        }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogMedia>
-              <CreditCard />
-            </AlertDialogMedia>
-            <AlertDialogTitle>
-              {action === "cancel"
-                ? localization.cancelSubscriptionTitle
-                : localization.restoreSubscriptionTitle}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {action === "cancel"
-                ? localization.cancelSubscriptionDescription
-                : localization.restoreSubscriptionDescription}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={isActionPending}>
-              {localization.cancel}
-            </AlertDialogCancel>
-            <Button
-              type="button"
-              variant={action === "cancel" ? "destructive" : "default"}
-              disabled={isActionPending}
-              onClick={handleAction}
-            >
-              {isActionPending && <Spinner />}
-              {localization.confirm}
-            </Button>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      ) : summary.error ? (
+        <Alert variant="destructive">
+          <AlertTitle>Billing could not be loaded</AlertTitle>
+          <AlertDescription>{summary.error.message}</AlertDescription>
+        </Alert>
+      ) : (
+        <>
+          {pending && (
+            <Waiting
+              pending={pending}
+              onStop={() => {
+                clearPending()
+                setPending(null)
+              }}
+            />
+          )}
+          <CurrentPlan summary={summary.data} />
+          <Checkout
+            organizationId={organizationId}
+            summary={summary.data}
+            busy={pending !== null}
+            onStart={start}
+          />
+        </>
+      )}
     </div>
   )
 }
 
-export function UserBillingSettings(
-  props: Omit<BillingSettingsProps, "adapter" | "scope">
-) {
-  const { authClient } = useAuth()
-  const { data: session } = useSession(authClient)
-  const { adapter } = useAuthPlugin(billingPlugin)
-  if (!session?.user.id) return null
-  return (
-    <BillingSettings
-      {...props}
-      adapter={adapter}
-      scope={{ type: "user", userId: session.user.id }}
-    />
-  )
+export function UserBillingSettings() {
+  return <BillingSettings />
 }
 
 export function OrganizationBillingSettings({
   organizationId,
-  organizationSlug,
-  ...props
-}: Omit<BillingSettingsProps, "adapter" | "scope"> & {
+}: {
   organizationId: string
   organizationSlug: string
 }) {
-  const { adapter } = useAuthPlugin(billingPlugin)
-  if (!organizationId || !organizationSlug) return null
-
-  return (
-    <BillingSettings
-      {...props}
-      adapter={adapter}
-      scope={{ type: "organization", organizationId, organizationSlug }}
-    />
-  )
+  if (!organizationId) return null
+  return <BillingSettings organizationId={organizationId} />
 }

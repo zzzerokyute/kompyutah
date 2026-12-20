@@ -31,10 +31,11 @@ export default function PrivacyPage() {
             email link. Password sign-up is not offered.
           </li>
           <li>
-            <strong>Billing metadata:</strong> subscription status, plan tier,
-            and Stripe customer/subscription IDs. Full payment card numbers are
-            handled directly by Stripe and are never stored on Kompyutah
-            servers.
+            <strong>Billing metadata:</strong> plan tier, seat count, how a plan
+            was paid (card or $KOMP), and the date it is paid through. Full
+            payment card numbers are handled by our card payment provider and
+            are never stored on Kompyutah servers. $KOMP payments are public
+            transactions on Robinhood Chain.
           </li>
           <li>
             <strong>Workspace &amp; operational telemetry:</strong> desktop
@@ -53,8 +54,10 @@ export default function PrivacyPage() {
         </p>
         <p className="mt-2.5">
           The live desktop view is sent over an authenticated connection so you
-          can watch your desktop. Kompyutah does not sell, share, or use your
-          private desktop files, browser sessions, or live view frames to train
+          can watch your desktop. Teammates can watch a shared desktop. Taking
+          control of someone else&apos;s desktop needs a team plan, which is not
+          available yet. Kompyutah does not sell, share, or use your private
+          desktop files, browser sessions, or live view frames to train
           third-party AI models.
         </p>
       </section>
@@ -74,6 +77,10 @@ export default function PrivacyPage() {
             <strong>Personal:</strong> 30 days in the audit list, when that plan
             is active.
           </li>
+          <li>
+            <strong>Team:</strong> 90 days in the audit list, when that plan is
+            active.
+          </li>
         </ul>
       </section>
 
@@ -81,7 +88,7 @@ export default function PrivacyPage() {
         <h2>4. third-party subprocessors</h2>
         <p>
           We rely on vetted infrastructure and service providers strictly to
-          deliver the product, including Stripe for billing,
+          deliver the product, including a card payment provider for billing,
           cloud/virtualization infrastructure for hosting isolated desktops, and
           any OAuth provider you explicitly authorize (such as X / Twitter).
         </p>
@@ -91,8 +98,8 @@ export default function PrivacyPage() {
         <h2>5. deletion, export &amp; your rights</h2>
         <p>
           You can pause your desktop and delete desktop snapshots from your
-          desktop page. To request full account deletion or a copy
-          of your personal data, email{" "}
+          desktop page. To request full account deletion or a copy of your
+          personal data, email{" "}
           <a
             href="mailto:contact@kompyutah.com"
             className="text-[var(--accent-cobalt)] underline underline-offset-4"

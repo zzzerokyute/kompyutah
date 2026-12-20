@@ -78,6 +78,28 @@ const PLANS: readonly Plan[] = [
     primary: true,
     locked: true,
   },
+  {
+    id: "team",
+    name: "team",
+    price: "$39",
+    cadence: "per seat, per month, planned",
+    note: "",
+    blurb: "one desktop per member, with shared watch. not available yet.",
+    featuresPrefix: "everything in personal, plus",
+    features: [
+      "1 persistent cloud desktop per team member",
+      "shared live view and admin handoff",
+      "25 snapshots per desktop",
+      "unlimited mcp calls and role controls",
+      "90-day audit log and team workspaces",
+    ],
+    cta: "coming later",
+    href: "/auth/sign-up",
+    signedInCta: "coming later",
+    signedInHref: "/organization/billing",
+    primary: false,
+    locked: true,
+  },
 ]
 
 export function Pricing() {
@@ -100,7 +122,7 @@ export function Pricing() {
 
           <StaggerGroup
             stagger={0.07}
-            className="mx-auto grid max-w-3xl grid-cols-1 items-stretch gap-5 lg:grid-cols-2"
+            className="grid grid-cols-1 items-stretch gap-5 lg:grid-cols-3"
           >
             {PLANS.map((plan) => {
               const card = (

@@ -1,5 +1,4 @@
 import { oauthProviderClient } from "@better-auth/oauth-provider/client"
-import { stripeClient } from "@better-auth/stripe/client"
 import {
   emailOTPClient,
   magicLinkClient,
@@ -20,9 +19,6 @@ export const authClient = createAuthClient({
       teams: {
         enabled: true,
       },
-    }),
-    stripeClient({
-      subscription: true,
     }),
   ],
 })
