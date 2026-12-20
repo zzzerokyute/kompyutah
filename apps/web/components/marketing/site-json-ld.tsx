@@ -26,7 +26,7 @@ export function SiteJsonLd() {
             price: "0",
             priceCurrency: "USD",
             description:
-              "One cloud desktop on the free plan. Personal billing is not available yet.",
+              "One cloud desktop on the free plan. Personal is available now with $KOMP. Card billing and Team plans are coming later.",
           },
         ],
       },

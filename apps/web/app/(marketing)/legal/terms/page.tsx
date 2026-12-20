@@ -15,7 +15,7 @@ export default function TermsPage() {
       filename="terms.md"
       title="terms of service"
       subtitle="rules for using kompyutah cloud desktops and mcp endpoints."
-      lastUpdated="Dec 19, 2026"
+      lastUpdated="Dec 20, 2026"
     >
       <section>
         <h2>1. the service</h2>
@@ -71,8 +71,9 @@ export default function TermsPage() {
         <h2>4. plans, trials &amp; billing</h2>
         <p>
           Kompyutah currently offers a free plan with 1000 MCP tool calls per
-          day. The desktop pauses after 20 minutes idle. Paid plans are not
-          available yet.
+          day. The desktop pauses after 20 minutes idle. Personal is available
+          now and is paid with $KOMP. Card billing and Team plans are coming
+          later.
         </p>
       </section>
 

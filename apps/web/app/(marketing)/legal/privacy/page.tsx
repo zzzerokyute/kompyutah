@@ -15,7 +15,7 @@ export default function PrivacyPage() {
       filename="privacy.md"
       title="privacy policy"
       subtitle="how kompyutah handles your account details, isolated cloud desktop state, and session audit logs."
-      lastUpdated="Dec 19, 2026"
+      lastUpdated="Dec 20, 2026"
     >
       <section>
         <h2>1. information we collect</h2>
@@ -32,10 +32,11 @@ export default function PrivacyPage() {
           </li>
           <li>
             <strong>Billing metadata:</strong> plan tier, seat count, how a plan
-            was paid (card or $KOMP), and the date it is paid through. Full
-            payment card numbers are handled by our card payment provider and
-            are never stored on Kompyutah servers. $KOMP payments are public
-            transactions on Robinhood Chain.
+            was paid (card or $KOMP), and the date it is paid through. Personal
+            is paid with $KOMP today. Those payments are public transactions on
+            Robinhood Chain. Card billing is coming later. When it is available,
+            full payment card numbers are handled by our card payment provider
+            and are never stored on Kompyutah servers.
           </li>
           <li>
             <strong>Workspace &amp; operational telemetry:</strong> desktop
@@ -88,9 +89,11 @@ export default function PrivacyPage() {
         <h2>4. third-party subprocessors</h2>
         <p>
           We rely on vetted infrastructure and service providers strictly to
-          deliver the product, including a card payment provider for billing,
-          cloud/virtualization infrastructure for hosting isolated desktops, and
-          any OAuth provider you explicitly authorize (such as X / Twitter).
+          deliver the product, including on-chain $KOMP payments for Personal
+          billing, cloud/virtualization infrastructure for hosting isolated
+          desktops, and any OAuth provider you explicitly authorize (such as X /
+          Twitter). Card billing is coming later and will use a card payment
+          provider.
         </p>
       </section>
 

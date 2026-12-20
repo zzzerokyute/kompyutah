@@ -59,10 +59,10 @@ const PLANS: readonly Plan[] = [
   {
     id: "personal",
     name: "personal",
-    price: "$19",
-    cadence: "per month, planned",
-    note: "",
-    blurb: "for daily agent work. not available yet.",
+    price: "100,000",
+    cadence: "$KOMP per month",
+    note: "15% off the $19/mo card rate. card checkout coming soon.",
+    blurb: "for daily agent work. live now with $KOMP.",
     featuresPrefix: "everything in free, plus",
     features: [
       "1 cloud desktop with 2 cpu, 1.5 gb ram, and 8 gb disk",
@@ -71,12 +71,12 @@ const PLANS: readonly Plan[] = [
       "live view in your browser, and take over anytime",
       "30-day audit log",
     ],
-    cta: "coming later",
-    href: "/auth/sign-up",
-    signedInCta: "coming later",
-    signedInHref: "/desktop",
+    cta: "sign in to upgrade",
+    href: "/auth/sign-in?redirectTo=%2Fsettings%2Fbilling",
+    signedInCta: "upgrade to personal",
+    signedInHref: "/settings/billing",
     primary: true,
-    locked: true,
+    locked: false,
   },
   {
     id: "team",
@@ -116,7 +116,8 @@ export function Pricing() {
               start free
             </h2>
             <p className="mt-2.5 text-base text-white/90">
-              free is open now. paid plans are still in the works.
+              free is open now. personal is live with $KOMP. team is coming
+              later.
             </p>
           </Reveal>
 
