@@ -3,6 +3,7 @@ export async function register() {
   try {
     const { loadProcessSecrets } = await import("@kompyutah/secrets")
     await loadProcessSecrets()
+    await import("@/server/lib/observe")
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "secrets load failed"

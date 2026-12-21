@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Structured logs and Discord alerts**: `@kompyutah/observability` writes redacted JSON logs to stdout and, when `LOG_DIR` is writable, daily `app-YYYY-MM-DD.log` and `error-YYYY-MM-DD.log` files. A four-level Discord notifier routes `IMPORTANT`/`WARNING` to ops, `WARNING` with `channel: "security"` to security, `ERROR` to dev, and `FATAL` to ops and security, with optional role pings, a bounded in-memory dedupe window, and a 2.5 s fire-and-forget timeout. Web, host-agent, realtime, and scheduler boot the logger; web alerts on unhandled 5xx, desktop provisioning failures, auth 401/403 spikes, and billing sync failures.
+  - **Reason**: Process logs were unstructured `console` lines, and operators had no shared alert path for API, desktop, billing, or process crashes.
+  - **Progress**: Done. Unit tests cover dual output, `LOG_DIR` fallback, recursive redaction, Discord routing, dedupe, and webhook timeout/500 resilience. `pnpm typecheck` passed. `pnpm lint` passed. `pnpm test` passed, 309 tests, 308 passed, 1 skipped, 0 failures.
+
 ### Changed
 
 - **KOMP-only billing UI and public copy**: When card checkout is off and `$KOMP` is on, billing settings hide Pay with Card and use a single column. Team with card off shows that Team plans are coming soon and that Personal is available now with `$KOMP`. The two-column grid stays when both rails are on. The pricing page, FAQ, terms, and privacy policy say Personal is live with `$KOMP` (100,000 `$KOMP`/mo, 15% off the $19/mo card rate) and that card checkout and Team plans are coming later. Personal on the pricing page has a working sign-in / upgrade CTA.

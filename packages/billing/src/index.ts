@@ -5,6 +5,15 @@ import { createPaymentClient, type Grant, type PaymentClient } from "./service"
 export * from "./service"
 
 let client: PaymentClient | null | undefined
+let billingFailureHandler: ((detail: string) => void) | undefined
+
+export function onBillingFailure(handler: (detail: string) => void): void {
+  billingFailureHandler = handler
+}
+
+function noteBillingFailure(detail: string): void {
+  billingFailureHandler?.(detail)
+}
 
 /** The payment service client, or null when billing is not configured. */
 export function paymentService(): PaymentClient | null {
@@ -12,7 +21,17 @@ export function paymentService(): PaymentClient | null {
   const env = parseServerEnv(process.env)
   const url = env.PAYMENT_SERVICE_URL.trim()
   const token = env.PAYMENT_SERVICE_TOKEN.trim()
-  client = url && token ? createPaymentClient({ url, token }) : null
+  client =
+    url && token
+      ? createPaymentClient({
+          url,
+          token,
+          warn: (message) => {
+            console.warn(message)
+            noteBillingFailure(message)
+          },
+        })
+      : null
   return client
 }
 

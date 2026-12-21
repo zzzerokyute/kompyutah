@@ -46,7 +46,12 @@ const nextConfig: NextConfig = {
   turbopack: {
     root: repoRoot,
   },
-  serverExternalPackages: ["nats"],
+  serverExternalPackages: [
+    "nats",
+    "winston",
+    "winston-daily-rotate-file",
+    "@kompyutah/observability",
+  ],
   async headers() {
     const shared = transportSecurityHeaders({
       NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL,

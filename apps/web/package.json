@@ -26,6 +26,7 @@
     "@kompyutah/desktop": "workspace:*",
     "@kompyutah/domain": "workspace:*",
     "@kompyutah/guest": "workspace:*",
+    "@kompyutah/observability": "workspace:*",
     "@kompyutah/plans": "workspace:*",
     "@kompyutah/secrets": "workspace:*",
     "@modelcontextprotocol/server": "2.4.0",
