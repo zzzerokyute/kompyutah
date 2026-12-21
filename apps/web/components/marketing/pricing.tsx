@@ -59,7 +59,7 @@ const PLANS: readonly Plan[] = [
   {
     id: "personal",
     name: "personal",
-    price: "100,000",
+    price: "74,000",
     cadence: "$KOMP per month",
     note: "15% off the $19/mo card rate. card checkout coming soon.",
     blurb: "for daily agent work. live now with $KOMP.",
