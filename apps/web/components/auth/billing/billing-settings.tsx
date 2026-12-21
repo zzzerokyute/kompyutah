@@ -22,6 +22,7 @@ import { Input } from "@/components/ui/input"
 import { Progress } from "@/components/ui/progress"
 import { Spinner } from "@/components/ui/spinner"
 import { readApiError } from "@/lib/billing/api-error"
+import { checkoutRails, kompPaysPersonal } from "@/lib/billing/checkout-rails"
 import { kompTxUrl } from "@/lib/billing/chains"
 import {
   PENDING_MAX_MS,
@@ -230,8 +231,6 @@ function PayWithCard({
   const priceCents = isTeam
     ? offers.card.plans.team.priceCents
     : offers.card.plans.personal.priceCents
-  const enabled = offers.card.enabled
-
   const checkout = useMutation({
     mutationFn: async () => {
       const res = await api.billing.checkout.card.post({
@@ -250,7 +249,7 @@ function PayWithCard({
   })
 
   return (
-    <Card className={enabled ? undefined : "opacity-70"}>
+    <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <CreditCard className="size-4 text-muted-foreground" />
@@ -286,11 +285,6 @@ function PayWithCard({
             />
           </Field>
         )}
-        {!enabled && (
-          <p className="text-sm text-muted-foreground">
-            Card payments are unavailable right now.
-          </p>
-        )}
         {checkout.error && (
           <p className="text-sm text-destructive">{checkout.error.message}</p>
         )}
@@ -298,7 +292,7 @@ function PayWithCard({
       <CardFooter>
         <Button
           className="w-full"
-          disabled={!enabled || busy || checkout.isPending}
+          disabled={busy || checkout.isPending}
           onClick={() => {
             checkout.mutate()
           }}
@@ -322,10 +316,7 @@ function PayWithKomp({
   busy: boolean
   onSent: (txHash: `0x${string}`, chainId: number) => void
 }) {
-  const komp =
-    offers.komp.enabled && offers.komp.plans.includes("personal")
-      ? offers.komp
-      : null
+  const komp = kompPaysPersonal(offers.komp) ? offers.komp : null
   if (summary.plan === "personal" && komp) {
     return (
       <KompCheckout
@@ -347,6 +338,18 @@ function PayWithKomp({
         </p>
       </CardContent>
     </Card>
+  )
+}
+
+function TeamComingSoon() {
+  return (
+    <Alert data-testid="billing-team-coming-soon">
+      <AlertTitle>Team plans are coming soon</AlertTitle>
+      <AlertDescription>
+        Team is billed by card. Card billing is coming later. Personal is
+        available now with $KOMP.
+      </AlertDescription>
+    </Alert>
   )
 }
 
@@ -389,6 +392,12 @@ function Checkout({
       </Alert>
     )
   }
+  const rails = checkoutRails({
+    plan: summary.plan,
+    cardEnabled: summary.offers.card.enabled,
+    kompEnabled: summary.offers.komp.enabled,
+    kompPaysPersonal: kompPaysPersonal(summary.offers.komp),
+  })
   return (
     <section
       className="flex flex-col gap-3"
@@ -397,24 +406,35 @@ function Checkout({
       <h3 id="billing-pay-heading" className="text-sm font-semibold">
         {summary.current ? "Extend your plan" : "Upgrade"}
       </h3>
-      <div className="grid gap-3 md:grid-cols-2">
-        <PayWithCard
-          organizationId={organizationId}
-          summary={summary}
-          offers={summary.offers}
-          busy={busy}
-          onPaid={() => {
-            onStart({ rail: "card" })
-          }}
-        />
-        <PayWithKomp
-          summary={summary}
-          offers={summary.offers}
-          busy={busy}
-          onSent={(txHash, chainId) => {
-            onStart({ rail: "komp", txHash, chainId })
-          }}
-        />
+      <div
+        className={
+          rails.columns === 2 ? "grid gap-3 md:grid-cols-2" : "grid gap-3"
+        }
+        data-testid="billing-checkout-rails"
+        data-columns={rails.columns}
+      >
+        {rails.showCard ? (
+          <PayWithCard
+            organizationId={organizationId}
+            summary={summary}
+            offers={summary.offers}
+            busy={busy}
+            onPaid={() => {
+              onStart({ rail: "card" })
+            }}
+          />
+        ) : null}
+        {rails.showKomp ? (
+          <PayWithKomp
+            summary={summary}
+            offers={summary.offers}
+            busy={busy}
+            onSent={(txHash, chainId) => {
+              onStart({ rail: "komp", txHash, chainId })
+            }}
+          />
+        ) : null}
+        {rails.showTeamComingSoon ? <TeamComingSoon /> : null}
       </div>
     </section>
   )
