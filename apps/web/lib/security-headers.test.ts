@@ -8,6 +8,7 @@ const {
   microsandboxFrameSources,
   posthogCspSources,
   readPostHogClientConfig,
+  robinhoodRpcConnectSources,
   securityHeaders,
   vncDocumentContentSecurityPolicy,
 } = (await import(
@@ -210,6 +211,109 @@ test("a noVNC page can connect to the realtime websocket origin", () => {
   )
   assert.match(policy, /ws:\/\/localhost:3000/)
   assert.match(policy, /ws:\/\/localhost:3001/)
+})
+
+function connectSrcDirective(csp: string): string {
+  return (
+    csp
+      .split(";")
+      .map((part) => part.trim())
+      .find((part) => part.startsWith("connect-src ")) ?? ""
+  )
+}
+
+function productionCsp(env: Record<string, string | undefined>): string {
+  const headers = securityHeaders(
+    { BETTER_AUTH_URL: "https://kompyutah.example", ...env },
+    "production"
+  )
+  return (
+    headers.find((header) => header.key === "Content-Security-Policy")?.value ??
+    ""
+  )
+}
+
+test("unset NEXT_PUBLIC_ROBINHOOD_RPC_URL leaves connect-src unchanged", () => {
+  const baseline = connectSrcDirective(productionCsp({}))
+  assert.equal(
+    connectSrcDirective(
+      productionCsp({ NEXT_PUBLIC_ROBINHOOD_RPC_URL: undefined })
+    ),
+    baseline
+  )
+  assert.equal(
+    connectSrcDirective(productionCsp({ NEXT_PUBLIC_ROBINHOOD_RPC_URL: "  " })),
+    baseline
+  )
+  assert.deepEqual(robinhoodRpcConnectSources(undefined), [])
+  assert.deepEqual(robinhoodRpcConnectSources(""), [])
+  assert.equal(baseline, "connect-src 'self' https://kompyutah.example")
+})
+
+test("a Robinhood RPC URL adds only its origin to connect-src", () => {
+  const raw = "https://rpc-nightly.kompyutah.com/some/path?x=1"
+  assert.deepEqual(robinhoodRpcConnectSources(raw), [
+    "https://rpc-nightly.kompyutah.com",
+  ])
+  const csp = productionCsp({ NEXT_PUBLIC_ROBINHOOD_RPC_URL: raw })
+  const connectSrc = connectSrcDirective(csp)
+  assert.equal(
+    connectSrc,
+    "connect-src 'self' https://kompyutah.example https://rpc-nightly.kompyutah.com"
+  )
+  assert.doesNotMatch(connectSrc, /some\/path/)
+  assert.doesNotMatch(connectSrc, /\?x=1/)
+  assert.doesNotMatch(csp, /user:secret/)
+})
+
+test("RPC URLs with credentials contribute only the origin", () => {
+  const raw = "https://rpcuser:rpcpass@rpc-nightly.kompyutah.com/v1?key=abc"
+  assert.deepEqual(robinhoodRpcConnectSources(raw), [
+    "https://rpc-nightly.kompyutah.com",
+  ])
+  const connectSrc = connectSrcDirective(
+    productionCsp({ NEXT_PUBLIC_ROBINHOOD_RPC_URL: raw })
+  )
+  assert.match(connectSrc, /https:\/\/rpc-nightly\.kompyutah\.com/)
+  assert.doesNotMatch(connectSrc, /rpcuser/)
+  assert.doesNotMatch(connectSrc, /rpcpass/)
+  assert.doesNotMatch(connectSrc, /key=abc/)
+})
+
+test("an http Robinhood RPC URL adds its http origin", () => {
+  assert.deepEqual(robinhoodRpcConnectSources("http://127.0.0.1:8545/"), [
+    "http://127.0.0.1:8545",
+  ])
+})
+
+test("invalid or non-http(s) Robinhood RPC URLs are ignored", () => {
+  const baseline = connectSrcDirective(productionCsp({}))
+  for (const raw of [
+    "javascript:alert(1)",
+    "not-a-url",
+    "ftp://rpc.example.com",
+    "ws://rpc.example.com",
+  ]) {
+    assert.deepEqual(robinhoodRpcConnectSources(raw), [])
+    assert.equal(
+      connectSrcDirective(
+        productionCsp({ NEXT_PUBLIC_ROBINHOOD_RPC_URL: raw })
+      ),
+      baseline
+    )
+  }
+})
+
+test("a Robinhood RPC origin already in connect-src is not added twice", () => {
+  const csp = productionCsp({
+    NEXT_PUBLIC_REALTIME_URL: "https://rpc-nightly.kompyutah.com",
+    NEXT_PUBLIC_ROBINHOOD_RPC_URL:
+      "https://rpc-nightly.kompyutah.com/rpc?token=1",
+  })
+  const connectSrc = connectSrcDirective(csp)
+  const matches = connectSrc.match(/https:\/\/rpc-nightly\.kompyutah\.com/g)
+  assert.equal(matches?.length, 1)
+  assert.match(connectSrc, /wss:\/\/rpc-nightly\.kompyutah\.com/)
 })
 
 test("production connect-src includes the realtime origin when it is set", () => {

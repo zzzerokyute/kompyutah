@@ -89,6 +89,7 @@ export const PRIVATE_PATH_PREFIXES = [
 type EnvSource = PostHogPublicEnv & {
   NEXT_PUBLIC_APP_URL?: string
   NEXT_PUBLIC_REALTIME_URL?: string
+  NEXT_PUBLIC_ROBINHOOD_RPC_URL?: string
   BETTER_AUTH_URL?: string
   E2B_SANDBOX_URL?: string
   MICROSANDBOX_VNC_HOST?: string
@@ -171,6 +172,29 @@ export function realtimeConnectSources(raw: string | undefined): string[] {
   return [origin, websocketSource(url)]
 }
 
+export function robinhoodRpcConnectSources(raw: string | undefined): string[] {
+  const trimmed = raw?.trim()
+  if (!trimmed) return []
+  try {
+    const url = new URL(trimmed)
+    if (url.protocol !== "https:" && url.protocol !== "http:") return []
+    return [url.origin]
+  } catch {
+    return []
+  }
+}
+
+function uniqueConnectSources(sources: string[]): string[] {
+  const seen = new Set<string>()
+  const unique: string[] = []
+  for (const source of sources) {
+    if (!source || seen.has(source)) continue
+    seen.add(source)
+    unique.push(source)
+  }
+  return unique
+}
+
 export function vncDocumentContentSecurityPolicy(
   pageOrigin: string,
   socketOrigin?: string
@@ -215,15 +239,18 @@ export function contentSecurityPolicy(options: {
   ]
     .filter(Boolean)
     .join(" ")
-  const connectSrc = [
-    options.dev
-      ? `'self' ${options.origin} ws: wss: http://localhost:* http://127.0.0.1:*`
-      : `'self' ${options.origin}`,
-    ...(options.extraConnectSrc ?? []),
-    posthogConnect,
-  ]
-    .filter(Boolean)
-    .join(" ")
+  const connectSrc = uniqueConnectSources(
+    [
+      options.dev
+        ? `'self' ${options.origin} ws: wss: http://localhost:* http://127.0.0.1:*`
+        : `'self' ${options.origin}`,
+      ...(options.extraConnectSrc ?? []),
+      posthogConnect,
+    ]
+      .filter(Boolean)
+      .join(" ")
+      .split(/\s+/)
+  ).join(" ")
   const baseFrameSrc = options.dev
     ? "'self' https: http://localhost:* http://127.0.0.1:*"
     : "'self' https:"
@@ -266,7 +293,10 @@ export function framingHeaders(
         httpsSite,
         origin,
         extraFrameSrc,
-        extraConnectSrc: realtimeConnectSources(env.NEXT_PUBLIC_REALTIME_URL),
+        extraConnectSrc: uniqueConnectSources([
+          ...realtimeConnectSources(env.NEXT_PUBLIC_REALTIME_URL),
+          ...robinhoodRpcConnectSources(env.NEXT_PUBLIC_ROBINHOOD_RPC_URL),
+        ]),
         posthog: posthogCspSources(env),
       }),
     },
