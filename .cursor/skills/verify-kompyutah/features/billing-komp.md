@@ -25,7 +25,7 @@ Every $KOMP case starts the same way: sign up a fresh user through `/auth/sign-i
 
 ### `billing-komp`
 
-Fund the burner with one month's price (100,000 KOMP) by `fund.sh`: real $KOMP from a real holder, impersonated on the fork. Reload until the card shows `Balance 100,000 KOMP` and Pay is enabled. Click "Pay with $KOMP".
+Fund the burner with one month's price (74,000 KOMP) by `fund.sh`: real $KOMP from a real holder, impersonated on the fork. Reload until the card shows `Balance 74,000 KOMP` and Pay is enabled. Click "Pay with $KOMP".
 
 Pass:
 
@@ -38,7 +38,7 @@ About 17 s.
 
 ### `komp-short`
 
-Fund the burner with 1 KOMP. Pass: the card shows `Balance 1 KOMP` and the alert "Not enough $KOMP" with "This wallet holds 1 KOMP. 1 month costs 100,000 KOMP.", "Pay with $KOMP" is disabled, and a forced click asks for no quote, shows no step and no waiting panel, and the burner's nonce stays the same.
+Fund the burner with 1 KOMP. Pass: the card shows `Balance 1 KOMP` and the alert "Not enough $KOMP" with "This wallet holds 1 KOMP. 1 month costs 74,000 KOMP.", "Pay with $KOMP" is disabled, and a forced click asks for no quote, shows no step and no waiting panel, and the burner's nonce stays the same.
 
 ### `komp-no-gas`
 

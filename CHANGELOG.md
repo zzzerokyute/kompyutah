@@ -15,6 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Personal $KOMP monthly price copy is 74,000**: The pricing page, FAQ, `PRODUCT.md` plan table, and the verify skill's `$KOMP` billing recipe now say Personal is 74,000 `$KOMP`/mo. `/settings/billing` still renders `pricePerMonth` from the payment service. Historical changelog entries keep the previous 100,000 amount.
+  - **Reason**: Before Mainnet launch, the `$KOMP` monthly price is adjusted from 100,000 to 74,000 to match the 15% discount ($16.15/mo) at the live market price.
+  - **Progress**: Done. `pnpm typecheck`, `pnpm lint`, and `pnpm test` passed (323 tests, 322 passed, 1 skipped, 0 failures). Remaining mentions of the previous monthly amount are only in earlier changelog entries.
+
 - **KOMP-only billing UI and public copy**: When card checkout is off and `$KOMP` is on, billing settings hide Pay with Card and use a single column. Team with card off shows that Team plans are coming soon and that Personal is available now with `$KOMP`. The two-column grid stays when both rails are on. The pricing page, FAQ, terms, and privacy policy say Personal is live with `$KOMP` (100,000 `$KOMP`/mo, 15% off the $19/mo card rate) and that card checkout and Team plans are coming later. Personal on the pricing page has a working sign-in / upgrade CTA.
   - **Reason**: KOMP-only launch while traditional card checkout is disabled. The old billing page still showed a greyed-out card box, and public copy still said paid plans were unavailable.
   - **Progress**: Done for the web app. `pnpm typecheck` and `pnpm lint` passed. `pnpm test` passed, 304 tests, 0 failures, 1 skipped. Card checkout is unchanged when the card rail is on. In Chromium against local Next, Postgres, and a stub offers API with card off and `$KOMP` on: home pricing, FAQ, terms, and privacy showed the new copy; `/settings/billing` hid Pay with Card and showed only `$KOMP`; organization billing showed the Team coming-soon state.

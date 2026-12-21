@@ -64,7 +64,7 @@ $KOMP costs 15% less than card, at the discount the payment service offers: $16.
 | Plan     | Price                      | Status | Included                                                                                                               |
 | -------- | -------------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------- |
 | Free     | $0                         | Open   | 1 desktop, 1000 MCP calls per day in production, 1 snapshot, 7-day audit list, shared watch                            |
-| Personal | 100,000 $KOMP/mo           | Open   | Unlimited MCP calls, 10 snapshots, 30-day audit list                                                                   |
+| Personal | 74,000 $KOMP/mo            | Open   | Unlimited MCP calls, 10 snapshots, 30-day audit list                                                                   |
 | Team     | $39/seat/mo in the catalog | Locked | 25 snapshots, 90-day audit list, organization roles, shared watch. Teammate takeover needs an active team subscription |
 
 A desktop is 2 vCPU and 1536 MiB of RAM on microsandbox, with an 8 GiB root disk. The E2B template is 2 vCPU and 2048 MB. Every desktop uses that deployment's one image. There is no per-team image and no team SSO.
