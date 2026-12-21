@@ -10,6 +10,7 @@ import {
 } from "@kompyutah/contracts"
 import { connect, StringCodec } from "nats"
 
+import { bootObservability } from "@kompyutah/observability"
 import { loadProcessSecrets } from "@kompyutah/secrets"
 import { answerGuest, guestErrorPayload } from "./answer"
 import {
@@ -19,6 +20,8 @@ import {
 } from "./capacity"
 
 await loadProcessSecrets()
+
+const { logger, notifier } = bootObservability("host-agent")
 
 const sc = StringCodec()
 
@@ -84,7 +87,13 @@ function publishCapacity(): Promise<void> {
     })
     .catch((error: unknown) => {
       const detail = error instanceof Error ? error.message : "capacity failed"
-      console.error(JSON.stringify({ capacity: false, detail }))
+      logger.error("capacity publish failed", { detail })
+      void notifier.notify({
+        level: "ERROR",
+        event: "host.capacity",
+        summary: detail,
+        fingerprint: "host.capacity",
+      })
     })
   return publishing
 }
@@ -149,6 +158,19 @@ for await (const message of rpc) {
     const payload = guestErrorPayload(error)
     const detail = typeof payload === "string" ? payload : payload.message
     const code = typeof payload === "string" ? undefined : payload.code
+    logger.error("guest request failed", {
+      action: request.action,
+      desktopId: request.desktopId,
+      detail,
+      ...(code ? { code } : {}),
+    })
+    void notifier.notify({
+      level: "ERROR",
+      event: "host.guest",
+      summary: detail,
+      desktopId: request.desktopId,
+      fingerprint: `host.guest:${request.action}`,
+    })
     console.log(
       JSON.stringify({
         failed: true,

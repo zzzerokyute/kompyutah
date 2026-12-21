@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Structured logs and Discord alerts**: `@kompyutah/observability` writes redacted JSON logs to stdout and, when `LOG_DIR` is writable, daily `app-YYYY-MM-DD.log` and `error-YYYY-MM-DD.log` files. A four-level Discord notifier routes `IMPORTANT`/`WARNING` to ops, `WARNING` with `channel: "security"` to security, `ERROR` to dev, and `FATAL` to ops and security, with optional role pings, a bounded in-memory dedupe window, and a 2.5 s fire-and-forget timeout. Web, host-agent, realtime, and scheduler boot the logger; web alerts on unhandled 5xx, desktop provisioning failures, auth 401/403 spikes, and billing sync failures.
+  - **Reason**: Process logs were unstructured `console` lines, and operators had no shared alert path for API, desktop, billing, or process crashes.
+  - **Progress**: Done. Unit tests cover dual output, `LOG_DIR` fallback, recursive redaction, Discord routing, dedupe, and webhook timeout/500 resilience. `pnpm typecheck` passed. `pnpm lint` passed. `pnpm test` passed, 309 tests, 308 passed, 1 skipped, 0 failures.
+
 ### Changed
 
 - **$KOMP copy follows the published roadmap**: the $KOMP card header adds one muted line, "Paid to the Kompyutah treasury, a 2-of-3 Safe multisig, through a non-upgradeable contract. Price and burn-share changes wait 48 hours." The price tests use the payment service's new 1500 bps discount ($16.15 against the $19 card price, "15% off"). `PRODUCT.md` describes Phase 1 routing: KompPay sends 100% of a payment to the Safe treasury by default, the burn share can be set from 0% to 10% only through a 48-hour timelock, and the treasury's target split is policy run from the Safe. The verify skill's `komp-flow` accepts a payment with nothing burned: it then checks there is no $KOMP transfer to the zero address and that the treasury gets the whole amount. Changelog entries no longer state a fixed burn and treasury split.

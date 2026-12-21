@@ -47,6 +47,12 @@ The microsandbox runtime needs `/dev/kvm` and a volume mounted at `/var/lib/micr
 
 `apps/scheduler/src/prove-vnc-host.ts` reads `host.vnc_host` and opens a TCP connection to that name on port 3010. With `compose.apps.yaml` that name is `host-agent`.
 
+## Logs and alerts
+
+Each Node process writes structured JSON to stdout. Set `LOG_DIR` to also write daily files `app-YYYY-MM-DD.log` and `error-YYYY-MM-DD.log`. Bind-mount `/var/log/kompyutah/<prod|nightly>/<service>` to `/app/logs` and set `LOG_DIR=/app/logs`. `LOG_LEVEL` defaults to `info`. `LOG_RETENTION_DAYS` defaults to `14d`. If `LOG_DIR` is unset or unwritable, the process keeps running on stdout only.
+
+Optional Discord webhooks: `DISCORD_WEBHOOK_OPS`, `DISCORD_WEBHOOK_DEV`, and `DISCORD_WEBHOOK_SECURITY`. Role pings use `DISCORD_PING_DEV_ROLE_ID` and `DISCORD_PING_OPS_ROLE_ID`. `APP_ENV` is `nightly`, `prod`, or `dev`. Empty webhook values disable alerts.
+
 ## Health
 
 host-agent and scheduler serve `GET /healthz` on `HEALTH_PORT` (3010 and 3011). realtime serves `GET /healthz` on its listen port. Each Dockerfile has a `HEALTHCHECK` for that URL. The web image checks `GET /`.

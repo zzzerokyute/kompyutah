@@ -7,6 +7,7 @@ import {
 } from "@kompyutah/desktop/server"
 import { devSessionLimitSeconds } from "@/server/lib/desktop-session-limit"
 import { proxyVncAsset } from "@/server/lib/desktop-vnc/http"
+import { noteDesktopProvisionFailure } from "@/server/lib/observe"
 import { requireAuth } from "@/server/lib/require-auth"
 
 import { DesktopModels, DesktopResponseSchema, SettleHelpBody } from "./model"
@@ -64,6 +65,11 @@ export const desktopRoutes = new Elysia({ prefix: "/desktop" })
         }
       )
       if (!result.ok) {
+        if (result.status === 502 || result.status === 503) {
+          noteDesktopProvisionFailure({
+            summary: result.message,
+          })
+        }
         return status(result.status, {
           code: result.code,
           message: result.message,

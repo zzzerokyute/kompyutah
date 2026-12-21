@@ -68,6 +68,14 @@
                 "message": "Client code cannot import pg."
               },
               {
+                "name": "@kompyutah/observability",
+                "message": "Client code cannot import the Node-only observability package."
+              },
+              {
+                "name": "winston",
+                "message": "Client code cannot import winston."
+              },
+              {
                 "name": "drizzle-orm",
                 "message": "Client code cannot import drizzle-orm."
               }

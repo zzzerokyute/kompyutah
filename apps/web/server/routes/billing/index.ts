@@ -13,6 +13,7 @@ import {
   resolveOrgEntitlement,
   resolveUserEntitlements,
 } from "@kompyutah/desktop/server"
+import { noteBillingFailure } from "@/server/lib/observe"
 import { requireAuth } from "@/server/lib/require-auth"
 import { DesktopModels } from "@/server/routes/desktop/model"
 
@@ -99,9 +100,9 @@ async function readOffers(): Promise<Offers | null> {
   try {
     return await service.offers()
   } catch (error) {
-    console.warn(
-      `[kompyutah:billing] offers unavailable: ${error instanceof Error ? error.message : String(error)}`
-    )
+    const detail = error instanceof Error ? error.message : String(error)
+    console.warn(`[kompyutah:billing] offers unavailable: ${detail}`)
+    noteBillingFailure(detail)
     return null
   }
 }
@@ -109,6 +110,7 @@ async function readOffers(): Promise<Offers | null> {
 function serviceFailure(error: unknown) {
   if (!(error instanceof PaymentServiceError)) throw error
   console.warn(`[kompyutah:billing] checkout failed: ${error.message}`)
+  noteBillingFailure(error.message)
   return error.status === 503
     ? ({
         status: 503,
