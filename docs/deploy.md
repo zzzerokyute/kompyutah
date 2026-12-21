@@ -33,7 +33,11 @@ Idle pause sends `ensure-paused` as a NATS request to `rpc.host.local`, with `sa
 
 `NATS_URL` may include a token or a user and password. That is the NATS auth. The process logs the host only. Vault is read when `VAULT_ADDR` is set (`VAULT_TOKEN` for the local dev server). Snapshot bytes go to RustFS.
 
+Web reads `PAYMENT_SERVICE_URL` and `PAYMENT_SERVICE_TOKEN` for billing. Both empty means billing is off: every user and organization is on Free, and billing settings say billing is not set up. The web server is the only caller of the payment service. Put the service on the internal network and do not publish it. The token is the service's `PAYMENT_SERVICE_TOKEN`, at least 32 characters. Point the service's card return URL at `https://<app>/settings/billing`: the page polls the summary route after a checkout and never grants a plan from the redirect. Entitlements are cached in the web process for 60 seconds per reference set. When the service is down the last known answer is served, and with none the answer is Free.
+
 The web image build also takes `NEXT_PUBLIC_POSTHOG_KEY`, `NEXT_PUBLIC_POSTHOG_HOST`, and `NEXT_PUBLIC_POSTHOG_UI_HOST`. They are inlined into the client bundle. An empty key leaves analytics off. `startPostHog` and `proxy` still do not pass `NEXT_PUBLIC_POSTHOG_UI_HOST` into the client config.
+
+The web image build also takes `NEXT_PUBLIC_ROBINHOOD_RPC_URL` and `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` for Pay with $KOMP. An empty RPC URL uses viem's default Robinhood Chain RPC. An empty project ID leaves WalletConnect out of the wallet list; browser wallets and Coinbase Wallet still work. `NEXT_PUBLIC_KOMP_BURNER` has no effect in a production build.
 
 Coolify nightly is the devel environment on the network `kompyutah-nightly`. Coolify prod is the destination `kompyutah-prod`, on a private network, and does not publish VNC ports. Set `MICROSANDBOX_VNC_BIND=0.0.0.0` there so realtime can dial the guest. Do not publish ports 20000–20999.
 
@@ -42,6 +46,12 @@ Coolify nightly is the devel environment on the network `kompyutah-nightly`. Coo
 The microsandbox runtime needs `/dev/kvm` and a volume mounted at `/var/lib/microsandbox`. Set `MSB_HOME` to that path. The fake runtime does not need the device.
 
 `apps/scheduler/src/prove-vnc-host.ts` reads `host.vnc_host` and opens a TCP connection to that name on port 3010. With `compose.apps.yaml` that name is `host-agent`.
+
+## Logs and alerts
+
+Each Node process writes structured JSON to stdout. Set `LOG_DIR` to also write daily files `app-YYYY-MM-DD.log` and `error-YYYY-MM-DD.log`. Bind-mount `/var/log/kompyutah/<prod|nightly>/<service>` to `/app/logs` and set `LOG_DIR=/app/logs`. `LOG_LEVEL` defaults to `info`. `LOG_RETENTION_DAYS` defaults to `14d`. If `LOG_DIR` is unset or unwritable, the process keeps running on stdout only.
+
+Optional Discord webhooks: `DISCORD_WEBHOOK_OPS`, `DISCORD_WEBHOOK_DEV`, and `DISCORD_WEBHOOK_SECURITY`. Role pings use `DISCORD_PING_DEV_ROLE_ID` and `DISCORD_PING_OPS_ROLE_ID`. `APP_ENV` is `nightly`, `prod`, or `dev`. Empty webhook values disable alerts.
 
 ## Health
 

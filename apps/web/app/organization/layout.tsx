@@ -1,3 +1,4 @@
+import { Toaster } from "@/components/ui/sonner"
 import { noIndexMetadata } from "@/lib/site"
 
 export const metadata = noIndexMetadata
@@ -7,5 +8,10 @@ export default function OrganizationLayout({
 }: {
   children: React.ReactNode
 }) {
-  return children
+  return (
+    <>
+      {children}
+      <Toaster />
+    </>
+  )
 }

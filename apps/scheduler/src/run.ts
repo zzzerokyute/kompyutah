@@ -6,6 +6,7 @@ import type { DesktopCommand, HostCapacity } from "@kompyutah/domain"
 import { connect, StringCodec } from "nats"
 
 import { DESKTOP_IDLE_MS_DEFAULT } from "@kompyutah/desktop"
+import { bootObservability } from "@kompyutah/observability"
 import {
   freshHostIds,
   HOST_CAPACITY_HEARTBEAT_MS,
@@ -16,6 +17,7 @@ import { tickScheduler } from "./tick"
 
 const LOCAL_HOST_ID = "local"
 const sc = StringCodec()
+const { logger, notifier } = bootObservability("scheduler")
 
 function numberEnv(name: string, fallback: number): number {
   const raw = process.env[name]
@@ -65,12 +67,20 @@ async function tick(): Promise<void> {
         tick: true,
         locked: result.locked,
         paused: result.paused,
+        sessionLimited: result.sessionLimited,
         subject,
         hosts: freshHostIds(capacities.values(), new Date(), heartbeatMs),
       })
     )
   } catch (error) {
     const message = error instanceof Error ? error.message : "tick failed"
+    logger.error("scheduler tick failed", { error })
+    void notifier.notify({
+      level: "ERROR",
+      event: "scheduler.tick",
+      summary: message,
+      fingerprint: "scheduler.tick",
+    })
     console.error(JSON.stringify({ tick: false, message }))
   } finally {
     ticking = false

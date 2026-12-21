@@ -59,10 +59,10 @@ const PLANS: readonly Plan[] = [
   {
     id: "personal",
     name: "personal",
-    price: "$19",
-    cadence: "per month, planned",
-    note: "",
-    blurb: "for daily agent work. not available yet.",
+    price: "74,000",
+    cadence: "$KOMP per month",
+    note: "15% off the $19/mo card rate. card checkout coming soon.",
+    blurb: "for daily agent work. live now with $KOMP.",
     featuresPrefix: "everything in free, plus",
     features: [
       "1 cloud desktop with 2 cpu, 1.5 gb ram, and 8 gb disk",
@@ -71,11 +71,33 @@ const PLANS: readonly Plan[] = [
       "live view in your browser, and take over anytime",
       "30-day audit log",
     ],
+    cta: "sign in to upgrade",
+    href: "/auth/sign-in?redirectTo=%2Fsettings%2Fbilling",
+    signedInCta: "upgrade to personal",
+    signedInHref: "/settings/billing",
+    primary: true,
+    locked: false,
+  },
+  {
+    id: "team",
+    name: "team",
+    price: "$39",
+    cadence: "per seat, per month, planned",
+    note: "",
+    blurb: "one desktop per member, with shared watch. not available yet.",
+    featuresPrefix: "everything in personal, plus",
+    features: [
+      "1 persistent cloud desktop per team member",
+      "shared live view and admin handoff",
+      "25 snapshots per desktop",
+      "unlimited mcp calls and role controls",
+      "90-day audit log and team workspaces",
+    ],
     cta: "coming later",
     href: "/auth/sign-up",
     signedInCta: "coming later",
-    signedInHref: "/desktop",
-    primary: true,
+    signedInHref: "/organization/billing",
+    primary: false,
     locked: true,
   },
 ]
@@ -94,13 +116,14 @@ export function Pricing() {
               start free
             </h2>
             <p className="mt-2.5 text-base text-white/90">
-              free is open now. paid plans are still in the works.
+              free is open now. personal is live with $KOMP. team is coming
+              later.
             </p>
           </Reveal>
 
           <StaggerGroup
             stagger={0.07}
-            className="mx-auto grid max-w-3xl grid-cols-1 items-stretch gap-5 lg:grid-cols-2"
+            className="grid grid-cols-1 items-stretch gap-5 lg:grid-cols-3"
           >
             {PLANS.map((plan) => {
               const card = (

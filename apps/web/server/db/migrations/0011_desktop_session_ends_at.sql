@@ -1,0 +1,1 @@
+ALTER TABLE "desktop" ADD COLUMN "session_ends_at" timestamp with time zone;

@@ -12,12 +12,11 @@
   "dependencies": {
     "@better-auth/cimd": "1.7.29",
     "@better-auth/mcp": "1.7.29",
-    "@better-auth/stripe": "1.7.29",
+    "@kompyutah/billing": "workspace:*",
     "@kompyutah/db": "workspace:*",
     "@kompyutah/plans": "workspace:*",
     "@kompyutah/secrets": "workspace:*",
     "better-auth": "^1.7.29",
-    "drizzle-orm": "^0.45.4",
-    "stripe": "^23.2.0"
+    "drizzle-orm": "^0.45.4"
   }
 }

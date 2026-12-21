@@ -51,6 +51,37 @@ export function desktopIsIdle(
   return now.getTime() - lastActiveAt.getTime() >= idleMs
 }
 
+// The plan's sandboxTimeoutSeconds, shortened (never lengthened) by a
+// development override.
+export function desktopSessionLimitSeconds(
+  planSeconds: number,
+  shorterSeconds?: number | null
+): number {
+  if (
+    typeof shorterSeconds === "number" &&
+    Number.isFinite(shorterSeconds) &&
+    shorterSeconds > 0
+  ) {
+    return Math.min(planSeconds, shorterSeconds)
+  }
+  return planSeconds
+}
+
+export function desktopSessionEndsAt(
+  bootedAt: Date,
+  limitSeconds: number
+): Date | null {
+  if (!Number.isFinite(limitSeconds) || limitSeconds <= 0) return null
+  return new Date(bootedAt.getTime() + limitSeconds * 1000)
+}
+
+export function desktopSessionExpired(
+  sessionEndsAt: Date | null,
+  now: Date
+): boolean {
+  return sessionEndsAt !== null && now.getTime() >= sessionEndsAt.getTime()
+}
+
 export function activityTouchesDesktop(
   actor: "agent" | "human" | "system"
 ): boolean {

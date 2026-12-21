@@ -8,6 +8,7 @@
   },
   "dependencies": {
     "@kompyutah/auth": "workspace:*",
+    "@kompyutah/billing": "workspace:*",
     "@kompyutah/contracts": "workspace:*",
     "@kompyutah/db": "workspace:*",
     "@kompyutah/domain": "workspace:*",

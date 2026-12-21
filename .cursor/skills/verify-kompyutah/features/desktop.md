@@ -6,7 +6,7 @@ The desktop console at `/desktop` is the live VNC and audit surface. Signed-out 
 
 - `desktop-gate` redirects a signed-out visit to sign-in.
 - `desktop-console` shows the console after sign-in. Unproven without a session.
-- `desktop-vnc` paints a guest frame. Unproven when `msb doctor` fails.
+- `desktop-vnc` paints a guest frame. Unproven when `msb doctor` fails. [desktop-msb.md](./desktop-msb.md) signs up a user and proves both on the real stack.
 
 ## How to get to it (user POV)
 

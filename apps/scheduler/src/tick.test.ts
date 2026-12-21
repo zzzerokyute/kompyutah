@@ -126,6 +126,85 @@ test("two loops publish one pause, then the other loop takes the next tick", asy
   }
 })
 
+test("an active desktop past its session limit is paused, one inside it keeps running", async () => {
+  const { createLockClient } = await import("@kompyutah/db")
+  const { tickScheduler } = await import("./tick")
+  const admin = createLockClient()
+  const loop = createLockClient()
+  await admin.connect()
+  await loop.connect()
+  // Year 2000, so a live row in a shared database is never past this deadline.
+  const now = new Date("2000-01-01T00:02:00Z")
+  const expiredUser = randomUUID()
+  const expired = randomUUID()
+  const insideUser = randomUUID()
+  const inside = randomUUID()
+  const published: DesktopCommand[] = []
+  try {
+    for (const [userId, desktopId, endsAt] of [
+      [expiredUser, expired, new Date("2000-01-01T00:01:59Z")],
+      [insideUser, inside, new Date("2000-01-01T00:30:00Z")],
+    ] as const) {
+      await admin.query(
+        `INSERT INTO "user" (id, name, email, email_verified)
+         VALUES ($1, 'session limit', $2, false)`,
+        [userId, `${userId}@session-limit.test`]
+      )
+      await admin.query(
+        `INSERT INTO desktop (id, user_id, status, host_id, sandbox_id, last_active_at, session_ends_at, vnc_url)
+         VALUES ($1, $2, 'running', 'local', $1, $3, $4, 'http://vnc.local')`,
+        [desktopId, userId, now, endsAt]
+      )
+    }
+
+    // Idle pause off: the session limit is enforced on its own.
+    const result = await tickScheduler({
+      lockClient: loop,
+      idleMs: 0,
+      now,
+      publish: async (command) => {
+        published.push(command)
+      },
+    })
+
+    assert.equal(result.sessionLimited, 1)
+    assert.deepEqual(
+      published.map((command) => [command.action, command.desktopId]),
+      [["ensure-paused", expired]]
+    )
+    const rows = await admin.query<{
+      id: string
+      status: string
+      vnc_url: string | null
+      session_ends_at: Date | null
+    }>(
+      `SELECT id, status, vnc_url, session_ends_at FROM desktop WHERE id = ANY($1)`,
+      [[expired, inside]]
+    )
+    const byId = new Map(rows.rows.map((row) => [row.id, row]))
+    assert.equal(byId.get(expired)?.status, "paused")
+    assert.equal(byId.get(expired)?.vnc_url, null)
+    assert.equal(byId.get(expired)?.session_ends_at, null)
+    assert.equal(byId.get(inside)?.status, "running")
+    const audit = await admin.query<{ tool: string; actor: string }>(
+      `SELECT tool, actor FROM desktop_audit_log WHERE desktop_id = $1`,
+      [expired]
+    )
+    assert.deepEqual(audit.rows, [
+      { tool: "desktop.session-limit", actor: "system" },
+    ])
+  } finally {
+    await admin.query(`DELETE FROM desktop WHERE id = ANY($1)`, [
+      [expired, inside],
+    ])
+    await admin.query(`DELETE FROM "user" WHERE id = ANY($1)`, [
+      [expiredUser, insideUser],
+    ])
+    await admin.end()
+    await loop.end()
+  }
+})
+
 function startNode(script: string, env: NodeJS.ProcessEnv): ChildProcess {
   return spawn(
     process.execPath,

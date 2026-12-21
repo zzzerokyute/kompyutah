@@ -4,9 +4,11 @@ packages:
   - packages/db
   - packages/secrets
   - packages/plans
+  - packages/billing
   - packages/auth
   - packages/desktop
   - packages/guest
+  - packages/observability
   - apps/web
   - apps/host-agent
   - apps/scheduler
@@ -23,6 +25,7 @@ minimumReleaseAgeExclude:
   - e2b@2.67.1
 
 overrides:
+  burner-connector>viem: ^2.58.14
   esbuild@<=0.24.2: ^0.25.0
   minimatch@>=11.0.6 <=11.0.9: ">=11.0.10"
   tar@<8.0.2: ^8.0.2
