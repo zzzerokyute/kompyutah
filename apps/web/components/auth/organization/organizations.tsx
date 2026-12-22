@@ -49,7 +49,7 @@ export function Organizations({ className }: OrganizationsProps) {
               {organizationLocalization.organizations}
             </h2>
 
-            {allowOrganizationCreation && (
+            {allowOrganizationCreation && (organizations?.length ?? 0) > 0 && (
               <Button
                 className="shrink-0"
                 size="sm"

@@ -131,6 +131,7 @@ export function Organization({
 
   return (
     <Tabs
+      data-settings
       value={selectedView}
       className={cn("w-full gap-4 md:gap-6", className)}
     >
