@@ -21,7 +21,7 @@ ENV DEBIAN_FRONTEND=noninteractive \
     MISE_CONFIG_DIR=/home/agent/.config/mise \
     MISE_CACHE_DIR=/home/agent/.cache/mise \
     MISE_YES=1 \
-    PATH=/home/agent/.local/share/mise/shims:/home/agent/.local/bin:/opt/kompyutah/mise/shims:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+    PATH=/home/agent/.local/share/mise/shims:/home/agent/.local/bin:/opt/kompyutah/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 
 RUN printf 'Types: deb\nURIs: http://deb.debian.org/debian\nSuites: trixie-backports\nComponents: main\nSigned-By: /usr/share/keyrings/debian-archive-keyring.gpg\n' \
     > /etc/apt/sources.list.d/trixie-backports.sources
@@ -137,10 +137,10 @@ RUN useradd -m -s /bin/bash agent \
   && mkdir -p /tmp/.X11-unix \
   && chmod 1777 /tmp/.X11-unix \
   && mkdir -p /home/agent/workspace /home/agent/notes /home/agent/.config/alacritty /home/agent/.config/openbox /home/agent/.config/chromium /home/agent/.config/mise /home/agent/.local/share/mise /home/agent/.local/bin /home/agent/.cache/mise \
-  && mkdir -p /usr/share/kompyutah/skel /opt/kompyutah/mise /etc/kompyutah \
+  && mkdir -p /usr/share/kompyutah/skel /opt/kompyutah/mise /opt/kompyutah/bin /etc/kompyutah \
   && printf '2\n' > /etc/kompyutah/version \
-  && printf '\nexport PATH="$HOME/.local/share/mise/shims:$HOME/.local/bin:/opt/kompyutah/mise/shims:$PATH"\n[ -f /tmp/kompyutah-session.env ] && . /tmp/kompyutah-session.env\nif [ -x /usr/local/bin/mise ]; then eval "$(/usr/local/bin/mise activate bash)"; fi\n' >> /home/agent/.bashrc \
-  && printf '\nexport PATH="$HOME/.local/share/mise/shims:$HOME/.local/bin:/opt/kompyutah/mise/shims:$PATH"\n' >> /home/agent/.profile \
+  && printf '\nexport PATH="$HOME/.local/share/mise/shims:$HOME/.local/bin:/opt/kompyutah/bin:$PATH"\n[ -f /tmp/kompyutah-session.env ] && . /tmp/kompyutah-session.env\nif [ -x /usr/local/bin/mise ]; then eval "$(/usr/local/bin/mise activate bash)"; fi\n' >> /home/agent/.bashrc \
+  && printf '\nexport PATH="$HOME/.local/share/mise/shims:$HOME/.local/bin:/opt/kompyutah/bin:$PATH"\n' >> /home/agent/.profile \
   && cp /home/agent/.bashrc /usr/share/kompyutah/skel/.bashrc \
   && cp /home/agent/.profile /usr/share/kompyutah/skel/.profile \
   && chown -R agent:agent /home/agent
@@ -199,9 +199,12 @@ RUN chmod +x /usr/local/bin/kompyutah-theme /usr/local/bin/kompyutah-ensure-brow
   && cp /usr/share/kompyutah/mise/config.toml /home/agent/.config/mise/config.toml \
   && chown -R agent:agent /home/agent \
   && su - agent -c "/usr/local/bin/kompyutah-theme paper" \
-  && MISE_DATA_DIR=/opt/kompyutah/mise MISE_CONFIG_DIR=/usr/share/kompyutah/mise MISE_CACHE_DIR=/tmp/mise-build-cache sh -c 'mise trust --all && mise install && mise reshim && rm -rf /tmp/mise-build-cache' \
-  && chmod -R a+rX /opt/kompyutah/mise \
-  && su - agent -c "node --version && pnpm --version && bun --version && glow --version && uv --version && rg --version"
+  && MISE_DATA_DIR=/opt/kompyutah/mise MISE_CONFIG_DIR=/usr/share/kompyutah/mise MISE_CACHE_DIR=/tmp/mise-build-cache MISE_STATE_DIR=/tmp/mise-build-state HOME=/tmp/mise-build-home sh -c 'mkdir -p "$HOME" "$MISE_STATE_DIR" && mise trust --all && mise install && rm -rf /tmp/mise-build-cache /tmp/mise-build-state /tmp/mise-build-home' \
+  && mkdir -p /opt/kompyutah/bin \
+  && for tool_bin in $(find /opt/kompyutah/mise/installs -mindepth 2 -maxdepth 4 -type f -executable \( -name node -o -name npm -o -name npx -o -name pnpm -o -name bun -o -name bunx -o -name glow -o -name uv -o -name uvx -o -name rg \)); do ln -sf "$tool_bin" "/opt/kompyutah/bin/$(basename "$tool_bin")"; done \
+  && chmod -R a+rX /opt/kompyutah \
+  && chown -R agent:agent /home/agent \
+  && su - agent -c "PATH=/opt/kompyutah/bin:\$PATH; node --version && pnpm --version && bun --version && glow --version && uv --version && rg --version"
 
 WORKDIR /home/agent/workspace
 

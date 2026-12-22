@@ -37,7 +37,7 @@ export MISE_DATA_DIR="${MISE_DATA_DIR:-$HOME/.local/share/mise}"
 export MISE_CONFIG_DIR="${MISE_CONFIG_DIR:-$HOME/.config/mise}"
 export MISE_CACHE_DIR="${MISE_CACHE_DIR:-$HOME/.cache/mise}"
 export MISE_YES=1
-export PATH="$MISE_DATA_DIR/shims:$HOME/.local/bin:/opt/kompyutah/mise/shims:$PATH"
+export PATH="$MISE_DATA_DIR/shims:$HOME/.local/bin:/opt/kompyutah/bin:$PATH"
 
 if [ "$(id -u)" -ne 0 ] && [ ! -w "$HOME" ] && command -v sudo >/dev/null 2>&1 && sudo -n true 2>/dev/null; then
   sudo chown agent:agent "$HOME" || true
