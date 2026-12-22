@@ -1,5 +1,6 @@
 import "server-only"
 
+import { cache } from "react"
 import { headers } from "next/headers"
 
 import { MCP_PATH } from "@/lib/mcp-path"
@@ -15,11 +16,11 @@ import {
   listTeamDesktops,
 } from "@/server/routes/desktop/service"
 
-export async function getServerSession() {
+export const getServerSession = cache(async () => {
   return auth.api.getSession({
     headers: await headers(),
   })
-}
+})
 
 function buildFallbackDesktop(
   userId: string,

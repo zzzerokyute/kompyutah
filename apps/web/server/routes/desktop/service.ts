@@ -1323,15 +1323,27 @@ export async function listTeamDesktops(
   | { ok: true; data: TeamDesktopsResponse }
   | { ok: false; status: 403 | 404; code: string; message: string }
 > {
-  const [org] = await db
-    .select({
-      id: organization.id,
-      name: organization.name,
-      slug: organization.slug,
-    })
-    .from(organization)
-    .where(eq(organization.id, organizationId))
-    .limit(1)
+  const [[org], [viewerMembership]] = await Promise.all([
+    db
+      .select({
+        id: organization.id,
+        name: organization.name,
+        slug: organization.slug,
+      })
+      .from(organization)
+      .where(eq(organization.id, organizationId))
+      .limit(1),
+    db
+      .select({ role: member.role })
+      .from(member)
+      .where(
+        and(
+          eq(member.organizationId, organizationId),
+          eq(member.userId, viewerUserId)
+        )
+      )
+      .limit(1),
+  ])
 
   if (!org) {
     return {
@@ -1341,17 +1353,6 @@ export async function listTeamDesktops(
       message: "Organization not found.",
     }
   }
-
-  const [viewerMembership] = await db
-    .select({ role: member.role })
-    .from(member)
-    .where(
-      and(
-        eq(member.organizationId, organizationId),
-        eq(member.userId, viewerUserId)
-      )
-    )
-    .limit(1)
 
   if (!viewerMembership) {
     return {
@@ -1364,28 +1365,25 @@ export async function listTeamDesktops(
 
   const viewerRole = parseRole(viewerMembership.role)
 
-  const [rows, orgEntitlement] = await Promise.all([
-    db
-      .select({
-        userId: member.userId,
-        role: member.role,
-        name: user.name,
-        email: user.email,
-        image: user.image,
-        desktopId: desktop.id,
-        status: desktop.status,
-        takeoverActive: desktop.takeoverActive,
-        takeoverByUserId: desktop.takeoverByUserId,
-        sharedWithOrg: desktop.sharedWithOrg,
-        lastActiveAt: desktop.lastActiveAt,
-      })
-      .from(member)
-      .innerJoin(user, eq(member.userId, user.id))
-      .leftJoin(desktop, eq(desktop.userId, member.userId))
-      .where(eq(member.organizationId, organizationId))
-      .orderBy(asc(member.createdAt)),
-    resolveOrgEntitlement(organizationId),
-  ])
+  const rows = await db
+    .select({
+      userId: member.userId,
+      role: member.role,
+      name: user.name,
+      email: user.email,
+      image: user.image,
+      desktopId: desktop.id,
+      status: desktop.status,
+      takeoverActive: desktop.takeoverActive,
+      takeoverByUserId: desktop.takeoverByUserId,
+      sharedWithOrg: desktop.sharedWithOrg,
+      lastActiveAt: desktop.lastActiveAt,
+    })
+    .from(member)
+    .innerJoin(user, eq(member.userId, user.id))
+    .leftJoin(desktop, eq(desktop.userId, member.userId))
+    .where(eq(member.organizationId, organizationId))
+    .orderBy(asc(member.createdAt))
 
   const takeoverUserIds = [
     ...new Set(
@@ -1395,13 +1393,15 @@ export async function listTeamDesktops(
     ),
   ]
 
-  const takeoverUsers =
+  const [orgEntitlement, takeoverUsers] = await Promise.all([
+    resolveOrgEntitlement(organizationId, { memberCount: rows.length }),
     takeoverUserIds.length > 0
-      ? await db
+      ? db
           .select({ id: user.id, name: user.name, email: user.email })
           .from(user)
           .where(inArray(user.id, takeoverUserIds))
-      : []
+      : Promise.resolve([]),
+  ])
 
   const takeoverNameMap = new Map(
     takeoverUsers.map((u) => [u.id, u.name || u.email])

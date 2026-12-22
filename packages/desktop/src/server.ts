@@ -23,10 +23,7 @@ export {
   toSnapshotDto,
   touchDesktopInput,
 } from "./stream"
-export {
-  resolveOrgEntitlement,
-  resolveUserEntitlements,
-} from "./entitlements"
+export { resolveOrgEntitlement, resolveUserEntitlements } from "./entitlements"
 export * from "./human-help-db"
 export * from "./human-help"
 export { decideTeammateDesktopAccess } from "./teammate-access"
