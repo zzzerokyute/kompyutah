@@ -6,6 +6,10 @@ import { useActiveOrganization } from "@better-auth-ui/react/plugins/organizatio
 import {
   AlertTriangle,
   ExternalLink,
+  Eye,
+  MousePointerClick,
+  PanelRightClose,
+  PanelRightOpen,
   Pause,
   Play,
   RefreshCw,
@@ -17,15 +21,11 @@ import { useRouter } from "next/navigation"
 import { useCallback, useEffect, useRef, useState } from "react"
 
 import { OrganizationSwitcher } from "@/components/auth/organization/organization-switcher"
-import { DesktopControlBar } from "@/components/desktop/desktop-control-bar"
 import {
-  AuditTapeSection,
-  CheckpointsSection,
-  McpConfigSection,
+  DesktopInspector,
   type StreamState,
 } from "@/components/desktop/desktop-sidebar-sections"
 import { HandoffBanner } from "@/components/desktop/handoff-banner"
-import { RailFold } from "@/components/desktop/rail-fold"
 import { TeamDesktopsStrip } from "@/components/desktop/team-desktops-strip"
 import { VncFrame } from "@/components/desktop/vnc-frame"
 import {
@@ -122,9 +122,8 @@ function statusDotClass(
 const focusRing =
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-cobalt)]"
 const vncBoxClassName =
-  "h-[min(46svh,720px)] min-h-[220px] w-full sm:h-[min(68vh,720px)] sm:min-h-[480px]"
-// shortcut: opening "earlier" dumps the rest of the tape on the page, cap it if tapes regularly pass ~20
-const paperPill = `btn-paper inline-flex min-h-9 items-center gap-1.5 px-2.5 py-1 font-mono text-[11px] font-medium disabled:cursor-not-allowed disabled:opacity-45 ${focusRing}`
+  "h-[calc(100svh-8.5rem)] min-h-[420px] w-full sm:min-h-[540px]"
+const paperPill = `btn-paper inline-flex min-h-8 items-center gap-1.5 px-2.5 py-1 font-mono text-[11px] font-medium disabled:cursor-not-allowed disabled:opacity-45 ${focusRing}`
 
 export function DesktopConsole({
   initialData,
@@ -163,6 +162,7 @@ export function DesktopConsole({
   const [mounted, setMounted] = useState(false)
   const [runtimeNoteDismissed, setRuntimeNoteDismissed] = useState(false)
   const [streamState, setStreamState] = useState<StreamState>("connecting")
+  const [inspectorOpen, setInspectorOpen] = useState(true)
   const [declineNote, setDeclineNote] = useState("")
   const [alertPermission, setAlertPermission] = useState<
     NotificationPermission | "unsupported"
@@ -1009,7 +1009,7 @@ export function DesktopConsole({
         <InkToggle />
       </ProductHeader>
 
-      <main className="mx-auto max-w-7xl px-4 py-5 sm:px-6">
+      <main className="mx-auto w-full max-w-[1640px] px-3 py-3 sm:px-4">
         {!data.runtimeConfigured && !runtimeNoteDismissed ? (
           <div className="os-window mb-5 flex items-start gap-3 px-4 py-3 text-xs text-[var(--fg-ink)]">
             <p className="min-w-0 flex-1">
@@ -1061,7 +1061,13 @@ export function DesktopConsole({
           </div>
         ) : null}
 
-        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
+        <div
+          className={`grid grid-cols-1 items-start gap-4 ${
+            inspectorOpen
+              ? "lg:grid-cols-[minmax(0,1fr)_340px]"
+              : "lg:grid-cols-1"
+          }`}
+        >
           <section>
             <div
               className={`os-window overflow-hidden ${
@@ -1072,8 +1078,8 @@ export function DesktopConsole({
                     : ""
               }`}
             >
-              <div className="os-titlebar flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5">
-                <div className="flex min-w-0 items-center gap-3">
+              <div className="os-titlebar flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+                <div className="flex min-w-0 items-center gap-2.5">
                   <div
                     className="flex shrink-0 items-center gap-1.5"
                     aria-hidden
@@ -1082,107 +1088,159 @@ export function DesktopConsole({
                     <span className="size-2.5 rounded-full bg-[#febc2e]" />
                     <span className="size-2.5 rounded-full bg-[#28c840]" />
                   </div>
-                  <div className="hidden min-w-0 items-center gap-1.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 font-mono text-[11px] text-[var(--fg-muted)] sm:inline-flex">
+                  <div className="hidden min-w-0 items-center gap-1.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-0.5 font-mono text-[11px] text-[var(--fg-muted)] sm:inline-flex">
                     <span
                       className={`size-1.5 shrink-0 rounded-full ${statusDotClass(status, takeoverActive)}`}
                     />
                     <span className="truncate">
                       vnc://
-                      {data.owner.name.toLowerCase().replace(/\s+/g, "-")} ·
-                      display :99
-                      {data.readOnly ? " · watching" : " · controlling"}
+                      {data.owner.name.toLowerCase().replace(/\s+/g, "-")} · :99
                     </span>
                   </div>
                   <span className="truncate font-mono text-[11px] text-[var(--fg-muted)] sm:hidden">
-                    display :99
+                    :99
                   </span>
-                </div>
-
-                <div className="flex shrink-0 items-center justify-end gap-2">
-                  <span className="hidden items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-0.5 font-mono text-[11px] text-[var(--fg-ink)] md:inline-flex">
+                  <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-0.5 font-mono text-[11px] text-[var(--fg-ink)]">
                     <span
                       className={`size-1.5 rounded-full ${statusDotClass(status, takeoverActive)}`}
+                      aria-hidden
                     />
                     {takeoverLabel}
                   </span>
                 </div>
-              </div>
 
-              <div className="flex flex-wrap items-center gap-1.5 border-b border-[var(--border-subtle)] px-3.5 py-2">
-                {!isOwnDesktop ? (
-                  <button
-                    type="button"
-                    onClick={() => loadMemberDesktop(user.id)}
-                    className={paperPill}
-                  >
-                    my desktop
-                  </button>
-                ) : null}
-                {(data.viewerRole === "owner" || data.viewerRole === "admin") &&
-                !isOwnDesktop &&
-                !data.canTakeover ? (
-                  <Link
-                    href="/organization/billing"
-                    className={`font-mono text-[11px] text-[var(--accent-cobalt)] underline-offset-4 hover:underline ${focusRing}`}
-                  >
-                    upgrade for handoff
-                  </Link>
-                ) : null}
-                {isOwnDesktop && isRunning ? (
-                  <button
-                    type="button"
-                    disabled={busyAction !== null || !canPause}
-                    onClick={pauseDesktop}
-                    className={paperPill}
-                  >
-                    <Pause className="size-3" aria-hidden />
-                    <span>
-                      {busyAction === "pause" ? "pausing..." : "pause"}
-                    </span>
-                  </button>
-                ) : null}
-                <button
-                  type="button"
-                  disabled={busyAction !== null}
-                  onClick={refreshDesktop}
-                  title="Refresh desktop status"
-                  aria-label="Refresh desktop status"
-                  className={paperPill}
-                >
-                  <RefreshCw
-                    className={`size-3 ${busyAction === "refresh" ? "motion-safe:animate-spin" : ""}`}
-                    aria-hidden
-                  />
-                </button>
-                {isRunning && desktop?.vncUrl ? (
-                  <a
-                    href={desktop.vncUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className={paperPill}
-                  >
-                    <span>pop out</span>
-                    <ExternalLink className="size-3" aria-hidden />
-                  </a>
-                ) : null}
-                {canTerminate && status !== "stopped" ? (
+                <div className="flex flex-wrap items-center justify-end gap-1.5">
+                  {isRunning && desktop?.vncUrl ? (
+                    isOwnDesktop || data.canTakeover ? (
+                      <button
+                        type="button"
+                        disabled={busyAction !== null}
+                        aria-pressed={isViewerHoldingTakeover}
+                        onClick={toggleTakeover}
+                        className={`inline-flex min-h-8 items-center gap-1.5 px-3 py-1 font-mono text-[11px] font-medium disabled:cursor-not-allowed disabled:opacity-50 ${focusRing} ${
+                          isViewerHoldingTakeover ? "btn-paper" : "btn-aqua"
+                        }`}
+                      >
+                        {isViewerHoldingTakeover ? (
+                          <MousePointerClick className="size-3" aria-hidden />
+                        ) : (
+                          <Eye className="size-3" aria-hidden />
+                        )}
+                        <span>
+                          {isViewerHoldingTakeover
+                            ? busyAction === "takeover"
+                              ? "Releasing..."
+                              : "Release control"
+                            : busyAction === "takeover"
+                              ? "Taking control..."
+                              : "Take control"}
+                        </span>
+                      </button>
+                    ) : (
+                      <span className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 font-mono text-[11px] text-[var(--fg-muted)]">
+                        <Eye className="size-3" aria-hidden />
+                        <span>Watching</span>
+                        {takeoverActive && desktop.takeoverByName ? (
+                          <span className="hidden max-w-[120px] truncate sm:inline">
+                            · {desktop.takeoverByName}
+                          </span>
+                        ) : null}
+                      </span>
+                    )
+                  ) : null}
+                  {!isOwnDesktop ? (
+                    <button
+                      type="button"
+                      onClick={() => loadMemberDesktop(user.id)}
+                      className={paperPill}
+                    >
+                      my desktop
+                    </button>
+                  ) : null}
+                  {(data.viewerRole === "owner" ||
+                    data.viewerRole === "admin") &&
+                  !isOwnDesktop &&
+                  !data.canTakeover ? (
+                    <Link
+                      href="/organization/billing"
+                      className={`font-mono text-[11px] text-[var(--accent-cobalt)] underline-offset-4 hover:underline ${focusRing}`}
+                    >
+                      upgrade for handoff
+                    </Link>
+                  ) : null}
+                  {isOwnDesktop && isRunning ? (
+                    <button
+                      type="button"
+                      disabled={busyAction !== null || !canPause}
+                      onClick={pauseDesktop}
+                      className={paperPill}
+                    >
+                      <Pause className="size-3" aria-hidden />
+                      <span>
+                        {busyAction === "pause" ? "pausing..." : "pause"}
+                      </span>
+                    </button>
+                  ) : null}
                   <button
                     type="button"
                     disabled={busyAction !== null}
-                    onClick={() => {
-                      setTerminateConfirmText("")
-                      setTerminateDialogOpen(true)
-                    }}
-                    className={`${paperPill} justify-center text-[var(--accent-crimson)] max-sm:basis-full sm:ml-auto`}
+                    onClick={refreshDesktop}
+                    title="Refresh desktop status"
+                    aria-label="Refresh desktop status"
+                    className={paperPill}
                   >
-                    <Trash2 className="size-3" aria-hidden />
-                    <span>
-                      {busyAction === "terminate"
-                        ? "terminating..."
-                        : "terminate"}
-                    </span>
+                    <RefreshCw
+                      className={`size-3 ${busyAction === "refresh" ? "motion-safe:animate-spin" : ""}`}
+                      aria-hidden
+                    />
                   </button>
-                ) : null}
+                  {isRunning && desktop?.vncUrl ? (
+                    <a
+                      href={desktop.vncUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className={paperPill}
+                    >
+                      <span>pop out</span>
+                      <ExternalLink className="size-3" aria-hidden />
+                    </a>
+                  ) : null}
+                  {canTerminate && status !== "stopped" ? (
+                    <button
+                      type="button"
+                      disabled={busyAction !== null}
+                      onClick={() => {
+                        setTerminateConfirmText("")
+                        setTerminateDialogOpen(true)
+                      }}
+                      className={`${paperPill} text-[var(--accent-crimson)]`}
+                    >
+                      <Trash2 className="size-3" aria-hidden />
+                      <span>
+                        {busyAction === "terminate"
+                          ? "terminating..."
+                          : "terminate"}
+                      </span>
+                    </button>
+                  ) : null}
+                  <button
+                    type="button"
+                    onClick={() => setInspectorOpen((prev) => !prev)}
+                    aria-label={
+                      inspectorOpen ? "Collapse inspector" : "Expand inspector"
+                    }
+                    title={
+                      inspectorOpen ? "Collapse inspector" : "Expand inspector"
+                    }
+                    className={`${paperPill} hidden lg:inline-flex`}
+                  >
+                    {inspectorOpen ? (
+                      <PanelRightClose className="size-3.5" aria-hidden />
+                    ) : (
+                      <PanelRightOpen className="size-3.5" aria-hidden />
+                    )}
+                  </button>
+                </div>
               </div>
 
               {handoff.phase === "open" ? (
@@ -1211,35 +1269,25 @@ export function DesktopConsole({
               ) : null}
 
               {isRunning && desktop?.vncUrl ? (
-                <>
-                  <div className="relative bg-black">
-                    <VncFrame
-                      frameRef={vncFrameRef}
-                      src={vncFrameSrc ?? desktop.vncUrl}
-                      onLoad={onVncFrameLoad}
-                      boxClassName={vncBoxClassName}
-                      className={`${vncBoxClassName} block border-0 bg-black ${
-                        data.readOnly ? "pointer-events-none select-none" : ""
-                      }`}
-                    />
-                    {data.readOnly ? (
-                      <div
-                        className="absolute inset-0 z-10 cursor-default"
-                        aria-hidden
-                      />
-                    ) : null}
-                  </div>
-                  <DesktopControlBar
-                    isControlling={isViewerHoldingTakeover}
-                    canTakeControl={isOwnDesktop || data.canTakeover}
-                    busy={busyAction !== null}
-                    takeoverActive={takeoverActive}
-                    takeoverByName={desktop.takeoverByName}
-                    onToggleControl={toggleTakeover}
+                <div className="relative bg-black">
+                  <VncFrame
+                    frameRef={vncFrameRef}
+                    src={vncFrameSrc ?? desktop.vncUrl}
+                    onLoad={onVncFrameLoad}
+                    boxClassName={vncBoxClassName}
+                    className={`${vncBoxClassName} block border-0 bg-black ${
+                      data.readOnly ? "pointer-events-none select-none" : ""
+                    }`}
                   />
-                </>
+                  {data.readOnly ? (
+                    <div
+                      className="absolute inset-0 z-10 cursor-default"
+                      aria-hidden
+                    />
+                  ) : null}
+                </div>
               ) : (
-                <div className="halftone-bg flex h-[min(46svh,720px)] min-h-[220px] flex-col items-center justify-center bg-[var(--bg-paper)]/65 px-6 text-center sm:h-[min(68vh,720px)] sm:min-h-[480px]">
+                <div className="halftone-bg flex h-[calc(100svh-8.5rem)] min-h-[420px] flex-col items-center justify-center bg-[var(--bg-paper)]/65 px-6 text-center sm:min-h-[540px]">
                   <h1 className="max-w-md text-balance text-xl font-semibold tracking-tight text-[var(--fg-ink)]">
                     {status === "paused"
                       ? `${isOwnDesktop ? "your" : `${data.owner.name}'s`} desktop is paused`
@@ -1288,94 +1336,37 @@ export function DesktopConsole({
             </div>
           </section>
 
-          <aside className="lg:sticky lg:top-12 lg:max-h-[calc(100vh-4rem)] lg:overflow-y-auto">
-            <div className="os-window p-3.5">
-              <AuditTapeSection
-                auditLogs={data.auditLogs}
-                streamState={streamState}
-                mounted={mounted}
-              />
-
-              <CheckpointsSection
-                snapshots={data.snapshots}
-                maxSnapshots={data.entitlement.limits.maxSnapshots}
-                planName={data.entitlement.planName}
-                billingHref={billingHref}
-                isOwnDesktop={isOwnDesktop}
-                isRunning={isRunning}
-                mounted={mounted}
-                busy={busyAction !== null}
-                creatingSnapshot={busyAction === "snapshot-create"}
-                restoringSnapshotId={
-                  busyAction?.startsWith("snapshot-restore:")
-                    ? busyAction.slice("snapshot-restore:".length)
-                    : null
-                }
-                onCreateCheckpoint={createCheckpoint}
-                onRestoreCheckpoint={restoreCheckpoint}
-                onDeleteCheckpoint={deleteCheckpoint}
-              />
-
-              <RailFold
-                label="machine"
-                meta={`${data.entitlement.planName.toLowerCase()} · ${
-                  takeoverActive ? "human" : "agent"
-                }`}
-                aside={
-                  billingHref ? (
-                    <Link
-                      href={billingHref}
-                      className={`font-mono text-[11px] text-[var(--accent-cobalt)] hover:underline ${focusRing}`}
-                    >
-                      {data.entitlement.planId === "free"
-                        ? "upgrade"
-                        : "billing"}
-                    </Link>
-                  ) : null
-                }
-              >
-                <dl className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-x-3 gap-y-1.5 font-mono text-[11px]">
-                  <dt className="text-[var(--fg-muted)]">plan</dt>
-                  <dd className="text-right text-[var(--fg-ink)]">
-                    {data.entitlement.planName.toLowerCase()}
-                  </dd>
-                  <dt className="text-[var(--fg-muted)]">mcp today</dt>
-                  <dd className="text-right text-[var(--fg-ink)] tabular-nums">
-                    {data.entitlement.limits.dailyMcpCallsLimit !== null
-                      ? `${data.entitlement.usage.mcpCallsToday} / ${data.entitlement.limits.dailyMcpCallsLimit}`
-                      : `${data.entitlement.usage.mcpCallsToday} · unlimited`}
-                  </dd>
-                  <dt className="text-[var(--fg-muted)]">control</dt>
-                  <dd
-                    className={`text-right ${
-                      takeoverActive
-                        ? "text-[var(--accent-cobalt)]"
-                        : "text-[var(--fg-ink)]"
-                    }`}
-                  >
-                    {takeoverActive
-                      ? `human · ${desktop?.takeoverByName ?? "owner"}`
-                      : "agent enabled"}
-                  </dd>
-                  <dt className="text-[var(--fg-muted)]">sandbox</dt>
-                  <dd className="truncate text-right text-[var(--fg-ink)]">
-                    {desktop?.sandboxId ?? "not provisioned"}
-                  </dd>
-                  <dt className="text-[var(--fg-muted)]">last active</dt>
-                  <dd className="text-right text-[var(--fg-ink)]">
-                    {formattedLastActive}
-                  </dd>
-                </dl>
-              </RailFold>
-
-              {isOwnDesktop ? (
-                <McpConfigSection
-                  mcpUrl={data.mcpUrl}
-                  onCopyError={handleCopyError}
-                />
-              ) : null}
-            </div>
-          </aside>
+          <DesktopInspector
+            className={inspectorOpen ? "" : "lg:hidden"}
+            auditLogs={data.auditLogs}
+            streamState={streamState}
+            mounted={mounted}
+            snapshots={data.snapshots}
+            maxSnapshots={data.entitlement.limits.maxSnapshots}
+            planId={data.entitlement.planId}
+            planName={data.entitlement.planName}
+            mcpCallsToday={data.entitlement.usage.mcpCallsToday}
+            dailyMcpCallsLimit={data.entitlement.limits.dailyMcpCallsLimit}
+            billingHref={billingHref}
+            isOwnDesktop={isOwnDesktop}
+            isRunning={isRunning}
+            busy={busyAction !== null}
+            creatingSnapshot={busyAction === "snapshot-create"}
+            restoringSnapshotId={
+              busyAction?.startsWith("snapshot-restore:")
+                ? busyAction.slice("snapshot-restore:".length)
+                : null
+            }
+            mcpUrl={data.mcpUrl}
+            takeoverActive={takeoverActive}
+            takeoverByName={desktop?.takeoverByName ?? null}
+            sandboxId={desktop?.sandboxId ?? null}
+            formattedLastActive={formattedLastActive}
+            onCreateCheckpoint={createCheckpoint}
+            onRestoreCheckpoint={restoreCheckpoint}
+            onDeleteCheckpoint={deleteCheckpoint}
+            onCopyError={handleCopyError}
+          />
         </div>
       </main>
 
