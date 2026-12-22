@@ -560,9 +560,7 @@ export const McpConfigSection = memo(function McpConfigSection({
         >
           {promptPhase === "copied" ? (
             <Check className="size-3.5" aria-hidden />
-          ) : (
-            <Sparkles className="size-3.5" aria-hidden />
-          )}
+          ) : null}
           <span>{copyPromptLabel(promptPhase)}</span>
         </button>
       </div>
