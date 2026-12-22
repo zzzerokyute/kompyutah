@@ -109,6 +109,9 @@ function install(world: Map<string, Row>) {
         async readToString() {
           return "contents"
         },
+        async exists() {
+          return true
+        },
         async write() {},
         async read() {
           return Buffer.from("png")

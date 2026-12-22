@@ -25,9 +25,7 @@ const world = new Map<string, Row>()
 const snapFiles = new Map<string, Map<string, string>>()
 
 function installRestoreBuilder(): void {
-  const require = createRequire(
-    new URL("../package.json", import.meta.url)
-  )
+  const require = createRequire(new URL("../package.json", import.meta.url))
   const native = require("microsandbox/native") as {
     RestoreBuilder: unknown
   }
@@ -108,6 +106,9 @@ function handleFor(row: Row) {
         envs() {
           return builder
         },
+        user() {
+          return builder
+        },
         timeoutMilliseconds() {
           return builder
         },
@@ -134,6 +135,9 @@ function handleFor(row: Row) {
           if (text === undefined) throw new Error(`no such file ${path}`)
           return text
         },
+        async exists(path: string) {
+          return row.files.has(path)
+        },
         async write(path: string, content: string) {
           row.files.set(path, content)
         },
@@ -150,6 +154,7 @@ function handleFor(row: Row) {
 type Builder = {
   args: (value: string[]) => Builder
   envs: () => Builder
+  user: () => Builder
   timeoutMilliseconds: () => Builder
   stdinBytes: () => Builder
   stdinNull: () => Builder
@@ -164,9 +169,7 @@ test("screenshot, files, restore, and delete use the mocked guest", async () => 
     Snapshot,
     SnapshotNotFoundError,
   } = await import("microsandbox")
-  const { answerGuest } = await import(
-    "../../../apps/host-agent/src/answer"
-  )
+  const { answerGuest } = await import("../../../apps/host-agent/src/answer")
   const snaps = new Set<string>(["snap-disk"])
   const groups = new Set<string>(["snap-disk"])
   snapFiles.set("snap-disk", new Map([["/root/note", "from-snap"]]))
@@ -175,8 +178,8 @@ test("screenshot, files, restore, and delete use the mocked guest", async () => 
   const originalGroupGet = Snapshot.get
   Checkpoint.get = (async (id: string) => {
     if (!snaps.has(id)) throw new SnapshotNotFoundError(id)
-    return { group: id }
-  }) as typeof Checkpoint.get
+    return { group: id, manifest: async () => ({}) }
+  }) as unknown as typeof Checkpoint.get
   Checkpoint.remove = (async (id: string) => {
     if (!snaps.has(id)) throw new SnapshotNotFoundError(id)
     snaps.delete(id)
