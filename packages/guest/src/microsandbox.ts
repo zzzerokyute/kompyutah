@@ -7,11 +7,12 @@ import {
   Snapshot,
   SnapshotNotFoundError,
 } from "microsandbox"
-import { RestoreBuilder } from "microsandbox/native"
+import { RestoreBuilder, Volume, VolumeBuilder } from "microsandbox/native"
 
 import {
   allocateMicrosandboxVncPort,
   collectUsedVncPorts,
+  microsandboxHomeVolumeName,
   microsandboxName,
   microsandboxRestoreName,
   microsandboxVncPort,
@@ -369,14 +370,37 @@ export function createMicrosandboxRuntime(
     })
   }
 
+  async function ensureHomeVolume(desktopId: string): Promise<string> {
+    const volName = microsandboxHomeVolumeName(desktopId)
+    try {
+      await Volume.get(volName)
+      return volName
+    } catch {
+      await new VolumeBuilder(volName).disk().size(ROOT_DISK_MIB).create()
+      return volName
+    }
+  }
+
+  async function homeVolumeExists(desktopId: string): Promise<boolean> {
+    const volName = microsandboxHomeVolumeName(desktopId)
+    try {
+      await Volume.get(volName)
+      return true
+    } catch {
+      return false
+    }
+  }
+
   async function bootNew(name: string, desktopId: string): Promise<void> {
     const port = await allocatePort()
+    const volName = await ensureHomeVolume(desktopId)
     try {
       const sandbox = await Sandbox.builder(name)
         .image(image)
         .cpus(config.cpus)
         .memory(config.memoryMib)
         .rootDisk(ROOT_DISK_MIB)
+        .volume("/home/agent", (mount) => mount.named(volName))
         .portBind(config.vncBind, port, 6080)
         .detached(true)
         .pullPolicy("if-missing")
@@ -584,19 +608,133 @@ export function createMicrosandboxRuntime(
         fail(error, "MSB_PAUSE_FAILED")
       }
     },
-    async kill(sandboxId) {
+    async kill(sandboxId, desktopId) {
       try {
         const sandbox = await openSandbox(sandboxId)
-        if (!sandbox) return
-        await stopSandboxBounded({
-          status: () => sandbox.status(),
-          resume: () => sandbox.resume(),
-          stopWithTimeout: (timeoutMs) => sandbox.stopWithTimeout(timeoutMs),
-          killWithTimeout: (timeoutMs) => sandbox.killWithTimeout(timeoutMs),
-        })
+        if (sandbox) {
+          await stopSandboxBounded({
+            status: () => sandbox.status(),
+            resume: () => sandbox.resume(),
+            stopWithTimeout: (timeoutMs) => sandbox.stopWithTimeout(timeoutMs),
+            killWithTimeout: (timeoutMs) => sandbox.killWithTimeout(timeoutMs),
+          })
+          try {
+            await Sandbox.remove(sandboxId)
+          } catch (error) {
+            if (!(error instanceof SandboxNotFoundError)) throw error
+          }
+        }
+        if (desktopId) {
+          try {
+            await Volume.remove(microsandboxHomeVolumeName(desktopId))
+          } catch {
+            // Volume may not exist for legacy v1 desktops.
+          }
+        }
       } catch (error) {
         if (error instanceof SandboxNotFoundError) return
         fail(error, "MSB_KILL_FAILED")
+      }
+    },
+    async upgrade(sandboxId, desktopId = "") {
+      if (!desktopId) {
+        throw new DesktopRuntimeError(
+          "desktopId is required to upgrade a microsandbox desktop",
+          400,
+          "MSB_UPGRADE_INVALID"
+        )
+      }
+      try {
+        const hasVolume = await homeVolumeExists(desktopId)
+        let archive: Buffer | null = null
+
+        const existing = await openSandbox(sandboxId)
+        if (existing && !hasVolume) {
+          const started = await startNamed(sandboxId, desktopId)
+          const pack = await outputOf(
+            started,
+            [
+              "set -e",
+              "rm -f /tmp/kompyutah-home-mig.tar.gz",
+              'SRC=""',
+              "for base in /root /home/agent; do",
+              "  for sub in workspace notes .config/chromium .local/share/mise .config/mise .config/kompyutah; do",
+              '    if [ -d "$base/$sub" ] && [ -n "$(ls -A "$base/$sub" 2>/dev/null)" ]; then',
+              '      SRC="$base"',
+              "      break 2",
+              "    fi",
+              "  done",
+              "done",
+              'if [ -n "$SRC" ]; then',
+              '  tar -czf /tmp/kompyutah-home-mig.tar.gz -C "$SRC" --ignore-failed-read workspace notes .config/chromium .local/share/mise .config/mise .config/kompyutah 2>/dev/null || true',
+              "fi",
+              "test -f /tmp/kompyutah-home-mig.tar.gz && echo has-archive || echo no-archive",
+            ].join("\n"),
+            { timeoutMs: 120_000 }
+          )
+          if (pack.exitCode !== 0) {
+            throw new DesktopRuntimeError(
+              pack.stderr || "Failed to archive existing desktop home",
+              502,
+              "MSB_UPGRADE_BACKUP_FAILED"
+            )
+          }
+          if (pack.stdout.includes("has-archive")) {
+            const bytes = await started
+              .fs()
+              .read("/tmp/kompyutah-home-mig.tar.gz")
+            archive = Buffer.from(bytes)
+          }
+        }
+
+        if (existing) {
+          await stopSandboxBounded({
+            status: () => existing.status(),
+            resume: () => existing.resume(),
+            stopWithTimeout: (timeoutMs) => existing.stopWithTimeout(timeoutMs),
+            killWithTimeout: (timeoutMs) => existing.killWithTimeout(timeoutMs),
+          })
+          try {
+            await Sandbox.remove(sandboxId)
+          } catch (error) {
+            if (!(error instanceof SandboxNotFoundError)) throw error
+          }
+        }
+
+        await bootNew(sandboxId, desktopId)
+
+        if (archive) {
+          const upgraded = await startNamed(sandboxId, desktopId)
+          await upgraded.fs().write("/tmp/kompyutah-home-mig.tar.gz", archive)
+          await outputOf(
+            upgraded,
+            [
+              "set -e",
+              "if command -v sudo >/dev/null 2>&1 && sudo -n true 2>/dev/null; then",
+              "  sudo tar -xzf /tmp/kompyutah-home-mig.tar.gz -C /home/agent --no-same-owner",
+              "  sudo chown -R agent:agent /home/agent",
+              "  sudo rm -f /tmp/kompyutah-home-mig.tar.gz",
+              "else",
+              "  tar -xzf /tmp/kompyutah-home-mig.tar.gz -C /home/agent --no-same-owner",
+              "  rm -f /tmp/kompyutah-home-mig.tar.gz",
+              "fi",
+              "/usr/local/bin/kompyutah-theme apply || true",
+            ].join("\n"),
+            { timeoutMs: 120_000 }
+          )
+        }
+
+        const port = await boundVncPort(sandboxId)
+        if (port === null) {
+          throw new DesktopRuntimeError(
+            `Microsandbox desktop ${sandboxId} has no published VNC port after upgrade`,
+            502,
+            "MSB_VNC_PORT_MISSING"
+          )
+        }
+        return { sandboxId, vncPort: port }
+      } catch (error) {
+        fail(error, "MSB_UPGRADE_FAILED")
       }
     },
     vncUrl(sandboxId, _domain, options) {
