@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Vault UI search overlap, toolbar wrapping, and portaled `.btn-aqua` styling**:
+  - **Layout & search**: Replaced the absolutely positioned search icon + `pl-8` input in `apps/web/components/vault/vault-settings.tsx` with a single-row toolbar (`All`, `Logins`, `Wallets`, `Env secrets`, search toggle button, `Add item`) and an expandable full-width flex search bar so icon and text can never overlap. Aligned the `0 / 3 on Free` quota pill top-right cleanly without wrapping.
+  - **Dialogs & labels**: Scoped `.btn-aqua` (`:hover`/`:active`) to `:is([data-marketing], html[data-ink]) .btn-aqua` in `apps/web/app/(marketing)/marketing.css` so portaled dialogs render the blue Aqua button gradient properly, made dialog field labels `block` for clean spacing above focus rings, and showed friendly text in the Approval policy `SelectValue`.
+  - **Reason**: The search icon overlapped the placeholder text, the toolbar wrapped onto two lines at `max-w-2xl`, and portaled `.btn-aqua` buttons rendered unstyled outside `[data-marketing]`.
+  - **Progress**: Done. Visually verified in real headless Chrome (Ink, Paper, expanded search bar, and open dialog with styled `.btn-aqua`). `pnpm typecheck`, `pnpm lint`, and `vault-e2e.sh` passed.
+
 - **Sandbox dock compositing, theme toggle icon, and TopBar launchers**:
   - **Compositing**: Installed `xcompmgr` in `infra/e2b/desktop-template/e2b.Dockerfile`, enabled `+extension COMPOSITE +extension DAMAGE` on `Xvfb`, and started `xcompmgr` before `kompyutah-theme apply` and `quickshell` in `start-desktop.sh` so transparent regions of `Dock.qml` render cleanly instead of black on X11.
   - **Dock & TopBar**: Added `mask: Region { item: dockFrame }` in `Dock.qml` for click-through outside the dock pill, fixed Papirus weather icon paths from `48x48/apps/` to `48x48/status/`, replaced the `"Pa"`/`"In"` text fallback with a vector sun/moon `Canvas`, and updated `TopBar.qml`'s stale `xfce4-terminal` launchers for `terminal` and `notes` to `alacritty` and `mousepad "$HOME/notes/notes.md"`.

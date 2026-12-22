@@ -15,6 +15,7 @@ import {
   Terminal,
   Trash2,
   Wallet,
+  X,
 } from "lucide-react"
 import { formatEther, parseEther } from "viem"
 
@@ -103,7 +104,7 @@ const CHAIN_PRESETS = [
 const inputClass =
   "h-10 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--fg-ink)] placeholder:text-[var(--fg-muted)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-cobalt)]"
 
-const labelClass = "text-xs font-medium text-[var(--fg-ink)]"
+const labelClass = "block text-xs font-medium text-[var(--fg-ink)]"
 const hintClass = "text-xs text-[var(--fg-muted)]"
 
 function shortAddress(address: string): string {
@@ -132,6 +133,7 @@ export function VaultSettings() {
   const [error, setError] = useState<string | null>(null)
   const [filter, setFilter] = useState<"all" | VaultItemKind>("all")
   const [search, setSearch] = useState("")
+  const [searchOpen, setSearchOpen] = useState(false)
   const [createKind, setCreateKind] = useState<VaultItemKind | null>(null)
   const [editing, setEditing] = useState<PublicVaultItem | null>(null)
   const [createdWalletAddress, setCreatedWalletAddress] = useState<
@@ -201,9 +203,9 @@ export function VaultSettings() {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
+    <div className="space-y-5">
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0 flex-1">
           <h1 className="text-xl font-semibold tracking-tight text-[var(--fg-ink)]">
             Vault
           </h1>
@@ -213,7 +215,7 @@ export function VaultSettings() {
           </p>
         </div>
         {data ? (
-          <div className="flex items-center gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 font-mono text-xs text-[var(--fg-muted)]">
+          <div className="flex shrink-0 items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1 font-mono text-[11px] whitespace-nowrap text-[var(--fg-muted)]">
             <span>
               {data.counts.all} / {data.maxVaultItems} on {data.planName}
             </span>
@@ -229,76 +231,118 @@ export function VaultSettings() {
         ) : null}
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-1.5">
-          {(
-            [
-              ["all", "All", counts.all],
-              ["login", "Logins", counts.login],
-              ["wallet", "Wallets", counts.wallet],
-              ["env_secret", "Env secrets", counts.env_secret],
-            ] as const
-          ).map(([id, title, count]) => {
-            const active = filter === id
-            return (
-              <button
-                key={id}
-                type="button"
-                onClick={() => setFilter(id)}
-                className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors ${
-                  active
-                    ? "bg-[var(--bg-chrome)] text-[var(--fg-ink)] ring-1 ring-[var(--border-subtle)]"
-                    : "text-[var(--fg-muted)] hover:bg-[var(--bg-chrome)]/60 hover:text-[var(--fg-ink)]"
-                }`}
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1">
+            {(
+              [
+                ["all", "All", counts.all],
+                ["login", "Logins", counts.login],
+                ["wallet", "Wallets", counts.wallet],
+                ["env_secret", "Env secrets", counts.env_secret],
+              ] as const
+            ).map(([id, title, count]) => {
+              const active = filter === id
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setFilter(id)}
+                  className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-medium whitespace-nowrap transition-colors ${
+                    active
+                      ? "bg-[var(--bg-chrome)] text-[var(--fg-ink)] ring-1 ring-[var(--border-subtle)]"
+                      : "text-[var(--fg-muted)] hover:bg-[var(--bg-chrome)]/60 hover:text-[var(--fg-ink)]"
+                  }`}
+                >
+                  <span>{title}</span>
+                  <span className="font-mono text-[11px] opacity-75">
+                    {count}
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+
+          <div className="flex shrink-0 items-center gap-2">
+            <button
+              type="button"
+              aria-label={searchOpen ? "Close search" : "Search vault"}
+              aria-pressed={searchOpen || search.length > 0}
+              onClick={() => {
+                if (searchOpen && !search) {
+                  setSearchOpen(false)
+                } else {
+                  setSearchOpen(true)
+                }
+              }}
+              className={`inline-flex size-9 shrink-0 items-center justify-center rounded-full border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-cobalt)] ${
+                searchOpen || search.length > 0
+                  ? "border-[var(--accent-cobalt)]/50 bg-[var(--bg-chrome)] text-[var(--fg-ink)]"
+                  : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--fg-muted)] hover:bg-[var(--bg-chrome)]/60 hover:text-[var(--fg-ink)]"
+              }`}
+            >
+              <Search className="size-3.5" aria-hidden />
+            </button>
+
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                disabled={atLimit || Boolean(error)}
+                className="btn-aqua inline-flex h-9 shrink-0 items-center gap-1.5 px-3.5 text-xs font-medium whitespace-nowrap disabled:opacity-50"
               >
-                <span>{title}</span>
-                <span className="font-mono text-[11px] opacity-75">
-                  {count}
-                </span>
-              </button>
-            )
-          })}
+                <Plus className="size-3.5" aria-hidden />
+                <span>Add item</span>
+                <ChevronDown className="size-3.5 opacity-80" aria-hidden />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-48">
+                <DropdownMenuItem onClick={() => setCreateKind("env_secret")}>
+                  <Terminal className="size-4" aria-hidden />
+                  <span>Environment secret</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setCreateKind("login")}>
+                  <KeyRound className="size-4" aria-hidden />
+                  <span>Website login</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setCreateKind("wallet")}>
+                  <Wallet className="size-4" aria-hidden />
+                  <span>Crypto wallet</span>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          <div className="relative">
+        {searchOpen || search.length > 0 ? (
+          <div className="flex h-10 items-center gap-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 transition-colors focus-within:border-[var(--accent-cobalt)]">
             <Search
-              className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-[var(--fg-muted)]"
+              className="size-4 shrink-0 text-[var(--fg-muted)]"
               aria-hidden
             />
             <input
+              autoFocus
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search vault..."
-              className="h-9 w-44 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] pr-3 pl-8 text-xs text-[var(--fg-ink)] placeholder:text-[var(--fg-muted)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-cobalt)] sm:w-52"
+              onKeyDown={(event) => {
+                if (event.key === "Escape") {
+                  setSearch("")
+                  setSearchOpen(false)
+                }
+              }}
+              placeholder="Search vault by label, variable, host, or address..."
+              className="h-full min-w-0 flex-1 bg-transparent text-sm text-[var(--fg-ink)] outline-none placeholder:text-[var(--fg-muted)]"
             />
-          </div>
-
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              disabled={atLimit || Boolean(error)}
-              className="btn-aqua inline-flex h-9 items-center gap-1.5 px-3 text-xs font-medium disabled:opacity-50"
+            <button
+              type="button"
+              aria-label="Clear search"
+              onClick={() => {
+                setSearch("")
+                setSearchOpen(false)
+              }}
+              className="inline-flex size-6 shrink-0 items-center justify-center rounded-md text-[var(--fg-muted)] transition-colors hover:bg-[var(--bg-chrome)] hover:text-[var(--fg-ink)]"
             >
-              <Plus className="size-3.5" aria-hidden />
-              <span>Add item</span>
-              <ChevronDown className="size-3.5 opacity-80" aria-hidden />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-48">
-              <DropdownMenuItem onClick={() => setCreateKind("env_secret")}>
-                <Terminal className="size-4" aria-hidden />
-                <span>Environment secret</span>
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => setCreateKind("login")}>
-                <KeyRound className="size-4" aria-hidden />
-                <span>Website login</span>
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => setCreateKind("wallet")}>
-                <Wallet className="size-4" aria-hidden />
-                <span>Crypto wallet</span>
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
+              <X className="size-3.5" aria-hidden />
+            </button>
+          </div>
+        ) : null}
       </div>
 
       {error ? (
@@ -981,7 +1025,11 @@ function VaultItemDialog(
               }}
             >
               <SelectTrigger className="h-10 w-full border-[var(--border-subtle)] bg-[var(--bg-surface)] text-sm text-[var(--fg-ink)]">
-                <SelectValue />
+                <SelectValue>
+                  {accessPolicy === "auto"
+                    ? "Auto (agent can use directly)"
+                    : "Ask before use (approve on /desktop)"}
+                </SelectValue>
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="auto">
