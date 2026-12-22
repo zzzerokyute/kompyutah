@@ -49,6 +49,18 @@ export type HostGuestRequest =
       sandboxId?: string
       action: "shell"
       command: string
+      envs?: Record<string, string>
+      stdin?: string
+      timeoutMs?: number
+      vaultLeaseId?: string
+    }
+  | {
+      commandId: string
+      desktopId: string
+      sandboxId?: string
+      action: "vault-fill-login"
+      vaultLeaseId: string
+      submit?: boolean
     }
   | {
       commandId: string

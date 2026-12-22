@@ -53,6 +53,14 @@ export function answerFake(request: HostGuestRequest): HostGuestReply {
       exitCode: 0,
     })
   }
+  if (request.action === "vault-fill-login") {
+    phases.set(request.desktopId, "running")
+    return reply(request.desktopId, "running", {
+      stdout: "localhost",
+      stderr: "filled",
+      exitCode: 0,
+    })
+  }
   if (request.action === "screenshot") {
     phases.set(request.desktopId, "running")
     return reply(request.desktopId, "running", { stdout: SHOT })

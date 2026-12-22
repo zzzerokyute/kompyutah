@@ -89,9 +89,18 @@ export type DesktopRuntime = {
       timeoutMs?: number
       stdin?: string
       envs?: Record<string, string>
+      vaultLeaseId?: string
       desktopId?: string
     }
   ): Promise<DesktopCommandResult>
+  vaultFillLogin?(
+    sandboxId: string,
+    input: {
+      vaultLeaseId: string
+      submit?: boolean
+      desktopId?: string
+    }
+  ): Promise<{ ok: boolean; host?: string; message: string }>
   readFile(sandboxId: string, path: string, desktopId?: string): Promise<string>
   writeFile(
     sandboxId: string,
