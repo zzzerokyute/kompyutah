@@ -12,6 +12,16 @@ export type {
   ReconciledDesktopStatus,
 } from "./types"
 
+export type {
+  DesktopImageRelease,
+  DesktopImageUpdate,
+} from "./desktop-versions"
+export {
+  DESKTOP_IMAGE_RELEASES,
+  LEGACY_DESKTOP_VERSION,
+  describeDesktopUpdate,
+  latestDesktopRelease,
+} from "./desktop-versions"
 export { DESKTOP_IDLE_MINUTES, DESKTOP_IDLE_MS_DEFAULT } from "./idle"
 export {
   DESKTOP_TRANSITION_GRACE_MS,

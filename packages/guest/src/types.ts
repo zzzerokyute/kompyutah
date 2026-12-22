@@ -71,6 +71,7 @@ export type DesktopRuntime = {
   ): Promise<DesktopSandboxRef>
   pause(sandboxId: string): Promise<void>
   kill(sandboxId: string, desktopId?: string): Promise<void>
+  upgrade?(sandboxId: string, desktopId?: string): Promise<DesktopSandboxRef>
   vncUrl(
     sandboxId: string,
     domain?: string,
