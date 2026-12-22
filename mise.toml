@@ -5,6 +5,9 @@ pnpm = "latest"
 description = "Start local Postgres, NATS, RustFS, and Vault (dev)"
 run = "docker compose -p kompyutah up -d --wait"
 
+[tasks.infra-down]
+run = "docker compose -p kompyutah down"
+
 [tasks.dev]
 description = "Start Next.js, the fake host-agent, one scheduler, and realtime"
 run = "sh scripts/dev-with-host-agent.sh fake"
