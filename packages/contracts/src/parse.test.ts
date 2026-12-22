@@ -110,7 +110,13 @@ test("file, screenshot, and snapshot requests round-trip", () => {
     action: "delete-snapshot" as const,
     snapshotId: "snap-1",
   }
-  for (const request of [read, write, shot, restore, remove]) {
+  const upgrade = {
+    commandId: "cmd-u",
+    desktopId: "desktop-1",
+    sandboxId: "desk-1",
+    action: "upgrade" as const,
+  }
+  for (const request of [read, write, shot, restore, remove, upgrade]) {
     assert.deepEqual(
       parseHostGuestRequest(JSON.parse(JSON.stringify(request))),
       request

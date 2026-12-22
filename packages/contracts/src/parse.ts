@@ -132,6 +132,9 @@ export function parseHostGuestRequest(value: unknown): HostGuestRequest {
       snapshotId: requiredText(record, "snapshotId"),
     }
   }
+  if (action === "upgrade") {
+    return { commandId, desktopId, action, ...optionalSandboxId(record) }
+  }
   throw new Error("unknown action")
 }
 
