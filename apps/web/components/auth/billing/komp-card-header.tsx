@@ -26,7 +26,7 @@ export function KompCardHeader({ discountBps }: { discountBps: number | null }) 
           <p className="text-xs text-muted-foreground">{KOMP_ROUTING}</p>
         </div>
         {discountBps !== null && discountBps > 0 && (
-          <Badge>{formatDiscount(discountBps)}</Badge>
+          <Badge className="shrink-0">{formatDiscount(discountBps)}</Badge>
         )}
       </div>
     </CardHeader>
