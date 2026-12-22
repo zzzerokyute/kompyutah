@@ -379,7 +379,13 @@ try {
   failure = err instanceof Error ? err.message : String(err)
   console.error("FAIL:", failure)
 } finally {
-  await pool.query(`DELETE FROM "user" WHERE id = $1`, [userId]).catch(() => {})
+  await pool
+    .query(`DELETE FROM "user" WHERE id = $1`, [userId])
+    .catch((error) => {
+      const detail = `test user ${userId} and its rows were left behind: ${error.message || error.code}`
+      console.error(`CLEANUP FAILED: ${detail}`)
+      checks.push({ name: "cleanup", ok: false, detail })
+    })
   await pool.end()
   writeFileSync(
     path.join(outDir, "summary.json"),
