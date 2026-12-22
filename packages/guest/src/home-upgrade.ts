@@ -114,7 +114,6 @@ async function packHome(ops: HomeUpgradeOps): Promise<Buffer | null> {
 export async function runHomeUpgrade(ops: HomeUpgradeOps): Promise<void> {
   const pending = await ops.pending.load()
   const archive = pending ?? (ops.needsPack ? await packHome(ops) : null)
-  // Saved only once the old desktop is stopped, so a failed stop cannot leave a stale archive for the retry.
   await ops.stopOld()
   if (archive && !pending) await ops.pending.save(archive)
   await ops.removeOld()

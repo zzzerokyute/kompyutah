@@ -64,11 +64,7 @@ type World = {
   tar: (script: string | null) => Promise<void>
 }
 
-/**
- * Each sandbox is a directory. Guest commands run in real bash with the guest
- * paths rewritten into that directory, so the shipped scripts are what runs.
- */
-async function withWorld(
+async function withDirectorySandboxes(
   files: Record<string, string>,
   run: (world: World) => Promise<void>
 ): Promise<void> {
@@ -249,7 +245,7 @@ test(
   "upgrade moves the home directories that exist and leaves nothing on the host",
   { skip },
   async () => {
-    await withWorld(HOME, async (world) => {
+    await withDirectorySandboxes(HOME, async (world) => {
       await world.upgrade()
       assert.equal(world.oldExists(), false)
       assert.equal(
@@ -272,7 +268,7 @@ test(
   "a boot failure after removal keeps the files on the host and a retry restores them",
   { skip },
   async () => {
-    await withWorld(HOME, async (world) => {
+    await withDirectorySandboxes(HOME, async (world) => {
       world.boot = "fails"
       await assert.rejects(() => world.upgrade(), { code: "MSB_CREATE_FAILED" })
       assert.equal(world.oldExists(), false)
@@ -293,7 +289,7 @@ test(
   "a failed extract fails the upgrade and a retry restores from the kept archive",
   { skip },
   async () => {
-    await withWorld(HOME, async (world) => {
+    await withDirectorySandboxes(HOME, async (world) => {
       await world.tar('[ "$1" = -xzf ] && exit 2\nexec REAL_TAR "$@"')
       await assert.rejects(() => world.upgrade(), {
         code: "MSB_UPGRADE_RESTORE_FAILED",
@@ -321,7 +317,7 @@ for (const [name, tar, read] of [
   ["the copy to the host is short", 'exec REAL_TAR "$@"', "short"],
 ] as const) {
   test(`the old desktop is kept when ${name}`, { skip }, async () => {
-    await withWorld(HOME, async (world) => {
+    await withDirectorySandboxes(HOME, async (world) => {
       await world.tar(tar)
       world.read = read
       await assert.rejects(() => world.upgrade(), {
@@ -340,7 +336,7 @@ test(
   "files changing while tar reads them do not fail the upgrade",
   { skip },
   async () => {
-    await withWorld(HOME, async (world) => {
+    await withDirectorySandboxes(HOME, async (world) => {
       await world.tar('REAL_TAR "$@"\n[ "$1" = -czf ] && exit 1\nexit 0')
       await world.upgrade()
       assert.equal(
@@ -355,7 +351,7 @@ test(
   "a retry after a failed stop packs the files again",
   { skip },
   async () => {
-    await withWorld(HOME, async (world) => {
+    await withDirectorySandboxes(HOME, async (world) => {
       world.stop = "fails"
       await assert.rejects(() => world.upgrade())
       await writeFile(
@@ -377,7 +373,7 @@ test(
   "a desktop with no home files upgrades without writing an archive",
   { skip },
   async () => {
-    await withWorld({ "root/.bashrc": "alias ll=ls" }, async (world) => {
+    await withDirectorySandboxes({ "root/.bashrc": "alias ll=ls" }, async (world) => {
       await world.upgrade()
       assert.equal(world.oldExists(), false)
       assert.deepEqual(await world.hostArchives(), [])
