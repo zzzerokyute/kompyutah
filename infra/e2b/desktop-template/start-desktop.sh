@@ -82,7 +82,7 @@ stale_locks=(
 )
 rm -f "${stale_locks[@]}" 2>/dev/null || sudo rm -f "${stale_locks[@]}"
 
-Xvfb "$DISPLAY" -screen 0 1440x900x24 -ac +extension GLX +render -noreset >/tmp/xvfb.log 2>&1 &
+Xvfb "$DISPLAY" -screen 0 1440x900x24 -ac +extension GLX +extension COMPOSITE +extension DAMAGE +render -noreset >/tmp/xvfb.log 2>&1 &
 XVFB_PID=$!
 
 for _ in $(seq 1 "$ready_tries"); do
@@ -180,7 +180,12 @@ for _ in $(seq 1 30); do
   sleep 0.1
 done
 
+xcompmgr >/tmp/xcompmgr.log 2>&1 &
+XCOMPMGR_PID=$!
+
 /usr/local/bin/kompyutah-theme apply || true
+
+sleep 0.2
 
 quickshell -p /etc/kompyutah/quickshell >/tmp/quickshell.log 2>&1 &
 QUICKSHELL_PID=$!
@@ -197,6 +202,6 @@ x11vnc \
   -bg \
   -o /tmp/x11vnc.log
 
-trap 'kill "$QUICKSHELL_PID" "$XVFB_PID" "$DBUS_PID" 2>/dev/null || true' EXIT
+trap 'kill "$QUICKSHELL_PID" "$XCOMPMGR_PID" "$XVFB_PID" "$DBUS_PID" 2>/dev/null || true' EXIT
 
 exec websockify --web=/usr/share/novnc 6080 localhost:5900

@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Sandbox dock compositing, theme toggle icon, and TopBar launchers**:
+  - **Compositing**: Installed `xcompmgr` in `infra/e2b/desktop-template/e2b.Dockerfile`, enabled `+extension COMPOSITE +extension DAMAGE` on `Xvfb`, and started `xcompmgr` before `kompyutah-theme apply` and `quickshell` in `start-desktop.sh` so transparent regions of `Dock.qml` render cleanly instead of black on X11.
+  - **Dock & TopBar**: Added `mask: Region { item: dockFrame }` in `Dock.qml` for click-through outside the dock pill, fixed Papirus weather icon paths from `48x48/apps/` to `48x48/status/`, replaced the `"Pa"`/`"In"` text fallback with a vector sun/moon `Canvas`, and updated `TopBar.qml`'s stale `xfce4-terminal` launchers for `terminal` and `notes` to `alacritty` and `mousepad "$HOME/notes/notes.md"`.
+  - **Reason**: Without an X11 compositor, Quickshell's transparent tooltip overhang and rounded corners rendered as a solid black box, and the broken icon path showed `"Pa"`/`"In"` text instead of sun/moon icons.
+  - **Progress**: Done. Rebuilt `kompyutah-desktop:local` (`c03f2580cbc8`), visually verified Paper and Ink dock screenshots in an ephemeral container (`pure_black=0`, zero Quickshell warnings/errors, crisp sun/moon icons and live wallpaper switch), and reloaded into `msb`.
+
 ### Added
 
 - **Versioned desktop images and one-click lossless upgrades**:

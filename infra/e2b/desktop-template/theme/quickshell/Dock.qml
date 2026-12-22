@@ -78,6 +78,9 @@ PanelWindow {
     implicitWidth: Math.max(dockFrame.implicitWidth + 48, 480)
     implicitHeight: dockFrame.implicitHeight + 36
     color: "transparent"
+    mask: Region {
+        item: dockFrame
+    }
 
     Rectangle {
         id: dockFrame
@@ -246,8 +249,8 @@ PanelWindow {
                         anchors.fill: parent
                         anchors.margins: 3
                         source: theme.isInk
-                            ? "file:///usr/share/icons/Papirus/48x48/apps/weather-clear.svg"
-                            : "file:///usr/share/icons/Papirus/48x48/apps/weather-clear-night.svg"
+                            ? "file:///usr/share/icons/Papirus/48x48/status/weather-clear.svg"
+                            : "file:///usr/share/icons/Papirus/48x48/status/weather-clear-night.svg"
                         sourceSize.width: 48
                         sourceSize.height: 48
                         fillMode: Image.PreserveAspectFit
@@ -256,22 +259,53 @@ PanelWindow {
                         visible: status === Image.Ready
                     }
 
-                    Rectangle {
-                        anchors.fill: parent
-                        anchors.margins: 3
-                        radius: 9
+                    Canvas {
+                        id: themeIconFallback
+                        anchors.centerIn: parent
+                        width: 22
+                        height: 22
                         visible: themeIcon.status !== Image.Ready
-                        color: Qt.rgba(theme.bgChrome.r, theme.bgChrome.g, theme.bgChrome.b, 0.95)
-                        border.color: theme.accentPen
-                        border.width: 1.5
 
-                        Text {
-                            anchors.centerIn: parent
-                            text: theme.isInk ? "Pa" : "In"
-                            color: theme.accentPen
-                            font.family: theme.fontMono
-                            font.pixelSize: 12
-                            font.weight: Font.Bold
+                        property bool isInk: theme.isInk
+                        property color iconColor: theme.accentPen
+
+                        onIsInkChanged: requestPaint()
+                        onIconColorChanged: requestPaint()
+
+                        onPaint: {
+                            const ctx = getContext("2d");
+                            ctx.reset();
+                            ctx.strokeStyle = iconColor;
+                            ctx.lineWidth = 1.8;
+                            ctx.lineCap = "round";
+                            ctx.lineJoin = "round";
+
+                            if (isInk) {
+                                // Sun icon (switch back to Paper)
+                                ctx.beginPath();
+                                ctx.arc(11, 11, 4.4, 0, Math.PI * 2);
+                                ctx.stroke();
+
+                                const rays = [
+                                    [11, 2.2, 11, 4.1], [11, 17.9, 11, 19.8],
+                                    [2.2, 11, 4.1, 11], [17.9, 11, 19.8, 11],
+                                    [4.7, 4.7, 6.1, 6.1], [15.9, 15.9, 17.3, 17.3],
+                                    [17.3, 4.7, 15.9, 6.1], [6.1, 15.9, 4.7, 17.3]
+                                ];
+                                for (let i = 0; i < rays.length; i++) {
+                                    ctx.beginPath();
+                                    ctx.moveTo(rays[i][0], rays[i][1]);
+                                    ctx.lineTo(rays[i][2], rays[i][3]);
+                                    ctx.stroke();
+                                }
+                            } else {
+                                // Moon icon (switch to Ink)
+                                ctx.beginPath();
+                                ctx.arc(11.9, 11.3, 7.2, 0.35 * Math.PI, 1.78 * Math.PI, false);
+                                ctx.quadraticCurveTo(9.7, 10.7, 15.1, 17.3);
+                                ctx.closePath();
+                                ctx.stroke();
+                            }
                         }
                     }
                 }
