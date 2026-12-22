@@ -46,9 +46,27 @@ bash .cursor/skills/verify-vault/scripts/formal-verify.sh
 Runs `packages/vault/src/formal-verify.test.ts` and writes `artifacts/formal/<timestamp>/stdout.log` and `summary.json`:
 
 - `lease_fsm`: exhaustive BFS over single-use 15-second leases (`I1` no double redeem, `I2` desktop binding, `I3` expiry enforced, `I4` valid lease always redeems).
-- `approval_fsm`: exhaustive BFS over scope-bound single-use `vault_approval` transitions (`I5` never consumed unless resolved, `I6` single-use, `I7` user and scope bound).
-- `wallet_spend_fsm`: exhaustive BFS over `checkWalletPolicy` 24-hour rolling spend cap and chain allowlist (`I8` allowed chain, `I9` per-tx cap, `I10` rolling 24h cap with boundary check).
-- `adversarial_matrices`: login domain isolation (`https` enforcement, subdomain spoofing, userinfo, non-HTTP schemes), envelope crypto AAD/tag tampering on every field, and overlapping multi-encoding secret redaction.
+- `approval_fsm`: exhaustive BFS over single-use `vault_approval` transitions with a clock (`I5` only the owner grants, and only when there is a payload to read, `I6` consumed once, only after a grant, within 10 minutes of it, `I7` bound to one approval, its user, its payload, and the exact request digest). It runs `vaultApprovalConsume` and the real `canSettleHelp`. The two SQL statements are proven by the live test in `db-verify.sh`, not by this model.
+- `wallet_spend_fsm`: exhaustive BFS over the spend ledger with up to three idempotency keys. It runs `checkWalletPolicy`, `walletNeedsApproval`, and the `SPEND_PREDECESSOR` table that the store uses (`I8` allowed chain, `I9` per-tx cap, `I10` value that left the vault in any 24 hours stays under the cap, `I11` only a send that never left the vault frees its budget, `I12` an unapproved signature is a plain native transfer from an `auto` wallet, `I13` a used key never changes the ledger). The lock, the key lookup, and the sum are SQL, so `db-verify.sh` covers those.
+- `adversarial_matrices`: the approval rule for each wallet policy and request kind, idempotency-key equality for respelled sends, login domain isolation (`https` enforcement, subdomain spoofing, userinfo, non-HTTP schemes), envelope crypto AAD/tag tampering on every field, and overlapping multi-encoding secret redaction.
+
+## Database proof
+
+```bash
+bash .cursor/skills/verify-vault/scripts/db-verify.sh
+```
+
+Needs `DATABASE_URL` with every migration applied, not a running `apps/vault`. It calls the production store against real Postgres with 32 concurrent callers, on a synthetic user that it deletes in `finally`:
+
+1. Concurrent creates stop at the item cap.
+2. Concurrent sends with one idempotency key leave one `vault_spend_log` row, and the key is scoped to the wallet.
+3. Concurrent sends with different keys cannot pass the daily cap together.
+4. A failed send frees its budget, and a broadcast send can never become failed.
+5. `created_at` is UTC in any database time zone, so the 24-hour window is 24 hours.
+
+With `HELP_TEST_DATABASE_URL` set, it also runs `packages/desktop/src/human-help-db.live.test.ts`, which grants and consumes approvals with the production SQL: one winner among concurrent consumes, and no consume for a wrong user, wrong digest, missing payload, or a grant older than 10 minutes. That test leaves its rows behind, so point it at a throwaway migrated database. Without the variable the script prints `SKIP`, and the approval SQL is not proven.
+
+Writes `artifacts/db/<timestamp>/summary.json`.
 
 ## End-to-end proof
 
@@ -70,6 +88,8 @@ Writes `artifacts/e2e/<timestamp>/summary.json` and `steps.log` with zero secret
 
 ## Unproven by this skill
 
+- The MCP tool handlers in `apps/web/server/routes/mcp/index.ts`, including how an approval request is created and settled.
+
 - On-chain broadcast finality on Robinhood Chain mainnet (offline-signed tx proves signing and spend logging only).
 - Real browser UI rendering and Next.js `/api/vault` auth cookies (covered by `verify-kompyutah/scripts/vault-e2e.sh`).
 - Guest Chromium CDP login fill inside a live microsandbox VM.
@@ -78,4 +98,5 @@ Writes `artifacts/e2e/<timestamp>/summary.json` and `steps.log` with zero secret
 
 - `bash .cursor/skills/verify-vault/scripts/doctor.sh`
 - `bash .cursor/skills/verify-vault/scripts/formal-verify.sh`
+- `bash .cursor/skills/verify-vault/scripts/db-verify.sh`
 - `bash .cursor/skills/verify-vault/scripts/verify-vault.sh`

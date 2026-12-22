@@ -10,12 +10,12 @@ import {
 
 import { configuredDesktopTemplateId } from "./template-id"
 import { publishDesktopFact } from "./facts"
+import { vaultApprovalConsume } from "@kompyutah/vault/approval"
 import {
   type HelpApproval,
   type HelpKind,
   type HelpRequest,
   type HelpStatus,
-  VAULT_APPROVAL_TTL_MS,
   isHelpKind,
   parseHelpApproval,
   planHelpRequest,
@@ -201,22 +201,22 @@ export async function consumeVaultApproval(input: {
   now?: Date
 }): Promise<boolean> {
   if (!input.approvalRequestId) return false
-  const now = input.now ?? new Date()
+  const { match, grantedSince, set } = vaultApprovalConsume({
+    requestId: input.approvalRequestId,
+    userId: input.userId,
+    digest: input.digest,
+    now: input.now ?? new Date(),
+  })
   const [consumed] = await db
     .update(humanHelpRequest)
-    .set({ status: "expired" })
+    .set(set)
     .where(
       and(
-        eq(humanHelpRequest.id, input.approvalRequestId),
-        eq(humanHelpRequest.userId, input.userId),
-        eq(humanHelpRequest.kind, "vault_approval"),
-        eq(humanHelpRequest.status, "resolved"),
-        eq(humanHelpRequest.tabKey, input.digest),
+        ...Object.entries(match).map(([column, value]) =>
+          eq(humanHelpRequest[column as keyof typeof match], value)
+        ),
         isNotNull(humanHelpRequest.approval),
-        gte(
-          humanHelpRequest.updatedAt,
-          new Date(now.getTime() - VAULT_APPROVAL_TTL_MS)
-        )
+        gte(humanHelpRequest.updatedAt, grantedSince)
       )
     )
     .returning({ id: humanHelpRequest.id })

@@ -26,7 +26,7 @@ export type HelpApproval = {
   hiddenFields: number
 }
 
-export const VAULT_APPROVAL_TTL_MS = 10 * 60 * 1000
+export { VAULT_APPROVAL_TTL_MS } from "@kompyutah/vault/approval"
 
 export type HelpRequest = {
   id: string
