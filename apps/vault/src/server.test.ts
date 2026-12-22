@@ -3,7 +3,12 @@ import { type RequestListener, createServer } from "node:http"
 import { type AddressInfo, connect } from "node:net"
 import { randomUUID } from "node:crypto"
 import test, { type TestContext } from "node:test"
-import { encodeFunctionData, erc20Abi, recoverTypedDataAddress } from "viem"
+import {
+  encodeFunctionData,
+  erc20Abi,
+  parseTransaction,
+  recoverTypedDataAddress,
+} from "viem"
 
 import {
   SPEND_PREDECESSOR,
@@ -320,9 +325,9 @@ async function startRpc(t: TestContext, options: { failOn?: string } = {}) {
   const state: { failOn?: string; hold?: Promise<void> } = {
     failOn: options.failOn,
   }
+  let nextNonce = 0
   const results: Record<string, unknown> = {
     eth_chainId: "0x1237",
-    eth_getTransactionCount: "0x0",
     eth_estimateGas: "0x5208",
     eth_maxPriorityFeePerGas: "0x1",
     eth_gasPrice: "0x1",
@@ -340,13 +345,34 @@ async function startRpc(t: TestContext, options: { failOn?: string } = {}) {
   const handler: RequestListener = async (req, res) => {
     let body = ""
     for await (const chunk of req) body += chunk
-    const { id, method } = JSON.parse(body) as { id: number; method: string }
+    const { id, method, params } = JSON.parse(body) as {
+      id: number
+      method: string
+      params: [`0x${string}`]
+    }
     methods.push(method)
+    if (method === "eth_getTransactionCount") {
+      results[method] = `0x${nextNonce.toString(16)}`
+    }
     if (method === "eth_sendRawTransaction") await state.hold
     if (method === state.failOn) {
       res.writeHead(403, { "content-type": "text/plain" })
       res.end("forbidden")
       return
+    }
+    if (method === "eth_sendRawTransaction") {
+      if ((parseTransaction(params[0]).nonce ?? 0) !== nextNonce) {
+        res.writeHead(200, { "content-type": "application/json" })
+        res.end(
+          JSON.stringify({
+            jsonrpc: "2.0",
+            id,
+            error: { code: -32003, message: "nonce too low" },
+          })
+        )
+        return
+      }
+      nextNonce += 1
     }
     res.writeHead(200, { "content-type": "application/json" })
     res.end(
@@ -689,6 +715,39 @@ test("concurrent sends with one idempotency key broadcast once", async (t) => {
 
   assert.equal(results.filter((res) => !res.json.replayed).length, 1)
   assert.equal(rpc.broadcasts(), 1)
+})
+
+test("different sends from one wallet at the same time all broadcast", async (t) => {
+  const rpc = await startRpc(t)
+  useOperatorRpc(t, rpc.url)
+  const vault = await startVault(t, { dailySpendLimitWei: "50" })
+
+  const results = await Promise.all(
+    Array.from({ length: 8 }, () => vault.send({ valueWei: "10" }))
+  )
+
+  const sent = results.filter((res) => res.json.status === "sent")
+  assert.equal(sent.length, 5)
+  assert.deepEqual(
+    sent.map((res) => res.json.nonce).sort((a, b) => a - b),
+    [0, 1, 2, 3, 4]
+  )
+  assert.equal(
+    results.filter((res) => res.json.code === "WALLET_DAILY_LIMIT_EXCEEDED")
+      .length,
+    3
+  )
+})
+
+test("a failed send does not hold up the next one from the same wallet", async (t) => {
+  const rpc = await startRpc(t, { failOn: "eth_estimateGas" })
+  useOperatorRpc(t, rpc.url)
+  const vault = await startVault(t)
+
+  assert.equal((await vault.send({ valueWei: "1" })).status, 500)
+  rpc.state.failOn = undefined
+
+  assert.equal((await vault.send({ valueWei: "1" })).json.status, "sent")
 })
 
 test("a client timeout reports an unknown outcome, and the same call then finds it", async (t) => {
