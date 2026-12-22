@@ -50,6 +50,10 @@ const envLeaseSchema = z.object({
   userId: z.string().min(1),
   desktopId: z.string().min(1),
   envNames: z.array(z.string().min(1).max(128)).min(1).max(32),
+  commandDigest: z
+    .string()
+    .regex(/^[0-9a-f]{64}$/, "commandDigest must be a SHA-256 hex digest")
+    .optional(),
   approved: z.boolean().optional(),
 })
 
@@ -62,6 +66,7 @@ const loginLeaseSchema = z.object({
 
 const redeemSchema = z.object({
   desktopId: z.string().min(1),
+  commandDigest: z.string().optional(),
 })
 
 const signMessageSchema = z.object({
@@ -474,7 +479,8 @@ export function createVaultServer(options: {
           })
           return
         }
-        const { userId, desktopId, envNames, approved } = parsed.data
+        const { userId, desktopId, envNames, commandDigest, approved } =
+          parsed.data
         const uniqueNames = Array.from(new Set(envNames))
         const rows = await options.repo.getEnvSecretsByNames(
           userId,
@@ -523,6 +529,7 @@ export function createVaultServer(options: {
           desktopId,
           itemIds,
           envNames: uniqueNames,
+          commandDigest,
           secrets,
         })
         await options.repo.touchLastUsed(itemIds)
@@ -601,6 +608,16 @@ export function createVaultServer(options: {
           return
         }
         const payload = leases.redeem(leaseId, parsed.data.desktopId)
+        if (
+          payload?.purpose === "env" &&
+          payload.commandDigest !== parsed.data.commandDigest
+        ) {
+          sendJson(res, 403, {
+            code: "LEASE_COMMAND_MISMATCH",
+            message: "Vault lease was issued for a different command",
+          })
+          return
+        }
         if (!payload) {
           sendJson(res, 404, {
             code: "LEASE_INVALID",

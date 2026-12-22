@@ -185,6 +185,7 @@ export type RedeemedEnvLease = {
   desktopId: string
   itemIds: string[]
   envNames: string[]
+  commandDigest?: string
   secrets: Record<string, string>
 }
 

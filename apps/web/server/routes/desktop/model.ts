@@ -1,5 +1,6 @@
 import { t, type UnwrapModels } from "elysia"
 
+import type { HelpApproval } from "@kompyutah/desktop/server"
 import type { EntitlementSummary } from "@kompyutah/plans"
 
 export type DesktopStatus =
@@ -204,6 +205,12 @@ export type OrgEntitlementDto = DesktopModels["OrgEntitlement"]
 export type TeamMemberDesktopDto = DesktopModels["TeamMemberDesktop"]
 export type TeamDesktopsResponse = DesktopModels["TeamDesktopsResponse"]
 
+const HelpApprovalFieldSchema = t.Object({
+  label: t.String(),
+  text: t.String(),
+  hiddenBytes: t.Number(),
+})
+
 export const PendingHelpSchema = t.Object({
   id: t.String(),
   kind: t.Union([
@@ -216,6 +223,16 @@ export const PendingHelpSchema = t.Object({
   ]),
   host: t.String(),
   reason: t.Union([t.String(), t.Null()]),
+  approval: t.Union([
+    t.Object({
+      title: t.String(),
+      claim: t.Union([t.String(), t.Null()]),
+      fields: t.Array(HelpApprovalFieldSchema),
+      details: t.Array(HelpApprovalFieldSchema),
+      hiddenFields: t.Number(),
+    }),
+    t.Null(),
+  ]),
   activity: t.Union([t.String(), t.Null()]),
   createdAt: t.String(),
   expiresAt: t.Union([t.String(), t.Null()]),
@@ -266,6 +283,7 @@ export type DesktopResponse = {
     kind: HelpKindNotice
     host: string
     reason: string | null
+    approval: HelpApproval | null
     activity: string | null
     createdAt: string
     expiresAt: string | null

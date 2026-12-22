@@ -143,7 +143,8 @@ export async function answerMicrosandbox(
       let envs = request.envs ? { ...request.envs } : undefined
       const secretsToRedact: Array<{ name: string; value: string }> = []
       if (request.vaultLeaseId) {
-        const { createVaultClient } = await import("@kompyutah/vault")
+        const { commandDigest, createVaultClient } =
+          await import("@kompyutah/vault")
         const vaultUrl = process.env.VAULT_SERVICE_URL?.trim()
         const vaultToken = process.env.VAULT_SERVICE_TOKEN?.trim()
         if (!vaultUrl || !vaultToken) {
@@ -154,7 +155,8 @@ export async function answerMicrosandbox(
         const vault = createVaultClient({ url: vaultUrl, token: vaultToken })
         const redeemed = await vault.redeemLease(
           request.vaultLeaseId,
-          request.desktopId
+          request.desktopId,
+          commandDigest(request.command)
         )
         if (redeemed.purpose !== "env") {
           throw new Error("Vault lease purpose mismatch for shell execution")

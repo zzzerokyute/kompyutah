@@ -1,3 +1,5 @@
+import type { HelpApproval } from "@kompyutah/desktop/server"
+
 export type HandoffKind =
   | "2fa"
   | "captcha"
@@ -11,6 +13,7 @@ export type HandoffNotice = {
   kind: HandoffKind
   host: string
   reason: string | null
+  approval: HelpApproval | null
   activity: string | null
   createdAt: string
   expiresAt: string | null
@@ -100,6 +103,17 @@ export function canSettleHandoff(input: {
   canTakeover: boolean
 }): boolean {
   return input.isOwnDesktop || input.canTakeover
+}
+
+/** A Vault approval with nothing to show can be denied but not approved. */
+export function canCompleteHandoff(input: {
+  notice: HandoffNotice
+  canSettle: boolean
+  isOwnDesktop: boolean
+}): boolean {
+  if (!input.canSettle) return false
+  if (input.notice.kind !== "vault_approval") return true
+  return input.isOwnDesktop && Boolean(input.notice.approval)
 }
 
 export function handoffAlert(input: {

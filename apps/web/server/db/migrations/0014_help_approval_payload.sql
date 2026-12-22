@@ -1,0 +1,1 @@
+ALTER TABLE "human_help_request" ADD COLUMN "approval" jsonb;

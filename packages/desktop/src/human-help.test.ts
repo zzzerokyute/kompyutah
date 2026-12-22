@@ -21,6 +21,7 @@ const {
   decideSubmit,
   mutationGate,
   observationPause,
+  parseHelpApproval,
   withChallengeHint,
   pendingInOrder,
   planAfterType,
@@ -47,6 +48,7 @@ function request(overrides: Partial<HelpRequest> = {}): HelpRequest {
     userId: "user-1",
     kind: "2fa",
     reason: INJECTION,
+    approval: null,
     pageUrl: "https://accounts.google.com/signin/challenge?token=SECRET",
     tabKey: "index:1",
     status: "pending",
@@ -412,6 +414,56 @@ test("only the desktop owner can approve a vault approval", () => {
     }),
     true
   )
+})
+
+const APPROVAL = {
+  title: "Sign a message with Demo Wallet",
+  claim: "log in",
+  fields: [
+    {
+      label: "Message",
+      text: `Sign in to https://app.example/login ${"x".repeat(400)}`,
+      hiddenBytes: 0,
+    },
+  ],
+  details: [],
+  hiddenFields: 0,
+}
+
+test("a vault approval notice carries the payload without cutting it or its URLs", () => {
+  const { request: saved } = planHelpRequest({
+    desktopId: "desk-1",
+    userId: "user-1",
+    kind: "vault_approval",
+    reason: APPROVAL.title,
+    approval: APPROVAL,
+    pageUrl: "",
+    tabKey: "vault:digest",
+    pending: [],
+    now: new Date("2026-12-03T00:00:00.000Z"),
+    newId: "req-9",
+  })
+  const [notice] = publicHelpNotices([saved])
+  assert.deepEqual(notice?.approval, APPROVAL)
+  assert.equal(notice?.reason, APPROVAL.title)
+})
+
+test("a stored approval payload that shows nothing is read as no payload", () => {
+  assert.deepEqual(
+    parseHelpApproval(JSON.parse(JSON.stringify(APPROVAL))),
+    APPROVAL
+  )
+  for (const bad of [
+    null,
+    undefined,
+    "text",
+    {},
+    { ...APPROVAL, fields: [] },
+    { ...APPROVAL, fields: [{ label: "Message" }] },
+    { ...APPROVAL, details: undefined },
+  ]) {
+    assert.equal(parseHelpApproval(bad), null)
+  }
 })
 
 test("a challenge hint names request_human and does not copy the page", () => {

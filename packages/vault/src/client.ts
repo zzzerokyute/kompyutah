@@ -41,6 +41,7 @@ export type VaultClient = {
     userId: string
     desktopId: string
     envNames: string[]
+    commandDigest?: string
     approved?: boolean
   }): Promise<
     | {
@@ -76,7 +77,11 @@ export type VaultClient = {
         item: PublicLoginItem
       }
   >
-  redeemLease(leaseId: string, desktopId: string): Promise<RedeemedLease>
+  redeemLease(
+    leaseId: string,
+    desktopId: string,
+    commandDigest?: string
+  ): Promise<RedeemedLease>
   signMessage(input: {
     userId: string
     itemId: string
@@ -217,11 +222,11 @@ export function createVaultClient(config: {
     issueLoginLease(input) {
       return request("POST", "/v1/leases/login", input)
     },
-    redeemLease(leaseId, desktopId) {
+    redeemLease(leaseId, desktopId, commandDigest) {
       return request<RedeemedLease>(
         "POST",
         `/v1/leases/${encodeURIComponent(leaseId)}/redeem`,
-        { desktopId }
+        { desktopId, commandDigest }
       )
     },
     signMessage(input) {

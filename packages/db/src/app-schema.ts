@@ -99,6 +99,7 @@ export const humanHelpRequest = pgTable(
       .references(() => user.id, { onDelete: "cascade" }),
     kind: text("kind").notNull(),
     reason: text("reason"),
+    approval: jsonb("approval"),
     pageUrl: text("page_url").notNull(),
     tabKey: text("tab_key").notNull(),
     status: text("status").default("pending").notNull(),

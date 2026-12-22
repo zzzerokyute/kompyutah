@@ -561,3 +561,53 @@ test("a malformed request target gets a 400", async (t) => {
   })
   assert.match(response, /^HTTP\/1\.1 400 /)
 })
+
+test("an env lease only redeems for the command it was issued for", async (t) => {
+  const { commandDigest } = await import("@kompyutah/vault")
+  const { port } = await startVault(t)
+  const client = createVaultClient({
+    url: `http://127.0.0.1:${port}`,
+    token: TOKEN,
+  })
+  await client.createItem(
+    "u1",
+    {
+      kind: "env_secret",
+      envName: "API_KEY",
+      value: "sk-throwaway",
+      accessPolicy: "approve",
+    },
+    { maxItems: 3 }
+  )
+  const issue = async () => {
+    const lease = await client.issueEnvLease({
+      userId: "u1",
+      desktopId: "desk-1",
+      envNames: ["API_KEY"],
+      commandDigest: commandDigest("deploy --prod"),
+      approved: true,
+    })
+    assert.ok(!lease.approvalRequired)
+    return lease.leaseId
+  }
+
+  for (const digest of [commandDigest("env"), undefined]) {
+    const leaseId = await issue()
+    await assert.rejects(() => client.redeemLease(leaseId, "desk-1", digest), {
+      code: "LEASE_COMMAND_MISMATCH",
+    })
+    await assert.rejects(
+      () =>
+        client.redeemLease(leaseId, "desk-1", commandDigest("deploy --prod")),
+      { code: "LEASE_INVALID" }
+    )
+  }
+
+  const redeemed = await client.redeemLease(
+    await issue(),
+    "desk-1",
+    commandDigest("deploy --prod")
+  )
+  assert.ok(redeemed.purpose === "env")
+  assert.equal(redeemed.secrets.API_KEY, "sk-throwaway")
+})

@@ -8,8 +8,7 @@ import {
   inputResponse,
   McpServer,
 } from "@modelcontextprotocol/server"
-import { createHash } from "node:crypto"
-import { and, eq } from "drizzle-orm"
+import { eq } from "drizzle-orm"
 import { z } from "zod"
 
 import { env as publicEnv } from "@/env"
@@ -17,7 +16,7 @@ import { SETTINGS_BILLING_ENABLED } from "@/lib/settings-billing"
 import { auth, mcpResourceUrl } from "@/server/auth"
 import { env } from "@/server/env"
 import { db } from "@/server/db"
-import { desktop, humanHelpRequest } from "@kompyutah/db/schema"
+import { desktop } from "@kompyutah/db/schema"
 import {
   type BuiltAgentCommand,
   buildBrowserCommand,
@@ -32,6 +31,7 @@ import {
 } from "@/server/lib/agent-tools"
 import { characterAudit } from "@/server/lib/audit-summary"
 import {
+  VAULT_APPROVAL_TTL_MS,
   boundReason,
   buildRequestHumanPayload,
   captureLocation,
@@ -48,6 +48,7 @@ import {
   withChallengeHint,
 } from "@kompyutah/desktop/server"
 import {
+  consumeVaultApproval,
   countPendingHelp,
   ensureDesktopRow,
   listHelpRequests,
@@ -59,7 +60,19 @@ import {
   VAULT_NOT_CONFIGURED_MESSAGE,
   getVaultClient,
 } from "@/server/lib/vault-client"
-import { VaultClientError } from "@kompyutah/vault"
+import {
+  type ApprovalSummary,
+  type EnvExecRequest,
+  type LoginFillRequest,
+  type WalletRequest,
+  VaultClientError,
+  commandDigest,
+  showsWholeRequest,
+  summarizeEnvExec,
+  summarizeLoginFill,
+  summarizeWalletRequest,
+  vaultRequestDigest,
+} from "@kompyutah/vault"
 import { getDesktopRuntime } from "@/server/lib/desktop-runtime"
 import {
   buildTypeCodeCommand,
@@ -716,21 +729,24 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
             content: [{ type: "text", text: VAULT_NOT_CONFIGURED_MESSAGE }],
           }
         }
-        const scopeKey = vaultApprovalScopeKey({
+        const request: EnvExecRequest = {
           op: "env",
-          envNames: [...vaultSecrets].sort(),
-        })
-        const approved = await consumeVaultApproval(
+          command,
+          envNames: Array.from(new Set(vaultSecrets)).sort(),
+        }
+        const digest = vaultRequestDigest(request)
+        const approved = await consumeVaultApproval({
           userId,
           approvalRequestId,
-          scopeKey
-        )
+          digest,
+        })
         let lease
         try {
           lease = await vault.issueEnvLease({
             userId,
             desktopId: target.desktopId,
-            envNames: vaultSecrets,
+            envNames: request.envNames,
+            commandDigest: commandDigest(command),
             approved,
           })
         } catch (error) {
@@ -748,11 +764,10 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
           }
         }
         if (lease.approvalRequired) {
-          const names = lease.items.map((i) => i.envName).join(", ")
           return requestVaultApproval({
             userId,
-            reason: `Use Vault env secret(s): ${names}`,
-            scopeKey,
+            digest,
+            approval: summarizeEnvExec(request),
           })
         }
         vaultLeaseId = lease.leaseId
@@ -1609,12 +1624,17 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
           content: [{ type: "text", text: target.message }],
         }
       }
-      const scopeKey = vaultApprovalScopeKey({ op: "login", itemId })
-      const approved = await consumeVaultApproval(
+      const request: LoginFillRequest = {
+        op: "login",
+        itemId,
+        submit: submit === true,
+      }
+      const digest = vaultRequestDigest(request)
+      const approved = await consumeVaultApproval({
         userId,
         approvalRequestId,
-        scopeKey
-      )
+        digest,
+      })
       let lease
       try {
         lease = await vault.issueLoginLease({
@@ -1638,11 +1658,10 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
         }
       }
       if (lease.approvalRequired) {
-        const host = lease.item.websites[0] ?? lease.item.label
         return requestVaultApproval({
           userId,
-          reason: `Sign in to ${host}${lease.item.username ? ` as ${lease.item.username}` : ""}`,
-          scopeKey,
+          digest,
+          approval: summarizeLoginFill(request, lease.item),
         })
       }
       try {
@@ -1718,16 +1737,13 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
           content: [{ type: "text", text: VAULT_NOT_CONFIGURED_MESSAGE }],
         }
       }
-      const scopeKey = vaultApprovalScopeKey({
-        op: "sign_message",
-        itemId,
-        message,
-      })
-      const approved = await consumeVaultApproval(
+      const request: WalletRequest = { op: "sign_message", itemId, message }
+      const digest = vaultRequestDigest(request)
+      const approved = await consumeVaultApproval({
         userId,
         approvalRequestId,
-        scopeKey
-      )
+        digest,
+      })
       try {
         const res = await vault.signMessage({
           userId,
@@ -1738,8 +1754,8 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
         if (res.approvalRequired) {
           return requestVaultApproval({
             userId,
-            reason: `Sign message with ${res.label} (${res.address.slice(0, 6)}...${res.address.slice(-4)}): ${reason}`,
-            scopeKey,
+            digest,
+            approval: summarizeWalletRequest(request, res, reason),
           })
         }
         const row = await ensureDesktopRow(userId)
@@ -1808,19 +1824,20 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
           content: [{ type: "text", text: VAULT_NOT_CONFIGURED_MESSAGE }],
         }
       }
-      const scopeKey = vaultApprovalScopeKey({
+      const request: WalletRequest = {
         op: "sign_typed_data",
         itemId,
         domain,
         types,
         primaryType,
         message,
-      })
-      const approved = await consumeVaultApproval(
+      }
+      const digest = vaultRequestDigest(request)
+      const approved = await consumeVaultApproval({
         userId,
         approvalRequestId,
-        scopeKey
-      )
+        digest,
+      })
       try {
         const res = await vault.signTypedData({
           userId,
@@ -1834,8 +1851,8 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
         if (res.approvalRequired) {
           return requestVaultApproval({
             userId,
-            reason: `Sign ${primaryType} with ${res.label} (${res.address.slice(0, 6)}...${res.address.slice(-4)}): ${reason}`,
-            scopeKey,
+            digest,
+            approval: summarizeWalletRequest(request, res, reason),
           })
         }
         const row = await ensureDesktopRow(userId)
@@ -1906,19 +1923,21 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
           content: [{ type: "text", text: VAULT_NOT_CONFIGURED_MESSAGE }],
         }
       }
-      const scopeKey = vaultApprovalScopeKey({
+      const request: WalletRequest = {
         op: "send_tx",
         itemId,
         chainId,
-        to: to.toLowerCase(),
+        to,
         valueWei: valueWei ?? "0",
         data: data ?? "",
-      })
-      const approved = await consumeVaultApproval(
+        broadcast: broadcast !== false,
+      }
+      const digest = vaultRequestDigest(request)
+      const approved = await consumeVaultApproval({
         userId,
         approvalRequestId,
-        scopeKey
-      )
+        digest,
+      })
       try {
         const res = await vault.sendTransaction({
           userId,
@@ -1933,8 +1952,8 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
         if (res.approvalRequired) {
           return requestVaultApproval({
             userId,
-            reason: `Send tx on chain ${chainId} to ${to} (${valueWei ?? "0"} wei) with ${res.label}: ${reason}`,
-            scopeKey,
+            digest,
+            approval: summarizeWalletRequest(request, res, reason),
           })
         }
         const row = await ensureDesktopRow(userId)
@@ -2202,47 +2221,29 @@ function scrubbed(text: string, code: string): string {
   )
 }
 
-function vaultApprovalScopeKey(scope: Record<string, unknown>): string {
-  const hash = createHash("sha256")
-    .update(JSON.stringify(scope))
-    .digest("hex")
-    .slice(0, 32)
-  return `vault:${hash}`
-}
-
-async function consumeVaultApproval(
-  userId: string,
-  approvalRequestId: string | undefined,
-  scopeKey: string
-): Promise<boolean> {
-  if (!approvalRequestId) return false
-  const [consumed] = await db
-    .update(humanHelpRequest)
-    .set({ status: "expired" })
-    .where(
-      and(
-        eq(humanHelpRequest.id, approvalRequestId),
-        eq(humanHelpRequest.userId, userId),
-        eq(humanHelpRequest.kind, "vault_approval"),
-        eq(humanHelpRequest.status, "resolved"),
-        eq(humanHelpRequest.tabKey, scopeKey)
-      )
-    )
-    .returning({ id: humanHelpRequest.id })
-  return Boolean(consumed)
-}
-
 async function requestVaultApproval(input: {
   userId: string
-  reason: string
-  scopeKey: string
+  digest: string
+  approval: ApprovalSummary
 }) {
+  if (!showsWholeRequest(input.approval)) {
+    return {
+      isError: true,
+      content: [
+        {
+          type: "text" as const,
+          text: "This request is too large to show the user in full, so it cannot be approved. Reduce the size of the command, message, or transaction data.",
+        },
+      ],
+    }
+  }
   const created = await saveHelpRequest({
     userId: input.userId,
     kind: "vault_approval",
-    reason: boundReason(input.reason),
+    reason: boundReason(input.approval.title),
+    approval: input.approval,
     pageUrl: "",
-    tabKey: input.scopeKey,
+    tabKey: input.digest,
   })
   if (created.created && created.auditSummary) {
     await recordAuditEvent({
@@ -2265,7 +2266,7 @@ async function requestVaultApproval(input: {
           {
             status: "approval_required",
             requestId: created.request.id,
-            message: `Waiting for user approval on ${desktopUrl}. Call check_human_status with requestId "${created.request.id}" until status is "resolved", then retry with approvalRequestId "${created.request.id}".`,
+            message: `Waiting for user approval on ${desktopUrl}. Call check_human_status with requestId "${created.request.id}" until status is "resolved", then repeat the identical call with approvalRequestId "${created.request.id}" within ${VAULT_APPROVAL_TTL_MS / 60_000} minutes. Any change to the call needs a new approval.`,
           },
           null,
           2
