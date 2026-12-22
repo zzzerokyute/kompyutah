@@ -22,12 +22,16 @@ import {
   buildBrowserCommand,
   buildClipboardSetCommand,
   buildFindCommand,
+  buildOpenCommand,
   buildUiCommand,
+  buildWindowCommand,
   findSucceeded,
   formatFindOutput,
+  openAuditSummary,
   resolveDesktopPathExpr,
   shellQuote,
   validateShellCommandForMise,
+  warmBrowser,
 } from "@/server/lib/agent-tools"
 import { characterAudit } from "@/server/lib/audit-summary"
 import {
@@ -1036,24 +1040,18 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
     {
       title: "Open File or URL in GUI",
       description:
-        "Open a file path or URL in its default GUI application on DISPLAY=:99 using xdg-open. Blocked while human takeover is active." +
+        "Open a file path or URL in its default GUI application on DISPLAY=:99 using xdg-open. Relative paths start at $HOME/workspace, and a path that does not exist is an error. Blocked while human takeover is active." +
         HUMAN_HELP_RULE,
       inputSchema: z.object({
         target: z.string().min(1),
       }),
     },
     async ({ target: openTarget }) => {
-      const targetExpr =
-        openTarget === "~" || openTarget.startsWith("~/")
-          ? resolveDesktopPathExpr(openTarget, "$HOME")
-          : shellQuote(openTarget)
-      const cmd = `DISPLAY=:99 setsid -f xdg-open ${targetExpr} >/dev/null 2>&1`
-
       return runGuardedDesktopCommand({
         userId,
         tool: "desktop_open",
-        summary: `open ${openTarget}`,
-        command: cmd,
+        summary: openAuditSummary(openTarget),
+        command: buildOpenCommand(openTarget),
         formatOutput: () => `Opened ${openTarget}`,
       })
     }
@@ -1624,6 +1622,18 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
           content: [{ type: "text", text: target.message }],
         }
       }
+      const warmupError = await warmBrowser((command, timeoutMs) =>
+        desktopRuntime.run(target.sandboxId, command, {
+          timeoutMs,
+          desktopId: target.desktopId,
+        })
+      )
+      if (warmupError) {
+        return {
+          isError: true,
+          content: [{ type: "text", text: warmupError }],
+        }
+      }
       const request: LoginFillRequest = {
         op: "login",
         itemId,
@@ -2009,38 +2019,6 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
 
   return server
 })
-
-function buildWindowCommand(
-  action: "list" | "focus" | "minimize" | "maximize" | "close",
-  windowId?: string,
-  title?: string
-): string {
-  if (action === "list") return "DISPLAY=:99 wmctrl -l -p"
-  if (windowId) {
-    const id = shellQuote(windowId)
-    switch (action) {
-      case "focus":
-        return `DISPLAY=:99 wmctrl -i -a ${id}`
-      case "minimize":
-        return `DISPLAY=:99 xdotool windowminimize ${id}`
-      case "maximize":
-        return `DISPLAY=:99 wmctrl -i -r ${id} -b toggle,maximized_vert,maximized_horz`
-      case "close":
-        return `DISPLAY=:99 wmctrl -i -c ${id}`
-    }
-  }
-  const name = shellQuote(title ?? "")
-  switch (action) {
-    case "focus":
-      return `DISPLAY=:99 wmctrl -a ${name}`
-    case "minimize":
-      return `DISPLAY=:99 xdotool search --name ${name} windowminimize`
-    case "maximize":
-      return `DISPLAY=:99 wmctrl -r ${name} -b toggle,maximized_vert,maximized_horz`
-    case "close":
-      return `DISPLAY=:99 wmctrl -c ${name}`
-  }
-}
 
 async function runGuardedDesktopCommand(input: {
   userId: string | null | undefined
