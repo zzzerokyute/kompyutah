@@ -11,6 +11,7 @@ export function HandoffBanner({
   busy,
   canTakeControl,
   canSettle,
+  canApprove,
   declineNote,
   onDeclineNote,
   onTakeControl,
@@ -24,6 +25,7 @@ export function HandoffBanner({
   busy: boolean
   canTakeControl: boolean
   canSettle: boolean
+  canApprove: boolean
   declineNote: string
   onDeclineNote: (value: string) => void
   onTakeControl: () => void
@@ -68,7 +70,7 @@ export function HandoffBanner({
               Take control
             </button>
           ) : null}
-          {canSettle ? (
+          {canSettle && (!isVaultApproval || canApprove) ? (
             <button
               type="button"
               disabled={busy}

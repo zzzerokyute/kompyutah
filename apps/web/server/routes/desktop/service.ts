@@ -16,6 +16,7 @@ import {
 } from "@kompyutah/db/schema"
 import {
   boundReason,
+  canSettleHelp,
   decideTeammateDesktopAccess,
   declinedHelpAudit,
   formatHeldDuration,
@@ -985,6 +986,21 @@ export async function settleDesktopHelp(input: {
       status: 404,
       code: "HELP_NOT_FOUND",
       message: "No desktop help request matches that id.",
+    }
+  }
+
+  if (
+    !canSettleHelp({
+      kind: target.kind,
+      outcome: input.outcome,
+      actorIsOwner: input.actorUserId === ownerUserId,
+    })
+  ) {
+    return {
+      ok: false,
+      status: 403,
+      code: "FORBIDDEN",
+      message: "Only the desktop owner can approve Vault use.",
     }
   }
 

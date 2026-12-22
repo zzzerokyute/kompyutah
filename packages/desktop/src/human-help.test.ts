@@ -12,6 +12,7 @@ const {
   auditSummaryForHelpRequest,
   boundReason,
   buildRequestHumanPayload,
+  canSettleHelp,
   captureLocation,
   challengeHint,
   clientSupportsFormElicitation,
@@ -369,6 +370,48 @@ test("check_human_status reports pending, resolved, or expired without the page 
   })
   assert.equal(done.ok && done.status, "resolved")
   assert.equal(resolvedHelpAudit("2fa", row.pageUrl).includes("SECRET"), false)
+})
+
+test("a pending vault approval survives a status poll while the browser is on any page", () => {
+  const approval = request({
+    kind: "vault_approval",
+    pageUrl: "",
+    tabKey: "vault:0123456789abcdef0123456789abcdef",
+  })
+  const polled = decideStatus({
+    request: approval,
+    current: { pageUrl: "https://github.com/login", tabKey: "index:1" },
+  })
+  assert.deepEqual(polled, {
+    ok: true,
+    requestId: approval.id,
+    status: "pending",
+    nextStatus: null,
+  })
+})
+
+test("only the desktop owner can approve a vault approval", () => {
+  const teammate = { actorIsOwner: false } as const
+  assert.equal(
+    canSettleHelp({ ...teammate, kind: "vault_approval", outcome: "done" }),
+    false
+  )
+  assert.equal(
+    canSettleHelp({ ...teammate, kind: "vault_approval", outcome: "declined" }),
+    true
+  )
+  assert.equal(
+    canSettleHelp({ ...teammate, kind: "captcha", outcome: "done" }),
+    true
+  )
+  assert.equal(
+    canSettleHelp({
+      actorIsOwner: true,
+      kind: "vault_approval",
+      outcome: "done",
+    }),
+    true
+  )
 })
 
 test("a challenge hint names request_human and does not copy the page", () => {

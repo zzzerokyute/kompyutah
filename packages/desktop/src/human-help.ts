@@ -638,6 +638,7 @@ export function decideStatus(input: {
   }
   if (
     input.request.status === "pending" &&
+    input.request.kind !== "vault_approval" &&
     input.current &&
     !samePage(
       { pageUrl: input.request.pageUrl, tabKey: input.request.tabKey },
@@ -657,4 +658,16 @@ export function decideStatus(input: {
     status: input.request.status,
     nextStatus: null,
   }
+}
+
+export function canSettleHelp(input: {
+  kind: HelpKind
+  outcome: "done" | "declined"
+  actorIsOwner: boolean
+}): boolean {
+  return (
+    input.actorIsOwner ||
+    input.kind !== "vault_approval" ||
+    input.outcome !== "done"
+  )
 }

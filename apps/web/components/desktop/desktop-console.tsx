@@ -1304,6 +1304,7 @@ export function DesktopConsole({
                     isOwnDesktop,
                     canTakeover: data.canTakeover,
                   })}
+                  canApprove={isOwnDesktop}
                   declineNote={declineNote}
                   onDeclineNote={setDeclineNote}
                   onTakeControl={takeControlFromHandoff}
