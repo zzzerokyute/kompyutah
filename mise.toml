@@ -1,5 +1,5 @@
 [tools]
-pnpm = "10.34.6"
+pnpm = "latest"
 
 [tasks.infra]
 description = "Start local Postgres, NATS, RustFS, and Vault (dev)"

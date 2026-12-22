@@ -15,12 +15,14 @@ packages:
   - apps/realtime
 
 allowBuilds:
+  bufferutil: true
   core-js: true
   esbuild: true
+  keccak: true
   msw: false
   sharp: true
   unrs-resolver: true
-
+  utf-8-validate: true
 minimumReleaseAgeExclude:
   - e2b@2.67.1
 
@@ -29,3 +31,12 @@ overrides:
   esbuild@<=0.24.2: ^0.25.0
   minimatch@>=11.0.6 <=11.0.9: ">=11.0.10"
   tar@<8.0.2: ^8.0.2
+permissions:
+  "@better-auth-ui/core":
+    skills: true
+  "@better-auth-ui/react":
+    skills: true
+  "@tanstack/react-table":
+    skills: [getting-started, migrate-v8-to-v9, table-state]
+  posthog-js:
+    skills: true
