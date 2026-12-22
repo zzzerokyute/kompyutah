@@ -34,6 +34,13 @@ import {
   waitUntilSandboxStopped,
 } from "./control"
 import { memoryReleaseSteps } from "@kompyutah/domain"
+import {
+  EXTRACT_HOME_SCRIPT,
+  GUEST_HOME_ARCHIVE,
+  PACK_HOME_SCRIPT,
+  pendingHomeArchive,
+  runHomeUpgrade,
+} from "./home-upgrade"
 import { activeDiskLayout, resumeDiskLog, runResume } from "./recover-disk"
 import {
   DesktopRuntimeError,
@@ -644,83 +651,46 @@ export function createMicrosandboxRuntime(
       }
       try {
         const hasVolume = await homeVolumeExists(desktopId)
-        let archive: Buffer | null = null
-
         const existing = await openSandbox(sandboxId)
-        if (existing && !hasVolume) {
-          const started = await startNamed(sandboxId, desktopId)
-          const pack = await outputOf(
-            started,
-            [
-              "set -e",
-              "rm -f /tmp/kompyutah-home-mig.tar.gz",
-              'SRC=""',
-              "for base in /root /home/agent; do",
-              "  for sub in workspace notes .config/chromium .local/share/mise .config/mise .config/kompyutah; do",
-              '    if [ -d "$base/$sub" ] && [ -n "$(ls -A "$base/$sub" 2>/dev/null)" ]; then',
-              '      SRC="$base"',
-              "      break 2",
-              "    fi",
-              "  done",
-              "done",
-              'if [ -n "$SRC" ]; then',
-              '  tar -czf /tmp/kompyutah-home-mig.tar.gz -C "$SRC" --ignore-failed-read workspace notes .config/chromium .local/share/mise .config/mise .config/kompyutah 2>/dev/null || true',
-              "fi",
-              "test -f /tmp/kompyutah-home-mig.tar.gz && echo has-archive || echo no-archive",
-            ].join("\n"),
-            { timeoutMs: 120_000 }
-          )
-          if (pack.exitCode !== 0) {
-            throw new DesktopRuntimeError(
-              pack.stderr || "Failed to archive existing desktop home",
-              502,
-              "MSB_UPGRADE_BACKUP_FAILED"
-            )
-          }
-          if (pack.stdout.includes("has-archive")) {
-            const bytes = await started
-              .fs()
-              .read("/tmp/kompyutah-home-mig.tar.gz")
-            archive = Buffer.from(bytes)
-          }
-        }
-
-        if (existing) {
-          await stopSandboxBounded({
-            status: () => existing.status(),
-            resume: () => existing.resume(),
-            stopWithTimeout: (timeoutMs) => existing.stopWithTimeout(timeoutMs),
-            killWithTimeout: (timeoutMs) => existing.killWithTimeout(timeoutMs),
-          })
-          try {
-            await Sandbox.remove(sandboxId)
-          } catch (error) {
-            if (!(error instanceof SandboxNotFoundError)) throw error
-          }
-        }
-
-        await bootNew(sandboxId, desktopId)
-
-        if (archive) {
-          const upgraded = await startNamed(sandboxId, desktopId)
-          await upgraded.fs().write("/tmp/kompyutah-home-mig.tar.gz", archive)
-          await outputOf(
-            upgraded,
-            [
-              "set -e",
-              "if command -v sudo >/dev/null 2>&1 && sudo -n true 2>/dev/null; then",
-              "  sudo tar -xzf /tmp/kompyutah-home-mig.tar.gz -C /home/agent --no-same-owner",
-              "  sudo chown -R agent:agent /home/agent",
-              "  sudo rm -f /tmp/kompyutah-home-mig.tar.gz",
-              "else",
-              "  tar -xzf /tmp/kompyutah-home-mig.tar.gz -C /home/agent --no-same-owner",
-              "  rm -f /tmp/kompyutah-home-mig.tar.gz",
-              "fi",
-              "/usr/local/bin/kompyutah-theme apply || true",
-            ].join("\n"),
-            { timeoutMs: 120_000 }
-          )
-        }
+        await runHomeUpgrade({
+          pending: pendingHomeArchive(desktopId),
+          needsPack: existing !== null && !hasVolume,
+          pack: async () =>
+            outputOf(await startNamed(sandboxId, desktopId), PACK_HOME_SCRIPT, {
+              timeoutMs: 120_000,
+            }),
+          readPacked: async () => {
+            const packed = await startNamed(sandboxId, desktopId)
+            return Buffer.from(await packed.fs().read(GUEST_HOME_ARCHIVE))
+          },
+          stopOld: async () => {
+            if (!existing) return
+            await stopSandboxBounded({
+              status: () => existing.status(),
+              resume: () => existing.resume(),
+              stopWithTimeout: (timeoutMs) =>
+                existing.stopWithTimeout(timeoutMs),
+              killWithTimeout: (timeoutMs) =>
+                existing.killWithTimeout(timeoutMs),
+            })
+          },
+          removeOld: async () => {
+            if (!existing) return
+            try {
+              await Sandbox.remove(sandboxId)
+            } catch (error) {
+              if (!(error instanceof SandboxNotFoundError)) throw error
+            }
+          },
+          bootNew: () => bootNew(sandboxId, desktopId),
+          extract: async (archive) => {
+            const upgraded = await startNamed(sandboxId, desktopId)
+            await upgraded.fs().write(GUEST_HOME_ARCHIVE, archive)
+            return outputOf(upgraded, EXTRACT_HOME_SCRIPT, {
+              timeoutMs: 120_000,
+            })
+          },
+        })
 
         const port = await boundVncPort(sandboxId)
         if (port === null) {

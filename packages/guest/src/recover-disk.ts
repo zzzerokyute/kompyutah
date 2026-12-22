@@ -57,7 +57,7 @@ async function fileHasData(path: string): Promise<boolean> {
   }
 }
 
-function isNotFound(error: unknown): boolean {
+export function isNotFound(error: unknown): boolean {
   return (
     typeof error === "object" &&
     error !== null &&
