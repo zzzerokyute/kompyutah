@@ -44,6 +44,7 @@ import {
   desktopFieldsAfterStop,
   snapshotRowAfterDelete,
 } from "@/server/lib/desktop-lifecycle"
+import { describeDesktopUpdate, latestDesktopRelease } from "@kompyutah/domain"
 import { replaceDesktopSandbox } from "@kompyutah/guest"
 import { env } from "@/server/env"
 import {
@@ -225,6 +226,10 @@ async function buildOwnerDesktopResponse(
       readOnly: true,
       canTakeover: true,
       pendingHelp: [],
+      imageUpdate: describeDesktopUpdate(
+        null,
+        process.env.DESKTOP_IMAGE_VERSION
+      ),
     }
   }
 
@@ -254,6 +259,10 @@ async function buildOwnerDesktopResponse(
     readOnly,
     canTakeover: true,
     pendingHelp,
+    imageUpdate: describeDesktopUpdate(
+      row.imageVersion,
+      process.env.DESKTOP_IMAGE_VERSION
+    ),
   }
 }
 
@@ -369,6 +378,8 @@ export async function startOrResumeDesktop(
         userId,
         hostId: LOCAL_HOST_ID,
         templateId: configuredDesktopTemplateId(),
+        imageVersion: latestDesktopRelease(process.env.DESKTOP_IMAGE_VERSION)
+          .version,
         status: "starting",
       })
       .returning()
@@ -629,6 +640,138 @@ export async function pauseDesktop(
   }
 }
 
+export async function upgradeDesktop(
+  userId: string,
+  activeOrganizationId?: string | null
+): Promise<
+  | { ok: true; data: DesktopResponse }
+  | {
+      ok: false
+      status: 404 | 409 | 501 | 502 | 503
+      code: string
+      message: string
+    }
+> {
+  const runtime = getDesktopRuntime()
+  if (!runtime.isConfigured()) {
+    return { ok: false, ...runtime.notConfigured }
+  }
+  if (!runtime.upgrade) {
+    return {
+      ok: false,
+      status: 501,
+      code: "DESKTOP_UPGRADE_UNSUPPORTED",
+      message: "This desktop runtime does not support image upgrades.",
+    }
+  }
+
+  const [row] = await db
+    .select()
+    .from(desktop)
+    .where(eq(desktop.userId, userId))
+    .limit(1)
+
+  if (!row || !row.sandboxId) {
+    return {
+      ok: false,
+      status: 404,
+      code: "DESKTOP_NOT_FOUND",
+      message: "No active desktop sandbox to upgrade.",
+    }
+  }
+
+  const latest = latestDesktopRelease(process.env.DESKTOP_IMAGE_VERSION)
+  const previousVersion = row.imageVersion || "1"
+  if (previousVersion === latest.version) {
+    return {
+      ok: false,
+      status: 409,
+      code: "DESKTOP_ALREADY_LATEST",
+      message: `Desktop is already on v${latest.version}.`,
+    }
+  }
+
+  try {
+    const upgraded = await runtime.upgrade(row.sandboxId, row.id)
+
+    const existingSnapshots = await db
+      .select()
+      .from(desktopSnapshot)
+      .where(eq(desktopSnapshot.desktopId, row.id))
+    for (const snap of existingSnapshots) {
+      try {
+        await runtime.deleteSnapshot(snap.e2bSnapshotId)
+      } catch {
+        // Best-effort cleanup of checkpoints tied to the previous OS rootfs.
+      }
+    }
+    if (existingSnapshots.length > 0) {
+      await db
+        .delete(desktopSnapshot)
+        .where(eq(desktopSnapshot.desktopId, row.id))
+    }
+
+    const vncPort = reportedVncPort(row.vncPort, upgraded.vncPort)
+    const nextVncUrl = vncUrlForPort(
+      vncPort,
+      null,
+      (port) => runtime.vncUrl(upgraded.sandboxId, undefined, { port }),
+      () => runtime.vncUrl(upgraded.sandboxId, undefined)
+    )
+
+    const [updated] = await db
+      .update(desktop)
+      .set({
+        sandboxId: upgraded.sandboxId,
+        imageVersion: latest.version,
+        status: "running",
+        vncPort,
+        vncUrl: nextVncUrl,
+        takeoverActive: false,
+        takeoverByUserId: null,
+        lastActiveAt: new Date(),
+      })
+      .where(eq(desktop.id, row.id))
+      .returning()
+
+    await recordAuditEvent({
+      desktopId: updated.id,
+      userId,
+      actor: "system",
+      tool: "desktop.upgrade",
+      summary: `upgraded desktop from v${previousVersion} to v${latest.version}`,
+    })
+    await emitDesktopState(updated)
+
+    return {
+      ok: true,
+      data: await buildOwnerDesktopResponse(
+        updated,
+        userId,
+        activeOrganizationId
+      ),
+    }
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Failed to upgrade desktop"
+    const code =
+      error instanceof DesktopRuntimeError
+        ? error.code
+        : "DESKTOP_UPGRADE_FAILED"
+    const status =
+      error instanceof DesktopRuntimeError &&
+      (error.status === 501 || error.status === 503)
+        ? error.status
+        : 502
+    return {
+      ok: false,
+      status,
+      code,
+      message,
+    }
+  }
+}
+
 export async function terminateDesktop(
   userId: string,
   activeOrganizationId?: string | null
@@ -664,7 +807,7 @@ export async function terminateDesktop(
   const previousSandboxId = row.sandboxId
 
   try {
-    await runtime.kill(previousSandboxId)
+    await runtime.kill(previousSandboxId, row.id)
 
     const [updated] = await db
       .update(desktop)
@@ -1549,6 +1692,10 @@ export async function getTeamMemberDesktop(
         readOnly: true,
         canTakeover,
         pendingHelp: [],
+        imageUpdate: describeDesktopUpdate(
+          null,
+          process.env.DESKTOP_IMAGE_VERSION
+        ),
       },
     }
   }
@@ -1582,6 +1729,10 @@ export async function getTeamMemberDesktop(
       readOnly,
       canTakeover,
       pendingHelp,
+      imageUpdate: describeDesktopUpdate(
+        current.imageVersion,
+        process.env.DESKTOP_IMAGE_VERSION
+      ),
     },
   }
 }
