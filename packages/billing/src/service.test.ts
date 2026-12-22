@@ -333,3 +333,24 @@ test("concurrent entitlements calls for the same references coalesce into one HT
   assert.equal(r1[0]?.referenceId, ORG)
   assert.equal(r2[0]?.referenceId, ORG)
 })
+
+test("a slower older read does not overwrite the grants a fresh read found", async () => {
+  const replies: ((res: Response) => void)[] = []
+  const fetchStub: typeof fetch = () =>
+    new Promise<Response>((resolve) => replies.push(resolve))
+  const { service } = client(fetchStub, { now: 0 })
+
+  const older = service.entitlements([ORG])
+  const fresh = service.entitlements([ORG], { fresh: true })
+  replies[1]?.(Response.json({ entitlements: [grant(ORG, "team")] }))
+  await fresh
+  replies[0]?.(Response.json({ entitlements: [] }))
+  await older
+
+  const cached = await service.entitlements([ORG])
+  assert.equal(replies.length, 2)
+  assert.deepEqual(
+    cached.map((g) => g.plan),
+    ["team"]
+  )
+})

@@ -304,19 +304,20 @@ export function createPaymentClient(options: PaymentClientOptions) {
       const pending = inFlightEntitlements.get(key)
       if (pending) return pending
     }
-    const run = (async () => {
+    const load = async (): Promise<Grant[]> => {
       try {
         const query = ids.map(encodeURIComponent).join(",")
         const grants = parseGrants(
           await call(`/v1/entitlements?reference_ids=${query}`)
         ).filter((grant) => ids.includes(grant.referenceId))
+        failing = false
+        if (inFlightEntitlements.get(key) !== run) return grants
         cache.delete(key)
         cache.set(key, { grants, at: now() })
         if (cache.size > MAX_CACHED_SETS) {
           const oldest = cache.keys().next().value
           if (oldest !== undefined) cache.delete(oldest)
         }
-        failing = false
         return grants
       } catch (error) {
         if (!failing) {
@@ -327,7 +328,8 @@ export function createPaymentClient(options: PaymentClientOptions) {
         }
         return hit?.grants ?? []
       }
-    })().finally(() => {
+    }
+    const run = load().finally(() => {
       if (inFlightEntitlements.get(key) === run) {
         inFlightEntitlements.delete(key)
       }
