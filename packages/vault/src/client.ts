@@ -113,7 +113,6 @@ export type VaultClient = {
     to: string
     valueWei?: string
     data?: string
-    rpcUrl?: string
     broadcast?: boolean
     approved?: boolean
   }): Promise<

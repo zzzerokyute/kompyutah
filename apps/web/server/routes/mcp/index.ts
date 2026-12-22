@@ -1878,7 +1878,6 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
         to: z.string().min(1),
         valueWei: z.string().optional(),
         data: z.string().optional(),
-        rpcUrl: z.string().optional(),
         broadcast: z.boolean().optional(),
         reason: z.string().min(1).max(300),
         approvalRequestId: z.string().min(1).max(80).optional(),
@@ -1890,7 +1889,6 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
       to,
       valueWei,
       data,
-      rpcUrl,
       broadcast,
       reason,
       approvalRequestId,
@@ -1929,7 +1927,6 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
           to,
           valueWei,
           data,
-          rpcUrl,
           broadcast,
           approved,
         })

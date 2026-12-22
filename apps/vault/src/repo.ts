@@ -45,6 +45,10 @@ export type UpdateVaultItemRecord = {
   blob?: EncryptedSecretBlob
 }
 
+export type SpendVerdict =
+  | { ok: true }
+  | { ok: false; code: string; message: string }
+
 export type VaultRepository = {
   listByUser(userId: string): Promise<StoredVaultItem[]>
   getById(userId: string, id: string): Promise<StoredVaultItem | null>
@@ -68,16 +72,21 @@ export type VaultRepository = {
   >
   delete(userId: string, id: string): Promise<boolean>
   touchLastUsed(ids: readonly string[]): Promise<void>
-  recordSpend(entry: {
-    id: string
-    itemId: string
-    userId: string
-    chainId: number
-    toAddress: string
-    valueWei: string
-    txHash: string | null
-  }): Promise<void>
-  sumSpendSince(itemId: string, since: Date): Promise<bigint>
+  /** Sums spend, runs `authorize`, and inserts the entry as one atomic step per wallet. */
+  reserveSpend(
+    entry: {
+      id: string
+      itemId: string
+      userId: string
+      chainId: number
+      toAddress: string
+      valueWei: string
+    },
+    since: Date,
+    authorize: (spentWei: bigint) => SpendVerdict
+  ): Promise<SpendVerdict>
+  setSpendTxHash(id: string, txHash: string): Promise<void>
+  releaseSpend(id: string): Promise<void>
 }
 
 export function toPublicVaultItem(row: StoredVaultItem): PublicVaultItem {

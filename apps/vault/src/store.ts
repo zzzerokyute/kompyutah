@@ -164,24 +164,51 @@ export function createDrizzleVaultRepository(): VaultRepository {
         .set({ lastUsedAt: new Date() })
         .where(inArray(vaultItem.id, [...ids]))
     },
-    async recordSpend(entry) {
-      await db.insert(vaultSpendLog).values(entry)
-    },
-    async sumSpendSince(itemId, since) {
-      const rows = await db
-        .select({ valueWei: vaultSpendLog.valueWei })
-        .from(vaultSpendLog)
-        .where(
-          and(
-            eq(vaultSpendLog.itemId, itemId),
-            gte(vaultSpendLog.createdAt, since)
+    async reserveSpend(entry, since, authorize) {
+      return db.transaction(async (tx) => {
+        const [locked] = await tx
+          .select({ id: vaultItem.id })
+          .from(vaultItem)
+          .where(
+            and(
+              eq(vaultItem.id, entry.itemId),
+              eq(vaultItem.userId, entry.userId)
+            )
           )
-        )
-      let total = BigInt(0)
-      for (const row of rows) {
-        total += BigInt(row.valueWei)
-      }
-      return total
+          .for("update")
+        if (!locked) {
+          return {
+            ok: false,
+            code: "NOT_FOUND",
+            message: "Wallet item not found",
+          }
+        }
+        const rows = await tx
+          .select({ valueWei: vaultSpendLog.valueWei })
+          .from(vaultSpendLog)
+          .where(
+            and(
+              eq(vaultSpendLog.itemId, entry.itemId),
+              gte(vaultSpendLog.createdAt, since)
+            )
+          )
+        let spentWei = BigInt(0)
+        for (const row of rows) {
+          spentWei += BigInt(row.valueWei)
+        }
+        const verdict = authorize(spentWei)
+        if (verdict.ok) await tx.insert(vaultSpendLog).values(entry)
+        return verdict
+      })
+    },
+    async setSpendTxHash(id, txHash) {
+      await db
+        .update(vaultSpendLog)
+        .set({ txHash })
+        .where(eq(vaultSpendLog.id, id))
+    },
+    async releaseSpend(id) {
+      await db.delete(vaultSpendLog).where(eq(vaultSpendLog.id, id))
     },
   }
 }

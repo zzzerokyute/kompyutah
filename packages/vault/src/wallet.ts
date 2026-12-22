@@ -127,11 +127,7 @@ export async function signWalletTypedData(input: {
   return { signature, address: account.address }
 }
 
-export function resolveChainRpcUrl(
-  chainId: number,
-  explicitRpcUrl?: string
-): string | undefined {
-  if (explicitRpcUrl?.trim()) return explicitRpcUrl.trim()
+export function resolveChainRpcUrl(chainId: number): string | undefined {
   const envOverride = process.env[`VAULT_RPC_${chainId}`]?.trim()
   if (envOverride) return envOverride
   if (chainId === robinhoodChain.id) {
@@ -163,8 +159,8 @@ export async function signOrSendWalletTransaction(input: {
   to: string
   valueWei?: string
   data?: string
-  rpcUrl?: string
   broadcast?: boolean
+  onBroadcast?: () => void
   nonce?: number
   gas?: string
   maxFeePerGas?: string
@@ -185,7 +181,7 @@ export async function signOrSendWalletTransaction(input: {
   const value = input.valueWei ? BigInt(input.valueWei) : BigInt(0)
   const broadcast = input.broadcast !== false
   const account = privateKeyToAccount(input.privateKey)
-  const resolvedRpc = resolveChainRpcUrl(input.chainId, input.rpcUrl)
+  const resolvedRpc = resolveChainRpcUrl(input.chainId)
   const chain = chainForId(input.chainId, resolvedRpc)
 
   const hasAllOfflineFields =
@@ -247,6 +243,7 @@ export async function signOrSendWalletTransaction(input: {
     }
   }
 
+  input.onBroadcast?.()
   const txHash = await publicClient.sendRawTransaction({
     serializedTransaction: signedTransaction,
   })
