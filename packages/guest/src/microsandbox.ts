@@ -373,13 +373,20 @@ export function createMicrosandboxRuntime(
 
   async function ensureHomeVolume(desktopId: string): Promise<string> {
     const volName = microsandboxHomeVolumeName(desktopId)
+    let vol: Volume
     try {
-      await Volume.get(volName)
-      return volName
+      vol = await Volume.get(volName)
     } catch {
-      await new VolumeBuilder(volName).disk().size(ROOT_DISK_MIB).create()
-      return volName
+      vol = await new VolumeBuilder(volName).disk().size(ROOT_DISK_MIB).create()
     }
+    for (const dir of ["workspace", "notes"]) {
+      try {
+        await vol.fs().mkdir(dir)
+      } catch {
+        // Directory may already exist on the volume.
+      }
+    }
+    return volName
   }
 
   async function homeVolumeExists(desktopId: string): Promise<boolean> {
@@ -403,6 +410,7 @@ export function createMicrosandboxRuntime(
         .cpus(config.cpus)
         .memory(config.memoryMib)
         .rootDisk(ROOT_DISK_MIB)
+        .workdir("/home/agent")
         .volume("/home/agent", (mount) => mount.named(volName))
         .portBind(config.vncBind, port, 6080)
         .detached(true)

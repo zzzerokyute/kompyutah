@@ -119,6 +119,9 @@ function install(
       rootDisk() {
         return builder
       },
+      workdir() {
+        return builder
+      },
       volume() {
         return builder
       },

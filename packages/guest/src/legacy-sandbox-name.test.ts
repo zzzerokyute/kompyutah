@@ -128,6 +128,9 @@ function install(world: Map<string, Row>) {
       rootDisk() {
         return builder
       },
+      workdir() {
+        return builder
+      },
       volume() {
         return builder
       },
