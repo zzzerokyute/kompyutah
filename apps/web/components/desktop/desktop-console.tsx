@@ -1283,7 +1283,7 @@ export function DesktopConsole({
                     title={
                       inspectorOpen ? "Collapse inspector" : "Expand inspector"
                     }
-                    className={`${paperPill} hidden lg:inline-flex`}
+                    className={`${paperPill} max-lg:hidden`}
                   >
                     {inspectorOpen ? (
                       <PanelRightClose className="size-3.5" aria-hidden />
