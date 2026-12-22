@@ -31,6 +31,7 @@ export function Providers({ children }: { children: ReactNode }) {
           billingPlugin(),
         ]}
         socialProviders={["twitter"]}
+        multipleAccountsPerProvider={false}
         redirectTo="/desktop"
         emailAndPassword={{
           enabled: true,
