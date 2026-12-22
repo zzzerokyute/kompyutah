@@ -8,10 +8,11 @@ Each process is its own image. Build from the repository root.
 | realtime   | `apps/realtime/Dockerfile`   | 3001              |
 | host-agent | `apps/host-agent/Dockerfile` | 3010 (`/healthz`) |
 | scheduler  | `apps/scheduler/Dockerfile`  | 3011 (`/healthz`) |
+| vault      | `apps/vault/Dockerfile`      | 3012 (`/healthz`) |
 
 `docker build -f apps/<name>/Dockerfile .`
 
-Publish 3000 for the web app and 3001 for realtime. Do not publish 3010, 3011, or 20000–20999. Those ports stay on the internal Docker network. realtime and the web VNC proxy still call `authorizeVncProxy` before they dial a desktop.
+Publish 3000 for the web app and 3001 for realtime. Do not publish 3010, 3011, 3012, or 20000–20999. Those ports stay on the internal Docker network. realtime and the web VNC proxy still call `authorizeVncProxy` before they dial a desktop.
 
 Put web, realtime, host-agent, and scheduler on one internal network with Postgres and NATS. `compose.apps.yaml` is that layout for a local run.
 
