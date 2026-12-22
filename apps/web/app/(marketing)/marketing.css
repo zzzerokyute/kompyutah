@@ -469,4 +469,6 @@ html[data-ink],
   --border: var(--border-subtle);
   --input: var(--border-strong);
   --ring: var(--accent-cobalt);
+  --destructive: var(--accent-crimson);
+  --destructive-foreground: #ffffff;
 }
