@@ -358,6 +358,7 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
       instructions:
         "This persistent cloud desktop enforces mise for development environments and CLI tools. Default tools (node@24, pnpm, bun, glow, uv, ripgrep) are pre-installed via /home/agent/.config/mise/config.toml. Always install or switch runtimes and tools with mise (e.g. `mise use -g glow` or `mise install`) rather than apt, apt-get, dpkg, brew, nvm, fnm, or volta. " +
         "Preinstalled desktop apps and CLIs include alacritty, mousepad, libreoffice (Writer/Calc/Impress), evince, pdftotext, pandoc, gh, jq, rg, fdfind, sqlite3, ffmpeg, xclip, wmctrl, and Python libraries pypdf, openpyxl, python-docx, and pandas. " +
+        "The desktop runs as the non-root user agent (HOME=/home/agent) with passwordless sudo for admin tasks such as fixing file ownership or reading system logs. " +
         "Use desktop_clipboard for clipboard get/set, desktop_window for listing/focusing/minimizing/maximizing/closing windows, desktop_find for searching workspace files and content, and desktop_open to open files or URLs in their default GUI application." +
         HUMAN_HELP_RULE,
       requestState: codeState ? { verify: codeState.verify } : undefined,
