@@ -13,8 +13,13 @@ import {
   type LoginMeta,
   type PublicEnvSecretItem,
   type PublicLoginItem,
+  STALE_RESERVATION_MS,
+  type SettledSpendStatus,
+  type SpendStatus,
   type VaultItemKind,
   type WalletMeta,
+  type WalletSendOutcome,
+  type WalletSendStatus,
   checkWalletPolicy,
   createVaultItemInputSchema,
   decryptVaultSecret,
@@ -28,6 +33,8 @@ import {
   signOrSendWalletTransaction,
   signWalletMessage,
   signWalletTypedData,
+  walletNeedsApproval,
+  walletSendHash,
   weiStringSchema,
 } from "@kompyutah/vault"
 
@@ -99,7 +106,34 @@ const sendTxSchema = z.object({
     .optional(),
   broadcast: z.boolean().optional(),
   approved: z.boolean().optional(),
+  idempotencyKey: z.string().trim().min(1).max(128),
 })
+
+const SEND_STATUS: Record<SpendStatus, WalletSendStatus> = {
+  reserved: "pending",
+  broadcasting: "unknown",
+  sent: "sent",
+  signed: "signed",
+  failed: "failed",
+}
+
+const SEND_MESSAGES: Record<WalletSendStatus, string> = {
+  sent: "The RPC accepted the transaction. Look up txHash on the chain to see whether it was mined.",
+  signed:
+    "Signed, not broadcast. The value still counts toward the 24h spend limit, because anyone who holds the signed transaction can broadcast it.",
+  pending:
+    "The first attempt with this idempotencyKey is still in progress. Call again with the same arguments to check it.",
+  unknown:
+    "The transaction was handed to the RPC but its acceptance is not confirmed, so it may be on the chain. Do not send it again with a new idempotencyKey until you have looked up txHash on the chain.",
+  failed:
+    "The attempt stopped before broadcast, so nothing was sent. To try again, use a new idempotencyKey.",
+}
+
+const REPLAY_MESSAGE =
+  "This is the recorded result of an earlier identical request. Nothing was signed or sent now, and the vault does not keep signed transactions."
+
+const SECOND_PAYMENT_MESSAGE =
+  " To make a second identical payment on purpose, use a new idempotencyKey."
 
 function sendJson(res: ServerResponse, status: number, body: unknown): void {
   const text = JSON.stringify(body)
@@ -196,6 +230,23 @@ export function createVaultServer(options: {
 }): Server {
   const leases = options.leases ?? createLeaseStore()
   const log = options.onLog ?? (() => {})
+
+  // Bookkeeping only: the signature or broadcast already happened, so a failure
+  // here must not be reported as a failed request.
+  async function afterSigning(
+    step: string,
+    run: () => Promise<void>
+  ): Promise<void> {
+    try {
+      await run()
+    } catch (error) {
+      log({
+        event: "vault.wallet.bookkeeping_error",
+        step,
+        message: error instanceof Error ? error.message : "unknown",
+      })
+    }
+  }
 
   return createServer(async (req, res) => {
     const method = req.method ?? "GET"
@@ -655,7 +706,10 @@ export function createVaultServer(options: {
             return
           }
           const meta = row.metaJson as WalletMeta
-          if (row.accessPolicy === "approve" && !parsed.data.approved) {
+          if (
+            !parsed.data.approved &&
+            walletNeedsApproval(row.accessPolicy, { kind: "message" })
+          ) {
             sendJson(res, 200, {
               approvalRequired: true,
               address: meta.address,
@@ -677,7 +731,9 @@ export function createVaultServer(options: {
             privateKey: secret.privateKey,
             message: parsed.data.message,
           })
-          await options.repo.touchLastUsed([row.id])
+          await afterSigning("touch", () =>
+            options.repo.touchLastUsed([row.id])
+          )
           log({
             event: "vault.wallet.sign_message",
             userId: parsed.data.userId,
@@ -722,7 +778,10 @@ export function createVaultServer(options: {
             })
             return
           }
-          if (row.accessPolicy === "approve" && !parsed.data.approved) {
+          if (
+            !parsed.data.approved &&
+            walletNeedsApproval(row.accessPolicy, { kind: "typed_data" })
+          ) {
             sendJson(res, 200, {
               approvalRequired: true,
               address: meta.address,
@@ -747,7 +806,9 @@ export function createVaultServer(options: {
             primaryType: parsed.data.primaryType,
             message: parsed.data.message,
           })
-          await options.repo.touchLastUsed([row.id])
+          await afterSigning("touch", () =>
+            options.repo.touchLastUsed([row.id])
+          )
           log({
             event: "vault.wallet.sign_typed_data",
             userId: parsed.data.userId,
@@ -791,8 +852,14 @@ export function createVaultServer(options: {
           return
         }
         const needsApproval =
-          row.accessPolicy === "approve" && !parsed.data.approved
+          !parsed.data.approved &&
+          walletNeedsApproval(row.accessPolicy, {
+            kind: "transaction",
+            data: parsed.data.data,
+          })
+        const { idempotencyKey } = parsed.data
         const spendId = randomUUID()
+        const requestHash = walletSendHash({ ...parsed.data, itemId: row.id })
         const reservation = await options.repo.reserveSpend(
           {
             id: spendId,
@@ -801,6 +868,8 @@ export function createVaultServer(options: {
             chainId: parsed.data.chainId,
             toAddress: parsed.data.to,
             valueWei: valueWei.toString(),
+            idempotencyKey,
+            requestHash,
           },
           new Date(Date.now() - DAY_MS),
           (spentLast24hWei) => {
@@ -822,7 +891,7 @@ export function createVaultServer(options: {
             return policy
           }
         )
-        if (!reservation.ok) {
+        if (reservation.kind === "refused") {
           if (reservation.code === "APPROVAL_REQUIRED") {
             sendJson(res, 200, {
               approvalRequired: true,
@@ -837,8 +906,40 @@ export function createVaultServer(options: {
           })
           return
         }
-        let broadcastStarted = false
-        let tx: Awaited<ReturnType<typeof signOrSendWalletTransaction>>
+        if (reservation.kind === "existing") {
+          const { entry } = reservation
+          if (entry.requestHash !== requestHash) {
+            sendJson(res, 409, {
+              code: "WALLET_IDEMPOTENCY_KEY_REUSED",
+              message:
+                "This idempotencyKey already belongs to a different transaction. Nothing was signed. Use a new key.",
+            })
+            return
+          }
+          const abandoned =
+            entry.status === "reserved" &&
+            Date.now() - entry.createdAt.getTime() > STALE_RESERVATION_MS &&
+            (await options.repo.advanceSpend(entry.id, "failed"))
+          const status = SEND_STATUS[abandoned ? "failed" : entry.status]
+          sendJson(res, 200, {
+            approvalRequired: false,
+            status,
+            replayed: true,
+            idempotencyKey,
+            from: meta.address,
+            nonce: null,
+            txHash: entry.txHash,
+            signedTransaction: null,
+            message: `${SEND_MESSAGES[status]} ${REPLAY_MESSAGE}${status === "sent" || status === "signed" ? SECOND_PAYMENT_MESSAGE : ""}`,
+          } satisfies WalletSendOutcome)
+          return
+        }
+        let broadcastHash = null as `0x${string}` | null
+        const settle = async (status: SettledSpendStatus, txHash?: string) => {
+          if (!(await options.repo.advanceSpend(spendId, status, txHash))) {
+            throw new Error(`Spend ${spendId} cannot become ${status}`)
+          }
+        }
         try {
           const secret = await decryptVaultSecret<{
             kind: "wallet"
@@ -850,37 +951,79 @@ export function createVaultServer(options: {
             blob: row.blob,
             keyProvider: options.keyProvider,
           })
-          tx = await signOrSendWalletTransaction({
+          const tx = await signOrSendWalletTransaction({
             privateKey: secret.privateKey,
             chainId: parsed.data.chainId,
             to: parsed.data.to,
             valueWei: parsed.data.valueWei,
             data: parsed.data.data,
             broadcast: parsed.data.broadcast,
-            onBroadcast: () => {
-              broadcastStarted = true
+            onBroadcast: async (txHash) => {
+              await settle("broadcasting", txHash)
+              broadcastHash = txHash
             },
           })
+          const status = tx.txHash ? "sent" : "signed"
+          if (status === "signed") await settle("signed")
+          else await afterSigning("settle", () => settle("sent"))
+          await afterSigning("touch", () =>
+            options.repo.touchLastUsed([row.id])
+          )
+          log({
+            event: "vault.wallet.tx",
+            userId: parsed.data.userId,
+            itemId,
+            chainId: parsed.data.chainId,
+            status,
+            txHash: tx.txHash,
+          })
+          sendJson(res, 200, {
+            approvalRequired: false,
+            status,
+            replayed: false,
+            idempotencyKey,
+            from: tx.from,
+            nonce: tx.nonce,
+            txHash: tx.txHash,
+            signedTransaction: tx.signedTransaction,
+            message: SEND_MESSAGES[status],
+          } satisfies WalletSendOutcome)
         } catch (error) {
-          if (!broadcastStarted) await options.repo.releaseSpend(spendId)
-          throw error
+          const reason =
+            error instanceof BaseError
+              ? error.shortMessage
+              : "Vault internal error"
+          log({
+            event: "vault.wallet.tx_error",
+            userId: parsed.data.userId,
+            itemId,
+            chainId: parsed.data.chainId,
+            txHash: broadcastHash,
+            message:
+              error instanceof Error && !(error instanceof BaseError)
+                ? error.message
+                : reason,
+          })
+          if (broadcastHash) {
+            sendJson(res, 200, {
+              approvalRequired: false,
+              status: "unknown",
+              replayed: false,
+              idempotencyKey,
+              from: meta.address,
+              nonce: null,
+              txHash: broadcastHash,
+              signedTransaction: null,
+              message: `${SEND_MESSAGES.unknown} Broadcast error: ${reason}`,
+            } satisfies WalletSendOutcome)
+            return
+          }
+          await afterSigning("release", () => settle("failed"))
+          sendJson(res, 500, {
+            code: "WALLET_SEND_FAILED",
+            message: `${SEND_MESSAGES.failed} Reason: ${reason}`,
+          })
         }
-        if (tx.txHash) await options.repo.setSpendTxHash(spendId, tx.txHash)
-        await options.repo.touchLastUsed([row.id])
-        log({
-          event: "vault.wallet.tx",
-          userId: parsed.data.userId,
-          itemId,
-          chainId: parsed.data.chainId,
-          txHash: tx.txHash,
-        })
-        sendJson(res, 200, {
-          approvalRequired: false,
-          from: tx.from,
-          nonce: tx.nonce,
-          txHash: tx.txHash,
-          signedTransaction: tx.signedTransaction,
-        })
         return
       }
 

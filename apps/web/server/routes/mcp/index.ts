@@ -70,6 +70,7 @@ import {
   type LoginFillRequest,
   type WalletRequest,
   VaultClientError,
+  VaultOutcomeUnknownError,
   commandDigest,
   showsWholeRequest,
   summarizeEnvExec,
@@ -1898,7 +1899,7 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
     {
       title: "Sign or Send EVM Transaction with Vault Wallet",
       description:
-        "Sign (and optionally broadcast) an EVM transaction inside Kompyutah Vault. Enforces allowedChains, maxTxValueWei, dailySpendLimitWei, and user approval policy.",
+        "Sign (and optionally broadcast) an EVM transaction inside Kompyutah Vault. Enforces allowedChains, maxTxValueWei, dailySpendLimitWei, and user approval policy. A wallet set to auto signs only a plain native transfer (no data) without approval. A transaction signed with broadcast false still counts toward dailySpendLimitWei. Repeating a call with the same arguments never sends twice: it returns the recorded result. If the outcome is unknown, repeat the same call to check it. Pass a new idempotencyKey only to retry a failed send or to make a second identical payment on purpose.",
       inputSchema: z.object({
         itemId: z.string().min(1),
         chainId: z.number().int().positive(),
@@ -1906,6 +1907,7 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
         valueWei: z.string().optional(),
         data: z.string().optional(),
         broadcast: z.boolean().optional(),
+        idempotencyKey: z.string().min(1).max(128).optional(),
         reason: z.string().min(1).max(300),
         approvalRequestId: z.string().min(1).max(80).optional(),
       }),
@@ -1917,6 +1919,7 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
       valueWei,
       data,
       broadcast,
+      idempotencyKey,
       reason,
       approvalRequestId,
     }) => {
@@ -1957,6 +1960,7 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
           valueWei,
           data,
           broadcast,
+          idempotencyKey,
           approved,
         })
         if (res.approvalRequired) {
@@ -1966,18 +1970,45 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
             approval: summarizeWalletRequest(request, res, reason),
           })
         }
-        const row = await ensureDesktopRow(userId)
-        await recordAuditEvent({
-          desktopId: row.id,
-          userId,
-          actor: "agent",
-          tool: "vault.wallet.tx",
-          summary: `chain=${chainId} to=${to} value=${valueWei ?? "0"} tx=${res.txHash ?? "signed-only"}`,
-        })
+        let auditNote = ""
+        try {
+          const row = await ensureDesktopRow(userId)
+          await recordAuditEvent({
+            desktopId: row.id,
+            userId,
+            actor: "agent",
+            tool: "vault.wallet.tx",
+            summary: `chain=${chainId} to=${to} value=${valueWei ?? "0"} status=${res.status} tx=${res.txHash ?? "none"}${res.replayed ? " (repeat, not sent again)" : ""}`,
+          })
+        } catch {
+          auditNote =
+            "\n\nThe result above stands. Only its audit log entry could not be saved."
+        }
         return {
-          content: [{ type: "text", text: JSON.stringify(res, null, 2) }],
+          isError: res.status === "failed",
+          content: [
+            { type: "text", text: JSON.stringify(res, null, 2) + auditNote },
+          ],
         }
       } catch (error) {
+        if (error instanceof VaultOutcomeUnknownError) {
+          return {
+            content: [
+              {
+                type: "text",
+                text: JSON.stringify(
+                  {
+                    status: "unknown",
+                    idempotencyKey: error.idempotencyKey,
+                    message: error.message,
+                  },
+                  null,
+                  2
+                ),
+              },
+            ],
+          }
+        }
         return {
           isError: true,
           content: [

@@ -7,7 +7,9 @@ import type {
   RedeemedLease,
   VaultItemKind,
   VaultListResponse,
+  WalletSendOutcome,
 } from "./types"
+import { walletSendHash } from "./spend"
 
 export class VaultClientError extends Error {
   readonly status: number
@@ -19,6 +21,33 @@ export class VaultClientError extends Error {
     this.status = status
     this.code = code
   }
+}
+
+/** The request may have reached the vault, but no verdict came back. */
+export class VaultOutcomeUnknownError extends VaultClientError {
+  readonly idempotencyKey: string
+
+  constructor(idempotencyKey: string) {
+    super(
+      `Outcome unknown: the vault did not answer, so the transaction may still be sent. This is not a failure. Do not send it another way. Call again with exactly the same arguments (idempotencyKey "${idempotencyKey}"): the vault returns the recorded result and never sends twice for one key.`,
+      504,
+      "VAULT_OUTCOME_UNKNOWN"
+    )
+    this.name = "VaultOutcomeUnknownError"
+    this.idempotencyKey = idempotencyKey
+  }
+}
+
+const NEVER_SENT_CODES = new Set([
+  "ECONNREFUSED",
+  "ENOTFOUND",
+  "EAI_AGAIN",
+  "UND_ERR_CONNECT_TIMEOUT",
+])
+
+function neverSent(error: unknown): boolean {
+  const cause = (error as { cause?: { code?: unknown } } | null)?.cause
+  return typeof cause?.code === "string" && NEVER_SENT_CODES.has(cause.code)
 }
 
 export type VaultClient = {
@@ -120,15 +149,11 @@ export type VaultClient = {
     data?: string
     broadcast?: boolean
     approved?: boolean
+    /** One key per logical send. Defaults to a hash of the send itself, so a blind retry reuses it. */
+    idempotencyKey?: string
   }): Promise<
     | { approvalRequired: true; address: `0x${string}`; label: string }
-    | {
-        approvalRequired: false
-        from: `0x${string}`
-        nonce: number
-        txHash: `0x${string}` | null
-        signedTransaction: `0x${string}`
-      }
+    | WalletSendOutcome
   >
 }
 
@@ -245,13 +270,29 @@ export function createVaultClient(config: {
         rest
       )
     },
-    sendTransaction(input) {
+    async sendTransaction(input) {
       const { itemId, ...rest } = input
-      return request(
-        "POST",
-        `/v1/wallets/${encodeURIComponent(itemId)}/send-transaction`,
-        rest
-      )
+      const idempotencyKey =
+        input.idempotencyKey?.trim() || `auto-${walletSendHash(input)}`
+      try {
+        return await request(
+          "POST",
+          `/v1/wallets/${encodeURIComponent(itemId)}/send-transaction`,
+          { ...rest, idempotencyKey }
+        )
+      } catch (error) {
+        if (error instanceof VaultClientError) {
+          // A 5xx without a vault code came from something in front of the vault.
+          if (error.status < 500 || error.code !== "VAULT_ERROR") throw error
+        } else if (neverSent(error)) {
+          throw new VaultClientError(
+            "The vault is unreachable, so nothing was signed or sent.",
+            503,
+            "VAULT_UNREACHABLE"
+          )
+        }
+        throw new VaultOutcomeUnknownError(idempotencyKey)
+      }
     },
   }
 }

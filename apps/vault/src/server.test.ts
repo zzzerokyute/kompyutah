@@ -1,28 +1,34 @@
 import assert from "node:assert/strict"
 import { type RequestListener, createServer } from "node:http"
 import { type AddressInfo, connect } from "node:net"
+import { randomUUID } from "node:crypto"
 import test, { type TestContext } from "node:test"
-import { recoverTypedDataAddress } from "viem"
+import { encodeFunctionData, erc20Abi, recoverTypedDataAddress } from "viem"
 
 import {
+  SPEND_PREDECESSOR,
+  UNCOUNTED_SPEND_STATUS,
+  VaultOutcomeUnknownError,
   createEnvKeyProvider,
   createVaultClient,
   generateMasterKeyBase64,
 } from "@kompyutah/vault"
 
 import { createVaultServer } from "./server"
-import type { StoredVaultItem, VaultRepository } from "./repo"
+import type { SpendRecord, StoredVaultItem, VaultRepository } from "./repo"
 
-function createMemoryRepo(): VaultRepository {
+type MemorySpend = SpendRecord & {
+  itemId: string
+  valueWei: string
+  idempotencyKey: string
+}
+
+function createMemoryRepo(): VaultRepository & { spends: MemorySpend[] } {
   const items = new Map<string, StoredVaultItem>()
-  const spends: Array<{
-    id: string
-    itemId: string
-    valueWei: string
-    createdAt: Date
-  }> = []
+  const spends: MemorySpend[] = []
 
   return {
+    spends,
     async listByUser(userId) {
       return Array.from(items.values()).filter((i) => i.userId === userId)
     },
@@ -95,27 +101,48 @@ function createMemoryRepo(): VaultRepository {
       }
     },
     async reserveSpend(entry, since, authorize) {
+      const existing = spends.find(
+        (spend) =>
+          spend.itemId === entry.itemId &&
+          spend.idempotencyKey === entry.idempotencyKey
+      )
+      if (existing) return { kind: "existing", entry: { ...existing } }
       let spentWei = BigInt(0)
       for (const spend of spends) {
-        if (spend.itemId === entry.itemId && spend.createdAt >= since) {
+        if (
+          spend.itemId === entry.itemId &&
+          spend.createdAt >= since &&
+          spend.status !== UNCOUNTED_SPEND_STATUS
+        ) {
           spentWei += BigInt(spend.valueWei)
         }
       }
       const verdict = authorize(spentWei)
-      if (verdict.ok) {
-        spends.push({
-          id: entry.id,
-          itemId: entry.itemId,
-          valueWei: entry.valueWei,
-          createdAt: new Date(),
-        })
+      if (!verdict.ok) {
+        return {
+          kind: "refused",
+          code: verdict.code,
+          message: verdict.message,
+        }
       }
-      return verdict
+      spends.push({
+        id: entry.id,
+        itemId: entry.itemId,
+        valueWei: entry.valueWei,
+        idempotencyKey: entry.idempotencyKey,
+        requestHash: entry.requestHash,
+        status: "reserved",
+        txHash: null,
+        createdAt: new Date(),
+      })
+      return { kind: "reserved" }
     },
-    async setSpendTxHash() {},
-    async releaseSpend(id) {
-      const index = spends.findIndex((spend) => spend.id === id)
-      if (index >= 0) spends.splice(index, 1)
+    async advanceSpend(id, next, txHash) {
+      const spend = spends.find((entry) => entry.id === id)
+      if (!spend || spend.status !== SPEND_PREDECESSOR[next]) return false
+      spend.status = next
+      if (txHash) spend.txHash = txHash
+      return true
     },
   }
 }
@@ -290,7 +317,9 @@ function useOperatorRpc(t: TestContext, url: string) {
 
 async function startRpc(t: TestContext, options: { failOn?: string } = {}) {
   const methods: string[] = []
-  const state = { failOn: options.failOn }
+  const state: { failOn?: string; hold?: Promise<void> } = {
+    failOn: options.failOn,
+  }
   const results: Record<string, unknown> = {
     eth_chainId: "0x1237",
     eth_getTransactionCount: "0x0",
@@ -313,6 +342,7 @@ async function startRpc(t: TestContext, options: { failOn?: string } = {}) {
     for await (const chunk of req) body += chunk
     const { id, method } = JSON.parse(body) as { id: number; method: string }
     methods.push(method)
+    if (method === "eth_sendRawTransaction") await state.hold
     if (method === state.failOn) {
       res.writeHead(403, { "content-type": "text/plain" })
       res.end("forbidden")
@@ -377,8 +407,13 @@ async function startVault(
     return { status: res.status, text, json: JSON.parse(text) }
   }
   const send = (body: Record<string, unknown> = {}) =>
-    post("send-transaction", { chainId: CHAIN_ID, to: RECIPIENT, ...body })
-  return { repo, port, wallet: item, post, send }
+    post("send-transaction", {
+      chainId: CHAIN_ID,
+      to: RECIPIENT,
+      idempotencyKey: randomUUID(),
+      ...body,
+    })
+  return { repo, url, port, wallet: item, post, send }
 }
 
 test("send-transaction never contacts a caller-supplied rpcUrl", async (t) => {
@@ -436,7 +471,9 @@ test("a failure before broadcast frees the reserved spend, a failed broadcast ke
   assert.equal(rpc.broadcasts(), 0)
 
   rpc.state.failOn = "eth_sendRawTransaction"
-  assert.equal((await vault.send({ valueWei: "100" })).status, 500)
+  const unconfirmed = await vault.send({ valueWei: "100" })
+  assert.equal(unconfirmed.json.status, "unknown")
+  assert.match(unconfirmed.json.txHash, /^0x[0-9a-f]{64}$/)
   assert.ok(rpc.broadcasts() > 0)
 
   rpc.state.failOn = undefined
@@ -466,7 +503,7 @@ test("a send waiting for approval does not use up the daily limit", async (t) =>
 })
 
 test("sign-typed-data only signs for an allowed chain", async (t) => {
-  const vault = await startVault(t)
+  const vault = await startVault(t, { accessPolicy: "approve" })
   const domain = {
     name: "USD Coin",
     version: "2",
@@ -483,6 +520,7 @@ test("sign-typed-data only signs for an allowed chain", async (t) => {
   ) =>
     vault.post("sign-typed-data", {
       ...typedData,
+      approved: true,
       domain: { ...domain, ...extraDomain },
       types: { ...typedData.types, ...extraTypes },
     })
@@ -610,4 +648,267 @@ test("an env lease only redeems for the command it was issued for", async (t) =>
   )
   assert.ok(redeemed.purpose === "env")
   assert.equal(redeemed.secrets.API_KEY, "sk-throwaway")
+})
+
+test("repeating a send with one idempotency key never signs or broadcasts again", async (t) => {
+  const rpc = await startRpc(t)
+  useOperatorRpc(t, rpc.url)
+  const vault = await startVault(t, { dailySpendLimitWei: "100" })
+  const body = { valueWei: "60", idempotencyKey: "rent-december" }
+
+  const first = await vault.send(body)
+  const repeat = await vault.send(body)
+
+  assert.equal(first.json.status, "sent")
+  assert.equal(first.json.replayed, false)
+  assert.equal(repeat.status, 200)
+  assert.equal(repeat.json.status, "sent")
+  assert.equal(repeat.json.replayed, true)
+  assert.equal(repeat.json.txHash, first.json.txHash)
+  assert.equal(repeat.json.signedTransaction, null)
+  assert.equal(rpc.broadcasts(), 1)
+
+  const changed = await vault.send({ ...body, valueWei: "1" })
+  assert.equal(changed.status, 409)
+  assert.equal(changed.json.code, "WALLET_IDEMPOTENCY_KEY_REUSED")
+
+  const secondPayment = await vault.send({ valueWei: "40" })
+  assert.equal(secondPayment.json.replayed, false)
+  assert.equal(rpc.broadcasts(), 2)
+})
+
+test("concurrent sends with one idempotency key broadcast once", async (t) => {
+  const rpc = await startRpc(t)
+  useOperatorRpc(t, rpc.url)
+  const vault = await startVault(t)
+  const body = { valueWei: "60", idempotencyKey: "same" }
+
+  const results = await Promise.all(
+    Array.from({ length: 8 }, () => vault.send(body))
+  )
+
+  assert.equal(results.filter((res) => !res.json.replayed).length, 1)
+  assert.equal(rpc.broadcasts(), 1)
+})
+
+test("a client timeout reports an unknown outcome, and the same call then finds it", async (t) => {
+  const rpc = await startRpc(t)
+  useOperatorRpc(t, rpc.url)
+  const vault = await startVault(t)
+  let release = () => {}
+  rpc.state.hold = new Promise((resolve) => {
+    release = resolve
+  })
+  const send = {
+    userId: "u1",
+    itemId: vault.wallet.id,
+    chainId: CHAIN_ID,
+    to: RECIPIENT,
+    valueWei: "7",
+  }
+  const impatient = createVaultClient({
+    url: vault.url,
+    token: TOKEN,
+    timeoutMs: 1000,
+  })
+
+  await assert.rejects(
+    () => impatient.sendTransaction(send),
+    (error) =>
+      error instanceof VaultOutcomeUnknownError &&
+      /not a failure/.test(error.message)
+  )
+
+  const client = createVaultClient({ url: vault.url, token: TOKEN })
+  const during = await client.sendTransaction({
+    ...send,
+    to: RECIPIENT.toLowerCase(),
+  })
+  assert.ok(!during.approvalRequired)
+  assert.equal(during.status, "unknown")
+  assert.ok(during.txHash)
+
+  release()
+  let after = during
+  while (after.status === "unknown") {
+    await new Promise((resolve) => setTimeout(resolve, 10))
+    const next = await client.sendTransaction(send)
+    assert.ok(!next.approvalRequired)
+    after = next
+  }
+  assert.equal(after.status, "sent")
+  assert.equal(after.txHash, during.txHash)
+  assert.equal(rpc.broadcasts(), 1)
+})
+
+test("an unreachable vault is a failure, a dropped connection is not", async (t) => {
+  const dropping = await listen(
+    t,
+    createServer((req) => req.socket.destroy())
+  )
+  const stopped = createServer()
+  const { url: stoppedUrl } = await listen(t, stopped)
+  await new Promise((resolve) => stopped.close(resolve))
+  const send = {
+    userId: "u1",
+    itemId: "w1",
+    chainId: CHAIN_ID,
+    to: RECIPIENT,
+  }
+  await assert.rejects(
+    () =>
+      createVaultClient({ url: dropping.url, token: TOKEN }).sendTransaction(
+        send
+      ),
+    { code: "VAULT_OUTCOME_UNKNOWN" }
+  )
+  await assert.rejects(
+    () =>
+      createVaultClient({
+        url: stoppedUrl,
+        token: TOKEN,
+      }).sendTransaction(send),
+    { code: "VAULT_UNREACHABLE" }
+  )
+})
+
+test("a send that failed before broadcast stays failed for its key", async (t) => {
+  const rpc = await startRpc(t, { failOn: "eth_estimateGas" })
+  useOperatorRpc(t, rpc.url)
+  const vault = await startVault(t)
+  const body = { valueWei: "1", idempotencyKey: "k1" }
+
+  const first = await vault.send(body)
+  assert.equal(first.json.code, "WALLET_SEND_FAILED")
+
+  rpc.state.failOn = undefined
+  const repeat = await vault.send(body)
+  assert.equal(repeat.json.status, "failed")
+  assert.equal(rpc.broadcasts(), 0)
+
+  const retried = await vault.send({ ...body, idempotencyKey: "k2" })
+  assert.equal(retried.json.status, "sent")
+})
+
+test("a reservation left by a crash is reported in progress, then failed", async (t) => {
+  const rpc = await startRpc(t)
+  useOperatorRpc(t, rpc.url)
+  const vault = await startVault(t)
+  const body = { valueWei: "1", idempotencyKey: "crashed" }
+  await vault.send(body)
+  const [entry] = vault.repo.spends
+  Object.assign(entry, { status: "reserved", txHash: null })
+
+  assert.equal((await vault.send(body)).json.status, "pending")
+
+  entry.createdAt = new Date(Date.now() - 10 * 60_000)
+  assert.equal((await vault.send(body)).json.status, "failed")
+  assert.equal(rpc.broadcasts(), 1)
+})
+
+test("an auto wallet only signs plain native transfers without approval", async (t) => {
+  const rpc = await startRpc(t)
+  useOperatorRpc(t, rpc.url)
+  const vault = await startVault(t, { dailySpendLimitWei: "100" })
+  const amount = BigInt(10) ** BigInt(30)
+  const calls = {
+    transfer: encodeFunctionData({
+      abi: erc20Abi,
+      functionName: "transfer",
+      args: [RECIPIENT, amount],
+    }),
+    approve: encodeFunctionData({
+      abi: erc20Abi,
+      functionName: "approve",
+      args: [RECIPIENT, amount],
+    }),
+    transferFrom: encodeFunctionData({
+      abi: erc20Abi,
+      functionName: "transferFrom",
+      args: [RECIPIENT, RECIPIENT, amount],
+    }),
+    unknown: "0x00",
+  }
+
+  for (const [name, data] of Object.entries(calls)) {
+    const res = await vault.send({ data })
+    assert.equal(res.json.approvalRequired, true, name)
+  }
+  const permit = {
+    domain: { name: "USDC", chainId: CHAIN_ID, verifyingContract: RECIPIENT },
+    types: { Permit: [{ name: "value", type: "uint256" }] },
+    primaryType: "Permit",
+    message: { value: "1" },
+  }
+  const gatedPermit = await vault.post("sign-typed-data", permit)
+  assert.equal(gatedPermit.json.approvalRequired, true)
+  assert.equal("signature" in gatedPermit.json, false)
+  const gatedMessage = await vault.post("sign-message", { message: "hi" })
+  assert.equal(gatedMessage.json.approvalRequired, true)
+  assert.equal(rpc.broadcasts(), 0)
+
+  for (const data of [undefined, "", "0x"]) {
+    const res = await vault.send({ valueWei: "1", data })
+    assert.equal(res.json.status, "sent", `data ${data}`)
+  }
+  const approved = await vault.send({ data: calls.transfer, approved: true })
+  assert.equal(approved.json.status, "sent")
+  const approvedPermit = await vault.post("sign-typed-data", {
+    ...permit,
+    approved: true,
+  })
+  assert.match(approvedPermit.json.signature, /^0x/)
+})
+
+test("a transaction signed with broadcast false counts toward the daily limit", async (t) => {
+  const rpc = await startRpc(t)
+  useOperatorRpc(t, rpc.url)
+  const vault = await startVault(t, { dailySpendLimitWei: "100" })
+
+  const signed = await vault.send({ valueWei: "60", broadcast: false })
+  assert.equal(signed.json.status, "signed")
+  assert.equal(signed.json.txHash, null)
+  assert.match(signed.json.signedTransaction, /^0x02/)
+  assert.match(signed.json.message, /counts toward the 24h spend limit/)
+
+  const second = await vault.send({ valueWei: "60", broadcast: false })
+  assert.equal(second.status, 403)
+  assert.equal(second.json.code, "WALLET_DAILY_LIMIT_EXCEEDED")
+  assert.equal(rpc.broadcasts(), 0)
+})
+
+test("a ledger failure after broadcast still returns the tx hash", async (t) => {
+  const rpc = await startRpc(t)
+  useOperatorRpc(t, rpc.url)
+  const vault = await startVault(t)
+  const advance = vault.repo.advanceSpend
+  vault.repo.advanceSpend = async (id, next, txHash) => {
+    if (next === "sent") throw new Error("ledger unavailable")
+    return advance(id, next, txHash)
+  }
+  vault.repo.touchLastUsed = async () => {
+    throw new Error("ledger unavailable")
+  }
+
+  const res = await vault.send({ valueWei: "1" })
+
+  assert.equal(res.status, 200)
+  assert.equal(res.json.status, "sent")
+  assert.match(res.json.txHash, /^0x[0-9a-f]{64}$/)
+  assert.equal(rpc.broadcasts(), 1)
+})
+
+test("a send whose broadcast cannot be recorded first is not broadcast", async (t) => {
+  const rpc = await startRpc(t)
+  useOperatorRpc(t, rpc.url)
+  const vault = await startVault(t)
+  vault.repo.advanceSpend = async () => {
+    throw new Error("ledger unavailable")
+  }
+
+  const res = await vault.send({ valueWei: "1" })
+
+  assert.equal(res.status, 500)
+  assert.equal(res.json.code, "WALLET_SEND_FAILED")
+  assert.equal(rpc.broadcasts(), 0)
 })

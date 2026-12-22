@@ -1081,6 +1081,12 @@ function VaultItemDialog(
                 </SelectItem>
               </SelectContent>
             </Select>
+            {kind === "wallet" && accessPolicy === "auto" ? (
+              <p className={hintClass}>
+                Auto covers plain transfers within the limits. Contract calls,
+                token transfers, and signatures always ask.
+              </p>
+            ) : null}
           </div>
 
           <div className="flex items-start gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-paper)] p-3 text-xs text-[var(--fg-muted)]">

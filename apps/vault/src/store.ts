@@ -1,13 +1,16 @@
-import { and, desc, eq, gte, inArray, sql } from "drizzle-orm"
+import { and, desc, eq, gte, inArray, ne, sql } from "drizzle-orm"
 
 import { db } from "@kompyutah/db"
-import { vaultItem, vaultSpendLog } from "@kompyutah/db/schema"
-import type {
-  EnvSecretMeta,
-  LoginMeta,
-  VaultAccessPolicy,
-  VaultItemKind,
-  WalletMeta,
+import { user, vaultItem, vaultSpendLog } from "@kompyutah/db/schema"
+import {
+  type EnvSecretMeta,
+  type LoginMeta,
+  SPEND_PREDECESSOR,
+  type SpendStatus,
+  UNCOUNTED_SPEND_STATUS,
+  type VaultAccessPolicy,
+  type VaultItemKind,
+  type WalletMeta,
 } from "@kompyutah/vault"
 
 import type { StoredVaultItem, VaultRepository } from "./repo"
@@ -85,6 +88,11 @@ export function createDrizzleVaultRepository(): VaultRepository {
     async createWithCap(record, maxItems) {
       try {
         return await db.transaction(async (tx) => {
+          await tx
+            .select({ id: user.id })
+            .from(user)
+            .where(eq(user.id, record.userId))
+            .for("no key update")
           const [countRow] = await tx
             .select({ count: sql<number>`count(*)::int` })
             .from(vaultItem)
@@ -178,9 +186,24 @@ export function createDrizzleVaultRepository(): VaultRepository {
           .for("update")
         if (!locked) {
           return {
-            ok: false,
+            kind: "refused",
             code: "NOT_FOUND",
             message: "Wallet item not found",
+          }
+        }
+        const [existing] = await tx
+          .select()
+          .from(vaultSpendLog)
+          .where(
+            and(
+              eq(vaultSpendLog.itemId, entry.itemId),
+              eq(vaultSpendLog.idempotencyKey, entry.idempotencyKey)
+            )
+          )
+        if (existing) {
+          return {
+            kind: "existing",
+            entry: { ...existing, status: existing.status as SpendStatus },
           }
         }
         const rows = await tx
@@ -189,7 +212,8 @@ export function createDrizzleVaultRepository(): VaultRepository {
           .where(
             and(
               eq(vaultSpendLog.itemId, entry.itemId),
-              gte(vaultSpendLog.createdAt, since)
+              gte(vaultSpendLog.createdAt, since),
+              ne(vaultSpendLog.status, UNCOUNTED_SPEND_STATUS)
             )
           )
         let spentWei = BigInt(0)
@@ -197,18 +221,31 @@ export function createDrizzleVaultRepository(): VaultRepository {
           spentWei += BigInt(row.valueWei)
         }
         const verdict = authorize(spentWei)
-        if (verdict.ok) await tx.insert(vaultSpendLog).values(entry)
-        return verdict
+        if (!verdict.ok) {
+          return {
+            kind: "refused",
+            code: verdict.code,
+            message: verdict.message,
+          }
+        }
+        await tx
+          .insert(vaultSpendLog)
+          .values({ ...entry, status: "reserved", createdAt: new Date() })
+        return { kind: "reserved" }
       })
     },
-    async setSpendTxHash(id, txHash) {
-      await db
+    async advanceSpend(id, next, txHash) {
+      const advanced = await db
         .update(vaultSpendLog)
-        .set({ txHash })
-        .where(eq(vaultSpendLog.id, id))
-    },
-    async releaseSpend(id) {
-      await db.delete(vaultSpendLog).where(eq(vaultSpendLog.id, id))
+        .set({ status: next, ...(txHash ? { txHash } : {}) })
+        .where(
+          and(
+            eq(vaultSpendLog.id, id),
+            eq(vaultSpendLog.status, SPEND_PREDECESSOR[next])
+          )
+        )
+        .returning({ id: vaultSpendLog.id })
+      return advanced.length > 0
     },
   }
 }

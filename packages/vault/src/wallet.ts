@@ -8,6 +8,7 @@ import {
   http,
   isAddress,
   isHex,
+  keccak256,
 } from "viem"
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts"
 import {
@@ -160,7 +161,7 @@ export async function signOrSendWalletTransaction(input: {
   valueWei?: string
   data?: string
   broadcast?: boolean
-  onBroadcast?: () => void
+  onBroadcast?: (txHash: `0x${string}`) => Promise<void>
   nonce?: number
   gas?: string
   maxFeePerGas?: string
@@ -243,8 +244,9 @@ export async function signOrSendWalletTransaction(input: {
     }
   }
 
-  input.onBroadcast?.()
-  const txHash = await publicClient.sendRawTransaction({
+  const txHash = keccak256(signedTransaction)
+  await input.onBroadcast?.(txHash)
+  await publicClient.sendRawTransaction({
     serializedTransaction: signedTransaction,
   })
   return {
