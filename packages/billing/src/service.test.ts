@@ -245,3 +245,91 @@ test("a $KOMP rail that is on must carry its contract and price", async () => {
   const { service } = client(fetchStub, { now: 0 })
   await assert.rejects(service.offers(), PaymentServiceError)
 })
+
+const validOffersBody = (personalPrice = 1900) => ({
+  card: {
+    enabled: true,
+    plans: {
+      personal: { priceCents: personalPrice },
+      team: { priceCents: 3900, perSeat: true },
+    },
+  },
+  komp: {
+    enabled: false,
+  },
+})
+
+test("offers are cached for 60s, support fresh reads, and fall back to stale on error", async () => {
+  let price = 1900
+  let fail = false
+  const { requests, fetchStub } = stubService(() =>
+    fail ? down() : Response.json(validOffersBody(price))
+  )
+  const clock = { now: 0 }
+  const { service, warnings } = client(fetchStub, clock)
+
+  const first = await service.offers()
+  assert.equal(first.card.plans.personal.priceCents, 1900)
+  assert.equal(requests.length, 1)
+
+  price = 2100
+  clock.now = 59_000
+  const cached = await service.offers()
+  assert.equal(cached.card.plans.personal.priceCents, 1900)
+  assert.equal(requests.length, 1)
+
+  const refreshed = await service.offers({ fresh: true })
+  assert.equal(refreshed.card.plans.personal.priceCents, 2100)
+  assert.equal(requests.length, 2)
+
+  fail = true
+  clock.now = 120_000
+  const stale = await service.offers()
+  assert.equal(stale.card.plans.personal.priceCents, 2100)
+  assert.equal(requests.length, 3)
+  assert.equal(warnings.length, 1)
+})
+
+test("concurrent offers calls coalesce into one HTTP request", async () => {
+  let calls = 0
+  let resolveFetch: ((res: Response) => void) | undefined
+  const fetchStub: typeof fetch = () => {
+    calls += 1
+    return new Promise<Response>((resolve) => {
+      resolveFetch = resolve
+    })
+  }
+  const { service } = client(fetchStub, { now: 0 })
+
+  const p1 = service.offers()
+  const p2 = service.offers()
+  assert.equal(calls, 1)
+  resolveFetch?.(Response.json(validOffersBody(1900)))
+
+  const [r1, r2] = await Promise.all([p1, p2])
+  assert.equal(r1.card.plans.personal.priceCents, 1900)
+  assert.equal(r2.card.plans.personal.priceCents, 1900)
+})
+
+test("concurrent entitlements calls for the same references coalesce into one HTTP request", async () => {
+  let calls = 0
+  let resolveFetch: ((res: Response) => void) | undefined
+  const fetchStub: typeof fetch = () => {
+    calls += 1
+    return new Promise<Response>((resolve) => {
+      resolveFetch = resolve
+    })
+  }
+  const { service } = client(fetchStub, { now: 0 })
+
+  const p1 = service.entitlements([USER, ORG])
+  const p2 = service.entitlements([ORG, USER, USER])
+  assert.equal(calls, 1)
+  resolveFetch?.(Response.json({ entitlements: [grant(ORG, "team")] }))
+
+  const [r1, r2] = await Promise.all([p1, p2])
+  assert.equal(r1.length, 1)
+  assert.equal(r2.length, 1)
+  assert.equal(r1[0]?.referenceId, ORG)
+  assert.equal(r2[0]?.referenceId, ORG)
+})
