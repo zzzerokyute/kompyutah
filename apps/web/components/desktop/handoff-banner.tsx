@@ -32,6 +32,7 @@ export function HandoffBanner({
   alerts: NotificationPermission | "unsupported"
   onEnableAlerts: () => void
 }) {
+  const isVaultApproval = handoff.notice.kind === "vault_approval"
   const detail = [
     handoff.activity ? `doing ${handoff.activity}` : null,
     handoff.deadlineLabel,
@@ -43,7 +44,7 @@ export function HandoffBanner({
     <div className="border-b border-[var(--accent-pen)] bg-[var(--bg-paper)] px-3.5 py-2 text-[var(--fg-ink)]">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <p className="shrink-0 font-mono text-[11px] text-[var(--accent-pen)]">
-          handoff
+          {isVaultApproval ? "vault approval" : "handoff"}
         </p>
         <p
           className="min-w-0 flex-1 truncate text-sm font-medium"
@@ -57,7 +58,7 @@ export function HandoffBanner({
           ) : null}
         </p>
         <div className="flex shrink-0 flex-wrap items-center gap-2">
-          {canTakeControl && !controlling ? (
+          {!isVaultApproval && canTakeControl && !controlling ? (
             <button
               type="button"
               disabled={busy}
@@ -72,9 +73,19 @@ export function HandoffBanner({
               type="button"
               disabled={busy}
               onClick={onDone}
-              className={`btn-paper inline-flex min-h-8 items-center px-3 font-mono text-[11px] font-medium disabled:opacity-50 ${focusRing}`}
+              className={`${isVaultApproval ? "btn-aqua" : "btn-paper"} inline-flex min-h-8 items-center px-3 font-mono text-[11px] font-medium disabled:opacity-50 ${focusRing}`}
             >
-              Done, hand back
+              {isVaultApproval ? "Approve" : "Done, hand back"}
+            </button>
+          ) : null}
+          {isVaultApproval && canSettle ? (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={onDecline}
+              className={`btn-paper inline-flex min-h-8 items-center px-3 font-mono text-[11px] font-medium text-[var(--accent-crimson)] disabled:opacity-50 ${focusRing}`}
+            >
+              Deny
             </button>
           ) : null}
           {alerts === "default" ? (
@@ -88,7 +99,7 @@ export function HandoffBanner({
           ) : null}
         </div>
       </div>
-      {canSettle ? (
+      {canSettle && !isVaultApproval ? (
         <form
           className="mt-2 flex items-center gap-2"
           onSubmit={(event) => {
