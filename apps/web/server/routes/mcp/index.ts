@@ -356,7 +356,9 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
     },
     {
       instructions:
-        "This persistent cloud desktop enforces mise for development environments and CLI tools. Default tools (node@24, pnpm, bun, glow, uv, ripgrep) are pre-installed via /home/agent/.config/mise/config.toml. Always install or switch runtimes and tools with mise (e.g. `mise use -g glow` or `mise install`) rather than apt, apt-get, dpkg, brew, nvm, fnm, or volta." +
+        "This persistent cloud desktop enforces mise for development environments and CLI tools. Default tools (node@24, pnpm, bun, glow, uv, ripgrep) are pre-installed via /home/agent/.config/mise/config.toml. Always install or switch runtimes and tools with mise (e.g. `mise use -g glow` or `mise install`) rather than apt, apt-get, dpkg, brew, nvm, fnm, or volta. " +
+        "Preinstalled desktop apps and CLIs include alacritty, mousepad, libreoffice (Writer/Calc/Impress), evince, pdftotext, pandoc, gh, jq, rg, fdfind, sqlite3, ffmpeg, xclip, wmctrl, and Python libraries pypdf, openpyxl, python-docx, and pandas. " +
+        "Use desktop_clipboard for clipboard get/set, desktop_window for listing/focusing/minimizing/maximizing/closing windows, desktop_find for searching workspace files and content, and desktop_open to open files or URLs in their default GUI application." +
         HUMAN_HELP_RULE,
       requestState: codeState ? { verify: codeState.verify } : undefined,
     }
@@ -818,6 +820,155 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
           content: [{ type: "text", text: message }],
         }
       }
+    }
+  )
+
+  server.registerTool(
+    "desktop_clipboard",
+    {
+      title: "Desktop Clipboard",
+      description:
+        "Get or set the X11 clipboard on DISPLAY=:99 using xclip. Blocked while human takeover is active." +
+        HUMAN_HELP_RULE,
+      inputSchema: z.object({
+        action: z.enum(["get", "set"]),
+        text: z.string().optional(),
+      }),
+    },
+    async ({ action, text }) => {
+      if (action === "set" && text === undefined) {
+        return {
+          isError: true,
+          content: [
+            { type: "text", text: "text is required when action is 'set'" },
+          ],
+        }
+      }
+
+      const summary =
+        action === "get" ? "get" : characterAudit("set", text?.length ?? 0)
+      const cmd =
+        action === "get"
+          ? "DISPLAY=:99 xclip -o -selection clipboard 2>/dev/null || true"
+          : `printf '%s' ${shellQuote(Buffer.from(text ?? "", "utf8").toString("base64"))} | base64 -d | DISPLAY=:99 xclip -i -selection clipboard`
+
+      return runGuardedDesktopCommand({
+        userId,
+        tool: "desktop_clipboard",
+        summary,
+        command: cmd,
+        formatOutput: (result) =>
+          action === "get"
+            ? result.stdout
+            : `Copied ${(text ?? "").length} characters to clipboard`,
+      })
+    }
+  )
+
+  server.registerTool(
+    "desktop_window",
+    {
+      title: "Manage Desktop Windows",
+      description:
+        "List, focus, minimize, maximize, or close windows on DISPLAY=:99 via wmctrl and xdotool. Blocked while human takeover is active." +
+        HUMAN_HELP_RULE,
+      inputSchema: z.object({
+        action: z.enum(["list", "focus", "minimize", "maximize", "close"]),
+        windowId: z.string().optional(),
+        title: z.string().optional(),
+      }),
+    },
+    async ({ action, windowId, title }) => {
+      if (action !== "list" && !windowId && !title) {
+        return {
+          isError: true,
+          content: [
+            {
+              type: "text",
+              text: "windowId or title is required when action is not 'list'",
+            },
+          ],
+        }
+      }
+
+      const cmd = buildWindowCommand(action, windowId, title)
+      const summary = windowId
+        ? `${action} ${windowId}`
+        : title
+          ? `${action} ${title}`
+          : action
+
+      return runGuardedDesktopCommand({
+        userId,
+        tool: "desktop_window",
+        summary,
+        command: cmd,
+        formatOutput: (result) =>
+          result.stdout ||
+          (action === "list" ? "(no open windows)" : `Window ${action} ok`),
+      })
+    }
+  )
+
+  server.registerTool(
+    "desktop_find",
+    {
+      title: "Find Files or Content",
+      description:
+        "Search workspace files (fd/fdfind) or file contents (rg) on the persistent cloud desktop. Defaults path to $HOME/workspace and kind to 'content'. Blocked while human takeover is active." +
+        HUMAN_HELP_RULE,
+      inputSchema: z.object({
+        query: z.string().min(1),
+        path: z.string().optional(),
+        kind: z.enum(["content", "files"]).optional(),
+        maxResults: z.number().int().min(1).max(200).optional(),
+      }),
+    },
+    async ({ query, path, kind = "content", maxResults = 50 }) => {
+      const targetExpr = resolveDesktopPathExpr(path, "$HOME/workspace")
+      const cmd =
+        kind === "files"
+          ? `(command -v fd >/dev/null && fd || fdfind) --max-results ${maxResults} -- ${shellQuote(query)} ${targetExpr}`
+          : `rg -n --max-count ${maxResults} -- ${shellQuote(query)} ${targetExpr}`
+
+      return runGuardedDesktopCommand({
+        userId,
+        tool: "desktop_find",
+        summary: `${kind} ${characterAudit("query", query.length)}`,
+        command: cmd,
+        isSuccess: (result) =>
+          result.exitCode === 0 ||
+          (kind === "content" && result.exitCode === 1 && !result.stderr),
+        formatOutput: (result) => result.stdout || "No matches found.",
+      })
+    }
+  )
+
+  server.registerTool(
+    "desktop_open",
+    {
+      title: "Open File or URL in GUI",
+      description:
+        "Open a file path or URL in its default GUI application on DISPLAY=:99 using xdg-open. Blocked while human takeover is active." +
+        HUMAN_HELP_RULE,
+      inputSchema: z.object({
+        target: z.string().min(1),
+      }),
+    },
+    async ({ target: openTarget }) => {
+      const targetExpr =
+        openTarget === "~" || openTarget.startsWith("~/")
+          ? resolveDesktopPathExpr(openTarget, "$HOME")
+          : shellQuote(openTarget)
+      const cmd = `DISPLAY=:99 setsid -f xdg-open ${targetExpr} >/dev/null 2>&1`
+
+      return runGuardedDesktopCommand({
+        userId,
+        tool: "desktop_open",
+        summary: `open ${openTarget}`,
+        command: cmd,
+        formatOutput: () => `Opened ${openTarget}`,
+      })
     }
   )
 
@@ -1304,6 +1455,124 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
 
   return server
 })
+
+function resolveDesktopPathExpr(
+  path: string | undefined,
+  fallback: string
+): string {
+  if (!path) return fallback
+  if (path === "~") return "$HOME"
+  if (path.startsWith("~/")) return `$HOME/${shellQuote(path.slice(2))}`
+  if (path.startsWith("/")) return shellQuote(path)
+  return `$HOME/workspace/${shellQuote(path)}`
+}
+
+function buildWindowCommand(
+  action: "list" | "focus" | "minimize" | "maximize" | "close",
+  windowId?: string,
+  title?: string
+): string {
+  if (action === "list") return "DISPLAY=:99 wmctrl -l -p"
+  if (windowId) {
+    const id = shellQuote(windowId)
+    switch (action) {
+      case "focus":
+        return `DISPLAY=:99 wmctrl -i -a ${id}`
+      case "minimize":
+        return `DISPLAY=:99 xdotool windowminimize ${id}`
+      case "maximize":
+        return `DISPLAY=:99 wmctrl -i -r ${id} -b toggle,maximized_vert,maximized_horz`
+      case "close":
+        return `DISPLAY=:99 wmctrl -i -c ${id}`
+    }
+  }
+  const name = shellQuote(title ?? "")
+  switch (action) {
+    case "focus":
+      return `DISPLAY=:99 wmctrl -a ${name}`
+    case "minimize":
+      return `DISPLAY=:99 xdotool search --name ${name} windowminimize`
+    case "maximize":
+      return `DISPLAY=:99 wmctrl -r ${name} -b toggle,maximized_vert,maximized_horz`
+    case "close":
+      return `DISPLAY=:99 wmctrl -c ${name}`
+  }
+}
+
+async function runGuardedDesktopCommand(input: {
+  userId: string | null | undefined
+  tool: string
+  summary: string
+  command: string
+  isSuccess?: (result: {
+    exitCode: number
+    stdout: string
+    stderr: string
+  }) => boolean
+  formatOutput: (result: {
+    exitCode: number
+    stdout: string
+    stderr: string
+  }) => string
+}) {
+  const { userId, tool, summary, command, isSuccess, formatOutput } = input
+  if (!userId) {
+    return {
+      isError: true,
+      content: [
+        { type: "text" as const, text: "Missing authenticated user ID." },
+      ],
+    }
+  }
+
+  const target = await resolveTargetDesktop(userId, tool, summary, true)
+  if (!target.ok) {
+    return {
+      isError: true,
+      content: [{ type: "text" as const, text: target.message }],
+    }
+  }
+
+  try {
+    const result = await desktopRuntime.run(target.sandboxId, command)
+    const ok = isSuccess ? isSuccess(result) : result.exitCode === 0
+    await recordAuditEvent({
+      desktopId: target.desktopId,
+      userId,
+      actor: "agent",
+      tool,
+      summary: ok ? summary : `${summary} (exit ${result.exitCode})`,
+      status: ok ? "ok" : "error",
+    })
+    return {
+      isError: !ok,
+      content: [
+        {
+          type: "text" as const,
+          text: ok
+            ? formatOutput(result)
+            : result.stderr ||
+              result.stdout ||
+              `Command exited with ${result.exitCode}`,
+        },
+      ],
+    }
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Command failed"
+    await recordAuditEvent({
+      desktopId: target.desktopId,
+      userId,
+      actor: "agent",
+      tool,
+      summary: `${summary}: failed`,
+      status: "error",
+    })
+    return {
+      isError: true,
+      content: [{ type: "text" as const, text: message }],
+    }
+  }
+}
 
 async function submitHelpCode(input: {
   userId: string
