@@ -1,0 +1,63 @@
+[general]
+live_config_reload = true
+
+[window]
+padding = { x = 12, y = 10 }
+dimensions = { columns = 96, lines = 28 }
+dynamic_title = true
+
+[scrolling]
+history = 10000
+
+[font]
+size = 10.5
+
+[font.normal]
+family = "JetBrains Mono"
+style = "Regular"
+
+[font.bold]
+family = "JetBrains Mono"
+style = "Bold"
+
+[font.italic]
+family = "JetBrains Mono"
+style = "Italic"
+
+[cursor]
+style = { shape = "Block", blinking = "On" }
+
+[bell]
+duration = 0
+
+[colors.primary]
+background = "#12151b"
+foreground = "#f2f1ec"
+
+[colors.cursor]
+text = "#12151b"
+cursor = "#5b94ff"
+
+[colors.selection]
+text = "#12151b"
+background = "#5b94ff"
+
+[colors.normal]
+black = "#212733"
+red = "#f25c5c"
+green = "#3dd68c"
+yellow = "#f2b84b"
+blue = "#5b94ff"
+magenta = "#b88cff"
+cyan = "#4b9cd3"
+white = "#d0d5dd"
+
+[colors.bright]
+black = "#5c6776"
+red = "#ff7a7a"
+green = "#5ce6a3"
+yellow = "#ffd075"
+blue = "#7ba4ff"
+magenta = "#cfaeff"
+cyan = "#6bb6e8"
+white = "#f2f1ec"
