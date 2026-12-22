@@ -99,7 +99,7 @@ function createMemoryRepo(): VaultRepository {
       })
     },
     async sumSpendSince(itemId, since) {
-      let total = 0n
+      let total = BigInt(0)
       for (const spend of spends) {
         if (spend.itemId === itemId && spend.createdAt >= since) {
           total += BigInt(spend.valueWei)

@@ -111,7 +111,7 @@ test("VaultTransitKeyProvider wraps and unwraps DEK via HTTP", async () => {
   assert.equal(blob.kekId, "transit:transit/kompyutah-vault")
   assert.ok(blob.wrappedDek.startsWith("vault:v1:"))
 
-  const out = await decryptVaultSecret({
+  const out = await decryptVaultSecret<{ kind: "login"; password: string }>({
     userId: "u1",
     itemId: "i1",
     kind: "login",
@@ -169,9 +169,9 @@ test("wallet generation, derivation, policy checks, and signing", async () => {
       allowedChains: [4663],
       maxTxValueWei: "1000",
       dailySpendLimitWei: "2000",
-      spentLast24hWei: 500n,
+      spentLast24hWei: BigInt(500),
       chainId: 4663,
-      valueWei: 1000n,
+      valueWei: BigInt(1000),
     }).ok,
     true
   )
@@ -180,9 +180,9 @@ test("wallet generation, derivation, policy checks, and signing", async () => {
       allowedChains: [4663],
       maxTxValueWei: "1000",
       dailySpendLimitWei: "2000",
-      spentLast24hWei: 500n,
+      spentLast24hWei: BigInt(500),
       chainId: 1,
-      valueWei: 100n,
+      valueWei: BigInt(100),
     }).ok,
     false
   )
@@ -191,9 +191,9 @@ test("wallet generation, derivation, policy checks, and signing", async () => {
       allowedChains: [4663],
       maxTxValueWei: "1000",
       dailySpendLimitWei: "2000",
-      spentLast24hWei: 1500n,
+      spentLast24hWei: BigInt(1500),
       chainId: 4663,
-      valueWei: 600n,
+      valueWei: BigInt(600),
     }).ok,
     false
   )

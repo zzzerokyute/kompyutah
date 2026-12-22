@@ -8,7 +8,8 @@ import {
   inputResponse,
   McpServer,
 } from "@modelcontextprotocol/server"
-import { eq } from "drizzle-orm"
+import { createHash } from "node:crypto"
+import { and, eq } from "drizzle-orm"
 import { z } from "zod"
 
 import { env as publicEnv } from "@/env"
@@ -16,7 +17,7 @@ import { SETTINGS_BILLING_ENABLED } from "@/lib/settings-billing"
 import { auth, mcpResourceUrl } from "@/server/auth"
 import { env } from "@/server/env"
 import { db } from "@/server/db"
-import { desktop } from "@kompyutah/db/schema"
+import { desktop, humanHelpRequest } from "@kompyutah/db/schema"
 import {
   type BuiltAgentCommand,
   buildBrowserCommand,
@@ -710,9 +711,14 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
             content: [{ type: "text", text: VAULT_NOT_CONFIGURED_MESSAGE }],
           }
         }
-        const approved = await isVaultApprovalResolved(
+        const scopeKey = vaultApprovalScopeKey({
+          op: "env",
+          envNames: [...vaultSecrets].sort(),
+        })
+        const approved = await consumeVaultApproval(
           userId,
-          approvalRequestId
+          approvalRequestId,
+          scopeKey
         )
         let lease
         try {
@@ -741,6 +747,7 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
           return requestVaultApproval({
             userId,
             reason: `Use Vault env secret(s): ${names}`,
+            scopeKey,
           })
         }
         vaultLeaseId = lease.leaseId
@@ -1326,7 +1333,17 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
       const echoed = ctx.mcpReq.requestState<{ requestId: string }>()
       const echoedId = echoed?.requestId ?? null
       let saved: {
-        request: { id: string; kind: typeof kind; pageUrl: string }
+        request: {
+          id: string
+          kind:
+            | "2fa"
+            | "captcha"
+            | "sso"
+            | "push"
+            | "passkey"
+            | "vault_approval"
+          pageUrl: string
+        }
         desktopId: string
         created: boolean
         auditSummary: string | null
@@ -1594,7 +1611,12 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
           content: [{ type: "text", text: target.message }],
         }
       }
-      const approved = await isVaultApprovalResolved(userId, approvalRequestId)
+      const scopeKey = vaultApprovalScopeKey({ op: "login", itemId })
+      const approved = await consumeVaultApproval(
+        userId,
+        approvalRequestId,
+        scopeKey
+      )
       let lease
       try {
         lease = await vault.issueLoginLease({
@@ -1622,6 +1644,7 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
         return requestVaultApproval({
           userId,
           reason: `Sign in to ${host}${lease.item.username ? ` as ${lease.item.username}` : ""}`,
+          scopeKey,
         })
       }
       try {
@@ -1697,7 +1720,16 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
           content: [{ type: "text", text: VAULT_NOT_CONFIGURED_MESSAGE }],
         }
       }
-      const approved = await isVaultApprovalResolved(userId, approvalRequestId)
+      const scopeKey = vaultApprovalScopeKey({
+        op: "sign_message",
+        itemId,
+        message,
+      })
+      const approved = await consumeVaultApproval(
+        userId,
+        approvalRequestId,
+        scopeKey
+      )
       try {
         const res = await vault.signMessage({
           userId,
@@ -1709,6 +1741,7 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
           return requestVaultApproval({
             userId,
             reason: `Sign message with ${res.label} (${res.address.slice(0, 6)}...${res.address.slice(-4)}): ${reason}`,
+            scopeKey,
           })
         }
         const row = await ensureDesktopRow(userId)
@@ -1777,7 +1810,19 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
           content: [{ type: "text", text: VAULT_NOT_CONFIGURED_MESSAGE }],
         }
       }
-      const approved = await isVaultApprovalResolved(userId, approvalRequestId)
+      const scopeKey = vaultApprovalScopeKey({
+        op: "sign_typed_data",
+        itemId,
+        domain,
+        types,
+        primaryType,
+        message,
+      })
+      const approved = await consumeVaultApproval(
+        userId,
+        approvalRequestId,
+        scopeKey
+      )
       try {
         const res = await vault.signTypedData({
           userId,
@@ -1792,6 +1837,7 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
           return requestVaultApproval({
             userId,
             reason: `Sign ${primaryType} with ${res.label} (${res.address.slice(0, 6)}...${res.address.slice(-4)}): ${reason}`,
+            scopeKey,
           })
         }
         const row = await ensureDesktopRow(userId)
@@ -1864,7 +1910,19 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
           content: [{ type: "text", text: VAULT_NOT_CONFIGURED_MESSAGE }],
         }
       }
-      const approved = await isVaultApprovalResolved(userId, approvalRequestId)
+      const scopeKey = vaultApprovalScopeKey({
+        op: "send_tx",
+        itemId,
+        chainId,
+        to: to.toLowerCase(),
+        valueWei: valueWei ?? "0",
+        data: data ?? "",
+      })
+      const approved = await consumeVaultApproval(
+        userId,
+        approvalRequestId,
+        scopeKey
+      )
       try {
         const res = await vault.sendTransaction({
           userId,
@@ -1881,6 +1939,7 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
           return requestVaultApproval({
             userId,
             reason: `Send tx on chain ${chainId} to ${to} (${valueWei ?? "0"} wei) with ${res.label}: ${reason}`,
+            scopeKey,
           })
         }
         const row = await ensureDesktopRow(userId)
@@ -2159,25 +2218,47 @@ function scrubbed(text: string, code: string): string {
   )
 }
 
-async function isVaultApprovalResolved(
-  userId: string,
-  approvalRequestId: string | undefined
-): Promise<boolean> {
-  if (!approvalRequestId) return false
-  const loaded = await loadHelpContext(userId, approvalRequestId)
-  return (
-    loaded.request?.kind === "vault_approval" &&
-    loaded.request.status === "resolved"
-  )
+function vaultApprovalScopeKey(scope: Record<string, unknown>): string {
+  const hash = createHash("sha256")
+    .update(JSON.stringify(scope))
+    .digest("hex")
+    .slice(0, 32)
+  return `vault:${hash}`
 }
 
-async function requestVaultApproval(input: { userId: string; reason: string }) {
+async function consumeVaultApproval(
+  userId: string,
+  approvalRequestId: string | undefined,
+  scopeKey: string
+): Promise<boolean> {
+  if (!approvalRequestId) return false
+  const [consumed] = await db
+    .update(humanHelpRequest)
+    .set({ status: "expired" })
+    .where(
+      and(
+        eq(humanHelpRequest.id, approvalRequestId),
+        eq(humanHelpRequest.userId, userId),
+        eq(humanHelpRequest.kind, "vault_approval"),
+        eq(humanHelpRequest.status, "resolved"),
+        eq(humanHelpRequest.tabKey, scopeKey)
+      )
+    )
+    .returning({ id: humanHelpRequest.id })
+  return Boolean(consumed)
+}
+
+async function requestVaultApproval(input: {
+  userId: string
+  reason: string
+  scopeKey: string
+}) {
   const created = await saveHelpRequest({
     userId: input.userId,
     kind: "vault_approval",
     reason: boundReason(input.reason),
     pageUrl: "",
-    tabKey: "",
+    tabKey: input.scopeKey,
   })
   if (created.created && created.auditSummary) {
     await recordAuditEvent({

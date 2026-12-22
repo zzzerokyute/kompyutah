@@ -90,6 +90,7 @@ export const DesktopModels = {
       trialDays: t.Number(),
       dailyMcpCallsLimit: NullableNumber,
       maxSnapshots: t.Number(),
+      maxVaultItems: t.Number(),
       auditRetentionDays: t.Number(),
       sandboxTimeoutSeconds: t.Number(),
       sharedVncWatch: t.Boolean(),
@@ -211,6 +212,7 @@ export const PendingHelpSchema = t.Object({
     t.Literal("sso"),
     t.Literal("push"),
     t.Literal("passkey"),
+    t.Literal("vault_approval"),
   ]),
   host: t.String(),
   reason: t.Union([t.String(), t.Null()]),
@@ -277,4 +279,10 @@ export type DesktopResponse = {
   }
 }
 
-type HelpKindNotice = "2fa" | "captcha" | "sso" | "push" | "passkey"
+type HelpKindNotice =
+  | "2fa"
+  | "captcha"
+  | "sso"
+  | "push"
+  | "passkey"
+  | "vault_approval"

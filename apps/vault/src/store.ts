@@ -177,7 +177,7 @@ export function createDrizzleVaultRepository(): VaultRepository {
             gte(vaultSpendLog.createdAt, since)
           )
         )
-      let total = 0n
+      let total = BigInt(0)
       for (const row of rows) {
         total += BigInt(row.valueWei)
       }

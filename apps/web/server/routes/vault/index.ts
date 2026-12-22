@@ -51,12 +51,8 @@ function vaultErrorResponse(error: unknown, set: { status?: number | string }) {
 }
 
 export const vaultRoutes = new Elysia({ prefix: "/vault" })
-  .get("/", async ({ request, query, set }) => {
-    const auth = await requireAuth(request)
-    if (!auth) {
-      set.status = 401
-      return { code: "UNAUTHORIZED", message: "Sign in required" }
-    }
+  .use(requireAuth)
+  .get("/", { auth: true }, async ({ user, query, set }) => {
     const client = getVaultClient()
     if (!client) {
       set.status = 503
@@ -74,12 +70,12 @@ export const vaultRoutes = new Elysia({ prefix: "/vault" })
           ? kindParam
           : undefined
       const [list, entitlement] = await Promise.all([
-        client.listItems(auth.user.id, {
+        client.listItems(user.id, {
           kind,
           query: typeof query.query === "string" ? query.query : undefined,
           domain: typeof query.domain === "string" ? query.domain : undefined,
         }),
-        resolveUserEntitlements(auth.user.id),
+        resolveUserEntitlements(user.id),
       ])
       return {
         items: list.items,
@@ -95,12 +91,7 @@ export const vaultRoutes = new Elysia({ prefix: "/vault" })
       return vaultErrorResponse(error, set)
     }
   })
-  .post("/", async ({ request, body, set }) => {
-    const auth = await requireAuth(request)
-    if (!auth) {
-      set.status = 401
-      return { code: "UNAUTHORIZED", message: "Sign in required" }
-    }
+  .post("/", { auth: true }, async ({ user, body, set }) => {
     const client = getVaultClient()
     if (!client) {
       set.status = 503
@@ -118,8 +109,8 @@ export const vaultRoutes = new Elysia({ prefix: "/vault" })
       }
     }
     try {
-      const entitlement = await resolveUserEntitlements(auth.user.id)
-      const item = await client.createItem(auth.user.id, parsed.data, {
+      const entitlement = await resolveUserEntitlements(user.id)
+      const item = await client.createItem(user.id, parsed.data, {
         maxItems: entitlement.limits.maxVaultItems,
       })
       const label =
@@ -129,7 +120,7 @@ export const vaultRoutes = new Elysia({ prefix: "/vault" })
             ? item.address
             : item.label
       await auditIfDesktop(
-        auth.user.id,
+        user.id,
         "vault.item.create",
         `added ${item.kind} ${label}`
       )
@@ -139,12 +130,7 @@ export const vaultRoutes = new Elysia({ prefix: "/vault" })
       return vaultErrorResponse(error, set)
     }
   })
-  .patch("/:id", async ({ request, params, body, set }) => {
-    const auth = await requireAuth(request)
-    if (!auth) {
-      set.status = 401
-      return { code: "UNAUTHORIZED", message: "Sign in required" }
-    }
+  .patch("/:id", { auth: true }, async ({ user, params, body, set }) => {
     const client = getVaultClient()
     if (!client) {
       set.status = 503
@@ -162,9 +148,9 @@ export const vaultRoutes = new Elysia({ prefix: "/vault" })
       }
     }
     try {
-      const item = await client.updateItem(auth.user.id, params.id, parsed.data)
+      const item = await client.updateItem(user.id, params.id, parsed.data)
       await auditIfDesktop(
-        auth.user.id,
+        user.id,
         "vault.item.update",
         `updated ${item.kind} ${item.label}`
       )
@@ -173,12 +159,7 @@ export const vaultRoutes = new Elysia({ prefix: "/vault" })
       return vaultErrorResponse(error, set)
     }
   })
-  .delete("/:id", async ({ request, params, set }) => {
-    const auth = await requireAuth(request)
-    if (!auth) {
-      set.status = 401
-      return { code: "UNAUTHORIZED", message: "Sign in required" }
-    }
+  .delete("/:id", { auth: true }, async ({ user, params, set }) => {
     const client = getVaultClient()
     if (!client) {
       set.status = 503
@@ -188,9 +169,9 @@ export const vaultRoutes = new Elysia({ prefix: "/vault" })
       }
     }
     try {
-      const deleted = await client.deleteItem(auth.user.id, params.id)
+      const deleted = await client.deleteItem(user.id, params.id)
       await auditIfDesktop(
-        auth.user.id,
+        user.id,
         "vault.item.delete",
         `deleted vault item ${params.id}`
       )

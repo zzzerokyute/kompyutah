@@ -71,7 +71,7 @@ export function checkWalletPolicy(input: {
       message: `Chain ${input.chainId} is not allowed for this wallet (allowed: ${input.allowedChains.join(", ")})`,
     }
   }
-  if (input.valueWei < 0n) {
+  if (input.valueWei < BigInt(0)) {
     return {
       ok: false,
       code: "WALLET_INVALID_VALUE",
@@ -119,11 +119,11 @@ export async function signWalletTypedData(input: {
 }): Promise<{ signature: `0x${string}`; address: `0x${string}` }> {
   const account = privateKeyToAccount(input.privateKey)
   const signature = await account.signTypedData({
-    domain: input.domain as never,
-    types: input.types as never,
+    domain: input.domain,
+    types: input.types,
     primaryType: input.primaryType,
     message: input.message,
-  })
+  } as Parameters<typeof account.signTypedData>[0])
   return { signature, address: account.address }
 }
 
@@ -182,7 +182,7 @@ export async function signOrSendWalletTransaction(input: {
   if (data && !isHex(data)) {
     throw new Error("Transaction data must be 0x-prefixed hex")
   }
-  const value = input.valueWei ? BigInt(input.valueWei) : 0n
+  const value = input.valueWei ? BigInt(input.valueWei) : BigInt(0)
   const broadcast = input.broadcast !== false
   const account = privateKeyToAccount(input.privateKey)
   const resolvedRpc = resolveChainRpcUrl(input.chainId, input.rpcUrl)

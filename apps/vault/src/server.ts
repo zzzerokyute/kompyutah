@@ -702,7 +702,7 @@ export function createVaultServer(options: {
         const meta = row.metaJson as WalletMeta
         const valueWei = parsed.data.valueWei
           ? BigInt(parsed.data.valueWei)
-          : 0n
+          : BigInt(0)
         const spentLast24hWei = await options.repo.sumSpendSince(
           row.id,
           new Date(Date.now() - DAY_MS)
