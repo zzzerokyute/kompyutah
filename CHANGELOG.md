@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`/desktop` workstation rework and Chromium launch cleanup**:
+  - **Workstation layout**: Merged the `.os-titlebar`, secondary action toolbar, and bottom `DesktopControlBar` into one unified `.os-titlebar` with inline `Take control` / `Release control` / `Watching` state, expanded the container to `max-w-[1640px]`, increased VNC canvas height to `calc(100svh - 8.5rem)`, and added a desktop inspector collapse toggle.
+  - **Tabbed inspector**: Replaced the 4 stacked sidebar accordions with a scrollable 3-tab `.os-window` (`activity`, `checkpoints`, `connect`) plus a compact machine status footer. `activity` adds actor/status filter pills (`all`, `agent`, `human`, `errors`) and expandable audit rows with full summary and copy action; `checkpoints` moves the plan quota notice to a calm footer card when at limit; `connect` adds the 1-click agent setup prompt, `/docs` links, and a client selector powered by `mcpClientGuides`.
+  - **Desktop image**: Added `--test-type`, `--hide-crash-restore-bubble`, and `Preferences` `exit_type` cleanup in `infra/e2b/desktop-template/ensure-browser.sh` and reloaded `kompyutah-desktop:local` into `msb`.
+  - **Reason**: Stacked toolbars and narrow containers cramped the VNC viewport, truncated audit logs could not be expanded, `connect` only showed one generic `mcp.json`, and Chromium displayed the `--no-sandbox` and `Restore pages?` prompts.
+  - **Progress**: Done. `pnpm lint`, `pnpm typecheck`, and `pnpm test` (326/326 passed) all pass, and `kompyutah-desktop:local` is rebuilt and loaded into `msb`.
+
 - **Paper/Ink UI unification, `/desktop` and billing UX polish, and server/client performance**:
   - **Auth, Settings, and Organization**: Remapped `--destructive` to `--accent-crimson` in `marketing.css`, set `multipleAccountsPerProvider: false` to remove duplicate linked-account rows on `/settings/security`, wrapped `/auth/sign-in` in `.os-window` + `.os-titlebar` with a passwordless/password toggle and `.btn-aqua`/`.btn-paper` buttons, aligned `OrganizationScreen` with `SettingsScreen` (`sheet`, `max-w-7xl`, `data-settings`), and removed the duplicate empty-state "Create organization" button.
   - **`/desktop`**: Themed `DesktopControlBar` and `VncFrame` with Paper/Ink tokens, hid `terminate` when stopped, replaced the hand-rolled terminate modal with shadcn `Dialog`, bounded the sticky sidebar height with `overflow-y-auto`, wrapped `mcp.json` lines with copy feedback, disconnected `MutationObserver` on VNC connect/unmount, and isolated sidebar/team re-renders with `React.memo`.
