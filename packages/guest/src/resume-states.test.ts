@@ -119,6 +119,9 @@ function install(
       rootDisk() {
         return builder
       },
+      volume() {
+        return builder
+      },
       portBind(bind: string, port: number) {
         chosen.bind = bind
         chosen.port = port

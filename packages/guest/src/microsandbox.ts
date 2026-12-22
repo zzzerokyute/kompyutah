@@ -59,6 +59,7 @@ export type MicrosandboxDesktopConfig = {
   vncBind: string
   listUsedVncPorts?: () => Promise<readonly number[]>
   probeVncPort?: (port: number) => Promise<boolean>
+  ensureHomeVolume?: (desktopId: string) => Promise<string>
   onVncPortInUse?: (event: {
     desktopId: string
     sandboxId: string
@@ -393,7 +394,9 @@ export function createMicrosandboxRuntime(
 
   async function bootNew(name: string, desktopId: string): Promise<void> {
     const port = await allocatePort()
-    const volName = await ensureHomeVolume(desktopId)
+    const volName = config.ensureHomeVolume
+      ? await config.ensureHomeVolume(desktopId)
+      : await ensureHomeVolume(desktopId)
     try {
       const sandbox = await Sandbox.builder(name)
         .image(image)
@@ -608,29 +611,16 @@ export function createMicrosandboxRuntime(
         fail(error, "MSB_PAUSE_FAILED")
       }
     },
-    async kill(sandboxId, desktopId) {
+    async kill(sandboxId) {
       try {
         const sandbox = await openSandbox(sandboxId)
-        if (sandbox) {
-          await stopSandboxBounded({
-            status: () => sandbox.status(),
-            resume: () => sandbox.resume(),
-            stopWithTimeout: (timeoutMs) => sandbox.stopWithTimeout(timeoutMs),
-            killWithTimeout: (timeoutMs) => sandbox.killWithTimeout(timeoutMs),
-          })
-          try {
-            await Sandbox.remove(sandboxId)
-          } catch (error) {
-            if (!(error instanceof SandboxNotFoundError)) throw error
-          }
-        }
-        if (desktopId) {
-          try {
-            await Volume.remove(microsandboxHomeVolumeName(desktopId))
-          } catch {
-            // Volume may not exist for legacy v1 desktops.
-          }
-        }
+        if (!sandbox) return
+        await stopSandboxBounded({
+          status: () => sandbox.status(),
+          resume: () => sandbox.resume(),
+          stopWithTimeout: (timeoutMs) => sandbox.stopWithTimeout(timeoutMs),
+          killWithTimeout: (timeoutMs) => sandbox.killWithTimeout(timeoutMs),
+        })
       } catch (error) {
         if (error instanceof SandboxNotFoundError) return
         fail(error, "MSB_KILL_FAILED")

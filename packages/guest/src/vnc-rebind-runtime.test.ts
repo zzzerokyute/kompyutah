@@ -154,6 +154,9 @@ function install(world: Map<string, Row>) {
       rootDisk() {
         return builder
       },
+      volume() {
+        return builder
+      },
       portBind(bind: string, port: number) {
         chosen.bind = bind
         chosen.port = port
@@ -196,6 +199,7 @@ function runtime(world: Map<string, Row>) {
     cpus: 1,
     vncHost: "host-agent",
     vncBind: "0.0.0.0",
+    ensureHomeVolume: async (desktopId) => `home-${desktopId}`,
     probeVncPort: async (port) =>
       ![...world.values()].some((row) => row.listening && row.port === port),
   })
