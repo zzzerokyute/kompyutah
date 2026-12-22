@@ -1,4 +1,8 @@
 import assert from "node:assert/strict"
+import { spawnSync } from "node:child_process"
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 import test from "node:test"
 
 import type * as AgentToolsModule from "./agent-tools"
@@ -6,7 +10,12 @@ import type * as AgentToolsModule from "./agent-tools"
 const {
   BROWSER_CDP_URL,
   buildBrowserCommand,
+  buildClipboardSetCommand,
+  buildFindCommand,
   buildUiCommand,
+  findSucceeded,
+  formatFindOutput,
+  resolveDesktopPathExpr,
   shellQuote,
   validateShellCommandForMise,
 } = (await import(
@@ -318,4 +327,92 @@ test("validateShellCommandForMise blocks legacy/system package managers and allo
     const res = validateShellCommandForMise(allowed)
     assert.equal(res.ok, true, `Expected allowed for: ${allowed}`)
   }
+})
+
+function withStubs(
+  stubs: Record<string, string>,
+  run: (env: NodeJS.ProcessEnv) => void
+) {
+  const dir = mkdtempSync(join(tmpdir(), "agent-tools-"))
+  try {
+    for (const [name, body] of Object.entries(stubs)) {
+      const file = join(dir, name)
+      writeFileSync(file, `#!/bin/sh\n${body}\n`)
+      chmodSync(file, 0o755)
+    }
+    run({ PATH: `${dir}:/usr/bin:/bin`, HOME: dir, NODE_ENV: "test" })
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
+test("desktop_find file search runs whichever of fd or fdfind is installed", () => {
+  const command = buildFindCommand({
+    query: "it's a report",
+    kind: "files",
+    maxResults: 7,
+    targetExpr: resolveDesktopPathExpr(undefined, "$HOME/workspace"),
+  })
+  withStubs({ fdfind: 'printf "%s|" "$@"' }, (env) => {
+    const ran = spawnSync("bash", ["-c", command], { env, encoding: "utf8" })
+    assert.equal(ran.status, 0, ran.stderr)
+    assert.equal(
+      ran.stdout,
+      `--max-results|7|--|it's a report|${env.HOME}/workspace|`
+    )
+  })
+})
+
+test("desktop_find content search bounds its output and keeps matches on partial errors", () => {
+  const command = buildFindCommand({
+    query: "needle",
+    kind: "content",
+    maxResults: 2,
+    targetExpr: "'/srv/data'",
+  })
+  withStubs({ rg: 'printf "%s|" "$@"' }, (env) => {
+    const ran = spawnSync("bash", ["-c", command], { env, encoding: "utf8" })
+    assert.equal(ran.status, 0, ran.stderr)
+    assert.equal(
+      ran.stdout,
+      "-n|--max-count|2|--max-columns|400|--max-columns-preview|--|needle|/srv/data|"
+    )
+  })
+
+  assert.equal(
+    formatFindOutput("a:1:x\nb:1:x\nc:1:x\nd:1:x\n", 2),
+    "a:1:x\nb:1:x\n(2 more results not shown. Narrow the query or path.)"
+  )
+  assert.equal(formatFindOutput("a:1:x\n", 2), "a:1:x")
+  assert.equal(formatFindOutput("", 2), "No matches found.")
+
+  const result = (exitCode: number, stdout: string, stderr: string) =>
+    findSucceeded("content", { exitCode, stdout, stderr })
+  assert.equal(result(0, "a:1:x\n", ""), true)
+  assert.equal(result(1, "", ""), true)
+  assert.equal(result(2, "a:1:x\n", "rg: /root: Permission denied"), true)
+  assert.equal(result(2, "", "rg: regex parse error"), false)
+  assert.equal(
+    findSucceeded("files", { exitCode: 1, stdout: "", stderr: "" }),
+    false
+  )
+})
+
+test("desktop_clipboard set returns even though the clipboard holder keeps running", () => {
+  const command = buildClipboardSetCommand("it's\ncopied")
+  const holder =
+    'cat > "$HOME/copied"; (sleep 4; echo late; echo late >&2) & exit 0'
+  withStubs({ xclip: holder }, (env) => {
+    const ran = spawnSync("bash", ["-c", command], {
+      env,
+      encoding: "utf8",
+      timeout: 2000,
+    })
+    assert.equal(ran.error, undefined)
+    assert.equal(ran.status, 0, ran.stderr)
+    const copied = spawnSync("cat", [join(env.HOME ?? "", "copied")], {
+      encoding: "utf8",
+    })
+    assert.equal(copied.stdout, "it's\ncopied")
+  })
 })

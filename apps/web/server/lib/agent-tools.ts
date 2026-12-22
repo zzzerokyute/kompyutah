@@ -6,6 +6,55 @@ export function shellQuote(value: string): string {
   return `'${value.replace(/'/g, `'\\''`)}'`
 }
 
+export function resolveDesktopPathExpr(
+  path: string | undefined,
+  fallback: string
+): string {
+  if (!path) return fallback
+  if (path === "~") return "$HOME"
+  if (path.startsWith("~/")) return `$HOME/${shellQuote(path.slice(2))}`
+  if (path.startsWith("/")) return shellQuote(path)
+  return `$HOME/workspace/${shellQuote(path)}`
+}
+
+// xclip -i forks a selection holder that inherits stdout and stderr, so the
+// exec only ends once both are redirected.
+export function buildClipboardSetCommand(text: string): string {
+  const encoded = shellQuote(Buffer.from(text, "utf8").toString("base64"))
+  return `printf '%s' ${encoded} | base64 -d | DISPLAY=:99 xclip -i -selection clipboard >/dev/null 2>&1`
+}
+
+export type FindKind = "content" | "files"
+
+export function buildFindCommand(input: {
+  query: string
+  kind: FindKind
+  maxResults: number
+  targetExpr: string
+}): string {
+  const query = shellQuote(input.query)
+  return input.kind === "files"
+    ? `"$(command -v fd || command -v fdfind)" --max-results ${input.maxResults} -- ${query} ${input.targetExpr}`
+    : `rg -n --max-count ${input.maxResults} --max-columns 400 --max-columns-preview -- ${query} ${input.targetExpr}`
+}
+
+export function findSucceeded(
+  kind: FindKind,
+  result: { exitCode: number; stdout: string; stderr: string }
+): boolean {
+  if (result.exitCode === 0) return true
+  if (kind !== "content") return false
+  if (result.exitCode === 1) return !result.stderr
+  return result.exitCode === 2 && result.stdout.trim().length > 0
+}
+
+export function formatFindOutput(stdout: string, maxResults: number): string {
+  const lines = stdout.split("\n").filter((line) => line.length > 0)
+  if (lines.length === 0) return "No matches found."
+  if (lines.length <= maxResults) return lines.join("\n")
+  return `${lines.slice(0, maxResults).join("\n")}\n(${lines.length - maxResults} more results not shown. Narrow the query or path.)`
+}
+
 const DISALLOWED_PKG_MANAGER_PATTERN =
   /(?:^|[;&|\n]\s*)(?:sudo\s+)?(apt(?:-get)?|dpkg|brew|nvm|fnm|volta)(?=$|[\s;&|])/i
 

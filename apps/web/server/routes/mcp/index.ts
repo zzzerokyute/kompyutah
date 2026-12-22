@@ -21,7 +21,12 @@ import { desktop, humanHelpRequest } from "@kompyutah/db/schema"
 import {
   type BuiltAgentCommand,
   buildBrowserCommand,
+  buildClipboardSetCommand,
+  buildFindCommand,
   buildUiCommand,
+  findSucceeded,
+  formatFindOutput,
+  resolveDesktopPathExpr,
   shellQuote,
   validateShellCommandForMise,
 } from "@/server/lib/agent-tools"
@@ -924,7 +929,7 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
       const cmd =
         action === "get"
           ? "DISPLAY=:99 xclip -o -selection clipboard 2>/dev/null || true"
-          : `printf '%s' ${shellQuote(Buffer.from(text ?? "", "utf8").toString("base64"))} | base64 -d | DISPLAY=:99 xclip -i -selection clipboard`
+          : buildClipboardSetCommand(text ?? "")
 
       return runGuardedDesktopCommand({
         userId,
@@ -1000,20 +1005,13 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
     },
     async ({ query, path, kind = "content", maxResults = 50 }) => {
       const targetExpr = resolveDesktopPathExpr(path, "$HOME/workspace")
-      const cmd =
-        kind === "files"
-          ? `(command -v fd >/dev/null && fd || fdfind) --max-results ${maxResults} -- ${shellQuote(query)} ${targetExpr}`
-          : `rg -n --max-count ${maxResults} -- ${shellQuote(query)} ${targetExpr}`
-
       return runGuardedDesktopCommand({
         userId,
         tool: "desktop_find",
         summary: `${kind} ${characterAudit("query", query.length)}`,
-        command: cmd,
-        isSuccess: (result) =>
-          result.exitCode === 0 ||
-          (kind === "content" && result.exitCode === 1 && !result.stderr),
-        formatOutput: (result) => result.stdout || "No matches found.",
+        command: buildFindCommand({ query, kind, maxResults, targetExpr }),
+        isSuccess: (result) => findSucceeded(kind, result),
+        formatOutput: (result) => formatFindOutput(result.stdout, maxResults),
       })
     }
   )
@@ -1995,17 +1993,6 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
 
   return server
 })
-
-function resolveDesktopPathExpr(
-  path: string | undefined,
-  fallback: string
-): string {
-  if (!path) return fallback
-  if (path === "~") return "$HOME"
-  if (path.startsWith("~/")) return `$HOME/${shellQuote(path.slice(2))}`
-  if (path.startsWith("/")) return shellQuote(path)
-  return `$HOME/workspace/${shellQuote(path)}`
-}
 
 function buildWindowCommand(
   action: "list" | "focus" | "minimize" | "maximize" | "close",
