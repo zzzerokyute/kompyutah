@@ -85,7 +85,7 @@ async function writeTree(
 async function withDirectorySandboxes(
   files: Record<string, string>,
   run: (world: World) => Promise<void>,
-  options: { shippedInImage?: string[] } = {}
+  options: { shippedInImage?: string[]; cdp?: boolean } = {}
 ): Promise<void> {
   const root = await mkdtemp(join(tmpdir(), "msb-upgrade-"))
   const previousHome = process.env.MSB_HOME
@@ -95,7 +95,6 @@ async function withDirectorySandboxes(
   const volume = join(root, "volume")
   const v1 = join(root, "v1")
   const eventLog = join(root, "events")
-  // The disk file names the directory that stands in for its content, so moving it moves the files.
   const disk = join(msbHome, "sandboxes", SANDBOX, "upper.ext4")
   let boots = 0
   let live: Registration | null = { mountsHome: false, status: "running" }
@@ -106,6 +105,11 @@ async function withDirectorySandboxes(
   await shim("sudo", '[ "$1" = -n ] && shift\nexec "$@"')
   await shim("chown", "exit 0")
   await shim("mise", "exit 0")
+  await shim("timeout", 'shift\nexec "$@"')
+  await shim(
+    "node",
+    options.cdp ? `echo close-chrome >> ${eventLog}` : "exit 1"
+  )
   await shim("pkill", `echo stop-chrome >> ${eventLog}`)
   await shim("pgrep", "exit 1")
   await shim("kompyutah-ensure-browser", `echo start-chrome >> ${eventLog}`)
@@ -566,6 +570,27 @@ test(
         "start-chrome",
       ])
     })
+  }
+)
+
+test(
+  "Chrome is closed over CDP, which saves its latest cookies, instead of being signalled",
+  { skip },
+  async () => {
+    await withDirectorySandboxes(
+      HOME,
+      async (world) => {
+        await world.upgrade()
+        assert.deepEqual(await world.events(), [
+          "close-chrome",
+          "tar -czf",
+          "close-chrome",
+          "tar -xzf",
+          "start-chrome",
+        ])
+      },
+      { cdp: true }
+    )
   }
 )
 

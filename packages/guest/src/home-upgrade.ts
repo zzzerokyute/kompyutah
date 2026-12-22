@@ -7,6 +7,18 @@ import { DesktopRuntimeError, type DesktopCommandResult } from "./types"
 
 export const GUEST_HOME_ARCHIVE = "/tmp/kompyutah-home-mig.tar.gz"
 
+// On SIGTERM Chrome drops the cookies of the last 30 s, which it has not saved yet. A close over CDP saves them.
+const CLOSE_CHROME_JS = [
+  'fetch("http://127.0.0.1:9222/json/version")',
+  ".then((r) => r.json())",
+  ".then((v) => {",
+  "const ws = new WebSocket(v.webSocketDebuggerUrl);",
+  'ws.onopen = () => ws.send(JSON.stringify({ id: 1, method: "Browser.close" }));',
+  "ws.onmessage = ws.onclose = () => process.exit(0);",
+  "ws.onerror = () => process.exit(1);",
+  "})",
+].join(" ")
+
 const STOP_CHROME = [
   'SUDO=""',
   'if [ "$(id -u)" -ne 0 ]; then SUDO="sudo -n"; fi',
@@ -14,7 +26,7 @@ const STOP_CHROME = [
   "CHROME='[u]ser-data-dir=[^ ]*/[.]config/chromium'",
   "stop_chrome() {",
   // Chrome's helper processes match too, and site data is lost if they get the signal before the browser process.
-  '  $SUDO pkill -TERM -o -f "$CHROME" || return 0',
+  `  timeout 5 node -e '${CLOSE_CHROME_JS}' >/dev/null 2>&1 || $SUDO pkill -TERM -o -f "$CHROME" || return 0`,
   "  for _ in $(seq 1 100); do",
   '    pgrep -f "$CHROME" >/dev/null || return 0',
   "    sleep 0.1",
