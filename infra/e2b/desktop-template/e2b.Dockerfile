@@ -89,6 +89,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     qt6-svg-plugins \
     scrot \
     sqlite3 \
+    sudo \
     tar \
     unzip \
     websockify \
@@ -130,6 +131,11 @@ RUN set -eux; \
   rm -rf "$tmpdir"
 
 RUN useradd -m -s /bin/bash agent \
+  && usermod -aG sudo agent \
+  && printf 'agent ALL=(ALL) NOPASSWD:ALL\n' > /etc/sudoers.d/agent \
+  && chmod 0440 /etc/sudoers.d/agent \
+  && mkdir -p /tmp/.X11-unix \
+  && chmod 1777 /tmp/.X11-unix \
   && mkdir -p /home/agent/workspace /home/agent/notes /home/agent/.config/alacritty /home/agent/.config/openbox /home/agent/.config/chromium /home/agent/.config/mise /home/agent/.local/share/mise /home/agent/.local/bin /home/agent/.cache/mise \
   && printf '\nexport PATH="$HOME/.local/share/mise/shims:$HOME/.local/bin:$PATH"\n[ -f /tmp/kompyutah-session.env ] && . /tmp/kompyutah-session.env\nif [ -x /usr/local/bin/mise ]; then eval "$(/usr/local/bin/mise activate bash)"; fi\n' >> /home/agent/.bashrc \
   && printf '\nexport PATH="$HOME/.local/share/mise/shims:$HOME/.local/bin:$PATH"\n' >> /home/agent/.profile \
@@ -199,7 +205,7 @@ CMD ["/usr/local/bin/start-desktop.sh"]
 
 FROM desktop AS microsandbox
 ENV KOMPYUTAH_GUEST=microsandbox
-USER root
+USER agent
 
 # Stay last so `docker build` and `e2b template create` publish the agent image, with no KOMPYUTAH_GUEST.
 FROM desktop AS e2b
