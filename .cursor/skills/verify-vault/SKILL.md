@@ -63,7 +63,7 @@ Creates a temporary synthetic user row in Postgres, deletes it in `finally` (cas
 3. Direct Postgres inspection confirming plaintext secrets, passwords, and private keys do not appear in `vault_item`.
 4. Single-use `env` and `login` leases: wrong `desktopId` returns `404`, replay returns `404`, and `approve` policy blocks lease issuance until `approved: true`.
 5. In-process `viem` EIP-191 `signMessage` and EIP-712 `signTypedData` recovered back to `wallet.address`.
-6. Transaction policy enforcement (`403 WALLET_CHAIN_NOT_ALLOWED`, `403 WALLET_MAX_TX_EXCEEDED`), offline-signed chain `4663` transaction (`broadcast: false`), and matching `vault_spend_log` row in Postgres.
+6. Transaction policy enforcement (`403 WALLET_CHAIN_NOT_ALLOWED`, `403 WALLET_MAX_TX_EXCEEDED`). Signing a transaction and its `vault_spend_log` row are not exercised here; `apps/vault/src/server.test.ts` covers them against an in-memory repository.
 7. Live HashiCorp Vault Transit key wrapping round-trip via `createVaultTransitKeyProvider` when `$VAULT_ADDR` answers `200`.
 
 Writes `artifacts/e2e/<timestamp>/summary.json` and `steps.log` with zero secrets logged.
