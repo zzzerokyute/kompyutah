@@ -142,7 +142,7 @@ app_up() {
     die "db:migrate failed against $STACK_INFRA_HOST"
   }
   log "migrated"
-  detach app-vault "${NODE_RUN[@]}" node --experimental-strip-types \
+  VAULT_MASTER_KEY="$STACK_VAULT_MASTER_KEY" detach app-vault "${NODE_RUN[@]}" node --experimental-strip-types \
     --import ./scripts/register-ts-hooks.mjs apps/vault/src/main.ts
   HEALTH_PORT=3011 detach app-scheduler "${NODE_RUN[@]}" node --experimental-strip-types \
     --import ./scripts/register-ts-hooks.mjs apps/scheduler/src/main.ts

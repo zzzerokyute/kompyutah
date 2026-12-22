@@ -63,6 +63,25 @@ if (process.env.BOOT_FIXTURE === "instrumentation") {
   process.exit(0)
 }
 
+if (
+  process.env.BOOT_FIXTURE === "default-keys" ||
+  process.env.BOOT_FIXTURE === "vault-keys"
+) {
+  const { loadProcessSecrets } = await import("./load-process-secrets")
+  const parsed = await (process.env.BOOT_FIXTURE === "vault-keys"
+    ? loadProcessSecrets({ vaultKeys: true })
+    : loadProcessSecrets())
+  process.stdout.write(
+    JSON.stringify({
+      masterKey: process.env.VAULT_MASTER_KEY ?? null,
+      keyRing: process.env.VAULT_KEY_RING ?? null,
+      serviceToken: process.env.VAULT_SERVICE_TOKEN ?? null,
+      returned: "VAULT_MASTER_KEY" in parsed,
+    })
+  )
+  process.exit(0)
+}
+
 const root = fileURLToPath(new URL("../../..", import.meta.url))
 
 function boot(
@@ -419,6 +438,53 @@ test("a failed instrumentation hook exits instead of staying up", async () => {
   } finally {
     await vault.close()
   }
+})
+
+test("only the vault process receives the vault keys from any source", async () => {
+  const keys = {
+    VAULT_MASTER_KEY: "throwaway-master-key",
+    VAULT_KEY_RING: "throwaway-key-ring",
+  }
+  const token = { VAULT_SERVICE_TOKEN: "throwaway-service-token" }
+  const fileDir = mkdtempSync(join(tmpdir(), "kompyutah-env-"))
+  writeEnv(fileDir, { ...present, ...token, ...keys })
+  const cleanDir = mkdtempSync(join(tmpdir(), "kompyutah-env-"))
+  const vault = await listen({ ...present, ...token, ...keys })
+  try {
+    const sources: Array<[string, Record<string, string>]> = [
+      [fileDir, {}],
+      [cleanDir, { ...present, ...token, ...keys }],
+      [cleanDir, { VAULT_ADDR: vault.url, VAULT_TOKEN: "test-token" }],
+    ]
+    for (const [dir, env] of sources) {
+      const other = await boot(dir, childEnv(env, "default-keys"))
+      assert.equal(other.status, 0, other.stderr)
+      assert.deepEqual(JSON.parse(other.stdout), {
+        masterKey: null,
+        keyRing: null,
+        serviceToken: token.VAULT_SERVICE_TOKEN,
+        returned: false,
+      })
+      const own = await boot(dir, childEnv(env, "vault-keys"))
+      assert.equal(own.status, 0, own.stderr)
+      assert.deepEqual(JSON.parse(own.stdout), {
+        masterKey: keys.VAULT_MASTER_KEY,
+        keyRing: keys.VAULT_KEY_RING,
+        serviceToken: token.VAULT_SERVICE_TOKEN,
+        returned: false,
+      })
+    }
+  } finally {
+    await vault.close()
+  }
+})
+
+test("only apps/vault asks the loader for the vault keys", () => {
+  const asking = ["apps", "packages"]
+    .flatMap((dir) => sourceFiles(join(root, dir)))
+    .filter((file) => !file.endsWith(".test.ts"))
+    .filter((file) => /vaultKeys:\s*true/.test(readFileSync(file, "utf8")))
+  assert.deepEqual(asking, [join(root, "apps/vault/src/main.ts")])
 })
 
 test("domain and request routes do not import the loader", () => {

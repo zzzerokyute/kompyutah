@@ -5,7 +5,7 @@ import { loadVaultServiceConfig } from "./env"
 import { createVaultServer } from "./server"
 import { createDrizzleVaultRepository } from "./store"
 
-await loadProcessSecrets()
+await loadProcessSecrets({ vaultKeys: true })
 
 const { logger } = bootObservability("vault")
 const config = loadVaultServiceConfig(process.env)

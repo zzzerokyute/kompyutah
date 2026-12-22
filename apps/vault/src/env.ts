@@ -49,7 +49,7 @@ export function loadVaultServiceConfig(
     const masterKey = source.VAULT_MASTER_KEY?.trim() ?? ""
     if (!masterKey) {
       throw new Error(
-        "Set VAULT_MASTER_KEY (32-byte base64) or VAULT_TRANSIT_KEY for apps/vault"
+        "VAULT_MASTER_KEY is empty, so the vault service cannot start. Run `openssl rand -base64 32` and save the output as VAULT_MASTER_KEY for the vault process only (.env in local dev). Keep a copy: vault items cannot be decrypted without it. Set VAULT_TRANSIT_KEY instead to use HashiCorp Vault Transit."
       )
     }
     let keyRing: Record<string, string> | undefined
