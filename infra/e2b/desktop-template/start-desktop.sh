@@ -37,10 +37,26 @@ export MISE_DATA_DIR="${MISE_DATA_DIR:-$HOME/.local/share/mise}"
 export MISE_CONFIG_DIR="${MISE_CONFIG_DIR:-$HOME/.config/mise}"
 export MISE_CACHE_DIR="${MISE_CACHE_DIR:-$HOME/.cache/mise}"
 export MISE_YES=1
-export PATH="$MISE_DATA_DIR/shims:$HOME/.local/bin:$PATH"
+export PATH="$MISE_DATA_DIR/shims:$HOME/.local/bin:/opt/kompyutah/mise/shims:$PATH"
 
-mkdir -p "$HOME/workspace" "$HOME/notes" "$HOME/.config/chromium" "$MISE_CONFIG_DIR" "$MISE_DATA_DIR" "$HOME/.local/bin" "$MISE_CACHE_DIR" "$XDG_RUNTIME_DIR"
+if [ "$(id -u)" -ne 0 ] && [ ! -w "$HOME" ] && command -v sudo >/dev/null 2>&1 && sudo -n true 2>/dev/null; then
+  sudo chown agent:agent "$HOME" || true
+fi
+
+mkdir -p "$HOME/workspace" "$HOME/notes" "$HOME/.config/alacritty" "$HOME/.config/openbox" "$HOME/.config/chromium" "$MISE_CONFIG_DIR" "$MISE_DATA_DIR" "$HOME/.local/bin" "$MISE_CACHE_DIR" "$XDG_RUNTIME_DIR"
 chmod 700 "$XDG_RUNTIME_DIR"
+
+for dotfile in .bashrc .profile; do
+  if [ ! -f "$HOME/$dotfile" ] && [ -f "/usr/share/kompyutah/skel/$dotfile" ]; then
+    cp -n "/usr/share/kompyutah/skel/$dotfile" "$HOME/$dotfile" || true
+  fi
+done
+if [ ! -f "$HOME/.config/openbox/rc.xml" ] && [ -f /usr/share/kompyutah/openbox/rc.xml ]; then
+  cp -n /usr/share/kompyutah/openbox/rc.xml "$HOME/.config/openbox/rc.xml" || true
+fi
+if [ ! -f "$HOME/.config/openbox/menu.xml" ] && [ -f /usr/share/kompyutah/openbox/menu.xml ]; then
+  cp -n /usr/share/kompyutah/openbox/menu.xml "$HOME/.config/openbox/menu.xml" || true
+fi
 
 if [ ! -f "$MISE_CONFIG_DIR/config.toml" ] && [ -f /usr/share/kompyutah/mise/config.toml ]; then
   cp /usr/share/kompyutah/mise/config.toml "$MISE_CONFIG_DIR/config.toml"
