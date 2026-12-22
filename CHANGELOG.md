@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Non-root `agent` desktop user with passwordless `sudo`**: The microsandbox guest image now ends in `USER agent` instead of `root`. `sudo` is installed and `agent` has `NOPASSWD:ALL`, so agents keep admin power for system tasks. `start-desktop.sh` copies legacy `/root` state (`workspace`, `notes`, Chromium profile, mise dirs) into `/home/agent` once per desktop (marker `~/.migrated-from-root`), and falls back to `sudo` for root-owned X11 sockets and stale locks. MCP `server.instructions` and the desktop template README describe the user.
+  - **Reason**: Running every desktop app, `desktop_shell`, and Chromium as root is a larger blast radius than needed and forced `--no-sandbox`.
+  - **Progress**: Code and docs done. `bash -n`, `pnpm lint`, `pnpm typecheck`, and `pnpm test` results are in the commit notes. The rebuilt `kompyutah-desktop:local` image and a live start on a fresh desktop are not verified yet. Existing desktops keep their old rootfs until they are terminated and started again.
+
 - **Extended desktop MCP tools, theme-synced Alacritty, macOS-style dock, and office/CLI stack**:
   - **MCP tools & agent prompt**: Added `desktop_clipboard` (`xclip`), `desktop_window` (`wmctrl` / `xdotool`), `desktop_find` (`rg` / `fd`), and `desktop_open` (`xdg-open`) in `apps/web/server/routes/mcp/index.ts`, keeping `desktop_type` on simulated `xdotool type` keystrokes, and updated `server.instructions` and `/llms.txt` (`apps/web/lib/mcp-clients.ts`).
   - **Theme-synced terminal & macOS-style dock**: Added `alacritty-paper.toml` and `alacritty-ink.toml` with `live_config_reload = true`, wired `kompyutah-theme.sh` and Openbox shortcuts to `alacritty`, fixed `Notes` to open `mousepad ~/notes/notes.md` instead of a terminal, and redesigned `Dock.qml` into a floating Paper/Ink icon dock with hover magnification and tooltips.
