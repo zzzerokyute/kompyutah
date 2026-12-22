@@ -7,12 +7,18 @@ import {
   Copy,
   ExternalLink,
   RotateCcw,
-  Sparkles,
   Trash2,
 } from "lucide-react"
 import Link from "next/link"
 import { memo, useMemo, useState } from "react"
 
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import {
   agentConnectPrompt,
   copyPromptLabel,
@@ -577,21 +583,36 @@ export const McpConfigSection = memo(function McpConfigSection({
             browser sign-in
           </span>
         </div>
-        <select
-          id="mcp-client-select"
+        <Select
           value={selectedGuide?.id ?? ""}
-          onChange={(e) => {
-            setSelectedClientId(e.target.value)
+          onValueChange={(value) => {
+            if (!value) return
+            setSelectedClientId(value)
             setCopiedSnippet(false)
           }}
-          className={`mb-2 w-full rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1.5 font-mono text-[11px] text-[var(--fg-ink)] ${focusRing}`}
         >
-          {guides.map((guide) => (
-            <option key={guide.id} value={guide.id}>
-              {guide.name} ({guide.lab})
-            </option>
-          ))}
-        </select>
+          <SelectTrigger
+            id="mcp-client-select"
+            className="mb-2 w-full border-[var(--border-subtle)] bg-[var(--bg-surface)] font-mono text-[11px] text-[var(--fg-ink)]"
+          >
+            <SelectValue>
+              {selectedGuide
+                ? `${selectedGuide.name} (${selectedGuide.lab})`
+                : "Select client"}
+            </SelectValue>
+          </SelectTrigger>
+          <SelectContent align="start">
+            {guides.map((guide) => (
+              <SelectItem
+                key={guide.id}
+                value={guide.id}
+                className="font-mono text-[11px]"
+              >
+                {guide.name} ({guide.lab})
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
 
         <div className="overflow-hidden rounded-md border border-[var(--border-subtle)] bg-[var(--bg-chrome)]">
           <div className="flex items-center justify-between gap-3 border-b border-[var(--border-subtle)] px-3 py-1.5">
