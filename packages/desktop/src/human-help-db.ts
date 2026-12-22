@@ -190,10 +190,6 @@ export async function settleHelpRow(input: {
   return toRequest(row)
 }
 
-/**
- * Spends one granted approval. It only matches the user and the exact request
- * digest it was granted for, once, within `VAULT_APPROVAL_TTL_MS` of the grant.
- */
 export async function consumeVaultApproval(input: {
   userId: string
   approvalRequestId: string | undefined

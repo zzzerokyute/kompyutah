@@ -255,7 +255,6 @@ test("typed data with more fields than can be shown counts the rest", () => {
     WALLET,
     "x"
   )
-  // wallet + 3 domain fields + primary type + 500 message fields
   assert.equal(summary.fields.length + summary.hiddenFields, 505)
   assert.ok(summary.hiddenFields > 0)
 })

@@ -105,7 +105,6 @@ export function canSettleHandoff(input: {
   return input.isOwnDesktop || input.canTakeover
 }
 
-/** A Vault approval with nothing to show can be denied but not approved. */
 export function canCompleteHandoff(input: {
   notice: HandoffNotice
   canSettle: boolean

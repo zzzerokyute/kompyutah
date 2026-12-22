@@ -23,7 +23,6 @@ export class VaultClientError extends Error {
   }
 }
 
-/** The request may have reached the vault, but no verdict came back. */
 export class VaultOutcomeUnknownError extends VaultClientError {
   readonly idempotencyKey: string
 
@@ -282,7 +281,6 @@ export function createVaultClient(config: {
         )
       } catch (error) {
         if (error instanceof VaultClientError) {
-          // A 5xx without a vault code came from something in front of the vault.
           if (error.status < 500 || error.code !== "VAULT_ERROR") throw error
         } else if (neverSent(error)) {
           throw new VaultClientError(

@@ -129,7 +129,6 @@ services:
       nats:
         condition: service_healthy
 
-  # Off unless you pass --profile vault. docs/deploy.md has the env for web and host-agent.
   vault:
     profiles: ["vault"]
     image: kompyutah-vault:local

@@ -16,11 +16,6 @@ export type VaultApprovalRow = {
 
 export const VAULT_APPROVAL_TTL_MS = 10 * 60 * 1000
 
-/**
- * The whole rule for spending one granted approval: every `match` column is
- * equal, the shown payload is not null, and the grant is not older than
- * `grantedSince`. Then `set` applies, which breaks the match for the next caller.
- */
 export function vaultApprovalConsume(claim: {
   requestId: string
   userId: string

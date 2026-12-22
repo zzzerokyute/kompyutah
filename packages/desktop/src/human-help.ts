@@ -301,7 +301,6 @@ function parseApprovalFields(value: unknown): HelpApprovalField[] | null {
   return fields
 }
 
-/** Returns null unless there is something to show, so it cannot be approved. */
 export function parseHelpApproval(value: unknown): HelpApproval | null {
   if (!value || typeof value !== "object") return null
   const record = value as Record<string, unknown>

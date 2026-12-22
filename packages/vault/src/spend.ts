@@ -40,7 +40,6 @@ function normalizeCalldata(data: string | undefined): string {
   return data?.trim().toLowerCase() || "0x"
 }
 
-/** Same hash for two spellings of the same send. */
 export function walletSendHash(send: WalletSend): string {
   return createHash("sha256")
     .update(

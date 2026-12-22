@@ -131,7 +131,6 @@ function canonicalJson(value: unknown): string {
   return JSON.stringify(value) ?? "null"
 }
 
-/** Identifies one exact request. An approval is only valid for this digest. */
 export function vaultRequestDigest(request: VaultRequest): string {
   const hash = createHash("sha256").update(canonicalJson(request)).digest("hex")
   return `vault:${hash}`

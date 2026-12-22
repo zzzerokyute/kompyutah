@@ -3,10 +3,6 @@ type DeletableItem =
   | { kind: "login"; label: string; websites: string[] }
   | { kind: "wallet"; label: string; address: string }
 
-/**
- * Vault does not record whether a wallet key was generated or imported, so
- * every wallet is treated as the only copy and needs its label typed.
- */
 export function deleteConfirmation(item: DeletableItem): {
   title: string
   warning: string
@@ -43,7 +39,6 @@ export function isDeleteConfirmed(item: DeletableItem, typed: string): boolean {
   return typedLabel === null || typed.trim() === typedLabel.trim()
 }
 
-/** An emptied optional label falls back to the same default as a new item. */
 export function labelOrDefault(label: string, fallback: string): string {
   return label.trim() || fallback.trim().slice(0, 120)
 }

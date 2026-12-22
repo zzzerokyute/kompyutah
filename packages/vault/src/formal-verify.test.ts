@@ -227,8 +227,6 @@ test("formal BFS model: digest-bound single-use vault_approval state machine (I5
   const MAX_MIN = 25
   const at = (minutes: number) => new Date(minutes * 60_000)
 
-  // settle mirrors settleHelpRow. consume runs the rule object itself.
-  // human-help-db.live.test.ts proves both SQL statements on Postgres.
   function step(s: State, a: Action): State {
     if (a.type === "tick") return { ...s, nowMin: s.nowMin + a.minutes }
     if (a.type === "settle") {
@@ -359,7 +357,6 @@ test("formal BFS model: wallet spend ledger, idempotency keys, and auto-sign rul
     status: SpendStatus
     leftVault: boolean
   }
-  // The index of an entry is its idempotency key.
   type State = { hour: number; log: Entry[] }
   type Send = {
     chainId: number

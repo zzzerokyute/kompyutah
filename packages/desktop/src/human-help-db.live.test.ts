@@ -6,7 +6,6 @@ import type * as Db from "@kompyutah/db"
 import type * as Schema from "@kompyutah/db/schema"
 import type * as HelpDb from "./human-help-db"
 
-// Point this at a throwaway, migrated database. Without it the test is skipped.
 const url = process.env.HELP_TEST_DATABASE_URL
 
 const APPROVAL = {
