@@ -9,6 +9,8 @@ import {
 
 import { DesktopRuntimeError } from "@kompyutah/guest"
 
+import { hostRequestError, hostRpcTimeoutMs } from "./host-rpc-outcome"
+
 function isRuntimeErrorReply(
   value: unknown
 ): value is { code: string; message: string; status: number } {
@@ -43,11 +45,15 @@ export async function askHost(
 ): Promise<HostGuestReply> {
   try {
     const nc = await sharedConnection()
-    const message = await nc.request(
-      rpcHostSubject(LOCAL_HOST_ID),
-      sc.encode(JSON.stringify(request)),
-      { timeout: 120_000 }
-    )
+    const message = await nc
+      .request(
+        rpcHostSubject(LOCAL_HOST_ID),
+        sc.encode(JSON.stringify(request)),
+        { timeout: hostRpcTimeoutMs(request.action) }
+      )
+      .catch((error: unknown) => {
+        throw hostRequestError(error)
+      })
     const text = sc.decode(message.data)
     let payload: unknown
     try {

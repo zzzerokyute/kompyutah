@@ -45,7 +45,7 @@ import {
   desktopFieldsAfterStop,
   snapshotRowAfterDelete,
 } from "@/server/lib/desktop-lifecycle"
-import { describeDesktopUpdate, latestDesktopRelease } from "@kompyutah/domain"
+import { latestDesktopRelease } from "@kompyutah/domain"
 import { replaceDesktopSandbox } from "@kompyutah/guest"
 import { env } from "@/server/env"
 import {
@@ -57,6 +57,7 @@ import {
   getDesktopRuntime,
 } from "@/server/lib/desktop-runtime"
 import type { ObservedSandbox } from "@/server/lib/desktop-runtime"
+import { hostMayStillBeWorking } from "@/server/lib/desktop-runtime/host-rpc-outcome"
 import {
   configuredDesktopTemplateId,
   resolveOrgEntitlement,
@@ -73,8 +74,31 @@ import type {
   TeamMemberDesktopDto,
   ViewerRole,
 } from "./model"
+import {
+  claimDesktopUpgrade,
+  desktopUpdateOffer,
+  imageVersionAfterBoot,
+  isNewerImage,
+  sessionEndsAtDuringUpgrade,
+  upgradeClaimHeld,
+  UPGRADING,
+} from "./upgrade-state"
 
 type DesktopRow = typeof desktop.$inferSelect
+
+const UPGRADE_IN_PROGRESS = {
+  ok: false,
+  status: 409,
+  code: "DESKTOP_UPGRADE_IN_PROGRESS",
+  message: "Desktop is updating. Try again when the update finishes.",
+} as const
+
+const DESKTOP_BUSY = {
+  ok: false,
+  status: 409,
+  code: "DESKTOP_BUSY",
+  message: "Desktop is starting or pausing. Try again in a moment.",
+} as const
 
 function parseRole(roleValue: string | null | undefined): ViewerRole {
   if (!roleValue) return "member"
@@ -130,7 +154,10 @@ export async function recordAuditEvent(input: {
   if (activityTouchesDesktop(input.actor)) {
     await db
       .update(desktop)
-      .set({ lastActiveAt: new Date() })
+      .set({
+        lastActiveAt: new Date(),
+        updatedAt: sql`${desktop.updatedAt}`,
+      })
       .where(eq(desktop.id, input.desktopId))
   }
   return entry
@@ -151,9 +178,130 @@ async function emitDesktopState(row: DesktopRow): Promise<DesktopRecordDto> {
   return dto
 }
 
+function imageUpdateFor(row: DesktopRow | null) {
+  return desktopUpdateOffer({
+    row,
+    runtimeCanUpgrade: Boolean(getDesktopRuntime().upgrade),
+    latestVersion: process.env.DESKTOP_IMAGE_VERSION,
+  })
+}
+
+async function hostStateAfterUpgrade(
+  row: DesktopRow,
+  sandboxId: string
+): Promise<Pick<DesktopRow, "status" | "vncUrl" | "vncPort">> {
+  const runtime = getDesktopRuntime()
+  const { status, clearVnc } = reconcileDesktopStatus({
+    dbStatus: row.status,
+    hasSandboxId: true,
+    observed: await runtime.observe(sandboxId),
+  })
+  if (clearVnc) return { status, vncUrl: null, vncPort: row.vncPort }
+  const live = await runtime.resume(sandboxId)
+  const vncPort = reportedVncPort(row.vncPort, live.vncPort)
+  return {
+    status,
+    vncPort,
+    vncUrl: vncUrlForPort(
+      vncPort,
+      null,
+      (port) => runtime.vncUrl(sandboxId, undefined, { port }),
+      () => runtime.vncUrl(sandboxId, undefined)
+    ),
+  }
+}
+
+async function settleUpgrade(
+  row: DesktopRow,
+  input: { summary: string; whenHostIsSilent: "error" | "keep-claim" }
+): Promise<DesktopRow> {
+  if (!row.sandboxId) return row
+  let next: Pick<DesktopRow, "status" | "vncUrl" | "vncPort">
+  try {
+    next = await hostStateAfterUpgrade(row, row.sandboxId)
+  } catch {
+    if (input.whenHostIsSilent === "keep-claim") return row
+    next = { status: "error", vncUrl: null, vncPort: row.vncPort }
+  }
+  const [settled] = await db
+    .update(desktop)
+    .set(next)
+    .where(and(eq(desktop.id, row.id), eq(desktop.status, UPGRADING)))
+    .returning()
+  if (!settled) return row
+  await recordAuditEvent({
+    desktopId: row.id,
+    userId: row.userId,
+    actor: "system",
+    tool: "desktop.upgrade",
+    summary: input.summary,
+    status: "error",
+  })
+  await emitDesktopState(settled)
+  return settled
+}
+
+async function releaseExpiredUpgrade(row: DesktopRow): Promise<DesktopRow> {
+  if (row.status !== UPGRADING || upgradeClaimHeld(row, new Date())) return row
+  return settleUpgrade(row, {
+    summary: "desktop update did not report a result; the claim expired",
+    whenHostIsSilent: "keep-claim",
+  })
+}
+
+async function admitDesktopBoot(
+  row: DesktopRow | undefined
+): Promise<
+  | { ok: true }
+  | { ok: false; status: 503; code: "DESKTOP_AT_CAPACITY"; message: string }
+> {
+  const runtime = getDesktopRuntime()
+  const live = inArray(desktop.status, ["running", "starting", UPGRADING])
+  const [counted] = await db
+    .select({ n: count() })
+    .from(desktop)
+    .where(row ? and(live, ne(desktop.id, row.id)) : live)
+  let memAvailableMib: number | null = null
+  const headroomMib =
+    runtime.kind === "microsandbox" ? env.DESKTOP_MEMORY_HEADROOM_MIB : 0
+  if (headroomMib > 0) {
+    try {
+      memAvailableMib = parseMemAvailableMib(
+        readFileSync("/proc/meminfo", "utf8")
+      )
+    } catch {
+      memAvailableMib = null
+    }
+  }
+  const admission = admitRunningDesktop({
+    alreadyRunning: false,
+    otherLive: Number(counted?.n ?? 0),
+    cap: env.DESKTOP_MAX_RUNNING,
+    memAvailableMib,
+    vmMemoryMib: env.MICROSANDBOX_DESKTOP_MEMORY_MIB,
+    headroomMib,
+  })
+  if (admission.ok) return { ok: true }
+  return {
+    ok: false,
+    status: 503,
+    code: "DESKTOP_AT_CAPACITY",
+    message: admission.message,
+  }
+}
+
+async function hostIsRunning(sandboxId: string): Promise<boolean> {
+  try {
+    return (await getDesktopRuntime().observe(sandboxId)) === "running"
+  } catch {
+    return false
+  }
+}
+
 async function syncSandboxStatus(current: DesktopRow): Promise<DesktopRow> {
   const runtime = getDesktopRuntime()
   if (!runtime.isConfigured()) return current
+  if (current.status === UPGRADING) return releaseExpiredUpgrade(current)
 
   let observed: ObservedSandbox | null = null
   if (current.sandboxId) {
@@ -227,10 +375,7 @@ async function buildOwnerDesktopResponse(
       readOnly: true,
       canTakeover: true,
       pendingHelp: [],
-      imageUpdate: describeDesktopUpdate(
-        null,
-        process.env.DESKTOP_IMAGE_VERSION
-      ),
+      imageUpdate: imageUpdateFor(null),
     }
   }
 
@@ -260,10 +405,7 @@ async function buildOwnerDesktopResponse(
     readOnly,
     canTakeover: true,
     pendingHelp,
-    imageUpdate: describeDesktopUpdate(
-      row.imageVersion,
-      process.env.DESKTOP_IMAGE_VERSION
-    ),
+    imageUpdate: imageUpdateFor(row),
   }
 }
 
@@ -321,54 +463,12 @@ export async function startOrResumeDesktop(
     .where(eq(desktop.userId, userId))
     .limit(1)
 
-  let alreadyRunning = false
-  if (row?.sandboxId) {
-    try {
-      alreadyRunning = (await runtime.observe(row.sandboxId)) === "running"
-    } catch {
-      alreadyRunning = false
-    }
-  }
+  if (row) row = await releaseExpiredUpgrade(row)
+  if (row?.status === UPGRADING) return UPGRADE_IN_PROGRESS
 
-  if (!alreadyRunning) {
-    const liveWhere = row
-      ? and(
-          inArray(desktop.status, ["running", "starting"]),
-          ne(desktop.id, row.id)
-        )
-      : inArray(desktop.status, ["running", "starting"])
-    const [counted] = await db
-      .select({ n: count() })
-      .from(desktop)
-      .where(liveWhere)
-    let memAvailableMib: number | null = null
-    const headroomMib =
-      runtime.kind === "microsandbox" ? env.DESKTOP_MEMORY_HEADROOM_MIB : 0
-    if (headroomMib > 0) {
-      try {
-        memAvailableMib = parseMemAvailableMib(
-          readFileSync("/proc/meminfo", "utf8")
-        )
-      } catch {
-        memAvailableMib = null
-      }
-    }
-    const admission = admitRunningDesktop({
-      alreadyRunning: false,
-      otherLive: Number(counted?.n ?? 0),
-      cap: env.DESKTOP_MAX_RUNNING,
-      memAvailableMib,
-      vmMemoryMib: env.MICROSANDBOX_DESKTOP_MEMORY_MIB,
-      headroomMib,
-    })
-    if (!admission.ok) {
-      return {
-        ok: false,
-        status: 503,
-        code: "DESKTOP_AT_CAPACITY",
-        message: admission.message,
-      }
-    }
+  if (!row?.sandboxId || !(await hostIsRunning(row.sandboxId))) {
+    const admission = await admitDesktopBoot(row)
+    if (!admission.ok) return admission
   }
 
   if (!row) {
@@ -397,6 +497,7 @@ export async function startOrResumeDesktop(
       .where(
         and(
           eq(desktop.id, row.id),
+          ne(desktop.status, UPGRADING),
           or(ne(desktop.status, "starting"), lt(desktop.updatedAt, staleBefore))
         )
       )
@@ -468,6 +569,12 @@ export async function startOrResumeDesktop(
         vncPort,
         lastActiveAt: now,
         sessionEndsAt,
+        imageVersion: imageVersionAfterBoot({
+          provisioned: row.sandboxId === null,
+          recorded: row.imageVersion,
+          latest: latestDesktopRelease(process.env.DESKTOP_IMAGE_VERSION)
+            .version,
+        }),
       })
       .where(eq(desktop.id, row.id))
       .returning()
@@ -534,7 +641,7 @@ export async function pauseDesktop(
   | { ok: true; data: DesktopResponse }
   | {
       ok: false
-      status: 404 | 502 | 503
+      status: 404 | 409 | 502 | 503
       code: string
       message: string
     }
@@ -559,19 +666,16 @@ export async function pauseDesktop(
     }
   }
 
+  if ((await releaseExpiredUpgrade(row)).status === UPGRADING) {
+    return UPGRADE_IN_PROGRESS
+  }
+
   const [marked] = await db
     .update(desktop)
     .set({ status: "pausing", vncUrl: null })
-    .where(eq(desktop.id, row.id))
+    .where(and(eq(desktop.id, row.id), ne(desktop.status, UPGRADING)))
     .returning()
-  if (!marked) {
-    return {
-      ok: false,
-      status: 404,
-      code: "DESKTOP_NOT_FOUND",
-      message: "No active desktop to pause.",
-    }
-  }
+  if (!marked) return UPGRADE_IN_PROGRESS
   await emitDesktopState(marked)
 
   try {
@@ -643,7 +747,8 @@ export async function pauseDesktop(
 
 export async function upgradeDesktop(
   userId: string,
-  activeOrganizationId?: string | null
+  activeOrganizationId?: string | null,
+  options?: { shorterSessionSeconds?: number | null }
 ): Promise<
   | { ok: true; data: DesktopResponse }
   | {
@@ -666,7 +771,7 @@ export async function upgradeDesktop(
     }
   }
 
-  const [row] = await db
+  let [row] = await db
     .select()
     .from(desktop)
     .where(eq(desktop.userId, userId))
@@ -681,19 +786,54 @@ export async function upgradeDesktop(
     }
   }
 
+  const sandboxId = row.sandboxId
+  row = await releaseExpiredUpgrade(row)
+  if (row.status === UPGRADING) return UPGRADE_IN_PROGRESS
+
   const latest = latestDesktopRelease(process.env.DESKTOP_IMAGE_VERSION)
-  const previousVersion = row.imageVersion || "1"
-  if (previousVersion === latest.version) {
+  const previousVersion = row.imageVersion
+  if (!isNewerImage(latest.version, previousVersion)) {
     return {
       ok: false,
       status: 409,
       code: "DESKTOP_ALREADY_LATEST",
-      message: `Desktop is already on v${latest.version}.`,
+      message: `Desktop is already on v${previousVersion}.`,
     }
   }
 
+  const entitlement = await resolveUserEntitlements(
+    userId,
+    activeOrganizationId
+  )
+  const sessionSeconds = desktopSessionLimitSeconds(
+    entitlement.limits.sandboxTimeoutSeconds,
+    options?.shorterSessionSeconds
+  )
+  const claimedAt = new Date()
+  const claimed = await claimDesktopUpgrade(db, row, {
+    now: claimedAt,
+    sessionEndsAt: sessionEndsAtDuringUpgrade(row, claimedAt, sessionSeconds),
+  })
+  if (!claimed) {
+    return row.status === "starting" || row.status === "pausing"
+      ? DESKTOP_BUSY
+      : UPGRADE_IN_PROGRESS
+  }
+
   try {
-    const upgraded = await runtime.upgrade(row.sandboxId, row.id)
+    if (!(await hostIsRunning(sandboxId))) {
+      const admission = await admitDesktopBoot(claimed)
+      if (!admission.ok) {
+        await db
+          .update(desktop)
+          .set({ status: row.status, vncUrl: row.vncUrl })
+          .where(and(eq(desktop.id, row.id), eq(desktop.status, UPGRADING)))
+        return admission
+      }
+    }
+    await emitDesktopState(claimed)
+
+    const upgraded = await runtime.upgrade(sandboxId, row.id)
 
     const existingSnapshots = await db
       .select()
@@ -731,6 +871,7 @@ export async function upgradeDesktop(
         takeoverActive: false,
         takeoverByUserId: null,
         lastActiveAt: new Date(),
+        sessionEndsAt: desktopSessionEndsAt(new Date(), sessionSeconds),
       })
       .where(eq(desktop.id, row.id))
       .returning()
@@ -753,8 +894,30 @@ export async function upgradeDesktop(
       ),
     }
   } catch (error) {
+    if (hostMayStillBeWorking(error)) {
+      const message =
+        "The update did not report a result in time. It may still finish. Your files are kept."
+      await recordAuditEvent({
+        desktopId: row.id,
+        userId,
+        actor: "system",
+        tool: "desktop.upgrade",
+        summary: message,
+        status: "error",
+      })
+      return {
+        ok: false,
+        status: 502,
+        code: "DESKTOP_UPGRADE_UNCONFIRMED",
+        message,
+      }
+    }
     const message =
       error instanceof Error ? error.message : "Failed to upgrade desktop"
+    await settleUpgrade(claimed, {
+      summary: `update to v${latest.version} failed: ${message}`,
+      whenHostIsSilent: "error",
+    })
     const code =
       error instanceof DesktopRuntimeError
         ? error.code
@@ -780,7 +943,7 @@ export async function terminateDesktop(
   | { ok: true; data: DesktopResponse }
   | {
       ok: false
-      status: 404 | 502 | 503
+      status: 404 | 409 | 502 | 503
       code: string
       message: string
     }
@@ -803,6 +966,10 @@ export async function terminateDesktop(
       code: "DESKTOP_NOT_FOUND",
       message: "No active desktop sandbox to terminate.",
     }
+  }
+
+  if ((await releaseExpiredUpgrade(row)).status === UPGRADING) {
+    return UPGRADE_IN_PROGRESS
   }
 
   const previousSandboxId = row.sandboxId
@@ -1245,7 +1412,7 @@ export async function restoreDesktopSnapshot(
   | { ok: true; data: DesktopResponse }
   | {
       ok: false
-      status: 404 | 502 | 503
+      status: 404 | 409 | 502 | 503
       code: string
       message: string
     }
@@ -1288,6 +1455,10 @@ export async function restoreDesktopSnapshot(
       code: "DESKTOP_NOT_FOUND",
       message: "Desktop not found for snapshot.",
     }
+  }
+
+  if ((await releaseExpiredUpgrade(row)).status === UPGRADING) {
+    return UPGRADE_IN_PROGRESS
   }
 
   const entitlement = await resolveUserEntitlements(
@@ -1708,10 +1879,7 @@ export async function getTeamMemberDesktop(
         readOnly: true,
         canTakeover,
         pendingHelp: [],
-        imageUpdate: describeDesktopUpdate(
-          null,
-          process.env.DESKTOP_IMAGE_VERSION
-        ),
+        imageUpdate: imageUpdateFor(null),
       },
     }
   }
@@ -1745,10 +1913,7 @@ export async function getTeamMemberDesktop(
       readOnly,
       canTakeover,
       pendingHelp,
-      imageUpdate: describeDesktopUpdate(
-        current.imageVersion,
-        process.env.DESKTOP_IMAGE_VERSION
-      ),
+      imageUpdate: imageUpdateFor(current),
     },
   }
 }

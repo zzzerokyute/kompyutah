@@ -63,13 +63,6 @@ export const e2bDesktopRuntime: DesktopRuntime = {
     wrap(() => resumeSandbox(sandboxId, timeoutSeconds)),
   pause: (sandboxId) => wrap(() => pauseSandbox(sandboxId)),
   kill: (sandboxId) => wrap(() => killSandbox(sandboxId)),
-  upgrade: async () => {
-    throw new DesktopRuntimeError(
-      "Desktop image upgrade is only supported on microsandbox desktops.",
-      501,
-      "DESKTOP_UPGRADE_UNSUPPORTED"
-    )
-  },
   vncUrl: (sandboxId, domain, options) =>
     buildVncUrl(sandboxId, domain, options),
   snapshot: (sandboxId, options) =>
