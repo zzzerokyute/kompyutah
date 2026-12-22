@@ -1,4 +1,11 @@
-export const HELP_KINDS = ["2fa", "captcha", "sso", "push", "passkey"] as const
+export const HELP_KINDS = [
+  "2fa",
+  "captcha",
+  "sso",
+  "push",
+  "passkey",
+  "vault_approval",
+] as const
 
 export type HelpKind = (typeof HELP_KINDS)[number]
 
@@ -97,6 +104,7 @@ const KIND_LABEL: Record<HelpKind, string> = {
   sso: "a single sign-on prompt",
   push: "a push approval",
   passkey: "a passkey prompt",
+  vault_approval: "approval to use a Vault item",
 }
 
 const REASON_MAX = 500
@@ -337,6 +345,13 @@ export function renderHelpMessage(input: {
   pageUrl: string
   desktopUrl: string
 }): string {
+  if (input.kind === "vault_approval") {
+    return [
+      "This action needs your approval to use a Vault item.",
+      `Open ${input.desktopUrl} and click Approve or Deny.`,
+      "The agent will wait until you respond.",
+    ].join("\n")
+  }
   const host = siteHost(input.pageUrl)
   const lines = [
     `This desktop is waiting on ${KIND_LABEL[input.kind]} at ${host}.`,

@@ -29,6 +29,7 @@
     "@kompyutah/observability": "workspace:*",
     "@kompyutah/plans": "workspace:*",
     "@kompyutah/secrets": "workspace:*",
+    "@kompyutah/vault": "workspace:*",
     "@modelcontextprotocol/server": "2.4.0",
     "@rainbow-me/rainbowkit": "^2.2.11",
     "@shadcn/react": "^0.3.1",
