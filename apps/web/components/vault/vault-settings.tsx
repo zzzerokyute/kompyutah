@@ -20,6 +20,16 @@ import {
 import { formatEther, parseEther } from "viem"
 
 import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
+import { Button } from "@/components/ui/button"
+import {
   Dialog,
   DialogContent,
   DialogDescription,
@@ -41,6 +51,13 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { SETTINGS_BILLING_ENABLED } from "@/lib/settings-billing"
+import {
+  deleteConfirmation,
+  deleteVaultItem,
+  isDeleteConfirmed,
+  labelOrDefault,
+  parseChainId,
+} from "@/components/vault/vault-item-rules"
 
 type VaultAccessPolicy = "auto" | "approve"
 type VaultItemKind = "env_secret" | "login" | "wallet"
@@ -579,6 +596,7 @@ function VaultItemDialog(
 
   const [saving, setSaving] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   function toggleChain(chainId: number) {
@@ -590,8 +608,12 @@ function VaultItemDialog(
   }
 
   function addCustomChain() {
-    const parsed = Number(customChain.trim())
-    if (!Number.isInteger(parsed) || parsed <= 0) return
+    const parsed = parseChainId(customChain)
+    if (parsed === null) {
+      setError("Chain ID must be a positive whole number.")
+      return
+    }
+    setError(null)
     setAllowedChains((prev) =>
       prev.includes(parsed) ? prev : [...prev, parsed]
     )
@@ -641,7 +663,14 @@ function VaultItemDialog(
         }
       } else {
         body = {
-          label: label.trim() || undefined,
+          label: labelOrDefault(
+            label,
+            kind === "env_secret"
+              ? envName
+              : kind === "login"
+                ? (websites.find((w) => w.trim()) ?? "")
+                : ""
+          ),
           hints: hints.trim() || null,
           accessPolicy,
         }
@@ -690,12 +719,10 @@ function VaultItemDialog(
     setDeleting(true)
     setError(null)
     try {
-      const res = await fetch(`/api/vault/${existing.id}`, {
-        method: "DELETE",
-      })
-      if (!res.ok) {
-        const json = (await res.json()) as { message?: string }
-        setError(json.message || "Could not delete item.")
+      const result = await deleteVaultItem(existing.id)
+      setConfirmingDelete(false)
+      if (!result.ok) {
+        setError(result.message)
         return
       }
       await props.onSaved(existing)
@@ -954,6 +981,20 @@ function VaultItemDialog(
                       </button>
                     )
                   })}
+                  {allowedChains
+                    .filter((id) => !CHAIN_PRESETS.some((p) => p.id === id))
+                    .map((id) => (
+                      <button
+                        key={id}
+                        type="button"
+                        aria-label={`Remove chain ${id}`}
+                        onClick={() => toggleChain(id)}
+                        className="inline-flex items-center gap-1 rounded-md border border-[var(--accent-cobalt)] bg-[var(--accent-cobalt)]/15 px-2.5 py-1 font-mono text-[11px] text-[var(--fg-ink)]"
+                      >
+                        Chain {id}
+                        <X className="size-3" aria-hidden />
+                      </button>
+                    ))}
                 </div>
                 <div className="mt-2 flex items-center gap-2">
                   <input
@@ -1063,7 +1104,7 @@ function VaultItemDialog(
                 <button
                   type="button"
                   disabled={deleting || saving}
-                  onClick={() => void handleDelete()}
+                  onClick={() => setConfirmingDelete(true)}
                   className="inline-flex h-9 items-center gap-1.5 text-xs font-medium text-[var(--accent-crimson)] hover:underline disabled:opacity-50"
                 >
                   <Trash2 className="size-3.5" aria-hidden />
@@ -1097,7 +1138,77 @@ function VaultItemDialog(
             </div>
           </DialogFooter>
         </form>
+
+        {existing && confirmingDelete ? (
+          <DeleteItemDialog
+            item={existing}
+            deleting={deleting}
+            onCancel={() => setConfirmingDelete(false)}
+            onConfirm={() => void handleDelete()}
+          />
+        ) : null}
       </DialogContent>
     </Dialog>
+  )
+}
+
+function DeleteItemDialog({
+  item,
+  deleting,
+  onCancel,
+  onConfirm,
+}: {
+  item: PublicVaultItem
+  deleting: boolean
+  onCancel: () => void
+  onConfirm: () => void
+}) {
+  const [typed, setTyped] = useState("")
+  const { title, warning, subject, typedLabel } = deleteConfirmation(item)
+
+  return (
+    <AlertDialog
+      open
+      onOpenChange={(open) => {
+        if (!open && !deleting) onCancel()
+      }}
+    >
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle className="[overflow-wrap:anywhere]">
+            {title}
+          </AlertDialogTitle>
+          <AlertDialogDescription>{warning}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <p className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-paper)] px-3 py-2 font-mono text-xs break-all">
+          {subject}
+        </p>
+        {typedLabel !== null ? (
+          <div className="space-y-1.5">
+            <label className={labelClass} htmlFor="vault-delete-confirm">
+              Type <span className="font-mono">{typedLabel}</span> to confirm
+            </label>
+            <input
+              id="vault-delete-confirm"
+              value={typed}
+              onChange={(e) => setTyped(e.target.value)}
+              autoComplete="off"
+              className={inputClass}
+            />
+          </div>
+        ) : null}
+        <AlertDialogFooter>
+          <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
+          <Button
+            type="button"
+            variant="destructive"
+            disabled={deleting || !isDeleteConfirmed(item, typed)}
+            onClick={onConfirm}
+          >
+            {deleting ? "Deleting…" : "Delete"}
+          </Button>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   )
 }
