@@ -160,6 +160,196 @@ test("redactSecrets strips raw, base64, and URL-encoded forms", () => {
   )
 })
 
+const REDACT_SECRET = "sk_test_1234/abc+def?ghi>jkl~mnopqrstuvwxyz=ABCDEFGHIJ"
+const REDACT_LABEL = "[REDACTED:API_KEY]"
+
+function redactKey(text: string, value = REDACT_SECRET): string {
+  return redactSecrets(text, [{ name: "API_KEY", value }])
+}
+
+function wrap(text: string, width: number): string {
+  return (text.match(new RegExp(`.{1,${width}}`, "g")) ?? []).join("\n")
+}
+
+function hexPairs(text: string): string[] {
+  return Buffer.from(text, "utf8").toString("hex").match(/../g) ?? []
+}
+
+function chunk<T>(items: T[], size: number): T[][] {
+  return items.length === 0
+    ? []
+    : [items.slice(0, size), ...chunk(items.slice(size), size)]
+}
+
+function dump(
+  text: string,
+  render: (bytes: string[], offset: number, ascii: string) => string
+): string {
+  return chunk(hexPairs(text), 16)
+    .map((bytes, row) =>
+      render(bytes, row * 16, text.slice(row * 16, row * 16 + 16))
+    )
+    .join("\n")
+}
+
+const offset = (value: number, radix: number, width: number) =>
+  value.toString(radix).padStart(width, "0")
+
+const xxd = (bytes: string[], at: number, ascii: string) =>
+  `${offset(at, 16, 8)}: ${chunk(bytes, 2)
+    .map((pair) => pair.join(""))
+    .join(" ")
+    .padEnd(39)}  ${ascii}`
+
+const hexdumpC = (bytes: string[], at: number, ascii: string) =>
+  `${offset(at, 16, 8)}  ${chunk(bytes, 8)
+    .map((half) => half.join(" "))
+    .join("  ")
+    .padEnd(48)}  |${ascii}|`
+
+const odBytes = (bytes: string[], at: number) =>
+  `${offset(at, 8, 7)} ${bytes.join(" ")}`
+
+const odWords = (bytes: string[], at: number) =>
+  `${offset(at, 8, 7)} ${chunk(bytes, 2)
+    .map(([low, high = "00"]) => `${high}${low}`)
+    .join(" ")}`
+
+test("redactSecrets covers base64 wrapped at 64 and 76 columns", () => {
+  const long = REDACT_SECRET.repeat(4)
+  const encoded = Buffer.from(long, "utf8").toString("base64")
+  for (const width of [64, 76]) {
+    assert.equal(
+      redactKey(`a\n${wrap(encoded, width)}\nb`, long),
+      `a\n${REDACT_LABEL}\nb`
+    )
+  }
+  assert.equal(
+    redactKey(JSON.stringify({ k: wrap(encoded, 76) }), long),
+    `{"k":"${REDACT_LABEL}"}`
+  )
+})
+
+test("redactSecrets covers base64 of the secret with a trailing newline", () => {
+  for (const value of ["abcdefgh1", "abcdefgh12", "abcdefgh123"]) {
+    const encoded = Buffer.from(`${value}\n`, "utf8").toString("base64")
+    assert.equal(redactKey(`${encoded}\n`, value), `${REDACT_LABEL}\n`)
+  }
+})
+
+test("redactSecrets covers all three base64 alignments inside a longer string", () => {
+  for (const prefix of ["", "x", "xy", "Authorization: "]) {
+    const encoded = Buffer.from(
+      `${prefix}${REDACT_SECRET} tail of the message`,
+      "utf8"
+    ).toString("base64")
+    const redacted = redactKey(encoded)
+    assert.ok(redacted.includes(REDACT_LABEL), prefix)
+    const around = redacted
+      .split(REDACT_LABEL)
+      .map((part) => Buffer.from(part, "base64").toString("latin1"))
+      .join("")
+    assert.equal(around.includes("sk_"), false)
+    assert.equal(around.includes("HIJ"), false)
+  }
+})
+
+test("redactSecrets covers base64url", () => {
+  const encoded = Buffer.from(REDACT_SECRET, "utf8").toString("base64url")
+  assert.match(encoded, /[-_]/)
+  assert.equal(redactKey(`t=${encoded};`), `t=${REDACT_LABEL};`)
+})
+
+test("redactSecrets covers JSON and shell escaped forms", () => {
+  const value = 'p"a\\ss/w$rd\né😀'
+  const json = JSON.stringify({ k: value })
+  const ascii = json.replace(
+    /[^\x20-\x7e]/g,
+    (unit) => `\\u${unit.charCodeAt(0).toString(16).padStart(4, "0")}`
+  )
+  for (const text of [json, ascii, json.replaceAll("/", "\\/")]) {
+    assert.equal(redactKey(text, value), `{"k":"${REDACT_LABEL}"}`, text)
+  }
+  assert.equal(
+    redactKey('declare -x K="pa\\$\\"word"', 'pa$"word'),
+    `declare -x K="${REDACT_LABEL}"`
+  )
+})
+
+test("redactSecrets covers URL encoding whichever characters were encoded", () => {
+  const value = "p&ss w/rd=1+2"
+  for (const encoded of [
+    "p%26ss%20w%2Frd%3D1%2B2",
+    "p%26ss%20w%2frd%3d1%2b2",
+    "p%26ss+w%2Frd%3D1%2B2",
+    "p%26ss%20w/rd=1%2B2",
+  ]) {
+    assert.equal(redactKey(`q=${encoded}&x`, value), `q=${REDACT_LABEL}&x`)
+  }
+})
+
+test("redactSecrets covers plain and separated hex", () => {
+  const pairs = hexPairs(REDACT_SECRET)
+  const lower = pairs.join("")
+  for (const encoded of [
+    lower,
+    lower.toUpperCase(),
+    wrap(lower, 60),
+    pairs.join(":"),
+    pairs.join(" "),
+    chunk(pairs, 16)
+      .map((row) => ` ${row.join(" ")}`)
+      .join("\n")
+      .trim(),
+  ]) {
+    assert.equal(redactKey(`<${encoded}>`), `<${REDACT_LABEL}>`, encoded)
+  }
+  assert.equal(
+    redactKey(pairs.map((pair) => `0x${pair}`).join(", ")),
+    `0x${REDACT_LABEL}`
+  )
+})
+
+test("redactSecrets drops whole dump lines, with offset and text columns", () => {
+  const rest = "\nafter"
+  for (const render of [xxd, hexdumpC, odBytes, odWords]) {
+    for (const prefix of ["", "k", "key=", "0123456789abcdefXYZ"]) {
+      const lines = dump(`${prefix}${REDACT_SECRET}`, render)
+      const redacted = redactKey(`${lines}${rest}`)
+      assert.ok(redacted.endsWith(`${REDACT_LABEL}${rest}`), lines)
+      assert.equal(redacted.split(REDACT_LABEL).length, 2, lines)
+      assert.equal(redacted.includes("sk_"), false, lines)
+      assert.equal(redacted.includes("HIJ"), false, lines)
+    }
+  }
+})
+
+test("redactSecrets ignores secrets under 4 bytes and limits 4 to 7 byte secrets to whole forms", () => {
+  assert.equal(redactKey("abc 616263 YWJj", "abc"), "abc 616263 YWJj")
+
+  const short = "1234"
+  assert.equal(redactKey("pin 1234.", short), `pin ${REDACT_LABEL}.`)
+  assert.equal(redactKey("MTIzNA==", short), REDACT_LABEL)
+  assert.equal(redactKey("MTIzNAo=", short), REDACT_LABEL)
+  assert.equal(redactKey("31323334", short), REDACT_LABEL)
+  const rows = "31\n32\n33\n34\n35\n"
+  assert.equal(redactKey(rows, short), rows)
+})
+
+test("redactSecrets leaves unrelated output alone and labels overlapping secrets once", () => {
+  const clean =
+    "total 8\n00000000: 6865 6c6c 6f0a  hello.\n100% done \\o/ aGVsbG8K é\n"
+  assert.equal(redactKey(clean), clean)
+  assert.equal(
+    redactSecrets("x secret-value-long y secret-value z", [
+      { name: "A", value: "secret-value" },
+      { name: "B", value: "secret-value-long" },
+    ]),
+    "x [REDACTED:B] y [REDACTED:A] z"
+  )
+  assert.equal(redactKey("aaaaaaaaaaa", "aaaa"), REDACT_LABEL)
+})
+
 test("wallet generation, derivation, policy checks, and signing", async () => {
   const wallet = generateEvmWallet()
   assert.equal(deriveEvmAddress(wallet.privateKey), wallet.address)
