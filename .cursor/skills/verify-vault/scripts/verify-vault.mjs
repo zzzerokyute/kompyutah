@@ -1,10 +1,10 @@
 import assert from "node:assert/strict"
 import { randomUUID } from "node:crypto"
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs"
+import { createRequire } from "node:module"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import pg from "pg"
-import { recoverMessageAddress, recoverTypedDataAddress } from "viem"
 
 import {
   createVaultClient,
@@ -15,6 +15,12 @@ import {
 } from "../../../../packages/vault/src/index.ts"
 
 const SKILL = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
+const REPO = path.resolve(SKILL, "../../..")
+const requireFromVault = createRequire(
+  path.join(REPO, "packages", "vault", "package.json")
+)
+const { recoverMessageAddress, recoverTypedDataAddress } =
+  requireFromVault("viem")
 const stamp = new Date().toISOString().replace(/[:.]/g, "-")
 const outDir = path.join(SKILL, "artifacts", "e2e", stamp)
 mkdirSync(outDir, { recursive: true })
