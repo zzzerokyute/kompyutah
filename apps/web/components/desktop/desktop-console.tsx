@@ -1323,6 +1323,8 @@ export function DesktopConsole({
               {isRunning && desktop?.vncUrl ? (
                 <div className="relative bg-black">
                   <VncFrame
+                    // A restore starts another sandbox behind the same URL.
+                    key={desktop.sandboxId}
                     frameRef={vncFrameRef}
                     src={vncFrameSrc ?? desktop.vncUrl}
                     onLoad={onVncFrameLoad}
