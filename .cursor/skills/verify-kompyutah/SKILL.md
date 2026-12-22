@@ -5,7 +5,7 @@ description: Drive the Kompyutah Next.js app the way a user does. Use to prove h
 
 # Verify Kompyutah
 
-The product is four processes: web, realtime, host-agent, and scheduler. Local HTTP checks use the web app at `http://127.0.0.1:3000`. A signed-out `/desktop` visit redirects to sign-in. That redirect is the proof for the gate. It is not proof that a desktop booted.
+The product is five processes: web, realtime, host-agent, scheduler, and vault. Local HTTP checks use the web app at `http://127.0.0.1:3000`. A signed-out `/desktop` visit redirects to sign-in. That redirect is the proof for the gate. It is not proof that a desktop booted.
 
 Postgres holds the desktop rows. NATS carries host RPC and facts. When `NATS_URL` contains a token or user and password, that is the NATS auth. Vault is optional and is read only when `VAULT_ADDR` is set. RustFS holds snapshot objects. `launch.sh` starts Postgres and the web process only. `mise run dev` starts the web app, a fake host-agent, one scheduler, and realtime. A guest proof needs host-agent with `HOST_AGENT_RUNTIME=microsandbox`. `scripts/stack.sh` starts all of it for real, across two machines when Docker and `msb` live on one and the browser on another. See Real stack.
 
@@ -39,7 +39,7 @@ Cleanup kills the pid in `run/dev.pid` and its children. It stops Postgres only 
 
 - `infra`: `postgres`, `nats`, `vault`, `rustfs` from `compose.yaml` (project `kompyutah`), only those not already running. If Docker publishes them on loopback only, a `tcp-forward.mjs` process forwards ports 5432, 4222 and 8222 from the LAN address so the app machine can reach them. Writes `run/infra.env` with that address.
 - `agent`: `msb doctor`, then host-agent with `HOST_AGENT_RUNTIME=microsandbox` (health on 3010). The guest image must already be loaded: `scripts/desktop-image.sh` builds it with Docker and runs `msb image load` (about 6 minutes cold, once per machine).
-- `app`: `pnpm db:migrate`, scheduler (health 3011), realtime (3001), and `pnpm dev` (3000).
+- `app`: `pnpm db:migrate`, vault (health 3012), scheduler (health 3011), realtime (3001), and `pnpm dev` (3000).
 
 A machine with `docker` and `msb` defaults to `infra agent`, any other to `app`. One machine with all of them sets `STACK_PARTS="infra agent app"`. `stack-env.sh` holds the env every process gets. It generates `BETTER_AUTH_SECRET` and `MAIL_CAPTURE_TOKEN` into `run/secrets.env` once and never prints them.
 
@@ -79,7 +79,7 @@ Teardown: `stack.sh down` on the app machine, then on the infra machine. Down st
 bash .cursor/skills/verify-kompyutah/scripts/stack-doctor.sh
 ```
 
-One line per piece: Postgres (a real query), NATS `/healthz`, host-agent `/healthz`, and where the machine runs them, `msb doctor` and the desktop image, scheduler `/healthz`, realtime `/healthz`, web `GET /` with `kompyutah` in the body, and the `host` row `local` seen in the last 30 s. Then the payment service `GET /healthz` at `PAYMENT_SERVICE_URL` (and a non-empty token), the fork at `NEXT_PUBLIC_ROBINHOOD_RPC_URL` with chain id `0x1237` (4663), and code at `KOMPPAY_ADDRESS` and at the $KOMP token. Billing and fork lines are `skip` when their env is empty. `STACK_REQUIRE_BILLING=1` turns those skips into FAILs. Exit 0 means every checked piece is up.
+One line per piece: Postgres (a real query checking `desktop` and `vault_item`), NATS `/healthz`, host-agent `/healthz`, and where the machine runs them, `msb doctor` and the desktop image, vault `/healthz`, scheduler `/healthz`, realtime `/healthz`, web `GET /` with `kompyutah` in the body, and the `host` row `local` seen in the last 30 s. Then the payment service `GET /healthz` at `PAYMENT_SERVICE_URL` (and a non-empty token), the fork at `NEXT_PUBLIC_ROBINHOOD_RPC_URL` with chain id `0x1237` (4663), and code at `KOMPPAY_ADDRESS` and at the $KOMP token. Billing and fork lines are `skip` when their env is empty. `STACK_REQUIRE_BILLING=1` turns those skips into FAILs. Exit 0 means every checked piece is up.
 
 ### Env
 
@@ -93,6 +93,7 @@ Sibling repos are found only through env: `KOMPPAY_DIR` (its `verify-komppay/run
 - `desktop-msb`: [features/desktop-msb.md](features/desktop-msb.md).
 - `billing-komp`, `komp-short`, `komp-no-gas`, `komp-allowance`, `komp-reorg`, `paid-limits`, and `burner-prod` through `scripts/prod-burner.sh`: [features/billing-komp.md](features/billing-komp.md).
 - `billing-card`: [features/billing-card.md](features/billing-card.md).
+- `vault-e2e.sh`: [features/vault.md](features/vault.md). For standalone `apps/vault` service proofs, HashiCorp Vault Transit, and BFS formal verification, use [verify-vault](../verify-vault/SKILL.md).
 
 ## From cold machines to every proof
 
@@ -203,6 +204,7 @@ test -f .cursor/skills/verify-kompyutah/artifacts/home/home.html && echo evidenc
 - `node --test .cursor/skills/verify-kompyutah/scripts/doctor.test.mjs`
 - `bash .cursor/skills/verify-kompyutah/scripts/stack.sh up|down|status`
 - `bash .cursor/skills/verify-kompyutah/scripts/stack-doctor.sh`
+- `bash .cursor/skills/verify-kompyutah/scripts/vault-e2e.sh`
 - `bash .cursor/skills/verify-kompyutah/scripts/drive.sh plan|desktop-msb|billing-komp|komp-short|komp-no-gas|komp-allowance|komp-reorg|paid-limits|billing-card`
 - `bash .cursor/skills/verify-kompyutah/scripts/fresh-fork.sh`
 - `bash .cursor/skills/verify-kompyutah/scripts/prod-burner.sh`

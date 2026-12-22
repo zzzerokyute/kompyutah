@@ -29,6 +29,7 @@ These are for `launch.sh` (Postgres and web only). The full stack (infra, host-a
 - [Pay with $KOMP](./billing-komp.md) covers the billing page's wallet UI with its Burner Wallet: a fresh user paying for Personal with real $KOMP on the fork, the burn and treasury split on chain, the plan turning active, too little $KOMP, no gas, an allowance that skips approve, a reorg, the limits a paid user gets on a real desktop, and a production build without the burner.
 - [Pay with Card](./billing-card.md) covers a signed `payment.succeeded` webhook turning a signed-in user Personal with the Card badge, and what "Pay with Card" does without Dodo keys.
 - [Docs](./docs.md) covers `/docs` and the MCP install heading.
+- [Vault](./vault.md) covers `/settings/vault`, `/api/vault`, `maxVaultItems` caps, and `/desktop` `vault_approval`.
 - [Idle pause](./idle-pause.md) covers the scheduler stopping the guest VM, then a resume that keeps the disk.
 - [Legacy desktop](./legacy-desktop.md) covers a sandbox named `desk-<userId>` that was published on loopback.
 

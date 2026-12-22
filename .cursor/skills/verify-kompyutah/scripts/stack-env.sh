@@ -64,10 +64,20 @@ if [[ ! -f "$secret_file" ]]; then
   {
     echo "STACK_AUTH_SECRET=$(openssl rand -hex 32)"
     echo "STACK_MAIL_TOKEN=$(openssl rand -hex 24)"
+    echo "STACK_VAULT_TOKEN=$(openssl rand -hex 24)"
+    echo "STACK_VAULT_MASTER_KEY=$(openssl rand -base64 32)"
   } >"$secret_file"
 fi
 # shellcheck disable=SC1090
 source "$secret_file"
+if [[ -z "${STACK_VAULT_TOKEN:-}" ]]; then
+  STACK_VAULT_TOKEN="$(openssl rand -hex 24)"
+  echo "STACK_VAULT_TOKEN=$STACK_VAULT_TOKEN" >>"$secret_file"
+fi
+if [[ -z "${STACK_VAULT_MASTER_KEY:-}" ]]; then
+  STACK_VAULT_MASTER_KEY="$(openssl rand -base64 32)"
+  echo "STACK_VAULT_MASTER_KEY=$STACK_VAULT_MASTER_KEY" >>"$secret_file"
+fi
 
 # Sibling skills, found only through env. Neither path is written here.
 FORK_ENV=""
@@ -94,6 +104,11 @@ export NATS_URL="${NATS_URL:-nats://$SVC_HOST:4222}"
 export STACK_NATS_MONITOR="${STACK_NATS_MONITOR:-http://$SVC_HOST:8222}"
 export STACK_HOST_AGENT_HEALTH="${STACK_HOST_AGENT_HEALTH:-http://$( has_part agent && echo 127.0.0.1 || echo "$STACK_INFRA_HOST"):3010/healthz}"
 export STACK_SCHEDULER_HEALTH="${STACK_SCHEDULER_HEALTH:-http://127.0.0.1:3011/healthz}"
+export VAULT_PORT="${VAULT_PORT:-3012}"
+export VAULT_SERVICE_URL="${VAULT_SERVICE_URL:-http://127.0.0.1:$VAULT_PORT}"
+export VAULT_SERVICE_TOKEN="${VAULT_SERVICE_TOKEN:-$STACK_VAULT_TOKEN}"
+export VAULT_MASTER_KEY="${VAULT_MASTER_KEY:-$STACK_VAULT_MASTER_KEY}"
+export STACK_VAULT_HEALTH="${STACK_VAULT_HEALTH:-${VAULT_SERVICE_URL%/}/healthz}"
 export MAIL_CAPTURE=on
 export MAIL_CAPTURE_TOKEN="${MAIL_CAPTURE_TOKEN:-$STACK_MAIL_TOKEN}"
 export DESKTOP_RUNTIME=microsandbox
