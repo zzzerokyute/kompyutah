@@ -373,14 +373,17 @@ test(
   "a desktop with no home files upgrades without writing an archive",
   { skip },
   async () => {
-    await withDirectorySandboxes({ "root/.bashrc": "alias ll=ls" }, async (world) => {
-      await world.upgrade()
-      assert.equal(world.oldExists(), false)
-      assert.deepEqual(await world.hostArchives(), [])
-      assert.equal(
-        existsSync(join(process.env.MSB_HOME ?? "", "upgrades")),
-        false
-      )
-    })
+    await withDirectorySandboxes(
+      { "root/.bashrc": "alias ll=ls" },
+      async (world) => {
+        await world.upgrade()
+        assert.equal(world.oldExists(), false)
+        assert.deepEqual(await world.hostArchives(), [])
+        assert.equal(
+          existsSync(join(process.env.MSB_HOME ?? "", "upgrades")),
+          false
+        )
+      }
+    )
   }
 )
