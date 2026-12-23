@@ -117,6 +117,7 @@ export const VncFrame = memo(function VncFrame({
         ref={frameRef}
         src={src}
         title="Kompyutah Cloud Desktop"
+        data-testid="vnc-frame"
         allow="clipboard-read; clipboard-write"
         className={className}
         onLoad={(event) => {

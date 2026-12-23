@@ -27,9 +27,12 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardFooter } from "@/components/ui/card"
 import { Field, FieldLabel } from "@/components/ui/field"
 import {
-  NativeSelect,
-  NativeSelectOption,
-} from "@/components/ui/native-select"
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { Spinner } from "@/components/ui/spinner"
 import { readApiError } from "@/lib/billing/api-error"
 import {
@@ -226,20 +229,27 @@ function KompCard({ komp, cardCents, busy, onSent }: KompCheckoutProps) {
         <div className="flex flex-wrap items-end justify-between gap-3 rounded-lg border bg-muted/30 p-3">
           <Field className="w-36">
             <FieldLabel htmlFor="billing-komp-months">Months</FieldLabel>
-            <NativeSelect
-              id="billing-komp-months"
+            <Select
               value={String(months)}
               disabled={working}
-              onChange={(event) => {
-                setMonths(Number(event.target.value))
+              onValueChange={(value) => {
+                if (!value) return
+                setMonths(Number(value))
               }}
             >
-              {MONTHS.map((count) => (
-                <NativeSelectOption key={count} value={String(count)}>
-                  {count === 1 ? "1 month" : `${count} months`}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
+              <SelectTrigger id="billing-komp-months" className="w-full">
+                <SelectValue>
+                  {months === 1 ? "1 month" : `${months} months`}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent align="start">
+                {MONTHS.map((count) => (
+                  <SelectItem key={count} value={String(count)}>
+                    {count === 1 ? "1 month" : `${count} months`}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </Field>
           <div className="flex flex-col items-end gap-0.5 text-right">
             <span className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
