@@ -8,6 +8,7 @@ export type PlanEntitlements = {
   trialDays: number
   dailyMcpCallsLimit: number | null
   maxSnapshots: number
+  maxVaultItems: number
   auditRetentionDays: number
   sandboxTimeoutSeconds: number
   sharedVncWatch: boolean
@@ -49,6 +50,7 @@ export const PLAN_CATALOG: Record<PlanId, PlanEntitlements> = {
     trialDays: 0,
     dailyMcpCallsLimit: 1000,
     maxSnapshots: 1,
+    maxVaultItems: 3,
     auditRetentionDays: 7,
     sandboxTimeoutSeconds: 1800,
     sharedVncWatch: true,
@@ -63,6 +65,7 @@ export const PLAN_CATALOG: Record<PlanId, PlanEntitlements> = {
     trialDays: 0,
     dailyMcpCallsLimit: null,
     maxSnapshots: 10,
+    maxVaultItems: 100,
     auditRetentionDays: 30,
     sandboxTimeoutSeconds: 3600,
     sharedVncWatch: true,
@@ -77,6 +80,7 @@ export const PLAN_CATALOG: Record<PlanId, PlanEntitlements> = {
     trialDays: 0,
     dailyMcpCallsLimit: null,
     maxSnapshots: 25,
+    maxVaultItems: 500,
     auditRetentionDays: 90,
     sandboxTimeoutSeconds: 3600,
     sharedVncWatch: true,

@@ -6,6 +6,7 @@ import { billingRoutes } from "./routes/billing"
 import { desktopRoutes } from "./routes/desktop"
 import { example } from "./routes/example/index"
 import { handleMcpRequest } from "./routes/mcp"
+import { vaultRoutes } from "./routes/vault"
 
 const forwardAuth = ({ request }: { request: Request }) => {
   if (isDisabledEmailCredentialRequest(request.url)) {
@@ -30,4 +31,5 @@ export const app = new Elysia({ prefix: "/api" })
   .all("/mcp", { parse: "none" }, ({ request }) => handleMcpRequest(request))
   .use(desktopRoutes)
   .use(billingRoutes)
+  .use(vaultRoutes)
   .use(example)

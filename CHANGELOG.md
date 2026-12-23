@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Vault UI search overlap, toolbar wrapping, and portaled `.btn-aqua` styling**:
+  - **Layout & search**: Replaced the absolutely positioned search icon + `pl-8` input in `apps/web/components/vault/vault-settings.tsx` with a single-row toolbar (`All`, `Logins`, `Wallets`, `Env secrets`, search toggle button, `Add item`) and an expandable full-width flex search bar so icon and text can never overlap. Aligned the `0 / 3 on Free` quota pill top-right cleanly without wrapping.
+  - **Dialogs & labels**: Scoped `.btn-aqua` (`:hover`/`:active`) to `:is([data-marketing], html[data-ink]) .btn-aqua` in `apps/web/app/(marketing)/marketing.css` so portaled dialogs render the blue Aqua button gradient properly, made dialog field labels `block` for clean spacing above focus rings, and showed friendly text in the Approval policy `SelectValue`.
+  - **Reason**: The search icon overlapped the placeholder text, the toolbar wrapped onto two lines at `max-w-2xl`, and portaled `.btn-aqua` buttons rendered unstyled outside `[data-marketing]`.
+  - **Progress**: Done. Visually verified in real headless Chrome (Ink, Paper, expanded search bar, and open dialog with styled `.btn-aqua`). `pnpm typecheck`, `pnpm lint`, and `vault-e2e.sh` passed.
+
 - **Sandbox dock compositing, theme toggle icon, and TopBar launchers**:
   - **Compositing**: Installed `xcompmgr` in `infra/e2b/desktop-template/e2b.Dockerfile`, enabled `+extension COMPOSITE +extension DAMAGE` on `Xvfb`, and started `xcompmgr` before `kompyutah-theme apply` and `quickshell` in `start-desktop.sh` so transparent regions of `Dock.qml` render cleanly instead of black on X11.
   - **Dock & TopBar**: Added `mask: Region { item: dockFrame }` in `Dock.qml` for click-through outside the dock pill, fixed Papirus weather icon paths from `48x48/apps/` to `48x48/status/`, replaced the `"Pa"`/`"In"` text fallback with a vector sun/moon `Canvas`, and updated `TopBar.qml`'s stale `xfce4-terminal` launchers for `terminal` and `notes` to `alacritty` and `mousepad "$HOME/notes/notes.md"`.
@@ -16,6 +22,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - **Progress**: Done. Rebuilt `kompyutah-desktop:local` (`c03f2580cbc8`), visually verified Paper and Ink dock screenshots in an ephemeral container (`pure_black=0`, zero Quickshell warnings/errors, crisp sun/moon icons and live wallpaper switch), and reloaded into `msb`.
 
 ### Added
+
+- **Kompyutah Vault service, blind agent tools, and `/settings/vault` UI**:
+  - **Core library & schema**: Added `packages/vault` with discriminated `env_secret`, `login`, and `wallet` schemas, AES-256-GCM envelope encryption behind `EnvKeyProvider` and HashiCorp `VaultTransitKeyProvider`, strict login domain matching, multi-encoding secret output redaction, and `viem` EVM wallet generation/policy/signing helpers. Added `vault_item` and `vault_spend_log` tables (`0013_old_harry_osborn.sql`) and `maxVaultItems` plan caps (`Free 3`, `Personal 100`, `Team 500`).
+  - **Internal `apps/vault` service**: Added `apps/vault` (`node:http`, port `3012`, `apps/vault/Dockerfile`) with Bearer token auth, write-only CRUD, single-use 15-second opaque leases, and in-process EVM signing so private keys and `VAULT_MASTER_KEY` never leave `apps/vault`.
+  - **Host-agent & MCP integration**: Threaded `envs`, `stdin`, `timeoutMs`, `vaultLeaseId`, and `vault-fill-login` through NATS RPC and `apps/host-agent` with secret redaction on `stdout`/`stderr` and blind CDP login fill over `stdin`. Added `vault_list`, `vault_fill_login`, `vault_sign_message`, `vault_sign_typed_data`, `vault_send_transaction`, and `desktop_shell({ vaultSecrets })` with scope-bound single-use `vault_approval` handoffs, plus updated `McpServer` instructions and `/llms.txt`.
+  - **UI**: Added `/settings/vault` (`apps/web/components/vault/vault-settings.tsx`, `vaultPlugin`) using the Paper/Ink design system and shadcn Dialog/Select components, a `vault` shortcut in the `/desktop` header, and direct `Approve`/`Deny` buttons for `vault_approval` in `HandoffBanner`.
+  - **Reason**: Agents need to use user API keys, website logins, and EVM wallets on the cloud desktop without exposing plaintext secrets or private keys to the LLM context, NATS messages, or guest disk. Card payments and contact info were excluded to avoid PCI-DSS scope and brittle form autofill.
+  - **Progress**: Done. `pnpm typecheck` (0 errors), `pnpm lint` (0 warnings, 0 errors across 349 files), `pnpm test` (338/338 passed), and `pnpm build` succeeded. Live `apps/vault` (`:3012/healthz` 200 ok) passed end-to-end CRUD, cap, lease replay, signing, and chain-policy checks against local Postgres, and `/settings/vault` and `/desktop` respond cleanly.
 
 - **Versioned desktop images and one-click lossless upgrades**:
   - **Version catalog & schema**: Added `DESKTOP_IMAGE_RELEASES`, `latestDesktopRelease`, and `describeDesktopUpdate` in `packages/domain/src/desktop-versions.ts` (defaulting to `v2`, overridable via `DESKTOP_IMAGE_VERSION`), added `image_version` column on `desktop` (`0012_rich_peter_quill.sql`), and added `imageUpdate` metadata to `DesktopResponse`.

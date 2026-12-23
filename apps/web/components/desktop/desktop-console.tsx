@@ -1031,6 +1031,12 @@ export function DesktopConsole({
           </span>
         )}
         <Link
+          href="/settings/vault"
+          className={`${productNavLink} hidden md:inline`}
+        >
+          vault
+        </Link>
+        <Link
           href="/settings/account"
           className={`${productNavLink} hidden md:inline`}
         >

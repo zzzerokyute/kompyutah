@@ -84,11 +84,30 @@ export function parseHostGuestRequest(value: unknown): HostGuestRequest {
     return { commandId, desktopId, action, ...optionalSandboxId(record) }
   }
   if (action === "shell") {
+    const envs = optionalStringMap(record, "envs")
+    const stdin = optionalString(record, "stdin")
+    const timeoutMs = optionalPositiveNumber(record, "timeoutMs")
+    const vaultLeaseId = optionalString(record, "vaultLeaseId")
     return {
       commandId,
       desktopId,
       action,
       command: requireString(record, "command"),
+      ...(envs ? { envs } : {}),
+      ...(stdin !== undefined ? { stdin } : {}),
+      ...(timeoutMs !== undefined ? { timeoutMs } : {}),
+      ...(vaultLeaseId ? { vaultLeaseId } : {}),
+      ...optionalSandboxId(record),
+    }
+  }
+  if (action === "vault-fill-login") {
+    const submit = optionalBoolean(record, "submit")
+    return {
+      commandId,
+      desktopId,
+      action,
+      vaultLeaseId: requiredText(record, "vaultLeaseId"),
+      ...(submit !== undefined ? { submit } : {}),
       ...optionalSandboxId(record),
     }
   }
@@ -161,6 +180,49 @@ function optionalString(
     throw new Error(`${key} is missing`)
   }
   return value
+}
+
+function optionalBoolean(
+  record: Record<string, unknown>,
+  key: string
+): boolean | undefined {
+  if (!(key in record) || record[key] === undefined) return undefined
+  const value = record[key]
+  if (typeof value !== "boolean") {
+    throw new Error(`${key} must be a boolean`)
+  }
+  return value
+}
+
+function optionalPositiveNumber(
+  record: Record<string, unknown>,
+  key: string
+): number | undefined {
+  if (!(key in record) || record[key] === undefined) return undefined
+  const value = record[key]
+  if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) {
+    throw new Error(`${key} must be a positive number`)
+  }
+  return value
+}
+
+function optionalStringMap(
+  record: Record<string, unknown>,
+  key: string
+): Record<string, string> | undefined {
+  if (!(key in record) || record[key] === undefined) return undefined
+  const value = record[key]
+  if (!isRecord(value)) {
+    throw new Error(`${key} must be an object`)
+  }
+  const out: Record<string, string> = {}
+  for (const [k, v] of Object.entries(value)) {
+    if (typeof v !== "string") {
+      throw new Error(`${key}.${k} must be a string`)
+    }
+    out[k] = v
+  }
+  return out
 }
 
 const IDLE_PHASES = new Set<IdleGuestPhase>([

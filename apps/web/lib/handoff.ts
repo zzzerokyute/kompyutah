@@ -1,4 +1,10 @@
-export type HandoffKind = "2fa" | "captcha" | "sso" | "push" | "passkey"
+export type HandoffKind =
+  | "2fa"
+  | "captcha"
+  | "sso"
+  | "push"
+  | "passkey"
+  | "vault_approval"
 
 export type HandoffNotice = {
   id: string
@@ -30,6 +36,7 @@ const KIND_LABEL: Record<HandoffKind, string> = {
   sso: "a single sign-on prompt",
   push: "a push approval",
   passkey: "a passkey prompt",
+  vault_approval: "approval to use a Vault item",
 }
 
 export const SECRET_HANDOFF_NOTE =

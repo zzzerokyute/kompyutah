@@ -29,7 +29,9 @@ if [ -z "${DATABASE_URL:-}" ] && [ -f .env ]; then
   export DATABASE_URL
 fi
 
-HOST_AGENT_RUNTIME="$mode" node --experimental-strip-types --import ./scripts/register-ts-hooks.mjs apps/host-agent/src/main.ts &
+HOST_AGENT_RUNTIME="$mode" node --env-file=.env --experimental-strip-types --import ./scripts/register-ts-hooks.mjs apps/host-agent/src/main.ts &
+pids="$pids $!"
+node --env-file=.env --experimental-strip-types --import ./scripts/register-ts-hooks.mjs apps/vault/src/main.ts &
 pids="$pids $!"
 node --experimental-strip-types --import ./scripts/register-ts-hooks.mjs apps/scheduler/src/main.ts &
 pids="$pids $!"

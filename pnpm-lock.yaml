@@ -250,6 +250,9 @@ importers:
       '@kompyutah/secrets':
         specifier: workspace:*
         version: link:../../packages/secrets
+      '@kompyutah/vault':
+        specifier: workspace:*
+        version: link:../../packages/vault
       nats:
         specifier: 2.29.3
         version: 2.29.3
@@ -312,6 +315,30 @@ importers:
         specifier: 2.29.3
         version: 2.29.3
 
+  apps/vault:
+    dependencies:
+      '@kompyutah/db':
+        specifier: workspace:*
+        version: link:../../packages/db
+      '@kompyutah/observability':
+        specifier: workspace:*
+        version: link:../../packages/observability
+      '@kompyutah/secrets':
+        specifier: workspace:*
+        version: link:../../packages/secrets
+      '@kompyutah/vault':
+        specifier: workspace:*
+        version: link:../../packages/vault
+      drizzle-orm:
+        specifier: ^0.45.4
+        version: 0.45.4(@types/pg@8.23.1)(kysely@0.29.9)(pg@8.23.1)
+      viem:
+        specifier: ^2.58.14
+        version: 2.58.14(bufferutil@4.2.0)(typescript@5.9.3)(utf-8-validate@5.0.10)(zod@4.6.7)
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+
   apps/web:
     dependencies:
       '@base-ui/react':
@@ -365,6 +392,9 @@ importers:
       '@kompyutah/secrets':
         specifier: workspace:*
         version: link:../../packages/secrets
+      '@kompyutah/vault':
+        specifier: workspace:*
+        version: link:../../packages/vault
       '@modelcontextprotocol/server':
         specifier: 2.4.0
         version: 2.4.0
@@ -664,6 +694,15 @@ importers:
       envalid:
         specifier: ^9.0.0
         version: 9.0.0
+
+  packages/vault:
+    dependencies:
+      viem:
+        specifier: ^2.58.14
+        version: 2.58.14(bufferutil@4.2.0)(typescript@5.9.3)(utf-8-validate@5.0.10)(zod@4.6.7)
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
 
 packages:
 

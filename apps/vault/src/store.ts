@@ -1,0 +1,187 @@
+import { and, desc, eq, gte, inArray, sql } from "drizzle-orm"
+
+import { db } from "@kompyutah/db"
+import { vaultItem, vaultSpendLog } from "@kompyutah/db/schema"
+import type {
+  EnvSecretMeta,
+  LoginMeta,
+  VaultAccessPolicy,
+  VaultItemKind,
+  WalletMeta,
+} from "@kompyutah/vault"
+
+import type { StoredVaultItem, VaultRepository } from "./repo"
+
+export {
+  type NewVaultItemRecord,
+  type StoredVaultItem,
+  type UpdateVaultItemRecord,
+  type VaultRepository,
+  countVaultItems,
+  toPublicVaultItem,
+} from "./repo"
+
+function rowToStored(row: typeof vaultItem.$inferSelect): StoredVaultItem {
+  return {
+    id: row.id,
+    userId: row.userId,
+    kind: row.kind as VaultItemKind,
+    label: row.label,
+    hints: row.hints,
+    accessPolicy: row.accessPolicy as VaultAccessPolicy,
+    envName: row.envName,
+    metaJson: row.metaJson as EnvSecretMeta | LoginMeta | WalletMeta,
+    blob: {
+      secretCiphertext: row.secretCiphertext,
+      secretIv: row.secretIv,
+      secretTag: row.secretTag,
+      wrappedDek: row.wrappedDek,
+      kekId: row.kekId,
+    },
+    lastUsedAt: row.lastUsedAt,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+  }
+}
+
+function isUniqueViolation(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false
+  const record = error as { code?: unknown; cause?: { code?: unknown } }
+  return record.code === "23505" || record.cause?.code === "23505"
+}
+
+export function createDrizzleVaultRepository(): VaultRepository {
+  return {
+    async listByUser(userId) {
+      const rows = await db
+        .select()
+        .from(vaultItem)
+        .where(eq(vaultItem.userId, userId))
+        .orderBy(desc(vaultItem.updatedAt))
+      return rows.map(rowToStored)
+    },
+    async getById(userId, id) {
+      const [row] = await db
+        .select()
+        .from(vaultItem)
+        .where(and(eq(vaultItem.id, id), eq(vaultItem.userId, userId)))
+        .limit(1)
+      return row ? rowToStored(row) : null
+    },
+    async getEnvSecretsByNames(userId, envNames) {
+      if (envNames.length === 0) return []
+      const rows = await db
+        .select()
+        .from(vaultItem)
+        .where(
+          and(
+            eq(vaultItem.userId, userId),
+            eq(vaultItem.kind, "env_secret"),
+            inArray(vaultItem.envName, [...envNames])
+          )
+        )
+      return rows.map(rowToStored)
+    },
+    async createWithCap(record, maxItems) {
+      try {
+        return await db.transaction(async (tx) => {
+          const [countRow] = await tx
+            .select({ count: sql<number>`count(*)::int` })
+            .from(vaultItem)
+            .where(eq(vaultItem.userId, record.userId))
+          if ((countRow?.count ?? 0) >= maxItems) {
+            return { ok: false as const, code: "CAP" as const }
+          }
+          const [inserted] = await tx
+            .insert(vaultItem)
+            .values({
+              id: record.id,
+              userId: record.userId,
+              kind: record.kind,
+              label: record.label,
+              hints: record.hints,
+              accessPolicy: record.accessPolicy,
+              envName: record.envName,
+              metaJson: record.metaJson,
+              secretCiphertext: record.blob.secretCiphertext,
+              secretIv: record.blob.secretIv,
+              secretTag: record.blob.secretTag,
+              wrappedDek: record.blob.wrappedDek,
+              kekId: record.blob.kekId,
+            })
+            .returning()
+          return { ok: true as const, item: rowToStored(inserted) }
+        })
+      } catch (error) {
+        if (isUniqueViolation(error)) {
+          return { ok: false as const, code: "DUP" as const }
+        }
+        throw error
+      }
+    },
+    async update(userId, id, patch) {
+      try {
+        const values: Partial<typeof vaultItem.$inferInsert> = {}
+        if (patch.label !== undefined) values.label = patch.label
+        if (patch.hints !== undefined) values.hints = patch.hints
+        if (patch.accessPolicy !== undefined) {
+          values.accessPolicy = patch.accessPolicy
+        }
+        if (patch.envName !== undefined) values.envName = patch.envName
+        if (patch.metaJson !== undefined) values.metaJson = patch.metaJson
+        if (patch.blob !== undefined) {
+          values.secretCiphertext = patch.blob.secretCiphertext
+          values.secretIv = patch.blob.secretIv
+          values.secretTag = patch.blob.secretTag
+          values.wrappedDek = patch.blob.wrappedDek
+          values.kekId = patch.blob.kekId
+        }
+        const [updated] = await db
+          .update(vaultItem)
+          .set(values)
+          .where(and(eq(vaultItem.id, id), eq(vaultItem.userId, userId)))
+          .returning()
+        if (!updated) return { ok: false, code: "NOT_FOUND" }
+        return { ok: true, item: rowToStored(updated) }
+      } catch (error) {
+        if (isUniqueViolation(error)) {
+          return { ok: false, code: "DUP" }
+        }
+        throw error
+      }
+    },
+    async delete(userId, id) {
+      const deleted = await db
+        .delete(vaultItem)
+        .where(and(eq(vaultItem.id, id), eq(vaultItem.userId, userId)))
+        .returning({ id: vaultItem.id })
+      return deleted.length > 0
+    },
+    async touchLastUsed(ids) {
+      if (ids.length === 0) return
+      await db
+        .update(vaultItem)
+        .set({ lastUsedAt: new Date() })
+        .where(inArray(vaultItem.id, [...ids]))
+    },
+    async recordSpend(entry) {
+      await db.insert(vaultSpendLog).values(entry)
+    },
+    async sumSpendSince(itemId, since) {
+      const rows = await db
+        .select({ valueWei: vaultSpendLog.valueWei })
+        .from(vaultSpendLog)
+        .where(
+          and(
+            eq(vaultSpendLog.itemId, itemId),
+            gte(vaultSpendLog.createdAt, since)
+          )
+        )
+      let total = BigInt(0)
+      for (const row of rows) {
+        total += BigInt(row.valueWei)
+      }
+      return total
+    },
+  }
+}
