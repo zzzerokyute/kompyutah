@@ -1283,7 +1283,7 @@ export function DesktopConsole({
                     title={
                       inspectorOpen ? "Collapse inspector" : "Expand inspector"
                     }
-                    className={`${paperPill} hidden lg:inline-flex`}
+                    className={`${paperPill} max-lg:hidden`}
                   >
                     {inspectorOpen ? (
                       <PanelRightClose className="size-3.5" aria-hidden />
@@ -1304,6 +1304,7 @@ export function DesktopConsole({
                     isOwnDesktop,
                     canTakeover: data.canTakeover,
                   })}
+                  canApprove={isOwnDesktop}
                   declineNote={declineNote}
                   onDeclineNote={setDeclineNote}
                   onTakeControl={takeControlFromHandoff}
@@ -1322,6 +1323,8 @@ export function DesktopConsole({
               {isRunning && desktop?.vncUrl ? (
                 <div className="relative bg-black">
                   <VncFrame
+                    // A restore starts another sandbox behind the same URL.
+                    key={desktop.sandboxId}
                     frameRef={vncFrameRef}
                     src={vncFrameSrc ?? desktop.vncUrl}
                     onLoad={onVncFrameLoad}

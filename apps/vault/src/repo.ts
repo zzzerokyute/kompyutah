@@ -3,6 +3,8 @@ import type {
   EnvSecretMeta,
   LoginMeta,
   PublicVaultItem,
+  SettledSpendStatus,
+  SpendStatus,
   VaultAccessPolicy,
   VaultItemCounts,
   VaultItemKind,
@@ -45,6 +47,23 @@ export type UpdateVaultItemRecord = {
   blob?: EncryptedSecretBlob
 }
 
+export type SpendVerdict =
+  | { ok: true }
+  | { ok: false; code: string; message: string }
+
+export type SpendRecord = {
+  id: string
+  status: SpendStatus
+  requestHash: string | null
+  txHash: string | null
+  createdAt: Date
+}
+
+export type SpendReservation =
+  | { kind: "reserved" }
+  | { kind: "existing"; entry: SpendRecord }
+  | { kind: "refused"; code: string; message: string }
+
 export type VaultRepository = {
   listByUser(userId: string): Promise<StoredVaultItem[]>
   getById(userId: string, id: string): Promise<StoredVaultItem | null>
@@ -68,16 +87,30 @@ export type VaultRepository = {
   >
   delete(userId: string, id: string): Promise<boolean>
   touchLastUsed(ids: readonly string[]): Promise<void>
-  recordSpend(entry: {
-    id: string
-    itemId: string
-    userId: string
-    chainId: number
-    toAddress: string
-    valueWei: string
-    txHash: string | null
-  }): Promise<void>
-  sumSpendSince(itemId: string, since: Date): Promise<bigint>
+  /**
+   * One atomic step per wallet: returns the entry already stored under
+   * `idempotencyKey`, or sums spend, runs `authorize`, and inserts a new one.
+   */
+  reserveSpend(
+    entry: {
+      id: string
+      itemId: string
+      userId: string
+      chainId: number
+      toAddress: string
+      valueWei: string
+      idempotencyKey: string
+      requestHash: string
+    },
+    since: Date,
+    authorize: (spentWei: bigint) => SpendVerdict
+  ): Promise<SpendReservation>
+  /** False when the entry is not in the state that may precede `next`. */
+  advanceSpend(
+    id: string,
+    next: SettledSpendStatus,
+    txHash?: string
+  ): Promise<boolean>
 }
 
 export function toPublicVaultItem(row: StoredVaultItem): PublicVaultItem {

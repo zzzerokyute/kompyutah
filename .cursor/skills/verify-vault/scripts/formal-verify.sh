@@ -17,7 +17,7 @@ const fs = require("node:fs")
 const lines = fs.readFileSync(process.argv[1], "utf8").split("\n")
 const models = []
 for (const line of lines) {
-  const t = line.trim()
+  const t = line.trim().replace(/^# /, "")
   if (t.startsWith("{\"model\":")) {
     try { models.push(JSON.parse(t)) } catch {}
   }

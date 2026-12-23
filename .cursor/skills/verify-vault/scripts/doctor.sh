@@ -6,10 +6,12 @@ REPO="$(cd "$SKILL/../../.." && pwd)"
 cd "$REPO"
 
 if [[ -f "$REPO/.env" ]]; then
+  exported="$(export -p)"
   set -a
   # shellcheck disable=SC1091
   source "$REPO/.env"
   set +a
+  eval "$exported"
 fi
 
 VAULT_SERVICE_URL="${VAULT_SERVICE_URL:-http://127.0.0.1:3012}"

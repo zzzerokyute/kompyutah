@@ -11,12 +11,30 @@ export type HelpKind = (typeof HELP_KINDS)[number]
 
 export type HelpStatus = "pending" | "resolved" | "expired" | "declined"
 
+export type HelpApprovalField = {
+  label: string
+  text: string
+  hiddenBytes: number
+}
+
+/** What the server showed for a `vault_approval`, built from the real request. */
+export type HelpApproval = {
+  title: string
+  claim: string | null
+  fields: HelpApprovalField[]
+  details: HelpApprovalField[]
+  hiddenFields: number
+}
+
+export { VAULT_APPROVAL_TTL_MS } from "@kompyutah/vault/approval"
+
 export type HelpRequest = {
   id: string
   desktopId: string
   userId: string
   kind: HelpKind
   reason: string | null
+  approval: HelpApproval | null
   pageUrl: string
   tabKey: string
   status: HelpStatus
@@ -241,6 +259,7 @@ export type PublicHelpNotice = {
   kind: HelpKind
   host: string
   reason: string | null
+  approval: HelpApproval | null
   activity: string | null
   createdAt: string
   expiresAt: string | null
@@ -255,10 +274,54 @@ export function publicHelpNotices(
     kind: row.kind,
     host: siteHost(row.pageUrl),
     reason: displayReason(row.reason),
+    approval: row.approval,
     activity: activityForHelp(row.createdAt, audits),
     createdAt: row.createdAt.toISOString(),
     expiresAt: null,
   }))
+}
+
+function parseApprovalFields(value: unknown): HelpApprovalField[] | null {
+  if (!Array.isArray(value)) return null
+  const fields: HelpApprovalField[] = []
+  for (const item of value) {
+    if (
+      typeof item?.label !== "string" ||
+      typeof item.text !== "string" ||
+      typeof item.hiddenBytes !== "number"
+    ) {
+      return null
+    }
+    fields.push({
+      label: item.label,
+      text: item.text,
+      hiddenBytes: item.hiddenBytes,
+    })
+  }
+  return fields
+}
+
+export function parseHelpApproval(value: unknown): HelpApproval | null {
+  if (!value || typeof value !== "object") return null
+  const record = value as Record<string, unknown>
+  const fields = parseApprovalFields(record.fields)
+  const details = parseApprovalFields(record.details)
+  if (
+    typeof record.title !== "string" ||
+    (record.claim !== null && typeof record.claim !== "string") ||
+    typeof record.hiddenFields !== "number" ||
+    !fields?.length ||
+    !details
+  ) {
+    return null
+  }
+  return {
+    title: record.title,
+    claim: record.claim,
+    fields,
+    details,
+    hiddenFields: record.hiddenFields,
+  }
 }
 
 export function clientSupportsFormElicitation(capabilities: unknown): boolean {
@@ -412,6 +475,7 @@ export function planHelpRequest(input: {
   userId: string
   kind: HelpKind
   reason: string | null
+  approval?: HelpApproval | null
   pageUrl: string
   tabKey: string
   pending: readonly HelpRequest[]
@@ -435,6 +499,7 @@ export function planHelpRequest(input: {
     userId: input.userId,
     kind: input.kind,
     reason: input.reason,
+    approval: input.approval ?? null,
     pageUrl,
     tabKey,
     status: "pending",
@@ -638,6 +703,7 @@ export function decideStatus(input: {
   }
   if (
     input.request.status === "pending" &&
+    input.request.kind !== "vault_approval" &&
     input.current &&
     !samePage(
       { pageUrl: input.request.pageUrl, tabKey: input.request.tabKey },
@@ -657,4 +723,16 @@ export function decideStatus(input: {
     status: input.request.status,
     nextStatus: null,
   }
+}
+
+export function canSettleHelp(input: {
+  kind: HelpKind
+  outcome: "done" | "declined"
+  actorIsOwner: boolean
+}): boolean {
+  return (
+    input.actorIsOwner ||
+    input.kind !== "vault_approval" ||
+    input.outcome !== "done"
+  )
 }

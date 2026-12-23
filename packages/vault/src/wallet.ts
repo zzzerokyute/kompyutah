@@ -8,6 +8,7 @@ import {
   http,
   isAddress,
   isHex,
+  keccak256,
 } from "viem"
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts"
 import {
@@ -127,11 +128,7 @@ export async function signWalletTypedData(input: {
   return { signature, address: account.address }
 }
 
-export function resolveChainRpcUrl(
-  chainId: number,
-  explicitRpcUrl?: string
-): string | undefined {
-  if (explicitRpcUrl?.trim()) return explicitRpcUrl.trim()
+export function resolveChainRpcUrl(chainId: number): string | undefined {
   const envOverride = process.env[`VAULT_RPC_${chainId}`]?.trim()
   if (envOverride) return envOverride
   if (chainId === robinhoodChain.id) {
@@ -157,14 +154,30 @@ function chainForId(chainId: number, rpcUrl?: string): Chain {
   })
 }
 
+const sendQueues = new Map<string, Promise<unknown>>()
+
+/**
+ * The nonce is the RPC's pending count, so two sends from one address must not
+ * overlap between reading it and broadcasting. Works within one vault process.
+ */
+async function inSendOrder<T>(key: string, send: () => Promise<T>): Promise<T> {
+  const turn = (sendQueues.get(key) ?? Promise.resolve()).then(send, send)
+  sendQueues.set(key, turn)
+  try {
+    return await turn
+  } finally {
+    if (sendQueues.get(key) === turn) sendQueues.delete(key)
+  }
+}
+
 export async function signOrSendWalletTransaction(input: {
   privateKey: `0x${string}`
   chainId: number
   to: string
   valueWei?: string
   data?: string
-  rpcUrl?: string
   broadcast?: boolean
+  onBroadcast?: (txHash: `0x${string}`) => Promise<void>
   nonce?: number
   gas?: string
   maxFeePerGas?: string
@@ -185,7 +198,7 @@ export async function signOrSendWalletTransaction(input: {
   const value = input.valueWei ? BigInt(input.valueWei) : BigInt(0)
   const broadcast = input.broadcast !== false
   const account = privateKeyToAccount(input.privateKey)
-  const resolvedRpc = resolveChainRpcUrl(input.chainId, input.rpcUrl)
+  const resolvedRpc = resolveChainRpcUrl(input.chainId)
   const chain = chainForId(input.chainId, resolvedRpc)
 
   const hasAllOfflineFields =
@@ -222,38 +235,42 @@ export async function signOrSendWalletTransaction(input: {
   const publicClient = createPublicClient({ chain, transport })
   const walletClient = createWalletClient({ account, chain, transport })
 
-  const request = await walletClient.prepareTransactionRequest({
-    account,
-    to: input.to as Address,
-    value,
-    data: data as Hex | undefined,
-    nonce: input.nonce,
-    gas: input.gas ? BigInt(input.gas) : undefined,
-    maxFeePerGas: input.maxFeePerGas ? BigInt(input.maxFeePerGas) : undefined,
-    maxPriorityFeePerGas: input.maxPriorityFeePerGas
-      ? BigInt(input.maxPriorityFeePerGas)
-      : undefined,
-  })
+  return inSendOrder(`${input.chainId}:${account.address}`, async () => {
+    const request = await walletClient.prepareTransactionRequest({
+      account,
+      to: input.to as Address,
+      value,
+      data: data as Hex | undefined,
+      nonce: input.nonce,
+      gas: input.gas ? BigInt(input.gas) : undefined,
+      maxFeePerGas: input.maxFeePerGas ? BigInt(input.maxFeePerGas) : undefined,
+      maxPriorityFeePerGas: input.maxPriorityFeePerGas
+        ? BigInt(input.maxPriorityFeePerGas)
+        : undefined,
+    })
 
-  const signedTransaction = await walletClient.signTransaction(request)
-  const nonce = Number(request.nonce)
+    const signedTransaction = await walletClient.signTransaction(request)
+    const nonce = Number(request.nonce)
 
-  if (!broadcast) {
+    if (!broadcast) {
+      return {
+        from: account.address,
+        nonce,
+        txHash: null,
+        signedTransaction,
+      }
+    }
+
+    const txHash = keccak256(signedTransaction)
+    await input.onBroadcast?.(txHash)
+    await publicClient.sendRawTransaction({
+      serializedTransaction: signedTransaction,
+    })
     return {
       from: account.address,
       nonce,
-      txHash: null,
+      txHash,
       signedTransaction,
     }
-  }
-
-  const txHash = await publicClient.sendRawTransaction({
-    serializedTransaction: signedTransaction,
   })
-  return {
-    from: account.address,
-    nonce,
-    txHash,
-    signedTransaction,
-  }
 }

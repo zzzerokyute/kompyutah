@@ -28,6 +28,7 @@ export type DesktopStatus =
 
 export function normalizeStatus(value: string): DesktopStatus {
   if (value === "pausing") return "paused"
+  if (value === "upgrading") return "starting"
   if (
     value === "stopped" ||
     value === "starting" ||

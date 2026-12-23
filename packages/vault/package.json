@@ -3,7 +3,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./approval": "./src/approval.ts"
   },
   "dependencies": {
     "viem": "^2.58.14",

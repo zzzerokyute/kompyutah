@@ -445,7 +445,7 @@ export const CheckpointsSection = memo(function CheckpointsSection({
       {snapshots.length === 0 ? (
         <p className="text-pretty text-[13px] leading-relaxed text-[var(--fg-muted)]">
           {isRunning
-            ? "Save a checkpoint before a risky run. Restore brings the VM disk and memory back."
+            ? "Save a checkpoint before a risky run. Restore brings the system disk back. Files in /home/agent are kept as they are."
             : "Start the desktop to capture a checkpoint."}
         </p>
       ) : (

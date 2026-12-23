@@ -202,7 +202,7 @@ RUN chmod +x /usr/local/bin/kompyutah-theme /usr/local/bin/kompyutah-ensure-brow
   && su - agent -c "/usr/local/bin/kompyutah-theme paper" \
   && MISE_DATA_DIR=/opt/kompyutah/mise MISE_CONFIG_DIR=/usr/share/kompyutah/mise MISE_CACHE_DIR=/tmp/mise-build-cache MISE_STATE_DIR=/tmp/mise-build-state HOME=/tmp/mise-build-home sh -c 'mkdir -p "$HOME" "$MISE_STATE_DIR" && mise trust --all && mise install && rm -rf /tmp/mise-build-cache /tmp/mise-build-state /tmp/mise-build-home' \
   && mkdir -p /opt/kompyutah/bin \
-  && for tool_bin in $(find /opt/kompyutah/mise/installs -mindepth 2 -maxdepth 4 -type f -executable \( -name node -o -name npm -o -name npx -o -name pnpm -o -name bun -o -name bunx -o -name glow -o -name uv -o -name uvx -o -name rg \)); do ln -sf "$tool_bin" "/opt/kompyutah/bin/$(basename "$tool_bin")"; done \
+  && for tool_bin in $(find /opt/kompyutah/mise/installs -mindepth 2 -maxdepth 4 -xtype f -executable \( -name node -o -name npm -o -name npx -o -name pnpm -o -name bun -o -name bunx -o -name glow -o -name uv -o -name uvx -o -name rg \)); do ln -sf "$tool_bin" "/opt/kompyutah/bin/$(basename "$tool_bin")"; done \
   && chmod -R a+rX /opt/kompyutah \
   && chown -R agent:agent /home/agent \
   && su - agent -c "PATH=/opt/kompyutah/bin:\$PATH; node --version && pnpm --version && bun --version && glow --version && uv --version && rg --version"

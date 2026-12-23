@@ -99,6 +99,7 @@ export const humanHelpRequest = pgTable(
       .references(() => user.id, { onDelete: "cascade" }),
     kind: text("kind").notNull(),
     reason: text("reason"),
+    approval: jsonb("approval"),
     pageUrl: text("page_url").notNull(),
     tabKey: text("tab_key").notNull(),
     status: text("status").default("pending").notNull(),
@@ -254,10 +255,17 @@ export const vaultSpendLog = pgTable(
     toAddress: text("to_address").notNull(),
     valueWei: text("value_wei").notNull(),
     txHash: text("tx_hash"),
+    status: text("status").default("reserved").notNull(),
+    idempotencyKey: text("idempotency_key"),
+    requestHash: text("request_hash"),
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
   (table) => [
     index("vault_spend_log_item_created_idx").on(table.itemId, table.createdAt),
+    uniqueIndex("vault_spend_log_item_key_uidx").on(
+      table.itemId,
+      table.idempotencyKey
+    ),
   ]
 )
 

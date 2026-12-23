@@ -5,6 +5,7 @@ import {
   type ServerResponse,
   createServer,
 } from "node:http"
+import { BaseError, isAddress, isHex } from "viem"
 import { z } from "zod"
 
 import {
@@ -12,8 +13,13 @@ import {
   type LoginMeta,
   type PublicEnvSecretItem,
   type PublicLoginItem,
+  STALE_RESERVATION_MS,
+  type SettledSpendStatus,
+  type SpendStatus,
   type VaultItemKind,
   type WalletMeta,
+  type WalletSendOutcome,
+  type WalletSendStatus,
   checkWalletPolicy,
   createVaultItemInputSchema,
   decryptVaultSecret,
@@ -23,14 +29,18 @@ import {
   matchesLoginWebsites,
   normalizeWebsiteList,
   patchVaultItemInputSchema,
+  resolveChainRpcUrl,
   signOrSendWalletTransaction,
   signWalletMessage,
   signWalletTypedData,
+  walletNeedsApproval,
+  walletSendHash,
   weiStringSchema,
 } from "@kompyutah/vault"
 
 import { type LeaseStore, createLeaseStore } from "./leases"
 import {
+  type SpendVerdict,
   type VaultRepository,
   countVaultItems,
   toPublicVaultItem,
@@ -47,6 +57,10 @@ const envLeaseSchema = z.object({
   userId: z.string().min(1),
   desktopId: z.string().min(1),
   envNames: z.array(z.string().min(1).max(128)).min(1).max(32),
+  commandDigest: z
+    .string()
+    .regex(/^[0-9a-f]{64}$/, "commandDigest must be a SHA-256 hex digest")
+    .optional(),
   approved: z.boolean().optional(),
 })
 
@@ -59,6 +73,7 @@ const loginLeaseSchema = z.object({
 
 const redeemSchema = z.object({
   desktopId: z.string().min(1),
+  commandDigest: z.string().optional(),
 })
 
 const signMessageSchema = z.object({
@@ -79,13 +94,46 @@ const signTypedDataSchema = z.object({
 const sendTxSchema = z.object({
   userId: z.string().min(1),
   chainId: z.number().int().positive(),
-  to: z.string().min(1),
+  to: z.string().refine((to) => isAddress(to), "Invalid recipient address"),
   valueWei: weiStringSchema.optional(),
-  data: z.string().optional(),
-  rpcUrl: z.string().optional(),
+  data: z
+    .string()
+    .trim()
+    .refine(
+      (data) => data === "" || isHex(data),
+      "Transaction data must be 0x-prefixed hex"
+    )
+    .optional(),
   broadcast: z.boolean().optional(),
   approved: z.boolean().optional(),
+  idempotencyKey: z.string().trim().min(1).max(128),
 })
+
+const SEND_STATUS: Record<SpendStatus, WalletSendStatus> = {
+  reserved: "pending",
+  broadcasting: "unknown",
+  sent: "sent",
+  signed: "signed",
+  failed: "failed",
+}
+
+const SEND_MESSAGES: Record<WalletSendStatus, string> = {
+  sent: "The RPC accepted the transaction. Look up txHash on the chain to see whether it was mined.",
+  signed:
+    "Signed, not broadcast. The value still counts toward the 24h spend limit, because anyone who holds the signed transaction can broadcast it.",
+  pending:
+    "The first attempt with this idempotencyKey is still in progress. Call again with the same arguments to check it.",
+  unknown:
+    "The transaction was handed to the RPC but its acceptance is not confirmed, so it may be on the chain. Do not send it again with a new idempotencyKey until you have looked up txHash on the chain.",
+  failed:
+    "The attempt stopped before broadcast, so nothing was sent. To try again, use a new idempotencyKey.",
+}
+
+const REPLAY_MESSAGE =
+  "This is the recorded result of an earlier identical request. Nothing was signed or sent now, and the vault does not keep signed transactions."
+
+const SECOND_PAYMENT_MESSAGE =
+  " To make a second identical payment on purpose, use a new idempotencyKey."
 
 function sendJson(res: ServerResponse, status: number, body: unknown): void {
   const text = JSON.stringify(body)
@@ -139,6 +187,40 @@ function matchesSearch(
   return item.address.toLowerCase().includes(q)
 }
 
+function checkTypedDataChain(
+  meta: WalletMeta,
+  domain: Record<string, unknown>,
+  types: Record<string, unknown>
+): SpendVerdict {
+  // An explicit EIP712Domain type decides which domain fields are hashed, so a
+  // chainId it does not list is not part of the signature.
+  const domainType = types.EIP712Domain
+  const chainIdIsSigned =
+    domainType === undefined ||
+    (Array.isArray(domainType) &&
+      domainType.some((field) => field?.name === "chainId"))
+  const { chainId } = domain
+  if (
+    !chainIdIsSigned ||
+    !(typeof chainId === "number" || typeof chainId === "string") ||
+    !/^(\d+|0x[0-9a-f]+)$/i.test(String(chainId))
+  ) {
+    return {
+      ok: false,
+      code: "WALLET_CHAIN_NOT_ALLOWED",
+      message: `Typed data must be bound to a chain: set domain.chainId (allowed: ${meta.allowedChains.join(", ")})`,
+    }
+  }
+  return checkWalletPolicy({
+    allowedChains: meta.allowedChains,
+    maxTxValueWei: null,
+    dailySpendLimitWei: null,
+    spentLast24hWei: BigInt(0),
+    chainId: Number(chainId),
+    valueWei: BigInt(0),
+  })
+}
+
 export function createVaultServer(options: {
   repo: VaultRepository
   keyProvider: KeyProvider
@@ -149,9 +231,34 @@ export function createVaultServer(options: {
   const leases = options.leases ?? createLeaseStore()
   const log = options.onLog ?? (() => {})
 
+  // Bookkeeping only: the signature or broadcast already happened, so a failure
+  // here must not be reported as a failed request.
+  async function afterSigning(
+    step: string,
+    run: () => Promise<void>
+  ): Promise<void> {
+    try {
+      await run()
+    } catch (error) {
+      log({
+        event: "vault.wallet.bookkeeping_error",
+        step,
+        message: error instanceof Error ? error.message : "unknown",
+      })
+    }
+  }
+
   return createServer(async (req, res) => {
     const method = req.method ?? "GET"
-    const url = new URL(req.url ?? "/", "http://127.0.0.1")
+    const target = req.url ?? "/"
+    if (!URL.canParse(target, "http://127.0.0.1")) {
+      sendJson(res, 400, {
+        code: "INVALID_INPUT",
+        message: "Invalid request target",
+      })
+      return
+    }
+    const url = new URL(target, "http://127.0.0.1")
     const path = url.pathname
 
     if (method === "GET" && path === "/healthz") {
@@ -423,7 +530,8 @@ export function createVaultServer(options: {
           })
           return
         }
-        const { userId, desktopId, envNames, approved } = parsed.data
+        const { userId, desktopId, envNames, commandDigest, approved } =
+          parsed.data
         const uniqueNames = Array.from(new Set(envNames))
         const rows = await options.repo.getEnvSecretsByNames(
           userId,
@@ -472,6 +580,7 @@ export function createVaultServer(options: {
           desktopId,
           itemIds,
           envNames: uniqueNames,
+          commandDigest,
           secrets,
         })
         await options.repo.touchLastUsed(itemIds)
@@ -550,6 +659,16 @@ export function createVaultServer(options: {
           return
         }
         const payload = leases.redeem(leaseId, parsed.data.desktopId)
+        if (
+          payload?.purpose === "env" &&
+          payload.commandDigest !== parsed.data.commandDigest
+        ) {
+          sendJson(res, 403, {
+            code: "LEASE_COMMAND_MISMATCH",
+            message: "Vault lease was issued for a different command",
+          })
+          return
+        }
         if (!payload) {
           sendJson(res, 404, {
             code: "LEASE_INVALID",
@@ -587,7 +706,10 @@ export function createVaultServer(options: {
             return
           }
           const meta = row.metaJson as WalletMeta
-          if (row.accessPolicy === "approve" && !parsed.data.approved) {
+          if (
+            !parsed.data.approved &&
+            walletNeedsApproval(row.accessPolicy, { kind: "message" })
+          ) {
             sendJson(res, 200, {
               approvalRequired: true,
               address: meta.address,
@@ -609,7 +731,9 @@ export function createVaultServer(options: {
             privateKey: secret.privateKey,
             message: parsed.data.message,
           })
-          await options.repo.touchLastUsed([row.id])
+          await afterSigning("touch", () =>
+            options.repo.touchLastUsed([row.id])
+          )
           log({
             event: "vault.wallet.sign_message",
             userId: parsed.data.userId,
@@ -642,7 +766,22 @@ export function createVaultServer(options: {
             return
           }
           const meta = row.metaJson as WalletMeta
-          if (row.accessPolicy === "approve" && !parsed.data.approved) {
+          const chainPolicy = checkTypedDataChain(
+            meta,
+            parsed.data.domain,
+            parsed.data.types
+          )
+          if (!chainPolicy.ok) {
+            sendJson(res, 403, {
+              code: chainPolicy.code,
+              message: chainPolicy.message,
+            })
+            return
+          }
+          if (
+            !parsed.data.approved &&
+            walletNeedsApproval(row.accessPolicy, { kind: "typed_data" })
+          ) {
             sendJson(res, 200, {
               approvalRequired: true,
               address: meta.address,
@@ -667,7 +806,9 @@ export function createVaultServer(options: {
             primaryType: parsed.data.primaryType,
             message: parsed.data.message,
           })
-          await options.repo.touchLastUsed([row.id])
+          await afterSigning("touch", () =>
+            options.repo.touchLastUsed([row.id])
+          )
           log({
             event: "vault.wallet.sign_typed_data",
             userId: parsed.data.userId,
@@ -703,85 +844,206 @@ export function createVaultServer(options: {
         const valueWei = parsed.data.valueWei
           ? BigInt(parsed.data.valueWei)
           : BigInt(0)
-        const spentLast24hWei = await options.repo.sumSpendSince(
-          row.id,
-          new Date(Date.now() - DAY_MS)
+        if (!resolveChainRpcUrl(parsed.data.chainId)) {
+          sendJson(res, 400, {
+            code: "INVALID_INPUT",
+            message: `No RPC URL configured for chain ${parsed.data.chainId}`,
+          })
+          return
+        }
+        const needsApproval =
+          !parsed.data.approved &&
+          walletNeedsApproval(row.accessPolicy, {
+            kind: "transaction",
+            data: parsed.data.data,
+          })
+        const { idempotencyKey } = parsed.data
+        const spendId = randomUUID()
+        const requestHash = walletSendHash({ ...parsed.data, itemId: row.id })
+        const reservation = await options.repo.reserveSpend(
+          {
+            id: spendId,
+            itemId: row.id,
+            userId: parsed.data.userId,
+            chainId: parsed.data.chainId,
+            toAddress: parsed.data.to,
+            valueWei: valueWei.toString(),
+            idempotencyKey,
+            requestHash,
+          },
+          new Date(Date.now() - DAY_MS),
+          (spentLast24hWei) => {
+            const policy = checkWalletPolicy({
+              allowedChains: meta.allowedChains,
+              maxTxValueWei: meta.maxTxValueWei,
+              dailySpendLimitWei: meta.dailySpendLimitWei,
+              spentLast24hWei,
+              chainId: parsed.data.chainId,
+              valueWei,
+            })
+            if (policy.ok && needsApproval) {
+              return {
+                ok: false,
+                code: "APPROVAL_REQUIRED",
+                message: "Approval required",
+              }
+            }
+            return policy
+          }
         )
-        const policy = checkWalletPolicy({
-          allowedChains: meta.allowedChains,
-          maxTxValueWei: meta.maxTxValueWei,
-          dailySpendLimitWei: meta.dailySpendLimitWei,
-          spentLast24hWei,
-          chainId: parsed.data.chainId,
-          valueWei,
-        })
-        if (!policy.ok) {
-          sendJson(res, 403, {
-            code: policy.code,
-            message: policy.message,
+        if (reservation.kind === "refused") {
+          if (reservation.code === "APPROVAL_REQUIRED") {
+            sendJson(res, 200, {
+              approvalRequired: true,
+              address: meta.address,
+              label: row.label,
+            })
+            return
+          }
+          sendJson(res, reservation.code === "NOT_FOUND" ? 404 : 403, {
+            code: reservation.code,
+            message: reservation.message,
           })
           return
         }
-        if (row.accessPolicy === "approve" && !parsed.data.approved) {
+        if (reservation.kind === "existing") {
+          const { entry } = reservation
+          if (entry.requestHash !== requestHash) {
+            sendJson(res, 409, {
+              code: "WALLET_IDEMPOTENCY_KEY_REUSED",
+              message:
+                "This idempotencyKey already belongs to a different transaction. Nothing was signed. Use a new key.",
+            })
+            return
+          }
+          const abandoned =
+            entry.status === "reserved" &&
+            Date.now() - entry.createdAt.getTime() > STALE_RESERVATION_MS &&
+            (await options.repo.advanceSpend(entry.id, "failed"))
+          const status = SEND_STATUS[abandoned ? "failed" : entry.status]
           sendJson(res, 200, {
-            approvalRequired: true,
-            address: meta.address,
-            label: row.label,
-          })
+            approvalRequired: false,
+            status,
+            replayed: true,
+            idempotencyKey,
+            from: meta.address,
+            nonce: null,
+            txHash: entry.txHash,
+            signedTransaction: null,
+            message: `${SEND_MESSAGES[status]} ${REPLAY_MESSAGE}${status === "sent" || status === "signed" ? SECOND_PAYMENT_MESSAGE : ""}`,
+          } satisfies WalletSendOutcome)
           return
         }
-        const secret = await decryptVaultSecret<{
-          kind: "wallet"
-          privateKey: `0x${string}`
-        }>({
-          userId: parsed.data.userId,
-          itemId: row.id,
-          kind: "wallet",
-          blob: row.blob,
-          keyProvider: options.keyProvider,
-        })
-        const tx = await signOrSendWalletTransaction({
-          privateKey: secret.privateKey,
-          chainId: parsed.data.chainId,
-          to: parsed.data.to,
-          valueWei: parsed.data.valueWei,
-          data: parsed.data.data,
-          rpcUrl: parsed.data.rpcUrl,
-          broadcast: parsed.data.broadcast,
-        })
-        await options.repo.recordSpend({
-          id: randomUUID(),
-          itemId: row.id,
-          userId: parsed.data.userId,
-          chainId: parsed.data.chainId,
-          toAddress: parsed.data.to,
-          valueWei: valueWei.toString(),
-          txHash: tx.txHash,
-        })
-        await options.repo.touchLastUsed([row.id])
-        log({
-          event: "vault.wallet.tx",
-          userId: parsed.data.userId,
-          itemId,
-          chainId: parsed.data.chainId,
-          txHash: tx.txHash,
-        })
-        sendJson(res, 200, {
-          approvalRequired: false,
-          from: tx.from,
-          nonce: tx.nonce,
-          txHash: tx.txHash,
-          signedTransaction: tx.signedTransaction,
-        })
+        let broadcastHash = null as `0x${string}` | null
+        const settle = async (status: SettledSpendStatus, txHash?: string) => {
+          if (!(await options.repo.advanceSpend(spendId, status, txHash))) {
+            throw new Error(`Spend ${spendId} cannot become ${status}`)
+          }
+        }
+        try {
+          const secret = await decryptVaultSecret<{
+            kind: "wallet"
+            privateKey: `0x${string}`
+          }>({
+            userId: parsed.data.userId,
+            itemId: row.id,
+            kind: "wallet",
+            blob: row.blob,
+            keyProvider: options.keyProvider,
+          })
+          const tx = await signOrSendWalletTransaction({
+            privateKey: secret.privateKey,
+            chainId: parsed.data.chainId,
+            to: parsed.data.to,
+            valueWei: parsed.data.valueWei,
+            data: parsed.data.data,
+            broadcast: parsed.data.broadcast,
+            onBroadcast: async (txHash) => {
+              await settle("broadcasting", txHash)
+              broadcastHash = txHash
+            },
+          })
+          const status = tx.txHash ? "sent" : "signed"
+          if (status === "signed") await settle("signed")
+          else await afterSigning("settle", () => settle("sent"))
+          await afterSigning("touch", () =>
+            options.repo.touchLastUsed([row.id])
+          )
+          log({
+            event: "vault.wallet.tx",
+            userId: parsed.data.userId,
+            itemId,
+            chainId: parsed.data.chainId,
+            status,
+            txHash: tx.txHash,
+          })
+          sendJson(res, 200, {
+            approvalRequired: false,
+            status,
+            replayed: false,
+            idempotencyKey,
+            from: tx.from,
+            nonce: tx.nonce,
+            txHash: tx.txHash,
+            signedTransaction: tx.signedTransaction,
+            message: SEND_MESSAGES[status],
+          } satisfies WalletSendOutcome)
+        } catch (error) {
+          const reason =
+            error instanceof BaseError
+              ? error.shortMessage
+              : "Vault internal error"
+          log({
+            event: "vault.wallet.tx_error",
+            userId: parsed.data.userId,
+            itemId,
+            chainId: parsed.data.chainId,
+            txHash: broadcastHash,
+            message:
+              error instanceof Error && !(error instanceof BaseError)
+                ? error.message
+                : reason,
+          })
+          if (broadcastHash) {
+            sendJson(res, 200, {
+              approvalRequired: false,
+              status: "unknown",
+              replayed: false,
+              idempotencyKey,
+              from: meta.address,
+              nonce: null,
+              txHash: broadcastHash,
+              signedTransaction: null,
+              message: `${SEND_MESSAGES.unknown} Broadcast error: ${reason}`,
+            } satisfies WalletSendOutcome)
+            return
+          }
+          await afterSigning("release", () => settle("failed"))
+          sendJson(res, 500, {
+            code: "WALLET_SEND_FAILED",
+            message: `${SEND_MESSAGES.failed} Reason: ${reason}`,
+          })
+        }
         return
       }
 
       sendJson(res, 404, { code: "NOT_FOUND", message: "Route not found" })
     } catch (error) {
-      const message =
-        error instanceof Error ? error.message : "Vault internal error"
-      log({ event: "vault.error", path, method, message })
-      sendJson(res, 500, { code: "VAULT_INTERNAL_ERROR", message })
+      log({
+        event: "vault.error",
+        path,
+        method,
+        message:
+          error instanceof Error ? error.message : "Vault internal error",
+      })
+      // viem's full message includes the RPC URL, which can hold an API key.
+      sendJson(res, 500, {
+        code: "VAULT_INTERNAL_ERROR",
+        message:
+          error instanceof BaseError
+            ? error.shortMessage
+            : "Vault internal error",
+      })
     }
   })
 }

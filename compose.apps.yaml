@@ -128,3 +128,23 @@ services:
         condition: service_healthy
       nats:
         condition: service_healthy
+
+  vault:
+    profiles: ["vault"]
+    image: kompyutah-vault:local
+    build:
+      context: .
+      dockerfile: apps/vault/Dockerfile
+    environment:
+      DATABASE_URL: postgres://kompyutah:kompyutah@postgres:5432/kompyutah
+      BETTER_AUTH_URL: http://127.0.0.1:3000
+      BETTER_AUTH_SECRET: replace-with-openssl-rand-base64-32
+      VAULT_PORT: "3012"
+      VAULT_SERVICE_TOKEN: ${VAULT_SERVICE_TOKEN:-}
+      VAULT_MASTER_KEY: ${VAULT_MASTER_KEY:-}
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully

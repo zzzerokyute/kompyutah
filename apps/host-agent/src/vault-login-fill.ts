@@ -1,3 +1,9 @@
+import {
+  type RedeemedLease,
+  matchesLoginWebsites,
+  redactSecrets,
+} from "@kompyutah/vault"
+
 const ENSURE_BROWSER_CMD = "/usr/local/bin/kompyutah-ensure-browser"
 
 function shellQuote(value: string): string {
@@ -49,6 +55,7 @@ try {
   })
 
   const expression = \`(() => {
+    if (location.origin !== \${JSON.stringify(new URL(input.expectedUrl).origin)}) return "page-mismatch";
     const data = \${JSON.stringify({ username: input.username, password: input.password, submit: Boolean(input.submit) })};
     const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
     const fill = (el, val) => {
@@ -76,12 +83,10 @@ try {
     if (!user) {
       user = userSelectors.map((s) => document.querySelector(s)).find(Boolean) || null;
     }
-    let filledAny = false;
-    if (data.username && user) filledAny = fill(user, data.username) || filledAny;
-    if (data.password && pass) filledAny = fill(pass, data.password) || filledAny;
-    if (!filledAny) return "no-field";
+    const typedUser = Boolean(data.username) && fill(user, data.username);
+    if (!fill(pass, data.password)) return typedUser ? "username-only" : "no-field";
     if (data.submit) {
-      const form = pass?.form || user?.form;
+      const form = pass.form || user?.form;
       if (form && typeof form.requestSubmit === "function") form.requestSubmit();
       else if (form) form.submit();
     }
@@ -99,7 +104,7 @@ try {
     ws.send(JSON.stringify({ id: 1, method: "Runtime.evaluate", params: { expression, returnByValue: true } }))
   })
   ws.close()
-  finish(status === "filled" ? "filled" : "no-field")
+  finish(["filled", "username-only", "page-mismatch", "no-field"].includes(status) ? status : "failed")
 } catch {
   finish("failed")
 }
@@ -110,5 +115,95 @@ export function buildReadActiveUrlCommand(): string {
 }
 
 export function buildFillLoginCommand(): string {
-  return `${ENSURE_BROWSER_CMD} && node --input-type=module -e ${shellQuote(FILL_LOGIN_SCRIPT)}`
+  return `node --input-type=module -e ${shellQuote(FILL_LOGIN_SCRIPT)}`
+}
+
+const PREPARE_TIMEOUT_MS = 10_000
+const FILL_TIMEOUT_MS = 20_000
+
+const FILL_FAILURES: Record<string, string> = {
+  "page-mismatch":
+    "The page changed before the login was typed. Nothing was typed.",
+  "no-field":
+    "No username or password field was found on the page. Nothing was typed.",
+  "username-only":
+    "Only the username was typed. The page has no password field. Continue to the password step, then fill the login again.",
+}
+
+const FILL_UNKNOWN =
+  "The login fill did not finish. Check the page before you try again."
+
+type CommandResult = { stdout: string; stderr: string; exitCode: number }
+
+export type LoginFillTimings = {
+  prepareMs: number
+  redeemMs: number | null
+  fillMs: number | null
+}
+
+export async function fillVaultLogin(input: {
+  run(
+    command: string,
+    options: { timeoutMs: number; stdin?: string }
+  ): Promise<CommandResult>
+  redeem(): Promise<RedeemedLease>
+  submit: boolean
+  onTimings(timings: LoginFillTimings): void
+}): Promise<CommandResult> {
+  const timings: LoginFillTimings = {
+    prepareMs: 0,
+    redeemMs: null,
+    fillMs: null,
+  }
+  let mark = performance.now()
+  const lap = () => {
+    const since = mark
+    mark = performance.now()
+    return Math.round(mark - since)
+  }
+  const refuse = (stderr: string) => ({ stdout: "", stderr, exitCode: 1 })
+
+  try {
+    const page = await input.run(buildReadActiveUrlCommand(), {
+      timeoutMs: PREPARE_TIMEOUT_MS,
+    })
+    timings.prepareMs = lap()
+    const activeUrl = page.stdout.trim()
+    if (page.exitCode !== 0 || !activeUrl) {
+      return refuse(
+        "Could not read the active browser page. The login was not used."
+      )
+    }
+
+    const login = await input.redeem()
+    timings.redeemMs = lap()
+    if (login.purpose !== "login") {
+      throw new Error("Vault lease purpose mismatch for login fill")
+    }
+    const match = matchesLoginWebsites(activeUrl, login.websites)
+    if (!match.ok) return refuse(match.reason)
+
+    const filled = await input.run(buildFillLoginCommand(), {
+      timeoutMs: FILL_TIMEOUT_MS,
+      stdin: JSON.stringify({
+        expectedUrl: activeUrl,
+        username: login.username,
+        password: login.password,
+        submit: input.submit,
+      }),
+    })
+    timings.fillMs = lap()
+    const redactions = [{ name: "PASSWORD", value: login.password }]
+    if (filled.exitCode === 0) {
+      return {
+        stdout: redactSecrets(match.host, redactions),
+        stderr: "filled",
+        exitCode: 0,
+      }
+    }
+    const token = filled.stderr.trim().split(/\s+/).at(-1) ?? ""
+    return refuse(FILL_FAILURES[token] ?? FILL_UNKNOWN)
+  } finally {
+    input.onTimings(timings)
+  }
 }

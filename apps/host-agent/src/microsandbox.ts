@@ -143,7 +143,8 @@ export async function answerMicrosandbox(
       let envs = request.envs ? { ...request.envs } : undefined
       const secretsToRedact: Array<{ name: string; value: string }> = []
       if (request.vaultLeaseId) {
-        const { createVaultClient } = await import("@kompyutah/vault")
+        const { commandDigest, createVaultClient } =
+          await import("@kompyutah/vault")
         const vaultUrl = process.env.VAULT_SERVICE_URL?.trim()
         const vaultToken = process.env.VAULT_SERVICE_TOKEN?.trim()
         if (!vaultUrl || !vaultToken) {
@@ -154,7 +155,8 @@ export async function answerMicrosandbox(
         const vault = createVaultClient({ url: vaultUrl, token: vaultToken })
         const redeemed = await vault.redeemLease(
           request.vaultLeaseId,
-          request.desktopId
+          request.desktopId,
+          commandDigest(request.command)
         )
         if (redeemed.purpose !== "env") {
           throw new Error("Vault lease purpose mismatch for shell execution")
@@ -187,10 +189,8 @@ export async function answerMicrosandbox(
       })
     }
     case "vault-fill-login": {
-      const { createVaultClient, matchesLoginWebsites, redactSecrets } =
-        await import("@kompyutah/vault")
-      const { buildFillLoginCommand, buildReadActiveUrlCommand } =
-        await import("./vault-login-fill")
+      const { createVaultClient } = await import("@kompyutah/vault")
+      const { fillVaultLogin } = await import("./vault-login-fill")
       const vaultUrl = process.env.VAULT_SERVICE_URL?.trim()
       const vaultToken = process.env.VAULT_SERVICE_TOKEN?.trim()
       if (!vaultUrl || !vaultToken) {
@@ -198,46 +198,28 @@ export async function answerMicrosandbox(
           "Vault service is not configured on host-agent (set VAULT_SERVICE_URL and VAULT_SERVICE_TOKEN)"
         )
       }
-      const urlResult = await guest.run(
-        sandboxId,
-        buildReadActiveUrlCommand(),
-        { desktopId: request.desktopId, timeoutMs: 15_000 }
-      )
-      const activeUrl = urlResult.stdout.trim()
       const vault = createVaultClient({ url: vaultUrl, token: vaultToken })
-      const redeemed = await vault.redeemLease(
-        request.vaultLeaseId,
-        request.desktopId
-      )
-      if (redeemed.purpose !== "login") {
-        throw new Error("Vault lease purpose mismatch for login fill")
-      }
-      const match = matchesLoginWebsites(activeUrl, redeemed.websites)
-      if (!match.ok) {
-        const phase = await guest.observe(sandboxId)
-        return replyFor(sandboxId, phase, {
-          stdout: "",
-          stderr: match.reason,
-          exitCode: 1,
-        })
-      }
-      const fillResult = await guest.run(sandboxId, buildFillLoginCommand(), {
-        desktopId: request.desktopId,
-        stdin: JSON.stringify({
-          expectedUrl: activeUrl,
-          username: redeemed.username,
-          password: redeemed.password,
-          submit: Boolean(request.submit),
-        }),
-        timeoutMs: 20_000,
+      const filled = await fillVaultLogin({
+        run: (command, options) =>
+          guest.run(sandboxId, command, {
+            desktopId: request.desktopId,
+            ...options,
+          }),
+        redeem: () =>
+          vault.redeemLease(request.vaultLeaseId, request.desktopId),
+        submit: Boolean(request.submit),
+        onTimings: (timings) => {
+          console.log(
+            JSON.stringify({
+              event: "vault_login_fill",
+              desktopId: request.desktopId,
+              ...timings,
+            })
+          )
+        },
       })
       const phase = await guest.observe(sandboxId)
-      const redactions = [{ name: "PASSWORD", value: redeemed.password }]
-      return replyFor(sandboxId, phase, {
-        stdout: redactSecrets(match.host, redactions),
-        stderr: redactSecrets(fillResult.stderr, redactions),
-        exitCode: fillResult.exitCode,
-      })
+      return replyFor(sandboxId, phase, filled)
     }
     case "screenshot": {
       const png = await guest.screenshot(sandboxId, request.desktopId)

@@ -186,7 +186,7 @@ export const billingRoutes = new Elysia({ prefix: "/billing" })
         scope.kind === "organization"
           ? await resolveOrgEntitlement(scope.referenceId, {
               fresh,
-              grants: scopeGrants,
+              grants: fresh ? undefined : scopeGrants,
               memberCount: orgMemberCount,
             })
           : null

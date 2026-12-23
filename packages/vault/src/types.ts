@@ -179,12 +179,33 @@ export type VaultListResponse = {
   counts: VaultItemCounts
 }
 
+export type WalletSendStatus =
+  | "sent"
+  | "signed"
+  | "pending"
+  | "unknown"
+  | "failed"
+
+/** What the vault recorded for one idempotency key. `replayed` means this request did not sign or broadcast. */
+export type WalletSendOutcome = {
+  approvalRequired: false
+  status: WalletSendStatus
+  replayed: boolean
+  idempotencyKey: string
+  from: `0x${string}`
+  nonce: number | null
+  txHash: string | null
+  signedTransaction: `0x${string}` | null
+  message: string
+}
+
 export type RedeemedEnvLease = {
   purpose: "env"
   userId: string
   desktopId: string
   itemIds: string[]
   envNames: string[]
+  commandDigest?: string
   secrets: Record<string, string>
 }
 

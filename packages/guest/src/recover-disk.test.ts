@@ -32,16 +32,60 @@ test("filesystem layout parks a disk and restore puts the same bytes back", asyn
     const recovered = await layout.dropHold("desk-1")
     assert.equal(await layout.readState("desk-1"), "user-data")
     await assert.rejects(() => readFile(join(live, "upper.ext4.empty")))
-    assert.ok(recovered)
-    assert.match(recovered ?? "", /\/recovered\/desk-1-/)
+    assert.equal(recovered, null)
     assert.equal(
-      await readFile(
-        join(recovered ?? "", "jobs-v1", "x", "output.jsonl"),
-        "utf8"
-      ),
+      await readFile(join(live, "jobs-v1", "x", "output.jsonl"), "utf8"),
       "agent-output\n"
     )
+    await assert.rejects(() => stat(join(root, "sandboxes", "desk-1.empty")))
     await assert.rejects(() => stat(join(root, "sandboxes", "desk-1.hold")))
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test("disk recovery keeps the owned disk chain written after a checkpoint", async () => {
+  const root = await mkdtemp(join(tmpdir(), "msb-disk-chain-"))
+  try {
+    const layout = createFilesystemDiskLayout(root)
+    const live = join(root, "sandboxes", "desk-1")
+    await mkdir(join(live, "layers"), { recursive: true })
+    await writeFile(join(live, "upper.ext4"), "checkpoint-base")
+    await writeFile(join(live, "root-disk.json"), '{"head":"layer-2"}')
+    await writeFile(join(live, "layers", "layer.qcow2"), "writes-after-checkpoint")
+    assert.equal(await layout.readState("desk-1"), "user-data")
+    await layout.park("desk-1")
+    await mkdir(live, { recursive: true })
+    await writeFile(join(live, "upper.ext4"), "empty")
+    await writeFile(join(live, "root-disk.json"), '{"head":"fresh"}')
+    await layout.restore("desk-1")
+    assert.equal(
+      await readFile(join(live, "upper.ext4"), "utf8"),
+      "checkpoint-base"
+    )
+    assert.equal(
+      await readFile(join(live, "root-disk.json"), "utf8"),
+      '{"head":"layer-2"}'
+    )
+    assert.equal(
+      await readFile(join(live, "layers", "layer.qcow2"), "utf8"),
+      "writes-after-checkpoint"
+    )
+    await layout.dropHold("desk-1")
+    assert.equal(await layout.readState("desk-1"), "user-data")
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test("a sandbox directory that only has a disk chain is still user data", async () => {
+  const root = await mkdtemp(join(tmpdir(), "msb-disk-only-chain-"))
+  try {
+    const layout = createFilesystemDiskLayout(root)
+    const live = join(root, "sandboxes", "desk-1")
+    await mkdir(live, { recursive: true })
+    await writeFile(join(live, "layer.qcow2"), "writes-after-checkpoint")
+    assert.equal(await layout.readState("desk-1"), "user-data")
   } finally {
     await rm(root, { recursive: true, force: true })
   }

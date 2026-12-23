@@ -180,7 +180,7 @@ function KompCard({ komp, cardCents, busy, onSent }: KompCheckoutProps) {
     gas: gas.data?.value,
   })
   const working = kompPayBusy(pay)
-  const step = progress(pay)
+  const step = pay.status === "sent" && !busy ? null : progress(pay)
   const connecting =
     account.status === "connecting" || account.status === "reconnecting"
 

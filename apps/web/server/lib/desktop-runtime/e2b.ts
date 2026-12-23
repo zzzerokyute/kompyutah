@@ -63,27 +63,27 @@ export const e2bDesktopRuntime: DesktopRuntime = {
     wrap(() => resumeSandbox(sandboxId, timeoutSeconds)),
   pause: (sandboxId) => wrap(() => pauseSandbox(sandboxId)),
   kill: (sandboxId) => wrap(() => killSandbox(sandboxId)),
-  upgrade: async () => {
-    throw new DesktopRuntimeError(
-      "Desktop image upgrade is only supported on microsandbox desktops.",
-      501,
-      "DESKTOP_UPGRADE_UNSUPPORTED"
-    )
-  },
   vncUrl: (sandboxId, domain, options) =>
     buildVncUrl(sandboxId, domain, options),
   snapshot: (sandboxId, options) =>
     wrap(() => createSandboxSnapshot(sandboxId, options)),
   deleteSnapshot: (snapshotId) => wrap(() => deleteSandboxSnapshot(snapshotId)),
   run: (sandboxId, command, options) =>
-    wrap(() =>
-      options?.stdin === undefined
+    wrap(async () => {
+      if (options?.vaultLeaseId !== undefined) {
+        throw new DesktopRuntimeError(
+          "Vault secrets are only supported on microsandbox desktops.",
+          501,
+          "VAULT_SECRETS_UNSUPPORTED"
+        )
+      }
+      return options?.stdin === undefined
         ? runSandboxCommand(sandboxId, command, options)
         : runSandboxCommandWithStdin(sandboxId, command, options.stdin, {
             timeoutMs: options.timeoutMs,
             envs: options.envs,
           })
-    ),
+    }),
   readFile: (sandboxId, path) => wrap(() => readSandboxFile(sandboxId, path)),
   writeFile: (sandboxId, path, content) =>
     wrap(() => writeSandboxFile(sandboxId, path, content)),

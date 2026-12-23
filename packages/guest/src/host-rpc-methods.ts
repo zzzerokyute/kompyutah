@@ -234,11 +234,11 @@ export function createHostRpcMethods(input: {
         message: reply.stderr || reply.stdout || "Login fill completed",
       }
     },
-    async readFile(sandboxId, path) {
-      const desktopId = await input.desktopIdForSandbox(sandboxId)
+    async readFile(sandboxId, path, desktopId) {
+      const id = desktopId ?? (await input.desktopIdForSandbox(sandboxId))
       const reply = await ask({
         commandId: randomUUID(),
-        desktopId,
+        desktopId: id,
         sandboxId,
         action: "read-file",
         path,

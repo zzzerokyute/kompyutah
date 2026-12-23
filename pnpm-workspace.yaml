@@ -31,6 +31,9 @@ minimumReleaseAgeExclude:
 overrides:
   burner-connector>viem: ^2.58.14
   css-what@>=2.0.0 <8.1.0: ^8.1.0
+  # Every CommonJS release has GHSA-qr28-fpjm-wq7f, and the fix (0.5.1) is ESM only.
+  # query-string 7 cannot call an ESM decode-uri-component, so parse() throws. No
+  # installed package loads query-string: @walletconnect/utils only declares it.
   decode-uri-component@<=0.5.0: ^0.5.1
   esbuild@<=0.24.2: ^0.25.0
   minimatch@>=11.0.6 <=11.0.9: ">=11.0.10"

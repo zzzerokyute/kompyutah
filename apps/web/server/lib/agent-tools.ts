@@ -6,6 +6,135 @@ export function shellQuote(value: string): string {
   return `'${value.replace(/'/g, `'\\''`)}'`
 }
 
+export function resolveDesktopPathExpr(
+  path: string | undefined,
+  fallback: string
+): string {
+  if (!path) return fallback
+  if (path === "~") return "$HOME"
+  if (path.startsWith("~/")) return `$HOME/${shellQuote(path.slice(2))}`
+  if (path.startsWith("/")) return shellQuote(path)
+  return `$HOME/workspace/${shellQuote(path)}`
+}
+
+// xclip -i forks a selection holder that inherits stdout and stderr, so the
+// exec only ends once both are redirected.
+export function buildClipboardSetCommand(text: string): string {
+  const encoded = shellQuote(Buffer.from(text, "utf8").toString("base64"))
+  return `printf '%s' ${encoded} | base64 -d | DISPLAY=:99 xclip -i -selection clipboard >/dev/null 2>&1`
+}
+
+const URL_TARGET = /^(?:[a-z][a-z0-9+.-]*:\/\/|(?:about|mailto|tel):)/i
+
+function openTargetPath(target: string): string | null {
+  if (!URL_TARGET.test(target)) return target
+  if (!/^file:/i.test(target)) return null
+  try {
+    return decodeURIComponent(new URL(target).pathname)
+  } catch {
+    return target
+  }
+}
+
+export function buildOpenCommand(target: string): string {
+  const path = openTargetPath(target)
+  if (path === null) {
+    return `DISPLAY=:99 setsid -f xdg-open ${shellQuote(target)} >/dev/null 2>&1`
+  }
+  return [
+    `target=${resolveDesktopPathExpr(path, "$HOME")}`,
+    `if [ ! -e "$target" ]; then echo "No such file or directory: $target" >&2; exit 1; fi`,
+    `DISPLAY=:99 setsid -f xdg-open "$target" >/dev/null 2>&1`,
+  ].join("\n")
+}
+
+export function openAuditSummary(target: string): string {
+  if (!URL_TARGET.test(target)) return `open ${truncatePreview(target, 200)}`
+  if (!URL.canParse(target)) return "open url"
+  const { protocol, host, pathname } = new URL(target)
+  const place = host ? `//${host}` : ""
+  return `open ${truncatePreview(`${protocol}${place}${pathname}`, 200)}`
+}
+
+const BROWSER_WARMUP_MS = 30_000
+
+export async function warmBrowser(
+  run: (command: string, timeoutMs: number) => Promise<{ exitCode: number }>
+): Promise<string | null> {
+  const ready = await run(ENSURE_BROWSER_CMD, BROWSER_WARMUP_MS).then(
+    (result) => result.exitCode === 0,
+    () => false
+  )
+  return ready
+    ? null
+    : "The desktop browser did not become ready in time. Nothing was filled and no approval was used. Check the desktop, then call this tool again with the same arguments."
+}
+
+export type WindowAction = "list" | "focus" | "minimize" | "maximize" | "close"
+
+export function buildWindowCommand(
+  action: WindowAction,
+  windowId?: string,
+  title?: string
+): string {
+  if (action === "list") return "DISPLAY=:99 wmctrl -l -p"
+  if (windowId) {
+    const id = shellQuote(windowId)
+    switch (action) {
+      case "focus":
+        return `DISPLAY=:99 wmctrl -i -a ${id}`
+      case "minimize":
+        return `DISPLAY=:99 xdotool windowminimize ${id}`
+      case "maximize":
+        return `DISPLAY=:99 wmctrl -i -r ${id} -b add,maximized_vert,maximized_horz`
+      case "close":
+        return `DISPLAY=:99 wmctrl -i -c ${id}`
+    }
+  }
+  const name = shellQuote(title ?? "")
+  switch (action) {
+    case "focus":
+      return `DISPLAY=:99 wmctrl -a ${name}`
+    case "minimize":
+      return `DISPLAY=:99 xdotool search --name ${name} windowminimize`
+    case "maximize":
+      return `DISPLAY=:99 wmctrl -r ${name} -b add,maximized_vert,maximized_horz`
+    case "close":
+      return `DISPLAY=:99 wmctrl -c ${name}`
+  }
+}
+
+export type FindKind = "content" | "files"
+
+export function buildFindCommand(input: {
+  query: string
+  kind: FindKind
+  maxResults: number
+  targetExpr: string
+}): string {
+  const query = shellQuote(input.query)
+  return input.kind === "files"
+    ? `"$(command -v fd || command -v fdfind)" --max-results ${input.maxResults} -- ${query} ${input.targetExpr}`
+    : `rg -n --max-count ${input.maxResults} --max-columns 400 --max-columns-preview -- ${query} ${input.targetExpr}`
+}
+
+export function findSucceeded(
+  kind: FindKind,
+  result: { exitCode: number; stdout: string; stderr: string }
+): boolean {
+  if (result.exitCode === 0) return true
+  if (kind !== "content") return false
+  if (result.exitCode === 1) return !result.stderr
+  return result.exitCode === 2 && result.stdout.trim().length > 0
+}
+
+export function formatFindOutput(stdout: string, maxResults: number): string {
+  const lines = stdout.split("\n").filter((line) => line.length > 0)
+  if (lines.length === 0) return "No matches found."
+  if (lines.length <= maxResults) return lines.join("\n")
+  return `${lines.slice(0, maxResults).join("\n")}\n(${lines.length - maxResults} more results not shown. Narrow the query or path.)`
+}
+
 const DISALLOWED_PKG_MANAGER_PATTERN =
   /(?:^|[;&|\n]\s*)(?:sudo\s+)?(apt(?:-get)?|dpkg|brew|nvm|fnm|volta)(?=$|[\s;&|])/i
 

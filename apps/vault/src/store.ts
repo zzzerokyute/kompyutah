@@ -1,13 +1,16 @@
-import { and, desc, eq, gte, inArray, sql } from "drizzle-orm"
+import { and, desc, eq, gte, inArray, ne, sql } from "drizzle-orm"
 
 import { db } from "@kompyutah/db"
-import { vaultItem, vaultSpendLog } from "@kompyutah/db/schema"
-import type {
-  EnvSecretMeta,
-  LoginMeta,
-  VaultAccessPolicy,
-  VaultItemKind,
-  WalletMeta,
+import { user, vaultItem, vaultSpendLog } from "@kompyutah/db/schema"
+import {
+  type EnvSecretMeta,
+  type LoginMeta,
+  SPEND_PREDECESSOR,
+  type SpendStatus,
+  UNCOUNTED_SPEND_STATUS,
+  type VaultAccessPolicy,
+  type VaultItemKind,
+  type WalletMeta,
 } from "@kompyutah/vault"
 
 import type { StoredVaultItem, VaultRepository } from "./repo"
@@ -85,6 +88,11 @@ export function createDrizzleVaultRepository(): VaultRepository {
     async createWithCap(record, maxItems) {
       try {
         return await db.transaction(async (tx) => {
+          await tx
+            .select({ id: user.id })
+            .from(user)
+            .where(eq(user.id, record.userId))
+            .for("no key update")
           const [countRow] = await tx
             .select({ count: sql<number>`count(*)::int` })
             .from(vaultItem)
@@ -164,24 +172,80 @@ export function createDrizzleVaultRepository(): VaultRepository {
         .set({ lastUsedAt: new Date() })
         .where(inArray(vaultItem.id, [...ids]))
     },
-    async recordSpend(entry) {
-      await db.insert(vaultSpendLog).values(entry)
+    async reserveSpend(entry, since, authorize) {
+      return db.transaction(async (tx) => {
+        const [locked] = await tx
+          .select({ id: vaultItem.id })
+          .from(vaultItem)
+          .where(
+            and(
+              eq(vaultItem.id, entry.itemId),
+              eq(vaultItem.userId, entry.userId)
+            )
+          )
+          .for("update")
+        if (!locked) {
+          return {
+            kind: "refused",
+            code: "NOT_FOUND",
+            message: "Wallet item not found",
+          }
+        }
+        const [existing] = await tx
+          .select()
+          .from(vaultSpendLog)
+          .where(
+            and(
+              eq(vaultSpendLog.itemId, entry.itemId),
+              eq(vaultSpendLog.idempotencyKey, entry.idempotencyKey)
+            )
+          )
+        if (existing) {
+          return {
+            kind: "existing",
+            entry: { ...existing, status: existing.status as SpendStatus },
+          }
+        }
+        const rows = await tx
+          .select({ valueWei: vaultSpendLog.valueWei })
+          .from(vaultSpendLog)
+          .where(
+            and(
+              eq(vaultSpendLog.itemId, entry.itemId),
+              gte(vaultSpendLog.createdAt, since),
+              ne(vaultSpendLog.status, UNCOUNTED_SPEND_STATUS)
+            )
+          )
+        let spentWei = BigInt(0)
+        for (const row of rows) {
+          spentWei += BigInt(row.valueWei)
+        }
+        const verdict = authorize(spentWei)
+        if (!verdict.ok) {
+          return {
+            kind: "refused",
+            code: verdict.code,
+            message: verdict.message,
+          }
+        }
+        await tx
+          .insert(vaultSpendLog)
+          .values({ ...entry, status: "reserved", createdAt: new Date() })
+        return { kind: "reserved" }
+      })
     },
-    async sumSpendSince(itemId, since) {
-      const rows = await db
-        .select({ valueWei: vaultSpendLog.valueWei })
-        .from(vaultSpendLog)
+    async advanceSpend(id, next, txHash) {
+      const advanced = await db
+        .update(vaultSpendLog)
+        .set({ status: next, ...(txHash ? { txHash } : {}) })
         .where(
           and(
-            eq(vaultSpendLog.itemId, itemId),
-            gte(vaultSpendLog.createdAt, since)
+            eq(vaultSpendLog.id, id),
+            eq(vaultSpendLog.status, SPEND_PREDECESSOR[next])
           )
         )
-      let total = BigInt(0)
-      for (const row of rows) {
-        total += BigInt(row.valueWei)
-      }
-      return total
+        .returning({ id: vaultSpendLog.id })
+      return advanced.length > 0
     },
   }
 }

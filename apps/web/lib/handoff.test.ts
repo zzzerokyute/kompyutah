@@ -6,6 +6,7 @@ import type * as Handoff from "./handoff"
 const {
   SECRET_HANDOFF_NOTE,
   agentResumedNotice,
+  canCompleteHandoff,
   canSettleHandoff,
   handoffAlert,
   handoffDocumentTitle,
@@ -23,6 +24,7 @@ function notice(overrides: Partial<HandoffNotice> = {}): HandoffNotice {
     kind: "2fa",
     host: "github.com",
     reason: "log in to GitHub (2FA)",
+    approval: null,
     activity: "opened https://github.com/login",
     createdAt: "2026-12-03T00:00:00.000Z",
     expiresAt: null,
@@ -207,4 +209,25 @@ test("handoff audit rows become cards and resolved ones keep a duration", () => 
     summary: "captured DISPLAY=:99 PNG",
   })
   assert.equal(plain.card, false)
+})
+
+test("a vault approval needs the owner and a payload to approve", () => {
+  const approval = {
+    title: "Run a command with Vault secrets",
+    claim: null,
+    fields: [{ label: "Command", text: "deploy", hiddenBytes: 0 }],
+    details: [],
+    hiddenFields: 0,
+  }
+  const shown = notice({ kind: "vault_approval", approval })
+  const empty = notice({ kind: "vault_approval" })
+  const can = (n: HandoffNotice, isOwnDesktop: boolean, canSettle = true) =>
+    canCompleteHandoff({ notice: n, isOwnDesktop, canSettle })
+
+  assert.equal(can(shown, true), true)
+  assert.equal(can(shown, false), false)
+  assert.equal(can(empty, true), false)
+  assert.equal(can(shown, true, false), false)
+  assert.equal(can(notice(), false), true)
+  assert.equal(handoffState([empty]).phase, "open")
 })

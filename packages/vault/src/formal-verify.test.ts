@@ -1,6 +1,12 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 
+import { type HelpKind, canSettleHelp } from "../../desktop/src/human-help"
+import {
+  type VaultApprovalRow,
+  canConsumeVaultApproval,
+  vaultApprovalConsume,
+} from "./approval"
 import {
   createEnvKeyProvider,
   decryptVaultSecret,
@@ -10,6 +16,15 @@ import {
 import { matchesLoginWebsites } from "./domain-match"
 import { createLeaseStore } from "./leases"
 import { redactSecrets } from "./redact"
+import {
+  SPEND_PREDECESSOR,
+  type SettledSpendStatus,
+  type SpendStatus,
+  UNCOUNTED_SPEND_STATUS,
+  walletNeedsApproval,
+  walletSendHash,
+} from "./spend"
+import type { VaultAccessPolicy } from "./types"
 import { checkWalletPolicy } from "./wallet"
 
 test("formal BFS model: single-use lease store invariants (I1-I4)", () => {
@@ -202,89 +217,125 @@ test("formal BFS model: single-use lease store invariants (I1-I4)", () => {
   assert.ok(visited.size > 50)
 })
 
-test("formal BFS model: scope-bound single-use vault_approval state machine (I5-I7)", () => {
-  type ApprovalStatus = "pending" | "resolved" | "declined" | "expired"
-  type State = {
-    status: ApprovalStatus
-    owner: "u1"
-    scope: "sA"
-    consumedCount: number
-  }
+test("formal BFS model: digest-bound single-use vault_approval state machine (I5-I7)", () => {
+  type State = { nowMin: number; row: VaultApprovalRow; consumedCount: number }
   type Action =
-    | { type: "approve" }
-    | { type: "decline" }
-    | { type: "expire" }
-    | { type: "consume"; userId: "u1" | "u2"; scope: "sA" | "sB" }
+    | { type: "settle"; outcome: "done" | "declined"; actorIsOwner: boolean }
+    | { type: "tick"; minutes: number }
+    | { type: "consume"; requestId: string; userId: string; digest: string }
 
-  // Mirrors saveHelpRequest + settleHelpRow + consumeVaultApproval atomic SQL predicate.
-  function step(s: State, a: Action): { next: State; accepted: boolean } {
-    if (a.type === "approve") {
+  const MAX_MIN = 25
+  const at = (minutes: number) => new Date(minutes * 60_000)
+
+  function step(s: State, a: Action): State {
+    if (a.type === "tick") return { ...s, nowMin: s.nowMin + a.minutes }
+    if (a.type === "settle") {
+      const allowed =
+        s.row.status === "pending" &&
+        canSettleHelp({ ...a, kind: s.row.kind as HelpKind }) &&
+        (a.outcome === "declined" ||
+          s.row.kind !== "vault_approval" ||
+          s.row.approval !== null)
+      if (!allowed) return s
       return {
-        next: s.status === "pending" ? { ...s, status: "resolved" } : s,
-        accepted: s.status === "pending",
+        ...s,
+        row: {
+          ...s.row,
+          status: a.outcome === "done" ? "resolved" : "declined",
+          updatedAt: at(s.nowMin),
+        },
       }
     }
-    if (a.type === "decline") {
-      return {
-        next: s.status === "pending" ? { ...s, status: "declined" } : s,
-        accepted: s.status === "pending",
-      }
-    }
-    if (a.type === "expire") {
-      return {
-        next: s.status === "pending" ? { ...s, status: "expired" } : s,
-        accepted: s.status === "pending",
-      }
-    }
-    const matches =
-      s.status === "resolved" && a.userId === s.owner && a.scope === s.scope
-    if (!matches) return { next: s, accepted: false }
+    const rule = vaultApprovalConsume({ ...a, now: at(s.nowMin) })
+    if (!canConsumeVaultApproval(s.row, rule)) return s
     return {
-      next: { ...s, status: "expired", consumedCount: s.consumedCount + 1 },
-      accepted: true,
+      ...s,
+      row: { ...s.row, ...rule.set, updatedAt: at(s.nowMin) },
+      consumedCount: s.consumedCount + 1,
     }
   }
 
   const actions: Action[] = [
-    { type: "approve" },
-    { type: "decline" },
-    { type: "expire" },
-    { type: "consume", userId: "u1", scope: "sA" },
-    { type: "consume", userId: "u1", scope: "sB" },
-    { type: "consume", userId: "u2", scope: "sA" },
-    { type: "consume", userId: "u2", scope: "sB" },
+    { type: "tick", minutes: 1 },
+    { type: "tick", minutes: 5 },
   ]
-
-  const start: State = {
-    status: "pending",
-    owner: "u1",
-    scope: "sA",
-    consumedCount: 0,
+  for (const actorIsOwner of [true, false]) {
+    actions.push({ type: "settle", outcome: "done", actorIsOwner })
+    actions.push({ type: "settle", outcome: "declined", actorIsOwner })
   }
-  const keyOf = (s: State) => `${s.status}:${s.consumedCount}`
-  const visited = new Set<string>([keyOf(start)])
-  const queue: State[] = [start]
+  for (const requestId of ["r1", "r2"]) {
+    for (const userId of ["u1", "u2"]) {
+      for (const digest of ["dA", "dB"]) {
+        actions.push({ type: "consume", requestId, userId, digest })
+      }
+    }
+  }
+
+  const visited = new Set<string>()
+  const queue: State[] = []
   let transitionsChecked = 0
+  const consumedAges = new Set<number>()
+  const visit = (s: State) => {
+    const { kind, status, approval, updatedAt } = s.row
+    const key = [
+      s.nowMin,
+      kind,
+      status,
+      approval === null,
+      updatedAt.getTime(),
+      s.consumedCount,
+    ].join("|")
+    if (visited.has(key)) return
+    visited.add(key)
+    queue.push(s)
+  }
+  for (const kind of ["vault_approval", "2fa"]) {
+    for (const approval of [{ title: "Sign" }, null]) {
+      visit({
+        nowMin: 0,
+        row: {
+          id: "r1",
+          userId: "u1",
+          kind,
+          status: "pending",
+          tabKey: "dA",
+          approval,
+          updatedAt: at(0),
+        },
+        consumedCount: 0,
+      })
+    }
+  }
 
   while (queue.length > 0) {
     const s = queue.shift()!
     for (const a of actions) {
+      if (a.type === "tick" && s.nowMin + a.minutes > MAX_MIN) continue
       transitionsChecked += 1
-      const { next, accepted } = step(s, a)
-      if (a.type === "consume" && accepted) {
-        // I5: Never consumed from pending, declined, or expired.
-        assert.equal(s.status, "resolved", "I5 violated")
-        // I6: Strictly single-use.
-        assert.ok(next.consumedCount <= 1, "I6 violated")
-        // I7: Scope and user bound.
-        assert.equal(a.userId, s.owner, "I7 userId violated")
-        assert.equal(a.scope, s.scope, "I7 scopeKey violated")
+      const next = step(s, a)
+      if (a.type === "settle" && next !== s && a.outcome === "done") {
+        // I5: Only the owner grants a vault approval, and only with a payload to read.
+        assert.ok(
+          s.row.kind !== "vault_approval" ||
+            (a.actorIsOwner && s.row.approval !== null),
+          "I5 violated"
+        )
       }
-      const k = keyOf(next)
-      if (!visited.has(k)) {
-        visited.add(k)
-        queue.push(next)
+      if (a.type === "consume" && next !== s) {
+        const age = s.nowMin - s.row.updatedAt.getTime() / 60_000
+        consumedAges.add(age)
+        // I6: Consumed once, only after a grant, within 10 minutes of it.
+        assert.equal(s.row.status, "resolved", "I6 status violated")
+        assert.equal(next.consumedCount, 1, "I6 single use violated")
+        assert.ok(age <= 10, `I6 lifetime violated at ${age} minutes`)
+        // I7: Bound to one vault approval, its payload, user, and exact digest.
+        assert.equal(s.row.kind, "vault_approval", "I7 kind violated")
+        assert.notEqual(s.row.approval, null, "I7 payload violated")
+        assert.equal(a.requestId, s.row.id, "I7 id violated")
+        assert.equal(a.userId, s.row.userId, "I7 userId violated")
+        assert.equal(a.digest, s.row.tabKey, "I7 digest violated")
       }
+      visit(next)
     }
   }
 
@@ -296,94 +347,156 @@ test("formal BFS model: scope-bound single-use vault_approval state machine (I5-
       counterexamples: 0,
     })
   )
-  assert.ok(visited.size >= 4)
+  assert.ok(consumedAges.has(0) && consumedAges.has(10), "valid grants consume")
 })
 
-test("formal BFS model: wallet 24h rolling spend cap and chain policy (I8-I10)", () => {
-  type SpendEntry = { hour: number; amount: number }
-  type State = { hour: number; log: SpendEntry[] }
+test("formal BFS model: wallet spend ledger, idempotency keys, and auto-sign rule (I8-I13)", () => {
+  type Entry = {
+    hour: number
+    amount: number
+    status: SpendStatus
+    leftVault: boolean
+  }
+  type State = { hour: number; log: Entry[] }
+  type Send = {
+    chainId: number
+    amount: number
+    data: string
+    accessPolicy: VaultAccessPolicy
+    approved: boolean
+  }
 
+  const SENDS: Send[] = []
+  for (const chainId of [4663, 1]) {
+    for (const amount of [0, 1, 2, 3]) {
+      for (const data of ["0x", "0xa9059cbb"]) {
+        for (const accessPolicy of ["auto", "approve"] as const) {
+          for (const approved of [false, true]) {
+            SENDS.push({ chainId, amount, data, accessPolicy, approved })
+          }
+        }
+      }
+    }
+  }
   const MAX_HOUR = 32
+  const MAX_KEYS = 3
   const ALLOWED_CHAINS = [4663]
   const MAX_TX = BigInt(2)
   const DAILY_LIMIT = BigInt(3)
 
-  function spent24h(hour: number, log: readonly SpendEntry[]): bigint {
+  function sum24h(s: State, include: (entry: Entry) => boolean): bigint {
     let sum = BigInt(0)
-    for (const entry of log) {
-      if (entry.hour >= hour - 24) {
+    for (const entry of s.log) {
+      if (entry.hour >= s.hour - 24 && include(entry)) {
         sum += BigInt(entry.amount)
       }
     }
     return sum
   }
+  const counted = (entry: Entry) => entry.status !== UNCOUNTED_SPEND_STATUS
 
   function stateKey(s: State): string {
-    const active = s.log
-      .filter((e) => e.hour >= s.hour - 24)
-      .map((e) => `${e.hour}:${e.amount}`)
-      .join(",")
-    return `${s.hour}|${active}`
+    const entries = s.log.map((e) =>
+      e.hour >= s.hour - 24 ? `${e.hour}:${e.amount}:${e.status}` : "old"
+    )
+    return `${s.hour}|${entries.join(",")}`
   }
 
-  const start: State = { hour: 0, log: [] }
-  const queue: State[] = [start]
-  const visited = new Set<string>([stateKey(start)])
+  const queue: State[] = []
+  const visited = new Set<string>()
   let transitionsChecked = 0
   let boundaryAllowedSeen = false
 
+  function visit(s: State) {
+    // I10: Value that left the vault in any 24h window never exceeds the cap.
+    assert.ok(
+      sum24h(s, (e) => e.leftVault) <= DAILY_LIMIT,
+      `I10 violated in ${stateKey(s)}`
+    )
+    // I11: Budget is freed only for a send that never left the vault.
+    assert.ok(
+      s.log.every((e) => counted(e) || !e.leftVault),
+      `I11 violated in ${stateKey(s)}`
+    )
+    const key = stateKey(s)
+    if (visited.has(key)) return
+    visited.add(key)
+    queue.push(s)
+  }
+
+  function reserve(s: State, key: number, send: Send): State {
+    if (key < s.log.length) return s
+    const spent = sum24h(s, counted)
+    const verdict = checkWalletPolicy({
+      allowedChains: ALLOWED_CHAINS,
+      maxTxValueWei: MAX_TX.toString(),
+      dailySpendLimitWei: DAILY_LIMIT.toString(),
+      spentLast24hWei: spent,
+      chainId: send.chainId,
+      valueWei: BigInt(send.amount),
+    })
+    const needsApproval =
+      !send.approved &&
+      walletNeedsApproval(send.accessPolicy, {
+        kind: "transaction",
+        data: send.data,
+      })
+    if (!verdict.ok || needsApproval) return s
+    // I8: Only allowed chain accepted.
+    assert.equal(send.chainId, 4663, "I8 violated")
+    // I9: Per-tx cap enforced.
+    assert.ok(BigInt(send.amount) <= MAX_TX, "I9 violated")
+    // I12: Without approval, only an auto wallet's plain native transfer passes.
+    assert.ok(
+      send.approved || (send.accessPolicy === "auto" && send.data === "0x"),
+      "I12 violated"
+    )
+    if (spent === BigInt(1) && send.amount === 2) boundaryAllowedSeen = true
+    const entry: Entry = {
+      hour: s.hour,
+      amount: send.amount,
+      status: "reserved",
+      leftVault: false,
+    }
+    return { ...s, log: [...s.log, entry] }
+  }
+
+  visit({ hour: 0, log: [] })
   while (queue.length > 0) {
     const s = queue.shift()!
-    const currentSpent = spent24h(s.hour, s.log)
 
-    for (const chainId of [4663, 1]) {
-      for (const value of [0, 1, 2, 3]) {
+    for (const key of s.log.keys()) {
+      transitionsChecked += 1
+      // I13: A used idempotency key never changes the ledger.
+      assert.equal(reserve(s, key, SENDS[0]), s, "I13 violated")
+    }
+    if (s.log.length < MAX_KEYS) {
+      for (const send of SENDS) {
         transitionsChecked += 1
-        const valueWei = BigInt(value)
-        const verdict = checkWalletPolicy({
-          allowedChains: ALLOWED_CHAINS,
-          maxTxValueWei: MAX_TX.toString(),
-          dailySpendLimitWei: DAILY_LIMIT.toString(),
-          spentLast24hWei: currentSpent,
-          chainId,
-          valueWei,
+        visit(reserve(s, s.log.length, send))
+      }
+    }
+
+    for (const [index, entry] of s.log.entries()) {
+      for (const [status, from] of Object.entries(SPEND_PREDECESSOR) as Array<
+        [SettledSpendStatus, SpendStatus]
+      >) {
+        transitionsChecked += 1
+        if (entry.status !== from) continue
+        visit({
+          ...s,
+          log: s.log.with(index, {
+            ...entry,
+            status,
+            leftVault: entry.leftVault || status !== "failed",
+          }),
         })
-        if (verdict.ok) {
-          // I8: Only allowed chain accepted.
-          assert.equal(chainId, 4663, "I8 violated")
-          // I9: Per-tx cap enforced.
-          assert.ok(valueWei <= MAX_TX, "I9 violated")
-          // I10: Rolling 24h sum never exceeds daily cap.
-          assert.ok(currentSpent + valueWei <= DAILY_LIMIT, "I10 violated")
-          if (currentSpent === BigInt(1) && valueWei === BigInt(2)) {
-            boundaryAllowedSeen = true
-          }
-          const nextLog = [
-            ...s.log.filter((e) => e.hour >= s.hour - 24),
-            ...(value > 0 ? [{ hour: s.hour, amount: value }] : []),
-          ]
-          const next: State = { hour: s.hour, log: nextLog }
-          const k = stateKey(next)
-          if (!visited.has(k)) {
-            visited.add(k)
-            queue.push(next)
-          }
-        }
       }
     }
 
     if (s.hour + 8 <= MAX_HOUR) {
       transitionsChecked += 1
-      const nextHour = s.hour + 8
-      const next: State = {
-        hour: nextHour,
-        log: s.log.filter((e) => e.hour >= nextHour - 24),
-      }
-      const k = stateKey(next)
-      if (!visited.has(k)) {
-        visited.add(k)
-        queue.push(next)
-      }
+      visit({ ...s, hour: s.hour + 8 })
     }
   }
 
@@ -513,6 +626,54 @@ test("formal adversarial matrices: domain isolation, envelope AAD tampering, and
     await assert.rejects(attempt, `crypto tamper case ${idx} must fail`)
   }
 
+  const approvalCases: Array<
+    [VaultAccessPolicy, Parameters<typeof walletNeedsApproval>[1], boolean]
+  > = [
+    ["auto", { kind: "transaction" }, false],
+    ["auto", { kind: "transaction", data: "" }, false],
+    ["auto", { kind: "transaction", data: "0x" }, false],
+    ["auto", { kind: "transaction", data: " 0X " }, false],
+    ["auto", { kind: "transaction", data: "0x00" }, true],
+    ["auto", { kind: "transaction", data: "0xa9059cbb" }, true],
+    ["auto", { kind: "typed_data" }, true],
+    ["auto", { kind: "message" }, true],
+    ["approve", { kind: "transaction" }, true],
+    ["approve", { kind: "transaction", data: "0xa9059cbb" }, true],
+    ["approve", { kind: "typed_data" }, true],
+    ["approve", { kind: "message" }, true],
+  ]
+  for (const [accessPolicy, request, expected] of approvalCases) {
+    assert.equal(
+      walletNeedsApproval(accessPolicy, request),
+      expected,
+      `approval matrix failed for ${accessPolicy} ${JSON.stringify(request)}`
+    )
+  }
+
+  const send = { itemId: "w1", chainId: 1, to: "0xAb", valueWei: "10" }
+  const sameSend = [
+    { ...send, to: "0xab" },
+    { ...send, valueWei: "010" },
+    { ...send, data: "" },
+    { ...send, data: "0x" },
+    { ...send, broadcast: true },
+  ]
+  const otherSend = [
+    { ...send, itemId: "w2" },
+    { ...send, chainId: 2 },
+    { ...send, to: "0xac" },
+    { ...send, valueWei: "100" },
+    { ...send, data: "0x00" },
+    { ...send, broadcast: false },
+  ]
+  for (const variant of sameSend) {
+    assert.equal(walletSendHash(variant), walletSendHash(send))
+  }
+  assert.equal(
+    new Set([send, ...otherSend].map(walletSendHash)).size,
+    otherSend.length + 1
+  )
+
   const s1 = "sk_live_alpha/beta+gamma="
   const s2 = "sk_live_alpha/beta+gamma=extended"
   const leaked = [
@@ -543,6 +704,8 @@ test("formal adversarial matrices: domain isolation, envelope AAD tampering, and
       model: "adversarial_matrices",
       domainCases: cases.length,
       cryptoTamperCases: tamperedAttempts.length,
+      approvalCases: approvalCases.length,
+      sendKeyCases: sameSend.length + otherSend.length,
       redactionNeedles: 6,
       counterexamples: 0,
     })

@@ -1,9 +1,77 @@
 "use client"
 
-import type { HandoffState } from "@/lib/handoff"
+import {
+  type HandoffNotice,
+  type HandoffState,
+  canCompleteHandoff,
+} from "@/lib/handoff"
 
 const focusRing =
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-cobalt)]"
+
+type Approval = NonNullable<HandoffNotice["approval"]>
+
+function ApprovalFields({ fields }: { fields: Approval["fields"] }) {
+  return (
+    <dl className="space-y-1.5">
+      {fields.map((field, index) => {
+        const lines = field.text.split("\n").length
+        return (
+          <div key={index} className="sm:flex sm:gap-3">
+            <dt className="shrink-0 font-mono text-[11px] break-words text-[var(--fg-muted)] sm:w-48">
+              <bdo dir="ltr">{field.label}</bdo>
+              {lines > 1 ? ` · ${lines} lines` : null}
+            </dt>
+            <dd className="min-w-0 flex-1 font-mono text-xs">
+              <bdo
+                dir="ltr"
+                tabIndex={lines > 1 || field.text.length > 400 ? 0 : undefined}
+                className={`block max-h-48 overflow-auto [overflow-wrap:anywhere] whitespace-pre-wrap ${focusRing}`}
+              >
+                {field.text}
+              </bdo>
+              {field.hiddenBytes > 0 ? (
+                <p className="font-semibold text-[var(--accent-crimson)]">
+                  {field.hiddenBytes} more bytes not shown
+                </p>
+              ) : null}
+            </dd>
+          </div>
+        )
+      })}
+    </dl>
+  )
+}
+
+function ApprovalPayload({ approval }: { approval: Approval }) {
+  return (
+    <div className="mt-2 max-h-[50svh] space-y-2 overflow-auto rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2.5">
+      <ApprovalFields fields={approval.fields} />
+      {approval.details.length > 0 ? (
+        <details>
+          <summary
+            className={`cursor-pointer font-mono text-[11px] text-[var(--fg-muted)] ${focusRing}`}
+          >
+            Show full data
+          </summary>
+          <div className="mt-1.5">
+            <ApprovalFields fields={approval.details} />
+          </div>
+        </details>
+      ) : null}
+      {approval.hiddenFields > 0 ? (
+        <p className="font-mono text-xs font-semibold text-[var(--accent-crimson)]">
+          {approval.hiddenFields} more fields not shown
+        </p>
+      ) : null}
+      {approval.claim ? (
+        <p className="border-t border-[var(--border-subtle)] pt-2 text-xs [overflow-wrap:anywhere] text-[var(--fg-muted)]">
+          The agent says (not verified): <bdo dir="ltr">{approval.claim}</bdo>
+        </p>
+      ) : null}
+    </div>
+  )
+}
 
 export function HandoffBanner({
   handoff,
@@ -11,6 +79,7 @@ export function HandoffBanner({
   busy,
   canTakeControl,
   canSettle,
+  canApprove,
   declineNote,
   onDeclineNote,
   onTakeControl,
@@ -24,6 +93,7 @@ export function HandoffBanner({
   busy: boolean
   canTakeControl: boolean
   canSettle: boolean
+  canApprove: boolean
   declineNote: string
   onDeclineNote: (value: string) => void
   onTakeControl: () => void
@@ -68,7 +138,11 @@ export function HandoffBanner({
               Take control
             </button>
           ) : null}
-          {canSettle ? (
+          {canCompleteHandoff({
+            notice: handoff.notice,
+            canSettle,
+            isOwnDesktop: canApprove,
+          }) ? (
             <button
               type="button"
               disabled={busy}
@@ -99,6 +173,14 @@ export function HandoffBanner({
           ) : null}
         </div>
       </div>
+      {handoff.notice.approval ? (
+        <ApprovalPayload approval={handoff.notice.approval} />
+      ) : isVaultApproval ? (
+        <p className="mt-2 text-xs text-[var(--fg-muted)]">
+          This request has no details to show, so it cannot be approved. Deny it
+          and let the agent ask again.
+        </p>
+      ) : null}
       {canSettle && !isVaultApproval ? (
         <form
           className="mt-2 flex items-center gap-2"
