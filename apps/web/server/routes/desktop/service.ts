@@ -78,6 +78,7 @@ import {
   claimDesktopUpgrade,
   desktopUpdateOffer,
   imageVersionAfterBoot,
+  imageVersionAfterRestore,
   isNewerImage,
   sessionEndsAtDuringUpgrade,
   upgradeClaimHeld,
@@ -1484,6 +1485,16 @@ export async function restoreDesktopSnapshot(
           (port) => runtime.vncUrl(created.sandboxId, created.domain, { port }),
           () => runtime.vncUrl(created.sandboxId, created.domain)
         )
+        let versionFile: string | null = null
+        try {
+          versionFile = await runtime.readFile(
+            created.sandboxId,
+            "/etc/kompyutah/version",
+            row.id
+          )
+        } catch {
+          versionFile = null
+        }
         const [updated] = await db
           .update(desktop)
           .set({
@@ -1496,6 +1507,7 @@ export async function restoreDesktopSnapshot(
               new Date(),
               entitlement.limits.sandboxTimeoutSeconds
             ),
+            imageVersion: imageVersionAfterRestore(versionFile),
           })
           .where(eq(desktop.id, row.id))
           .returning()

@@ -1,4 +1,4 @@
-import { mkdir, rename, rm, stat } from "node:fs/promises"
+import { mkdir, readdir, rename, rm, stat } from "node:fs/promises"
 import { homedir } from "node:os"
 import { join } from "node:path"
 
@@ -76,6 +76,28 @@ async function pathExists(path: string): Promise<boolean> {
   }
 }
 
+async function directoryHasDisk(dir: string): Promise<boolean> {
+  for (const file of DISK_FILES) {
+    if (await fileHasData(join(dir, file))) return true
+  }
+  try {
+    const entries = await readdir(dir)
+    return entries.some(
+      (name) =>
+        name.endsWith(".qcow2") ||
+        name === "root-disk.json" ||
+        name === "layers"
+    )
+  } catch (error) {
+    if (isNotFound(error)) return false
+    throw error
+  }
+}
+
+function sandboxEmptyDir(name: string, root: string): string {
+  return join(root, "sandboxes", `${name}.empty`)
+}
+
 export function createFilesystemDiskLayout(root = sandboxHome()): {
   readState(name: string): Promise<DiskState>
   park(name: string): Promise<void>
@@ -85,15 +107,11 @@ export function createFilesystemDiskLayout(root = sandboxHome()): {
 } {
   return {
     async readState(name) {
-      for (const file of DISK_FILES) {
-        if (await fileHasData(join(sandboxHoldDir(name, root), file))) {
-          return "hold"
-        }
+      if (await directoryHasDisk(sandboxHoldDir(name, root))) {
+        return "hold"
       }
-      for (const file of DISK_FILES) {
-        if (await fileHasData(join(sandboxDir(name, root), file))) {
-          return "user-data"
-        }
+      if (await directoryHasDisk(sandboxDir(name, root))) {
+        return "user-data"
       }
       return "absent"
     },
@@ -112,14 +130,18 @@ export function createFilesystemDiskLayout(root = sandboxHome()): {
     async restore(name) {
       const live = sandboxDir(name, root)
       const held = sandboxHoldDir(name, root)
-      await mkdir(live, { recursive: true })
-      for (const file of DISK_FILES) {
-        const from = join(held, file)
-        if (!(await fileHasData(from))) continue
-        const to = join(live, file)
-        if (await pathExists(to)) await rename(to, `${to}.empty`)
-        await rename(from, to)
+      const aside = sandboxEmptyDir(name, root)
+      if (await pathExists(live)) {
+        if (await pathExists(aside)) {
+          throw new DesktopRuntimeError(
+            "sandbox empty directory already exists",
+            502,
+            "MSB_DISK_ASIDE_EXISTS"
+          )
+        }
+        await rename(live, aside)
       }
+      await rename(held, live)
     },
     async dropHold(name) {
       const held = sandboxHoldDir(name, root)
@@ -131,6 +153,7 @@ export function createFilesystemDiskLayout(root = sandboxHome()): {
         await rename(held, dest)
         recovered = dest
       }
+      await rm(sandboxEmptyDir(name, root), { recursive: true, force: true })
       const live = sandboxDir(name, root)
       for (const file of DISK_FILES) {
         await rm(join(live, `${file}.empty`), { force: true })

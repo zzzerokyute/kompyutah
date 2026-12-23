@@ -63,6 +63,8 @@ export async function replaceDesktopSandbox<
 type RestoreChain = {
   name(name: string): RestoreChain
   portBind(bind: string, hostPort: number, guestPort: number): RestoreChain
+  cpus(count: number): RestoreChain
+  memory(mib: number): RestoreChain
   restore(): Promise<{ detach(): Promise<void> }>
 }
 
@@ -71,12 +73,16 @@ export async function bindRestoredSandbox(input: {
   name: string
   bind: string
   port: number
+  cpus: number
+  memoryMib: number
   open: (snapshotId: string) => RestoreChain
 }): Promise<void> {
   const restored = await input
     .open(input.snapshotId)
     .name(input.name)
     .portBind(input.bind, input.port, 6080)
+    .cpus(input.cpus)
+    .memory(input.memoryMib)
     .restore()
   await restored.detach()
 }

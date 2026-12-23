@@ -10,7 +10,12 @@ import type { MicrosandboxDesktopConfig } from "./microsandbox"
 const VOLUME = "home-desk-desktop-1"
 const SOURCE = "desk-desktop-1"
 
-type Row = { status: string; volume: string | null }
+type Row = {
+  status: string
+  volume: string | null
+  cpus: number | null
+  memoryMib: number | null
+}
 
 const world = new Map<string, Row>()
 let restoreFails = false
@@ -20,6 +25,8 @@ let checkpointMounts: string[] = []
 class RestoreBuilder {
   private target = ""
   private mounted: string | null = null
+  private cpuCount: number | null = null
+  private memorySize: number | null = null
 
   name(name: string) {
     this.target = name
@@ -27,6 +34,16 @@ class RestoreBuilder {
   }
 
   portBind() {
+    return this
+  }
+
+  cpus(count: number) {
+    this.cpuCount = count
+    return this
+  }
+
+  memory(mib: number) {
+    this.memorySize = mib
     return this
   }
 
@@ -53,7 +70,12 @@ class RestoreBuilder {
     )
     if (this.mounted && attached) throw new Error("volume is already attached")
     if (restoreFails) throw new Error("no memory for the VM")
-    world.set(this.target, { status: "stopped", volume: this.mounted })
+    world.set(this.target, {
+      status: "stopped",
+      volume: this.mounted,
+      cpus: this.cpuCount,
+      memoryMib: this.memorySize,
+    })
     return { detach: async () => {} }
   }
 }
@@ -135,11 +157,16 @@ async function restore(input: { mounts: string[]; fails: boolean }) {
   checkpointMounts = input.mounts
   restoreFails = input.fails
   world.clear()
-  world.set(SOURCE, { status: "running", volume: VOLUME })
+  world.set(SOURCE, {
+    status: "running",
+    volume: VOLUME,
+    cpus: 2,
+    memoryMib: 1536,
+  })
   const config: MicrosandboxDesktopConfig = {
     image: "desktop:local",
     memoryMib: 1536,
-    cpus: 1,
+    cpus: 2,
     vncHost: "127.0.0.1",
     vncBind: "127.0.0.1",
     listUsedVncPorts: async () => [],
@@ -163,8 +190,16 @@ test("a restored desktop has the home volume the running desktop had", async () 
   assert.deepEqual(world.get(restored.sandboxId), {
     status: "running",
     volume: VOLUME,
+    cpus: 2,
+    memoryMib: 1536,
   })
   assert.equal(world.get(SOURCE)?.status, "stopped")
+})
+
+test("a restored desktop keeps the plan CPU and memory", async () => {
+  const restored = await restore({ mounts: ["/home/agent"], fails: false })
+  assert.equal(world.get(restored.sandboxId)?.cpus, 2)
+  assert.equal(world.get(restored.sandboxId)?.memoryMib, 1536)
 })
 
 test("a restore that fails leaves the previous desktop running", async () => {

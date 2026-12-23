@@ -8,6 +8,7 @@ import {
 import {
   desktopUpdateOffer,
   imageVersionAfterBoot,
+  imageVersionAfterRestore,
   isNewerImage,
   sessionEndsAtDuringUpgrade,
   upgradeClaimHeld,
@@ -55,6 +56,24 @@ test("a first boot records the current image and a resume keeps the recorded one
   const boot = { recorded: "1", latest: "2" }
   assert.equal(imageVersionAfterBoot({ ...boot, provisioned: true }), "2")
   assert.equal(imageVersionAfterBoot({ ...boot, provisioned: false }), "1")
+})
+
+test("restoring a v1 checkpoint records version 1 so the v2 update is offered again", () => {
+  assert.equal(imageVersionAfterRestore("1\n"), "1")
+  assert.equal(imageVersionAfterRestore(""), "1")
+  assert.equal(imageVersionAfterRestore(null), "1")
+  assert.equal(
+    offered({ ...v1, imageVersion: imageVersionAfterRestore("1") }),
+    true
+  )
+})
+
+test("restoring a v2 checkpoint records version 2", () => {
+  assert.equal(imageVersionAfterRestore("2\n"), "2")
+  assert.equal(
+    offered({ ...v1, imageVersion: imageVersionAfterRestore("2") }),
+    false
+  )
 })
 
 test("a claim outlasts the upgrade call and the calls around it, then expires", () => {

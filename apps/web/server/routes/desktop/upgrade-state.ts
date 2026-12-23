@@ -85,6 +85,13 @@ export function imageVersionAfterBoot(input: {
   return input.provisioned ? input.latest : input.recorded
 }
 
+export function imageVersionAfterRestore(
+  versionFile: string | null | undefined
+): string {
+  const version = versionFile?.trim() ?? ""
+  return version.length > 0 ? version : "1"
+}
+
 export function desktopUpdateOffer(input: {
   row: Pick<DesktopRow, "status" | "sandboxId" | "imageVersion"> | null
   runtimeCanUpgrade: boolean

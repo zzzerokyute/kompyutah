@@ -50,6 +50,14 @@ function installRestoreBuilder(): void {
       return this
     }
 
+    cpus() {
+      return this
+    }
+
+    memory() {
+      return this
+    }
+
     async restore() {
       const files = snapFiles.get(this.snapshotId)
       if (!files) throw new Error(`missing snapshot ${this.snapshotId}`)

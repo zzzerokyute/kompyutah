@@ -633,8 +633,12 @@ export function createMicrosandboxRuntime(
           name,
           bind: config.vncBind,
           port,
+          cpus: config.cpus,
+          memoryMib: config.memoryMib,
           open: (snapshotId) => {
             const builder = new RestoreBuilder(snapshotId)
+              .cpus(config.cpus)
+              .memory(config.memoryMib)
             return volName
               ? builder.volume(HOME_DIR, (mount) => mount.named(volName))
               : builder
