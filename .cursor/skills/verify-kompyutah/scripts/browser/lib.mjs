@@ -61,10 +61,16 @@ export function makeLog(dir) {
 // on the machine's display. A short Playwright trace goes next to the screenshots.
 export async function openBrowser(dir) {
   const { chromium } = playwright()
-  const browser = await chromium.launch({
-    channel: "chromium",
-    headless: process.env.STACK_HEADED !== "1",
-  })
+  const headless = process.env.STACK_HEADED !== "1"
+  let browser
+  try {
+    browser = await chromium.launch({ channel: "chromium", headless })
+  } catch (error) {
+    if (!/Executable doesn't exist/i.test(String(error?.message ?? error))) {
+      throw error
+    }
+    browser = await chromium.launch({ channel: "chrome", headless })
+  }
   const context = await browser.newContext({
     viewport: { width: 1440, height: 1000 },
   })

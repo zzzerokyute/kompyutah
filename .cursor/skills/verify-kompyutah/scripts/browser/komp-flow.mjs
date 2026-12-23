@@ -31,6 +31,7 @@ export const STEP_ORDER = [
   "approve",
   "confirm-approval",
   "subscribe",
+  "confirming",
 ]
 const GRANT_TIMEOUT_MS = Number(process.env.BILLING_GRANT_TIMEOUT_MS ?? 240_000)
 const WEI = 10n ** 18n
@@ -52,16 +53,122 @@ export function forkEnv() {
   }
 }
 
-export function forkScript(name, ...args) {
-  const script = path.join(
-    process.env.KOMPPAY_DIR,
+function findBash4() {
+  const candidates = [
+    process.env.BASH_BIN,
+    "/opt/homebrew/bin/bash",
+    "/usr/local/bin/bash",
+    "bash",
+  ].filter(Boolean)
+  for (const bin of candidates) {
+    try {
+      const major = Number(
+        execFileSync(bin, ["-c", 'printf "%s" "${BASH_VERSINFO[0]}"'], {
+          encoding: "utf8",
+          stdio: ["ignore", "pipe", "ignore"],
+        }).trim()
+      )
+      if (major >= 4) return bin
+    } catch {
+      continue
+    }
+  }
+  return null
+}
+
+function findVmpalCli() {
+  const bundled =
+    "/Applications/VMPal.app/Contents/Helpers/VMPalMachine.app/Contents/MacOS/VMPalMachine"
+  const candidates = [
+    process.env.VMPAL_BIN ? { bin: process.env.VMPAL_BIN, prefix: [] } : null,
+    { bin: "vmpal", prefix: [] },
+    { bin: bundled, prefix: ["--cli"] },
+  ].filter(Boolean)
+  for (const candidate of candidates) {
+    try {
+      execFileSync(candidate.bin, [...candidate.prefix, "list", "--json"], {
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "ignore"],
+      })
+      return candidate
+    } catch {
+      continue
+    }
+  }
+  return null
+}
+
+function runInVmpalLinuxVm(komppayDir, name, args) {
+  const vmpal = findVmpalCli()
+  if (!vmpal) {
+    throw new Error(
+      `verify-komppay scripts require bash 4+ on this host or a running VMPal Linux VM`
+    )
+  }
+  const runCli = (cliArgs) =>
+    execFileSync(vmpal.bin, [...vmpal.prefix, ...cliArgs], {
+      encoding: "utf8",
+    }).trim()
+  const { vms = [] } = JSON.parse(runCli(["list", "--json"]))
+  const wanted = process.env.FORK_VM?.trim()
+  const vm = vms.find(
+    (item) =>
+      item.guest === "linux" &&
+      item.state === "running" &&
+      (!wanted || item.id === wanted || item.name === wanted)
+  )
+  if (!vm) {
+    throw new Error(
+      `no running VMPal Linux VM found for ${name}; install bash 4+ or start the Linux VM running the fork`
+    )
+  }
+  const info = JSON.parse(runCli(["info", vm.id, "--json"]))
+  const hostDir = path.resolve(komppayDir)
+  const share = (info.settings?.sharedFolders ?? []).find((folder) => {
+    const base = path.resolve(folder.path)
+    return hostDir === base || hostDir.startsWith(`${base}${path.sep}`)
+  })
+  if (!share) {
+    throw new Error(
+      `VMPal VM ${vm.name} does not share ${hostDir}; share it or install bash 4+`
+    )
+  }
+  const rel = path.relative(path.resolve(share.path), hostDir)
+  const guestDir = rel
+    ? path.posix.join(share.guestPath, rel.split(path.sep).join("/"))
+    : share.guestPath
+  const guestScript = path.posix.join(
+    guestDir,
     ".cursor/skills/verify-komppay/scripts",
     name
   )
-  return execFileSync("bash", [script, ...args], {
-    encoding: "utf8",
-    cwd: process.env.KOMPPAY_DIR,
-  }).trim()
+  return runCli([
+    "exec",
+    vm.id,
+    "--cwd",
+    guestDir,
+    "--",
+    "bash",
+    guestScript,
+    ...args,
+  ])
+}
+
+export function forkScript(name, ...args) {
+  const komppayDir = process.env.KOMPPAY_DIR
+  const bash = findBash4()
+  if (bash) {
+    const script = path.join(
+      komppayDir,
+      ".cursor/skills/verify-komppay/scripts",
+      name
+    )
+    return execFileSync(bash, [script, ...args], {
+      encoding: "utf8",
+      cwd: komppayDir,
+    }).trim()
+  }
+  return runInVmpalLinuxVm(komppayDir, name, args)
 }
 
 export async function rpc(url, method, params = []) {
@@ -185,7 +292,9 @@ async function recordSteps(page) {
       if (node)
         window.__kompStep({
           step: node.getAttribute("data-step"),
-          label: node.textContent.trim(),
+          label:
+            node.querySelector("p")?.textContent?.trim() ??
+            node.textContent.trim(),
           at: Date.now(),
         })
     }
@@ -202,12 +311,24 @@ async function recordSteps(page) {
   return steps
 }
 
+async function selectMonths(page, card, months) {
+  const control = card.locator("#billing-komp-months")
+  const tag = await control.evaluate((el) => el.tagName.toLowerCase())
+  if (tag === "select") {
+    await control.selectOption(String(months))
+    return
+  }
+  await control.click()
+  const optionLabel = months === 1 ? "1 month" : `${months} months`
+  await page.getByRole("option", { name: optionLabel, exact: true }).click()
+}
+
 export async function payThroughPage(
   page,
   { months = 1, log, dir, label = "pay" }
 ) {
   const card = page.getByTestId("komp-checkout")
-  await card.locator("#billing-komp-months").selectOption(String(months))
+  await selectMonths(page, card, months)
   let quote = null
   const onResponse = async (response) => {
     if (
@@ -385,7 +506,10 @@ export async function checkPayment(
 }
 
 export function stepsInOrder(steps, expected) {
-  return JSON.stringify(steps.map((s) => s.step)) === JSON.stringify(expected)
+  return (
+    JSON.stringify(steps.map((s) => s.step)) === JSON.stringify(expected) &&
+    steps.every((s) => typeof s.label === "string" && s.label.length > 0)
+  )
 }
 
 // Wait for the plan the page shows. While the page waits for a payment it polls the

@@ -119,8 +119,8 @@ await runBillingDriver("komp-allowance", async (run) => {
   const second = await payThroughPage(page, { log, dir, label: "second" })
   save(dir, "second-steps.json", second.steps)
   check(
-    "second: the page skipped approve and went quote > connect > subscribe",
-    stepsInOrder(second.steps, ["quote", "connect", "subscribe"]),
+    "second: the page skipped approve and went quote > connect > subscribe > confirming",
+    stepsInOrder(second.steps, ["quote", "connect", "subscribe", "confirming"]),
     second.steps.map((s) => `${s.step}: ${s.label}`)
   )
   const nonceAfter = await nonceOf(fork.rpcUrl, user.address)
