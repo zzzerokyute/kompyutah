@@ -156,10 +156,13 @@ async function publishPendingHelp(desktopId: string): Promise<void> {
   })
 }
 
-export async function noticesForDesktop(desktopId: string) {
+export async function noticesForDesktop(
+  desktopId: string,
+  options: { includeApproval?: boolean } = {}
+) {
   const pending = await listHelpRequests(desktopId, "pending")
   const audits = await recentHelpAudits(desktopId)
-  return publicHelpNotices(pending, audits)
+  return publicHelpNotices(pending, audits, options)
 }
 
 export async function settleHelpRow(input: {
@@ -234,33 +237,53 @@ export async function saveHelpRequest(input: {
   desktopId: string
 }> {
   const row = await ensureDesktopRow(input.userId)
-  const pending = await listHelpRequests(row.id, "pending")
-  const planned = planHelpRequest({
-    desktopId: row.id,
-    userId: input.userId,
-    kind: input.kind,
-    reason: input.reason,
-    approval: input.approval,
-    pageUrl: input.pageUrl,
-    tabKey: input.tabKey,
-    pending,
-    now: input.now ?? new Date(),
-    newId: randomUUID(),
-  })
-  if (planned.created) {
-    await db.insert(humanHelpRequest).values({
-      id: planned.request.id,
-      desktopId: planned.request.desktopId,
-      userId: planned.request.userId,
-      kind: planned.request.kind,
-      reason: planned.request.reason,
-      approval: planned.request.approval,
-      pageUrl: planned.request.pageUrl,
-      tabKey: planned.request.tabKey,
-      status: planned.request.status,
-      createdAt: planned.request.createdAt,
+  const planned = await db.transaction(async (tx) => {
+    await tx
+      .select({ id: desktop.id })
+      .from(desktop)
+      .where(eq(desktop.id, row.id))
+      .for("update")
+    const pendingRows = await tx
+      .select()
+      .from(humanHelpRequest)
+      .where(
+        and(
+          eq(humanHelpRequest.desktopId, row.id),
+          eq(humanHelpRequest.status, "pending")
+        )
+      )
+    const pending = pendingRows.flatMap((helpRow) => {
+      const parsed = toRequest(helpRow)
+      return parsed ? [parsed] : []
     })
-  }
+    const next = planHelpRequest({
+      desktopId: row.id,
+      userId: input.userId,
+      kind: input.kind,
+      reason: input.reason,
+      approval: input.approval,
+      pageUrl: input.pageUrl,
+      tabKey: input.tabKey,
+      pending,
+      now: input.now ?? new Date(),
+      newId: randomUUID(),
+    })
+    if (next.created) {
+      await tx.insert(humanHelpRequest).values({
+        id: next.request.id,
+        desktopId: next.request.desktopId,
+        userId: next.request.userId,
+        kind: next.request.kind,
+        reason: next.request.reason,
+        approval: next.request.approval,
+        pageUrl: next.request.pageUrl,
+        tabKey: next.request.tabKey,
+        status: next.request.status,
+        createdAt: next.request.createdAt,
+      })
+    }
+    return next
+  })
   await publishPendingHelp(row.id)
   return {
     request: planned.request,

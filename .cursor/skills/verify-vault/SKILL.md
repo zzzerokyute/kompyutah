@@ -63,6 +63,7 @@ Needs `DATABASE_URL` with every migration applied, not a running `apps/vault`. I
 3. Concurrent sends with different keys cannot pass the daily cap together.
 4. A failed send frees its budget, and a broadcast send can never become failed.
 5. `created_at` is UTC in any database time zone, so the 24-hour window is 24 hours.
+6. Concurrent `withSendLock` calls on one wallet never overlap.
 
 With `HELP_TEST_DATABASE_URL` set, it also runs `packages/desktop/src/human-help-db.live.test.ts`, which grants and consumes approvals with the production SQL: one winner among concurrent consumes, and no consume for a wrong user, wrong digest, missing payload, or a grant older than 10 minutes. That test leaves its rows behind, so point it at a throwaway migrated database. Without the variable the script prints `SKIP`, and the approval SQL is not proven.
 

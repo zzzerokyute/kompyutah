@@ -267,14 +267,16 @@ export type PublicHelpNotice = {
 
 export function publicHelpNotices(
   rows: readonly HelpRequest[],
-  audits: readonly HelpAuditHint[] = []
+  audits: readonly HelpAuditHint[] = [],
+  options: { includeApproval?: boolean } = {}
 ): PublicHelpNotice[] {
+  const includeApproval = options.includeApproval !== false
   return pendingInOrder(rows).map((row) => ({
     id: row.id,
     kind: row.kind,
     host: siteHost(row.pageUrl),
     reason: displayReason(row.reason),
-    approval: row.approval,
+    approval: includeApproval ? row.approval : null,
     activity: activityForHelp(row.createdAt, audits),
     createdAt: row.createdAt.toISOString(),
     expiresAt: null,

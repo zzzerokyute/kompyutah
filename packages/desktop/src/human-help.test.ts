@@ -446,6 +446,9 @@ test("a vault approval notice carries the payload without cutting it or its URLs
   const [notice] = publicHelpNotices([saved])
   assert.deepEqual(notice?.approval, APPROVAL)
   assert.equal(notice?.reason, APPROVAL.title)
+  const [hidden] = publicHelpNotices([saved], [], { includeApproval: false })
+  assert.equal(hidden?.approval, null)
+  assert.equal(hidden?.reason, APPROVAL.title)
 })
 
 test("a stored approval payload that shows nothing is read as no payload", () => {

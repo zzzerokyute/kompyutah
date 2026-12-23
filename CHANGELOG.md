@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Stack #73 round three follow-up: replica send lock, approval races, teammate payload, npm prefix, and login ports**:
+  - **Send ordering across vault replicas**: `apps/vault` holds `pg_advisory_xact_lock` for the wallet from the nonce read through broadcast (`withSendLock`). The in-process queue in `packages/vault/src/wallet.ts` still covers one process.
+  - **Duplicate approval prompts**: `saveHelpRequest` locks the desktop row, then lists pending requests and inserts, so identical parallel asks create one prompt.
+  - **Teammate approval payload**: non-owner viewers get `approval: null` on desktop GET, stream sync, and help SSE. The owner still receives the payload. Only the owner can approve.
+  - **`npm i -g` for `agent`**: the v2 desktop image sets `NPM_CONFIG_PREFIX=/home/agent/.local`, so a global install writes under the agent home.
+  - **Login host and port**: a saved login keeps a non-default port. A host stored without a port matches only the scheme default port.
+  - **Reason**: Round two left five findings open: two vault replicas could share a nonce, identical parallel approval requests created duplicate prompts, teammates received the approval payload, `npm i -g` failed for `agent` on a fresh v2 desktop, and a saved login matched any port on that host.
+  - **Progress**: Done. `pnpm typecheck`, `pnpm lint`, and `pnpm test` pass on Linux (461 tests, 460 pass, 1 skipped), and `formal-verify.sh` passes 4 of 4 models with 0 counterexamples. `db-verify.sh` passed, including the send lock. Seven identical parallel approval requests created one prompt on a throwaway database. Two vault replicas sent 8 transactions with 8 unique nonces on a local chain. The rebuilt v2 image (`567def454d03`) let `agent` run `npm i -g is-odd`. Live microsandbox checks did not run: this VM has no `/dev/kvm`.
 - **Stack #73 round three: disk recovery, restore size, and restored image version**:
   - **Disk recovery**: `packages/guest/src/recover-disk.ts` puts the whole parked sandbox directory back, including the owned disk chain written after a checkpoint (`layer.qcow2`, `root-disk.json`). A directory that only has that chain is treated as user data.
   - **Restore size**: checkpoint restore sets the plan CPU count and memory on `RestoreBuilder`, so a restored desktop keeps 2 CPUs and 1536 MiB instead of the microsandbox defaults of 1 CPU and 512 MiB.

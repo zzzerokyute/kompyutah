@@ -21,6 +21,7 @@ ENV DEBIAN_FRONTEND=noninteractive \
     MISE_CONFIG_DIR=/home/agent/.config/mise \
     MISE_CACHE_DIR=/home/agent/.cache/mise \
     MISE_YES=1 \
+    NPM_CONFIG_PREFIX=/home/agent/.local \
     PATH=/home/agent/.local/share/mise/shims:/home/agent/.local/bin:/opt/kompyutah/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 
 RUN printf 'Types: deb\nURIs: http://deb.debian.org/debian\nSuites: trixie-backports\nComponents: main\nSigned-By: /usr/share/keyrings/debian-archive-keyring.gpg\n' \

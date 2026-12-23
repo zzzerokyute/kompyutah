@@ -172,6 +172,14 @@ export function createDrizzleVaultRepository(): VaultRepository {
         .set({ lastUsedAt: new Date() })
         .where(inArray(vaultItem.id, [...ids]))
     },
+    async withSendLock(itemId, work) {
+      return db.transaction(async (tx) => {
+        await tx.execute(
+          sql`select pg_advisory_xact_lock(hashtextextended(${itemId}, 0))`
+        )
+        return work()
+      })
+    },
     async reserveSpend(entry, since, authorize) {
       return db.transaction(async (tx) => {
         const [locked] = await tx

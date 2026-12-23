@@ -37,13 +37,14 @@ export MISE_DATA_DIR="${MISE_DATA_DIR:-$HOME/.local/share/mise}"
 export MISE_CONFIG_DIR="${MISE_CONFIG_DIR:-$HOME/.config/mise}"
 export MISE_CACHE_DIR="${MISE_CACHE_DIR:-$HOME/.cache/mise}"
 export MISE_YES=1
+export NPM_CONFIG_PREFIX="${NPM_CONFIG_PREFIX:-$HOME/.local}"
 export PATH="$MISE_DATA_DIR/shims:$HOME/.local/bin:/opt/kompyutah/bin:$PATH"
 
 if [ "$(id -u)" -ne 0 ] && [ ! -w "$HOME" ] && command -v sudo >/dev/null 2>&1 && sudo -n true 2>/dev/null; then
   sudo chown agent:agent "$HOME" || true
 fi
 
-mkdir -p "$HOME/workspace" "$HOME/notes" "$HOME/.config/alacritty" "$HOME/.config/openbox" "$HOME/.config/chromium" "$MISE_CONFIG_DIR" "$MISE_DATA_DIR" "$HOME/.local/bin" "$MISE_CACHE_DIR" "$XDG_RUNTIME_DIR"
+mkdir -p "$HOME/workspace" "$HOME/notes" "$HOME/.config/alacritty" "$HOME/.config/openbox" "$HOME/.config/chromium" "$MISE_CONFIG_DIR" "$MISE_DATA_DIR" "$HOME/.local/bin" "$HOME/.local/lib" "$MISE_CACHE_DIR" "$XDG_RUNTIME_DIR"
 chmod 700 "$XDG_RUNTIME_DIR"
 
 for dotfile in .bashrc .profile; do

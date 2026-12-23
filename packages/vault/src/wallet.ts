@@ -158,7 +158,8 @@ const sendQueues = new Map<string, Promise<unknown>>()
 
 /**
  * The nonce is the RPC's pending count, so two sends from one address must not
- * overlap between reading it and broadcasting. Works within one vault process.
+ * overlap between reading it and broadcasting. This queue covers one vault
+ * process. `withSendLock` on the vault repository covers other replicas.
  */
 async function inSendOrder<T>(key: string, send: () => Promise<T>): Promise<T> {
   const turn = (sendQueues.get(key) ?? Promise.resolve()).then(send, send)
