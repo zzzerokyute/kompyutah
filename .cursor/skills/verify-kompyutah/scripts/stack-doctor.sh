@@ -29,7 +29,7 @@ rpc() {
 if out="$("${NODE_RUN[@]}" node -e '
   const pg = require("pg")
   const c = new pg.Client({ connectionString: process.env.DATABASE_URL, connectionTimeoutMillis: 4000 })
-  c.connect().then(() => c.query("select to_regclass(\x27public.desktop\x27) is not null as migrated"))
+  c.connect().then(() => c.query("select (to_regclass(\x27public.desktop\x27) is not null and to_regclass(\x27public.vault_item\x27) is not null) as migrated"))
     .then((r) => { console.log(r.rows[0].migrated ? "migrated" : "reachable, not migrated yet (stack.sh up on the app machine migrates)"); return c.end() })
     .catch((e) => { console.error(e.message); process.exit(1) })' 2>&1)"; then
   ok postgres "$out"
@@ -59,6 +59,8 @@ else
 fi
 
 if has_part app; then
+  code="$(get "$STACK_VAULT_HEALTH")"
+  [[ "$code" == "200" ]] && ok vault "$VAULT_SERVICE_URL" || bad vault "GET $STACK_VAULT_HEALTH returned ${code:-nothing}"
   code="$(get "$STACK_SCHEDULER_HEALTH")"
   [[ "$code" == "200" ]] && ok scheduler || bad scheduler "GET $STACK_SCHEDULER_HEALTH returned ${code:-nothing}"
   code="$(get "${NEXT_PUBLIC_REALTIME_URL%/}/healthz")"

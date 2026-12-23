@@ -10,6 +10,7 @@ Any signed-in user. A brand-new Free user can start one. There is no plan, entit
 | -------------------------------------------------------------------------- | ---- | -------- | ---- |
 | `sandboxTimeoutSeconds`: session limit per boot, then the scheduler pauses | 1800 | 3600     | 3600 |
 | `maxSnapshots`                                                             | 1    | 10       | 25   |
+| `maxVaultItems`                                                            | 3    | 100      | 500  |
 | `dailyMcpCallsLimit` (lifted to unlimited when `NODE_ENV=development`)     | 1000 | none     | none |
 | `sharedVncTakeover` in an organization                                     | no   | no       | yes  |
 
