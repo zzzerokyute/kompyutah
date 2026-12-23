@@ -29,6 +29,7 @@ test(
     const { user } = (await import("@kompyutah/db/schema")) as typeof Schema
     const {
       consumeVaultApproval,
+      listHelpRequests,
       loadHelpContext,
       saveHelpRequest,
       settleHelpRow,
@@ -94,5 +95,23 @@ test(
     assert.equal(await blank.settle("resolved"), null)
     assert.equal(await blank.use(), false)
     assert.equal((await blank.settle("declined"))?.status, "declined")
+
+    const digest = `vault:${randomUUID()}`
+    const asks = await Promise.all(
+      Array.from({ length: 7 }, () =>
+        saveHelpRequest({
+          userId,
+          kind: "vault_approval",
+          reason: APPROVAL.title,
+          approval: APPROVAL,
+          pageUrl: "",
+          tabKey: digest,
+        })
+      )
+    )
+    assert.equal(asks.filter((item) => item.created).length, 1)
+    const pending = await listHelpRequests(asks[0]!.desktopId, "pending")
+    assert.equal(pending.filter((row) => row.tabKey === digest).length, 1)
+    assert.equal(new Set(asks.map((item) => item.request.id)).size, 1)
   }
 )

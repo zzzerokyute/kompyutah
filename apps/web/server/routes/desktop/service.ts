@@ -164,8 +164,11 @@ export async function recordAuditEvent(input: {
   return entry
 }
 
-async function pendingHelpFor(desktopId: string) {
-  return noticesForDesktop(desktopId)
+async function pendingHelpFor(
+  desktopId: string,
+  options: { includeApproval?: boolean } = {}
+) {
+  return noticesForDesktop(desktopId, options)
 }
 
 async function emitDesktopState(row: DesktopRow): Promise<DesktopRecordDto> {
@@ -1907,7 +1910,7 @@ export async function getTeamMemberDesktop(
       resolveTakeoverByName(current.takeoverByUserId),
       listRecentAuditLogs(current.id, entitlement.limits.auditRetentionDays),
       listSnapshotsForDesktop(current.id),
-      pendingHelpFor(current.id),
+      pendingHelpFor(current.id, { includeApproval: false }),
     ]
   )
 

@@ -105,6 +105,9 @@ function createMemoryRepo(): VaultRepository & { spends: MemorySpend[] } {
         if (existing) existing.lastUsedAt = now
       }
     },
+    async withSendLock(_itemId, work) {
+      return work()
+    },
     async reserveSpend(entry, since, authorize) {
       const existing = spends.find(
         (spend) =>

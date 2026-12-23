@@ -58,7 +58,8 @@ try {
         input.desktopId,
         input.ownerUserId,
         input.organizationId,
-        input.readOnly
+        input.readOnly,
+        input.viewerUserId
       ),
     authorizeVnc: authorizeVncProxy,
     noteInput: (desktopId, at) => {

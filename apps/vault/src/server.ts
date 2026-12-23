@@ -940,90 +940,92 @@ export function createVaultServer(options: {
             throw new Error(`Spend ${spendId} cannot become ${status}`)
           }
         }
-        try {
-          const secret = await decryptVaultSecret<{
-            kind: "wallet"
-            privateKey: `0x${string}`
-          }>({
-            userId: parsed.data.userId,
-            itemId: row.id,
-            kind: "wallet",
-            blob: row.blob,
-            keyProvider: options.keyProvider,
-          })
-          const tx = await signOrSendWalletTransaction({
-            privateKey: secret.privateKey,
-            chainId: parsed.data.chainId,
-            to: parsed.data.to,
-            valueWei: parsed.data.valueWei,
-            data: parsed.data.data,
-            broadcast: parsed.data.broadcast,
-            onBroadcast: async (txHash) => {
-              await settle("broadcasting", txHash)
-              broadcastHash = txHash
-            },
-          })
-          const status = tx.txHash ? "sent" : "signed"
-          if (status === "signed") await settle("signed")
-          else await afterSigning("settle", () => settle("sent"))
-          await afterSigning("touch", () =>
-            options.repo.touchLastUsed([row.id])
-          )
-          log({
-            event: "vault.wallet.tx",
-            userId: parsed.data.userId,
-            itemId,
-            chainId: parsed.data.chainId,
-            status,
-            txHash: tx.txHash,
-          })
-          sendJson(res, 200, {
-            approvalRequired: false,
-            status,
-            replayed: false,
-            idempotencyKey,
-            from: tx.from,
-            nonce: tx.nonce,
-            txHash: tx.txHash,
-            signedTransaction: tx.signedTransaction,
-            message: SEND_MESSAGES[status],
-          } satisfies WalletSendOutcome)
-        } catch (error) {
-          const reason =
-            error instanceof BaseError
-              ? error.shortMessage
-              : "Vault internal error"
-          log({
-            event: "vault.wallet.tx_error",
-            userId: parsed.data.userId,
-            itemId,
-            chainId: parsed.data.chainId,
-            txHash: broadcastHash,
-            message:
-              error instanceof Error && !(error instanceof BaseError)
-                ? error.message
-                : reason,
-          })
-          if (broadcastHash) {
+        await options.repo.withSendLock(row.id, async () => {
+          try {
+            const secret = await decryptVaultSecret<{
+              kind: "wallet"
+              privateKey: `0x${string}`
+            }>({
+              userId: parsed.data.userId,
+              itemId: row.id,
+              kind: "wallet",
+              blob: row.blob,
+              keyProvider: options.keyProvider,
+            })
+            const tx = await signOrSendWalletTransaction({
+              privateKey: secret.privateKey,
+              chainId: parsed.data.chainId,
+              to: parsed.data.to,
+              valueWei: parsed.data.valueWei,
+              data: parsed.data.data,
+              broadcast: parsed.data.broadcast,
+              onBroadcast: async (txHash) => {
+                await settle("broadcasting", txHash)
+                broadcastHash = txHash
+              },
+            })
+            const status = tx.txHash ? "sent" : "signed"
+            if (status === "signed") await settle("signed")
+            else await afterSigning("settle", () => settle("sent"))
+            await afterSigning("touch", () =>
+              options.repo.touchLastUsed([row.id])
+            )
+            log({
+              event: "vault.wallet.tx",
+              userId: parsed.data.userId,
+              itemId,
+              chainId: parsed.data.chainId,
+              status,
+              txHash: tx.txHash,
+            })
             sendJson(res, 200, {
               approvalRequired: false,
-              status: "unknown",
+              status,
               replayed: false,
               idempotencyKey,
-              from: meta.address,
-              nonce: null,
-              txHash: broadcastHash,
-              signedTransaction: null,
-              message: `${SEND_MESSAGES.unknown} Broadcast error: ${reason}`,
+              from: tx.from,
+              nonce: tx.nonce,
+              txHash: tx.txHash,
+              signedTransaction: tx.signedTransaction,
+              message: SEND_MESSAGES[status],
             } satisfies WalletSendOutcome)
-            return
+          } catch (error) {
+            const reason =
+              error instanceof BaseError
+                ? error.shortMessage
+                : "Vault internal error"
+            log({
+              event: "vault.wallet.tx_error",
+              userId: parsed.data.userId,
+              itemId,
+              chainId: parsed.data.chainId,
+              txHash: broadcastHash,
+              message:
+                error instanceof Error && !(error instanceof BaseError)
+                  ? error.message
+                  : reason,
+            })
+            if (broadcastHash) {
+              sendJson(res, 200, {
+                approvalRequired: false,
+                status: "unknown",
+                replayed: false,
+                idempotencyKey,
+                from: meta.address,
+                nonce: null,
+                txHash: broadcastHash,
+                signedTransaction: null,
+                message: `${SEND_MESSAGES.unknown} Broadcast error: ${reason}`,
+              } satisfies WalletSendOutcome)
+              return
+            }
+            await afterSigning("release", () => settle("failed"))
+            sendJson(res, 500, {
+              code: "WALLET_SEND_FAILED",
+              message: `${SEND_MESSAGES.failed} Reason: ${reason}`,
+            })
           }
-          await afterSigning("release", () => settle("failed"))
-          sendJson(res, 500, {
-            code: "WALLET_SEND_FAILED",
-            message: `${SEND_MESSAGES.failed} Reason: ${reason}`,
-          })
-        }
+        })
         return
       }
 

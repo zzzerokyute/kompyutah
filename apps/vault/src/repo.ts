@@ -88,6 +88,11 @@ export type VaultRepository = {
   delete(userId: string, id: string): Promise<boolean>
   touchLastUsed(ids: readonly string[]): Promise<void>
   /**
+   * Holds a lock for this wallet across vault processes until `work` finishes.
+   * Used from the nonce read through broadcast so two replicas cannot share a nonce.
+   */
+  withSendLock<T>(itemId: string, work: () => Promise<T>): Promise<T>
+  /**
    * One atomic step per wallet: returns the entry already stored under
    * `idempotencyKey`, or sums spend, runs `authorize`, and inserts a new one.
    */

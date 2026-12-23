@@ -305,7 +305,8 @@ export async function getStreamSyncPayload(
   desktopId: string,
   ownerUserId: string,
   activeOrganizationId: string | null,
-  readOnly: boolean
+  readOnly: boolean,
+  viewerUserId: string = ownerUserId
 ) {
   const [row] = await db
     .select()
@@ -326,7 +327,9 @@ export async function getStreamSyncPayload(
       resolveTakeoverByName(row.takeoverByUserId),
       listRecentAuditLogs(row.id, entitlement.limits.auditRetentionDays),
       listSnapshotsForDesktop(row.id),
-      noticesForDesktop(row.id),
+      noticesForDesktop(row.id, {
+        includeApproval: viewerUserId === ownerUserId,
+      }),
     ]
   )
 

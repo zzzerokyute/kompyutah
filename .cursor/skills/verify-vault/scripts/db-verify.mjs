@@ -125,6 +125,24 @@ try {
   assert.equal(winners.length, 3)
   step("daily_cap", `${RACERS} concurrent sends of 30 at cap 100, 3 reserved`)
 
+  let inLock = 0
+  let overlapping = 0
+  await Promise.all(
+    Array.from({ length: 8 }, () =>
+      repo.withSendLock(wallets[0], async () => {
+        inLock += 1
+        if (inLock > 1) overlapping += 1
+        await new Promise((resolve) => setTimeout(resolve, 25))
+        inLock -= 1
+      })
+    )
+  )
+  assert.equal(overlapping, 0)
+  step(
+    "send_lock",
+    "8 concurrent withSendLock calls on one wallet never overlap"
+  )
+
   assert.equal(await repo.advanceSpend(winners[0].id, "failed"), true)
   assert.equal(
     (await reserve(wallets[2], "after-failed", "30", 100n)).kind,

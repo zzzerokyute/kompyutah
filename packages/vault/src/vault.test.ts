@@ -140,8 +140,18 @@ test("domain matching enforces HTTPS except localhost and exact hosts", () => {
   )
   assert.equal(
     matchesLoginWebsites("http://localhost:3000/auth", ["localhost"]).ok,
+    false
+  )
+  assert.equal(
+    matchesLoginWebsites("http://localhost:3000/auth", ["localhost:3000"]).ok,
     true
   )
+  assert.equal(
+    matchesLoginWebsites("http://localhost/auth", ["localhost"]).ok,
+    true
+  )
+  assert.equal(normalizeWebsiteHost("http://localhost:3000"), "localhost:3000")
+  assert.equal(normalizeWebsiteHost("https://example.com:443"), "example.com")
   assert.equal(
     matchesLoginWebsites("https://evil.example.com/signin", ["example.com"]).ok,
     false
