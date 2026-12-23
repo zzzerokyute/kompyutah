@@ -27,18 +27,23 @@ RUN printf 'Types: deb\nURIs: http://deb.debian.org/debian\nSuites: trixie-backp
     > /etc/apt/sources.list.d/trixie-backports.sources
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
+    alacritty \
     at-spi2-core \
     bzip2 \
     ca-certificates \
     curl \
     dbus \
     dbus-x11 \
+    evince \
+    fd-find \
     feh \
+    ffmpeg \
     fonts-dejavu-core \
     fonts-inter \
     fonts-jetbrains-mono \
     fonts-liberation \
     fonts-noto-color-emoji \
+    gh \
     git \
     gsettings-desktop-schemas \
     imagemagick \
@@ -55,29 +60,44 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libnss3 \
     libpango-1.0-0 \
     libqt6svg6 \
+    libreoffice-calc \
+    libreoffice-impress \
+    libreoffice-writer \
     libxcomposite1 \
     libxdamage1 \
     libxfixes3 \
     libxkbcommon0 \
     libxrandr2 \
     libxshmfence1 \
+    mousepad \
     novnc \
     openbox \
+    pandoc \
     papirus-icon-theme \
     pcmanfm \
+    poppler-utils \
     procps \
     python3 \
+    python3-docx \
+    python3-openpyxl \
+    python3-pandas \
     python3-pil \
+    python3-pypdf \
     qml6-module-qtquick \
     qml6-module-qtquick-layouts \
     qml6-module-qtquick-window \
     qt6-svg-plugins \
     scrot \
+    sqlite3 \
+    sudo \
     tar \
     unzip \
     websockify \
+    wmctrl \
     x11-xserver-utils \
     x11vnc \
+    xclip \
+    xdg-utils \
     xdotool \
     xfce4-terminal \
     xterm \
@@ -111,7 +131,12 @@ RUN set -eux; \
   rm -rf "$tmpdir"
 
 RUN useradd -m -s /bin/bash agent \
-  && mkdir -p /home/agent/workspace /home/agent/notes /home/agent/.config/openbox /home/agent/.config/chromium /home/agent/.config/mise /home/agent/.local/share/mise /home/agent/.local/bin /home/agent/.cache/mise \
+  && usermod -aG sudo agent \
+  && printf 'agent ALL=(ALL) NOPASSWD:ALL\n' > /etc/sudoers.d/agent \
+  && chmod 0440 /etc/sudoers.d/agent \
+  && mkdir -p /tmp/.X11-unix \
+  && chmod 1777 /tmp/.X11-unix \
+  && mkdir -p /home/agent/workspace /home/agent/notes /home/agent/.config/alacritty /home/agent/.config/openbox /home/agent/.config/chromium /home/agent/.config/mise /home/agent/.local/share/mise /home/agent/.local/bin /home/agent/.cache/mise \
   && printf '\nexport PATH="$HOME/.local/share/mise/shims:$HOME/.local/bin:$PATH"\n[ -f /tmp/kompyutah-session.env ] && . /tmp/kompyutah-session.env\nif [ -x /usr/local/bin/mise ]; then eval "$(/usr/local/bin/mise activate bash)"; fi\n' >> /home/agent/.bashrc \
   && printf '\nexport PATH="$HOME/.local/share/mise/shims:$HOME/.local/bin:$PATH"\n' >> /home/agent/.profile \
   && chown -R agent:agent /home/agent
@@ -180,7 +205,7 @@ CMD ["/usr/local/bin/start-desktop.sh"]
 
 FROM desktop AS microsandbox
 ENV KOMPYUTAH_GUEST=microsandbox
-USER root
+USER agent
 
 # Stay last so `docker build` and `e2b template create` publish the agent image, with no KOMPYUTAH_GUEST.
 FROM desktop AS e2b

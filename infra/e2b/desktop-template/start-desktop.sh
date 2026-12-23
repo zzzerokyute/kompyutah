@@ -7,6 +7,23 @@ if [ "$(id -u)" -eq 0 ]; then
 else
   export HOME="${HOME:-/home/agent}"
 fi
+# Older microsandbox desktops ran as root, so their state lives under /root.
+# Copy it once into /home/agent. cp -n never overwrites newer agent files.
+if [ "$(id -u)" -ne 0 ] && [ ! -f "$HOME/.migrated-from-root" ] && command -v sudo >/dev/null 2>&1 && sudo -n true 2>/dev/null; then
+  sudo bash -c '
+    set -e
+    for sub in workspace notes .config/chromium .local/share/mise .config/mise .config/kompyutah; do
+      if [ -d "/root/$sub" ] && [ -n "$(ls -A "/root/$sub" 2>/dev/null)" ]; then
+        mkdir -p "/home/agent/$sub"
+        cp -an "/root/$sub/." "/home/agent/$sub/" 2>/dev/null || true
+      fi
+    done
+    chown -R agent:agent /home/agent
+    touch /home/agent/.migrated-from-root
+    chown agent:agent /home/agent/.migrated-from-root
+  ' || true
+fi
+
 export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/tmp/runtime-agent}"
 export ACCESSIBILITY_ENABLED=1
 export GTK_MODULES=gail:atk-bridge
@@ -32,20 +49,22 @@ fi
 ready_tries=30
 at_spi_tries=30
 if [ "${KOMPYUTAH_GUEST:-}" = "microsandbox" ]; then
-  mkdir -p /tmp/.X11-unix
-  chmod 1777 /tmp/.X11-unix
+  (mkdir -p /tmp/.X11-unix && chmod 1777 /tmp/.X11-unix) 2>/dev/null || sudo sh -c 'mkdir -p /tmp/.X11-unix && chmod 1777 /tmp/.X11-unix'
   ready_tries=100
   at_spi_tries=50
 fi
 
 # Clean stale X11, D-Bus, and Chromium locks after sandbox resume/restart
-rm -f \
-  /tmp/.X99-lock \
-  /tmp/.X11-unix/X99 \
-  "$XDG_RUNTIME_DIR/bus" \
-  "$HOME/.config/chromium/SingletonLock" \
-  "$HOME/.config/chromium/SingletonCookie" \
+stale_locks=(
+  /tmp/.X99-lock
+  /tmp/.X11-unix/X99
+  "$XDG_RUNTIME_DIR/bus"
+  "$HOME/.config/chromium/SingletonLock"
+  "$HOME/.config/chromium/SingletonCookie"
   "$HOME/.config/chromium/SingletonSocket"
+  /tmp/kompyutah-session.env
+)
+rm -f "${stale_locks[@]}" 2>/dev/null || sudo rm -f "${stale_locks[@]}"
 
 Xvfb "$DISPLAY" -screen 0 1440x900x24 -ac +extension GLX +render -noreset >/tmp/xvfb.log 2>&1 &
 XVFB_PID=$!

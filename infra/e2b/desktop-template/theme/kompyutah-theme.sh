@@ -47,6 +47,7 @@ esac
 
 mkdir -p \
   "$STATE_DIR" \
+  "$HOME_DIR/.config/alacritty" \
   "$HOME_DIR/.config/openbox" \
   "$HOME_DIR/.config/gtk-3.0" \
   "$HOME_DIR/.config/xfce4/terminal"
@@ -67,9 +68,16 @@ if command -v gsettings >/dev/null 2>&1 && [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" 
   fi
 fi
 
-# 2. Terminal configs (xfce4-terminal + xterm fallback)
-cp "$THEME_ASSETS/terminal/terminalrc-${MODE}" "$HOME_DIR/.config/xfce4/terminal/terminalrc"
-cp "$THEME_ASSETS/terminal/Xresources-${MODE}" "$HOME_DIR/.Xresources"
+# 2. Terminal configs (alacritty live-reloaded + xfce4-terminal/xterm fallback)
+if [ -f "$THEME_ASSETS/terminal/alacritty-${MODE}.toml" ]; then
+  cp "$THEME_ASSETS/terminal/alacritty-${MODE}.toml" "$HOME_DIR/.config/alacritty/alacritty.toml"
+fi
+if [ -f "$THEME_ASSETS/terminal/terminalrc-${MODE}" ]; then
+  cp "$THEME_ASSETS/terminal/terminalrc-${MODE}" "$HOME_DIR/.config/xfce4/terminal/terminalrc"
+fi
+if [ -f "$THEME_ASSETS/terminal/Xresources-${MODE}" ]; then
+  cp "$THEME_ASSETS/terminal/Xresources-${MODE}" "$HOME_DIR/.Xresources"
+fi
 
 # 3. Openbox rc.xml + menu.xml
 if [ ! -f "$HOME_DIR/.config/openbox/rc.xml" ]; then
