@@ -1,0 +1,1 @@
+ALTER TABLE "desktop" ADD COLUMN "image_version" text DEFAULT '1' NOT NULL;

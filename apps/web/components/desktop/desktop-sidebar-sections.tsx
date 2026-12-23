@@ -676,6 +676,9 @@ export const MachineSpecsSection = memo(function MachineSpecsSection({
   takeoverByName,
   sandboxId,
   formattedLastActive,
+  imageVersion,
+  updateAvailable,
+  onOpenUpgrade,
 }: {
   planName: string
   mcpCallsToday: number
@@ -684,6 +687,9 @@ export const MachineSpecsSection = memo(function MachineSpecsSection({
   takeoverByName: string | null
   sandboxId: string | null
   formattedLastActive: string
+  imageVersion?: string | null
+  updateAvailable?: boolean
+  onOpenUpgrade?: () => void
 }) {
   return (
     <section>
@@ -717,6 +723,23 @@ export const MachineSpecsSection = memo(function MachineSpecsSection({
         <dd className="truncate text-right text-[var(--fg-ink)]">
           {sandboxId ?? "not provisioned"}
         </dd>
+        {imageVersion ? (
+          <>
+            <dt className="text-[var(--fg-muted)]">version</dt>
+            <dd className="flex items-center justify-end gap-2 text-right text-[var(--fg-ink)]">
+              <span>v{imageVersion}</span>
+              {updateAvailable && onOpenUpgrade ? (
+                <button
+                  type="button"
+                  onClick={onOpenUpgrade}
+                  className={`cursor-pointer text-[var(--accent-cobalt)] hover:underline ${focusRing}`}
+                >
+                  update
+                </button>
+              ) : null}
+            </dd>
+          </>
+        ) : null}
         <dt className="text-[var(--fg-muted)]">last active</dt>
         <dd className="text-right text-[var(--fg-ink)]">
           {formattedLastActive}
@@ -754,6 +777,9 @@ export const DesktopInspector = memo(function DesktopInspector({
   takeoverByName,
   sandboxId,
   formattedLastActive,
+  imageVersion,
+  updateAvailable,
+  onOpenUpgrade,
   onCreateCheckpoint,
   onRestoreCheckpoint,
   onDeleteCheckpoint,
@@ -780,6 +806,9 @@ export const DesktopInspector = memo(function DesktopInspector({
   takeoverByName: string | null
   sandboxId: string | null
   formattedLastActive: string
+  imageVersion?: string | null
+  updateAvailable?: boolean
+  onOpenUpgrade?: () => void
   onCreateCheckpoint: (name: string) => Promise<boolean>
   onRestoreCheckpoint: (snapshotId: string) => void
   onDeleteCheckpoint: (snapshotId: string) => void
@@ -869,6 +898,9 @@ export const DesktopInspector = memo(function DesktopInspector({
               takeoverByName={takeoverByName}
               sandboxId={sandboxId}
               formattedLastActive={formattedLastActive}
+              imageVersion={imageVersion}
+              updateAvailable={updateAvailable}
+              onOpenUpgrade={onOpenUpgrade}
             />
           </div>
         ) : null}

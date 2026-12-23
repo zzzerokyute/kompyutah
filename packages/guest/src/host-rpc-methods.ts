@@ -163,6 +163,16 @@ export function createHostRpcMethods(input: {
         action: "ensure-stopped",
       })
     },
+    async upgrade(sandboxId, desktopId) {
+      const id = desktopId ?? (await input.desktopIdForSandbox(sandboxId))
+      const reply = await ask({
+        commandId: randomUUID(),
+        desktopId: id,
+        sandboxId,
+        action: "upgrade",
+      })
+      return sandboxRefFromHostReply(reply)
+    },
     vncUrl(sandboxId, _domain, options) {
       return microsandboxVncUrl(sandboxId, input.vncHost, options)
     },

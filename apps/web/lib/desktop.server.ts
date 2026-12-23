@@ -4,6 +4,7 @@ import { cache } from "react"
 import { headers } from "next/headers"
 
 import { MCP_PATH } from "@/lib/mcp-path"
+import { describeDesktopUpdate } from "@kompyutah/domain"
 import { PLAN_CATALOG } from "@kompyutah/plans"
 import { auth } from "@/server/auth"
 import type {
@@ -56,6 +57,7 @@ function buildFallbackDesktop(
     readOnly: true,
     canTakeover: true,
     pendingHelp: [],
+    imageUpdate: describeDesktopUpdate(null),
   }
 }
 

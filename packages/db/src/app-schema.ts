@@ -41,6 +41,7 @@ export const desktop = pgTable(
     hostId: text("host_id").references(() => host.id),
     sandboxId: text("sandbox_id"),
     templateId: text("template_id").default("base").notNull(),
+    imageVersion: text("image_version").default("1").notNull(),
     status: text("status").default("stopped").notNull(),
     vncUrl: text("vnc_url"),
     vncPort: integer("vnc_port"),

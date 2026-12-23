@@ -40,6 +40,7 @@ export const DesktopModels = {
     id: t.String(),
     sandboxId: NullableString,
     templateId: t.String(),
+    imageVersion: t.String(),
     status: StatusSchema,
     vncUrl: NullableString,
     takeoverActive: t.Boolean(),
@@ -224,6 +225,14 @@ export const SettleHelpBody = t.Object({
   note: t.Optional(t.String()),
 })
 
+export const DesktopImageUpdateSchema = t.Object({
+  currentVersion: t.String(),
+  latestVersion: t.String(),
+  available: t.Boolean(),
+  summary: t.String(),
+  highlights: t.Array(t.String()),
+})
+
 export const DesktopResponseSchema = t.Object({
   desktop: t.Union([DesktopModels.Record, t.Null()]),
   auditLogs: t.Array(DesktopModels.AuditLog),
@@ -236,6 +245,7 @@ export const DesktopResponseSchema = t.Object({
   readOnly: t.Boolean(),
   canTakeover: t.Boolean(),
   pendingHelp: t.Array(PendingHelpSchema),
+  imageUpdate: DesktopImageUpdateSchema,
 })
 
 export type DesktopResponse = {
@@ -258,6 +268,13 @@ export type DesktopResponse = {
     createdAt: string
     expiresAt: string | null
   }[]
+  imageUpdate: {
+    currentVersion: string
+    latestVersion: string
+    available: boolean
+    summary: string
+    highlights: string[]
+  }
 }
 
 type HelpKindNotice = "2fa" | "captcha" | "sso" | "push" | "passkey"

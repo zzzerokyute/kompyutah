@@ -25,6 +25,7 @@ import {
   settleDesktopHelp,
   startOrResumeDesktop,
   terminateDesktop,
+  upgradeDesktop,
 } from "./service"
 
 export const desktopRoutes = new Elysia({ prefix: "/desktop" })
@@ -118,6 +119,31 @@ export const desktopRoutes = new Elysia({ prefix: "/desktop" })
         user.id,
         session.activeOrganizationId
       )
+      if (!result.ok) {
+        return status(result.status, {
+          code: result.code,
+          message: result.message,
+        })
+      }
+      return result.data
+    }
+  )
+  .post(
+    "/upgrade",
+    {
+      auth: true,
+      response: {
+        200: DesktopResponseSchema,
+        401: DesktopModels.ErrorResponse,
+        404: DesktopModels.ErrorResponse,
+        409: DesktopModels.ErrorResponse,
+        501: DesktopModels.ErrorResponse,
+        502: DesktopModels.ErrorResponse,
+        503: DesktopModels.ErrorResponse,
+      },
+    },
+    async ({ user, session, status }) => {
+      const result = await upgradeDesktop(user.id, session.activeOrganizationId)
       if (!result.ok) {
         return status(result.status, {
           code: result.code,

@@ -57,9 +57,9 @@ PanelWindow {
                 Repeater {
                     model: [
                         { label: "browser", cmd: ["/usr/local/bin/kompyutah-ensure-browser"] },
-                        { label: "terminal", cmd: ["xfce4-terminal"] },
+                        { label: "terminal", cmd: ["alacritty"] },
                         { label: "files", cmd: ["bash", "-lc", "pcmanfm \"$HOME/workspace\""] },
-                        { label: "notes", cmd: ["xfce4-terminal", "--title=notes", "-e", "bash -lc 'cd \"$HOME/notes\" && exec bash'"] }
+                        { label: "notes", cmd: ["bash", "-lc", "mkdir -p \"$HOME/notes\" && exec mousepad \"$HOME/notes/notes.md\""] }
                     ]
 
                     delegate: Rectangle {

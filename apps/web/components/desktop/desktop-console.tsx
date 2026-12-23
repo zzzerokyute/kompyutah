@@ -5,6 +5,7 @@ import { useAuth } from "@better-auth-ui/react"
 import { useActiveOrganization } from "@better-auth-ui/react/plugins/organization"
 import {
   AlertTriangle,
+  ArrowUpCircle,
   ExternalLink,
   Eye,
   MousePointerClick,
@@ -152,6 +153,7 @@ export function DesktopConsole({
     | "handoff"
     | "share"
     | "snapshot-create"
+    | "upgrade"
     | `snapshot-restore:${string}`
     | `snapshot-delete:${string}`
     | null
@@ -159,6 +161,7 @@ export function DesktopConsole({
   const [errorMessage, setErrorMessage] = useState<string | null>(initialError)
   const [terminateDialogOpen, setTerminateDialogOpen] = useState(false)
   const [terminateConfirmText, setTerminateConfirmText] = useState("")
+  const [upgradeDialogOpen, setUpgradeDialogOpen] = useState(false)
   const [mounted, setMounted] = useState(false)
   const [runtimeNoteDismissed, setRuntimeNoteDismissed] = useState(false)
   const [streamState, setStreamState] = useState<StreamState>("connecting")
@@ -653,6 +656,33 @@ export function DesktopConsole({
     } catch (error) {
       setErrorMessage(
         error instanceof Error ? error.message : "Failed to pause desktop"
+      )
+    } finally {
+      setBusyAction(null)
+    }
+  }
+
+  async function upgradeDesktop() {
+    setBusyAction("upgrade")
+    setErrorMessage(null)
+    try {
+      const res = await api.desktop.upgrade.post()
+      if (res.error) {
+        setErrorMessage(
+          readErrorMessage(res.error, "Failed to upgrade desktop")
+        )
+        return
+      }
+      const payload = res.data as DesktopResponse | null
+      if (payload) {
+        setData(payload)
+        setVncFrameSrc(null)
+      }
+      setUpgradeDialogOpen(false)
+      await refreshTeamDesktops()
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error ? error.message : "Failed to upgrade desktop"
       )
     } finally {
       setBusyAction(null)
@@ -1168,6 +1198,21 @@ export function DesktopConsole({
                       upgrade for handoff
                     </Link>
                   ) : null}
+                  {isOwnDesktop && desktop && data.imageUpdate.available ? (
+                    <button
+                      type="button"
+                      disabled={busyAction !== null}
+                      onClick={() => setUpgradeDialogOpen(true)}
+                      className={`${paperPill} border-[var(--accent-cobalt)]/45 text-[var(--accent-cobalt)]`}
+                    >
+                      <ArrowUpCircle className="size-3" aria-hidden />
+                      <span>
+                        {busyAction === "upgrade"
+                          ? "updating..."
+                          : `update to v${data.imageUpdate.latestVersion}`}
+                      </span>
+                    </button>
+                  ) : null}
                   {isOwnDesktop && isRunning ? (
                     <button
                       type="button"
@@ -1362,6 +1407,15 @@ export function DesktopConsole({
             takeoverByName={desktop?.takeoverByName ?? null}
             sandboxId={desktop?.sandboxId ?? null}
             formattedLastActive={formattedLastActive}
+            imageVersion={desktop?.imageVersion ?? null}
+            updateAvailable={
+              isOwnDesktop && Boolean(desktop) && data.imageUpdate.available
+            }
+            onOpenUpgrade={
+              isOwnDesktop && desktop && data.imageUpdate.available
+                ? () => setUpgradeDialogOpen(true)
+                : undefined
+            }
             onCreateCheckpoint={createCheckpoint}
             onRestoreCheckpoint={restoreCheckpoint}
             onDeleteCheckpoint={deleteCheckpoint}
@@ -1445,6 +1499,65 @@ export function DesktopConsole({
                 {busyAction === "terminate"
                   ? "Terminating..."
                   : "Terminate desktop"}
+              </span>
+            </button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={upgradeDialogOpen} onOpenChange={setUpgradeDialogOpen}>
+        <DialogContent className="border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--fg-ink)] sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 font-mono text-xs font-medium text-[var(--fg-ink)]">
+              <ArrowUpCircle
+                className="size-4 shrink-0 text-[var(--accent-cobalt)]"
+                aria-hidden
+              />
+              <span>Update desktop to v{data.imageUpdate.latestVersion}</span>
+            </DialogTitle>
+            <DialogDescription className="font-mono text-[11px] leading-relaxed text-[var(--fg-muted)]">
+              {data.imageUpdate.summary}
+            </DialogDescription>
+          </DialogHeader>
+          {data.imageUpdate.highlights.length > 0 ? (
+            <ul className="space-y-1.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-chrome)] px-3 py-2.5 font-mono text-[11px] text-[var(--fg-ink)]">
+              {data.imageUpdate.highlights.map((item) => (
+                <li key={item} className="flex items-start gap-2">
+                  <span
+                    className="mt-1.5 size-1 shrink-0 rounded-full bg-[var(--accent-cobalt)]"
+                    aria-hidden
+                  />
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          <p className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-paper)] px-3 py-2 font-mono text-[11px] leading-relaxed text-[var(--fg-muted)]">
+            <span className="font-medium text-[var(--fg-ink)]">
+              Your files (~/workspace, ~/notes), Chrome profile, and mise tools
+              are preserved.
+            </span>{" "}
+            Running apps will restart, and checkpoints saved on older versions
+            will be cleared.
+          </p>
+          <DialogFooter className="gap-2">
+            <button
+              type="button"
+              onClick={() => setUpgradeDialogOpen(false)}
+              disabled={busyAction === "upgrade"}
+              className={paperPill}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={upgradeDesktop}
+              disabled={busyAction !== null}
+              className={`btn-aqua inline-flex items-center gap-1.5 px-3 py-1.5 font-mono text-[11px] font-medium disabled:cursor-not-allowed disabled:opacity-50 ${focusRing}`}
+            >
+              <ArrowUpCircle className="size-3" aria-hidden />
+              <span>
+                {busyAction === "upgrade" ? "updating..." : "Update desktop"}
               </span>
             </button>
           </DialogFooter>

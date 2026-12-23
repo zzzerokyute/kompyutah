@@ -84,6 +84,12 @@ export type HostGuestRequest =
       action: "delete-snapshot"
       snapshotId: string
     }
+  | {
+      commandId: string
+      desktopId: string
+      sandboxId?: string
+      action: "upgrade"
+    }
 
 export type IdleGuestPhase =
   | "stopped"

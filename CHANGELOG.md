@@ -7,7 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Sandbox dock compositing, theme toggle icon, and TopBar launchers**:
+  - **Compositing**: Installed `xcompmgr` in `infra/e2b/desktop-template/e2b.Dockerfile`, enabled `+extension COMPOSITE +extension DAMAGE` on `Xvfb`, and started `xcompmgr` before `kompyutah-theme apply` and `quickshell` in `start-desktop.sh` so transparent regions of `Dock.qml` render cleanly instead of black on X11.
+  - **Dock & TopBar**: Added `mask: Region { item: dockFrame }` in `Dock.qml` for click-through outside the dock pill, fixed Papirus weather icon paths from `48x48/apps/` to `48x48/status/`, replaced the `"Pa"`/`"In"` text fallback with a vector sun/moon `Canvas`, and updated `TopBar.qml`'s stale `xfce4-terminal` launchers for `terminal` and `notes` to `alacritty` and `mousepad "$HOME/notes/notes.md"`.
+  - **Reason**: Without an X11 compositor, Quickshell's transparent tooltip overhang and rounded corners rendered as a solid black box, and the broken icon path showed `"Pa"`/`"In"` text instead of sun/moon icons.
+  - **Progress**: Done. Rebuilt `kompyutah-desktop:local` (`c03f2580cbc8`), visually verified Paper and Ink dock screenshots in an ephemeral container (`pure_black=0`, zero Quickshell warnings/errors, crisp sun/moon icons and live wallpaper switch), and reloaded into `msb`.
+
 ### Added
+
+- **Versioned desktop images and one-click lossless upgrades**:
+  - **Version catalog & schema**: Added `DESKTOP_IMAGE_RELEASES`, `latestDesktopRelease`, and `describeDesktopUpdate` in `packages/domain/src/desktop-versions.ts` (defaulting to `v2`, overridable via `DESKTOP_IMAGE_VERSION`), added `image_version` column on `desktop` (`0012_rich_peter_quill.sql`), and added `imageUpdate` metadata to `DesktopResponse`.
+  - **Persistent `/home/agent` volume & `upgrade()`**: Moved baseline `mise` tool binaries into `/opt/kompyutah/bin` with `/usr/share/kompyutah/skel` dotfiles and `/etc/kompyutah/version` (`2`), attached a named persistent volume `home-<desktopId>` at `/home/agent` on new microsandbox desktops, and implemented `upgrade()` in `packages/guest/src/microsandbox.ts` (migrates legacy v1 `/root` or `/home/agent` state into the volume on first upgrade; v2+ reattaches the volume in place).
+  - **API & UI**: Added `POST /api/desktop/upgrade`, an `update to v2` pill in the `/desktop` `.os-titlebar`, a `version` row in `MachineSpecsSection`, and a confirmation `Dialog` detailing release highlights and preservation of `~/workspace`, `~/notes`, Chrome profile, and `mise` tools.
+  - **Reason**: Existing prod desktops stay pinned to their old rootfs digest. Versioning plus a persistent `/home/agent` volume lets users upgrade self-serve in the UI without losing files or requiring per-desktop operator work.
+  - **Progress**: Done. `pnpm lint` (0 errors), `pnpm typecheck` (0 errors), `pnpm test` (331/331 passed), and the `v2` image (`kompyutah-desktop:local`) was built natively (`linux/arm64`), verified with an empty `/home/agent` mount (`version=2`, `uid=1000(agent)`, `sudo-ok`, `node v24.24.0`, `pnpm 12.30.1`, `bun 1.5.0`, `rg 16.0.0`), and loaded into `msb`.
 
 - **Non-root `agent` desktop user with passwordless `sudo`**: The microsandbox guest image now ends in `USER agent` instead of `root`. `sudo` is installed and `agent` has `NOPASSWD:ALL`, so agents keep admin power for system tasks. `start-desktop.sh` copies legacy `/root` state (`workspace`, `notes`, Chromium profile, mise dirs) into `/home/agent` once per desktop (marker `~/.migrated-from-root`), and falls back to `sudo` for root-owned X11 sockets and stale locks. MCP `server.instructions` and the desktop template README describe the user.
   - **Reason**: Running every desktop app, `desktop_shell`, and Chromium as root is a larger blast radius than needed and forced `--no-sandbox`.

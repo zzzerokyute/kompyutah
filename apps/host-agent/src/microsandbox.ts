@@ -199,6 +199,22 @@ export async function answerMicrosandbox(
         exitCode: removed ? 0 : 1,
       }
     }
+    case "upgrade": {
+      if (!guest.upgrade) {
+        throw new Error("guest runtime does not support upgrade")
+      }
+      const upgraded = await guest.upgrade(sandboxId, request.desktopId)
+      if (typeof upgraded.vncPort !== "number") {
+        throw new Error(
+          `sandbox ${upgraded.sandboxId} is running without a VNC port`
+        )
+      }
+      return {
+        sandboxId: upgraded.sandboxId,
+        phase: "running",
+        vncPort: upgraded.vncPort,
+      }
+    }
     default: {
       const unreachable: never = request
       return unreachable

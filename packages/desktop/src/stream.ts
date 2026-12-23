@@ -59,6 +59,7 @@ export function toDto(
     id: row.id,
     sandboxId: row.sandboxId,
     templateId: row.templateId,
+    imageVersion: row.imageVersion,
     status: normalizeStatus(row.status),
     vncUrl: toBrowserVncUrl({
       storedUrl: row.vncUrl,
