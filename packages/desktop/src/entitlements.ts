@@ -1,6 +1,6 @@
 import { and, count, eq, gte, ne } from "drizzle-orm"
 
-import { bestGrant, liveGrants } from "@kompyutah/billing"
+import { bestGrant, liveGrants, type Grant } from "@kompyutah/billing"
 import { db } from "@kompyutah/db"
 import { desktopAuditLog, desktopSnapshot, member } from "@kompyutah/db/schema"
 import {
@@ -22,7 +22,7 @@ function startOfUtcDay(): Date {
 export async function resolveUserEntitlements(
   userId: string,
   activeOrganizationId?: string | null,
-  opts: { fresh?: boolean } = {}
+  opts: { fresh?: boolean; onGrants?: (grants: Grant[]) => void } = {}
 ): Promise<EntitlementSummary> {
   const dayStart = startOfUtcDay()
 
@@ -50,8 +50,9 @@ export async function resolveUserEntitlements(
 
   const grants = await liveGrants(
     [userId, ...memberships.map((m) => m.organizationId)],
-    opts
+    { fresh: opts.fresh }
   )
+  opts.onGrants?.(grants)
   const grant = bestGrant(grants, userId, activeOrganizationId)
   const limits = entitlementsForRuntime(
     getPlanEntitlements(grant?.plan ?? "free"),
@@ -82,7 +83,11 @@ export async function resolveUserEntitlements(
 
 export async function resolveOrgEntitlement(
   organizationId: string,
-  opts: { fresh?: boolean } = {}
+  opts: {
+    fresh?: boolean
+    memberCount?: number
+    grants?: readonly Grant[]
+  } = {}
 ): Promise<{
   planId: "team" | "free"
   subscriptionStatus: "active" | null
@@ -91,15 +96,21 @@ export async function resolveOrgEntitlement(
   memberCount: number
   sharedTakeoverEnabled: boolean
 }> {
-  const [grants, memberCountRows] = await Promise.all([
-    liveGrants([organizationId], opts),
-    db
-      .select({ total: count() })
-      .from(member)
-      .where(eq(member.organizationId, organizationId)),
+  const [grants, memberCount] = await Promise.all([
+    opts.grants !== undefined
+      ? Promise.resolve(opts.grants)
+      : liveGrants([organizationId], { fresh: opts.fresh }),
+    opts.memberCount !== undefined
+      ? Promise.resolve(opts.memberCount)
+      : db
+          .select({ total: count() })
+          .from(member)
+          .where(eq(member.organizationId, organizationId))
+          .then((rows) => Number(rows[0]?.total ?? 0)),
   ])
-  const team = grants.find((grant) => grant.plan === "team")
-  const memberCount = Number(memberCountRows[0]?.total ?? 0)
+  const team = grants.find(
+    (grant) => grant.referenceId === organizationId && grant.plan === "team"
+  )
 
   return {
     planId: team ? "team" : "free",

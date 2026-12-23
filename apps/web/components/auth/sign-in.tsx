@@ -106,6 +106,7 @@ export function SignIn({
   const passkeyAutoFill = isPasskeyAutoFillEnabled(plugins)
 
   const [isPasswordVisible, setIsPasswordVisible] = useState(false)
+  const [usePassword, setUsePassword] = useState(false)
   const form = useAuthForm({
     defaultValues: { email: "", password: "", rememberMe: false },
     onSubmit: async ({ value }) => {
@@ -133,250 +134,282 @@ export function SignIn({
     }
   })
 
-  const showSeparator =
-    emailAndPassword.enabled && socialProviders && socialProviders.length > 0
+  const showSeparator = Boolean(socialProviders && socialProviders.length > 0)
 
   return (
-    <Card className={cn("w-full max-w-sm", className)}>
-      <AuthPrompts view="signIn" />
-      <ReauthenticationNotice />
-      <CardHeader>
-        <CardTitle className="text-xl font-semibold">
-          {localization.auth.signIn}
-        </CardTitle>
-      </CardHeader>
+    <div className={cn("os-window w-full max-w-sm overflow-hidden", className)}>
+      <div className="os-titlebar flex items-center justify-between px-3.5 py-2.5">
+        <div className="flex items-center gap-1.5" aria-hidden="true">
+          <span className="size-2.5 rounded-full bg-[#ff5f57]" />
+          <span className="size-2.5 rounded-full bg-[#febc2e]" />
+          <span className="size-2.5 rounded-full bg-[#28c840]" />
+        </div>
+        <span className="font-mono text-[11px] font-medium text-[var(--fg-muted)]">
+          sign in
+        </span>
+        <div className="w-9" aria-hidden="true" />
+      </div>
 
-      <CardContent>
-        <div className="flex flex-col gap-6">
-          {socialPosition === "top" && (
-            <>
-              {socialProviders && socialProviders.length > 0 && (
-                <ProviderButtons socialLayout={socialLayout} view="signIn" />
-              )}
+      <Card className="rounded-none border-0 bg-transparent shadow-none">
+        <AuthPrompts view="signIn" />
+        <ReauthenticationNotice />
+        <CardHeader>
+          <CardTitle className="text-xl font-semibold">
+            {localization.auth.signIn}
+          </CardTitle>
+        </CardHeader>
 
-              {showSeparator && (
-                <FieldSeparator className="*:data-[slot=field-separator-content]:bg-card m-0 text-xs flex items-center">
-                  {localization.auth.or}
-                </FieldSeparator>
-              )}
-            </>
-          )}
+        <CardContent>
+          <div className="flex flex-col gap-6">
+            {socialPosition === "top" && (
+              <>
+                {socialProviders && socialProviders.length > 0 && (
+                  <ProviderButtons socialLayout={socialLayout} view="signIn" />
+                )}
 
-          <EmailCodePanel />
+                {showSeparator && (
+                  <FieldSeparator className="*:data-[slot=field-separator-content]:bg-card m-0 flex items-center text-xs">
+                    Or sign in with email
+                  </FieldSeparator>
+                )}
+              </>
+            )}
 
-          {emailAndPassword.enabled && (
-            <form.AppForm>
-              <form.AuthFormRoot
-                serverErrorMessage={localization.errors.generic}
-              >
-                <FieldGroup>
-                  <form.AppField
-                    name="email"
-                    validators={{
-                      onChange: ({ value }) =>
-                        validateEmailAddress(value, {
-                          invalidMessage: localization.auth.invalidEmail,
-                          requiredMessage: localization.auth.fieldRequired
-                        })
-                    }}
-                  >
-                    {(field) => {
-                      const isInvalid = isAuthFormFieldInvalid(field.state.meta)
-                      return (
-                        <Field data-invalid={isInvalid}>
-                          <FieldLabel htmlFor="email">
-                            {localization.auth.email}
-                          </FieldLabel>
+            {!usePassword || !emailAndPassword.enabled ? (
+              <EmailCodePanel />
+            ) : (
+              <form.AppForm>
+                <form.AuthFormRoot
+                  serverErrorMessage={localization.errors.generic}
+                >
+                  <FieldGroup>
+                    <form.AppField
+                      name="email"
+                      validators={{
+                        onChange: ({ value }) =>
+                          validateEmailAddress(value, {
+                            invalidMessage: localization.auth.invalidEmail,
+                            requiredMessage: localization.auth.fieldRequired
+                          })
+                      }}
+                    >
+                      {(field) => {
+                        const isInvalid = isAuthFormFieldInvalid(
+                          field.state.meta
+                        )
+                        return (
+                          <Field data-invalid={isInvalid}>
+                            <FieldLabel htmlFor="email">
+                              {localization.auth.email}
+                            </FieldLabel>
 
-                          <Input
-                            id="email"
-                            name={field.name}
-                            type="email"
-                            autoComplete={withPasskeyAutoFill(
-                              "email",
-                              passkeyAutoFill
-                            )}
-                            placeholder={localization.auth.emailPlaceholder}
-                            required
-                            disabled={isPending}
-                            value={field.state.value}
-                            onBlur={field.handleBlur}
-                            onChange={(event) => {
-                              field.handleChange(event.target.value)
-                            }}
-                            aria-invalid={isInvalid}
-                          />
-                          <field.AuthFormFieldError />
-                        </Field>
-                      )
-                    }}
-                  </form.AppField>
-
-                  <form.AppField
-                    name="password"
-                    validators={{
-                      onChange: ({ value }) =>
-                        validateStringLength(value, {
-                          maxLength: emailAndPassword.maxPasswordLength,
-                          maxLengthMessage: localization.auth.tooLong.replace(
-                            "{{max}}",
-                            String(emailAndPassword.maxPasswordLength)
-                          ),
-                          minLength: emailAndPassword.minPasswordLength,
-                          minLengthMessage: localization.auth.tooShort.replace(
-                            "{{min}}",
-                            String(emailAndPassword.minPasswordLength)
-                          ),
-                          requiredMessage: localization.auth.fieldRequired
-                        })
-                    }}
-                  >
-                    {(field) => {
-                      const isInvalid = isAuthFormFieldInvalid(field.state.meta)
-                      return (
-                        <Field data-invalid={isInvalid}>
-                          <FieldLabel htmlFor="password">
-                            {localization.auth.password}
-                          </FieldLabel>
-
-                          <InputGroup>
-                            <InputGroupInput
-                              id="password"
+                            <Input
+                              id="email"
                               name={field.name}
-                              type={isPasswordVisible ? "text" : "password"}
+                              type="email"
                               autoComplete={withPasskeyAutoFill(
-                                "current-password",
+                                "email",
                                 passkeyAutoFill
                               )}
+                              placeholder={localization.auth.emailPlaceholder}
+                              required
+                              disabled={isPending}
                               value={field.state.value}
                               onBlur={field.handleBlur}
                               onChange={(event) => {
                                 field.handleChange(event.target.value)
                               }}
-                              placeholder={
-                                localization.auth.passwordPlaceholder
-                              }
-                              required
-                              minLength={emailAndPassword.minPasswordLength}
-                              maxLength={emailAndPassword.maxPasswordLength}
-                              disabled={isPending}
                               aria-invalid={isInvalid}
                             />
-
-                            <InputGroupAddon align="inline-end">
-                              <InputGroupButton
-                                size="icon-xs"
-                                aria-label={
-                                  isPasswordVisible
-                                    ? localization.auth.hidePassword
-                                    : localization.auth.showPassword
-                                }
-                                title={
-                                  isPasswordVisible
-                                    ? localization.auth.hidePassword
-                                    : localization.auth.showPassword
-                                }
-                                onClick={() => {
-                                  setIsPasswordVisible((visible) => !visible)
-                                }}
-                              >
-                                {isPasswordVisible ? <EyeOff /> : <Eye />}
-                              </InputGroupButton>
-                            </InputGroupAddon>
-                          </InputGroup>
-
-                          <field.AuthFormFieldError />
-                        </Field>
-                      )
-                    }}
-                  </form.AppField>
-
-                  {emailAndPassword.rememberMe && (
-                    <form.AppField name="rememberMe">
-                      {(field) => (
-                        <Field className="my-1">
-                          <div className="flex items-center gap-3">
-                            <Checkbox
-                              id="rememberMe"
-                              name={field.name}
-                              checked={field.state.value}
-                              disabled={isPending}
-                              onCheckedChange={(checked) => {
-                                field.handleChange(
-                                  typeof checked === "boolean" && checked
-                                )
-                              }}
-                            />
-
-                            <FieldLabel
-                              htmlFor="rememberMe"
-                              className="cursor-pointer text-sm font-normal"
-                            >
-                              {localization.auth.rememberMe}
-                            </FieldLabel>
-                          </div>
-                        </Field>
-                      )}
+                            <field.AuthFormFieldError />
+                          </Field>
+                        )
+                      }}
                     </form.AppField>
-                  )}
 
-                  {Captcha && (
-                    <div className="flex justify-center">{Captcha}</div>
-                  )}
-
-                  <form.AuthFormServerError />
-
-                  <div className="flex flex-col gap-3">
-                    <form.AuthFormSubmitButton
-                      isPending={signInEmailPending}
-                      className="relative overflow-visible"
-                      disabled={isPending}
+                    <form.AppField
+                      name="password"
+                      validators={{
+                        onChange: ({ value }) =>
+                          validateStringLength(value, {
+                            maxLength: emailAndPassword.maxPasswordLength,
+                            maxLengthMessage: localization.auth.tooLong.replace(
+                              "{{max}}",
+                              String(emailAndPassword.maxPasswordLength)
+                            ),
+                            minLength: emailAndPassword.minPasswordLength,
+                            minLengthMessage:
+                              localization.auth.tooShort.replace(
+                                "{{min}}",
+                                String(emailAndPassword.minPasswordLength)
+                              ),
+                            requiredMessage: localization.auth.fieldRequired
+                          })
+                      }}
                     >
-                      {localization.auth.signIn}
+                      {(field) => {
+                        const isInvalid = isAuthFormFieldInvalid(
+                          field.state.meta
+                        )
+                        return (
+                          <Field data-invalid={isInvalid}>
+                            <FieldLabel htmlFor="password">
+                              {localization.auth.password}
+                            </FieldLabel>
 
-                      <LastUsedBadge method="email" floating />
-                    </form.AuthFormSubmitButton>
+                            <InputGroup>
+                              <InputGroupInput
+                                id="password"
+                                name={field.name}
+                                type={isPasswordVisible ? "text" : "password"}
+                                autoComplete={withPasskeyAutoFill(
+                                  "current-password",
+                                  passkeyAutoFill
+                                )}
+                                value={field.state.value}
+                                onBlur={field.handleBlur}
+                                onChange={(event) => {
+                                  field.handleChange(event.target.value)
+                                }}
+                                placeholder={
+                                  localization.auth.passwordPlaceholder
+                                }
+                                required
+                                minLength={emailAndPassword.minPasswordLength}
+                                maxLength={emailAndPassword.maxPasswordLength}
+                                disabled={isPending}
+                                aria-invalid={isInvalid}
+                              />
 
-                    {plugins.flatMap((plugin) =>
-                      (plugin.authButtons ?? []).map((AuthButton, index) => (
-                        <AuthButton
-                          key={`${plugin.id}-${index.toString()}`}
-                          view="signIn"
-                        />
-                      ))
+                              <InputGroupAddon align="inline-end">
+                                <InputGroupButton
+                                  size="icon-xs"
+                                  aria-label={
+                                    isPasswordVisible
+                                      ? localization.auth.hidePassword
+                                      : localization.auth.showPassword
+                                  }
+                                  title={
+                                    isPasswordVisible
+                                      ? localization.auth.hidePassword
+                                      : localization.auth.showPassword
+                                  }
+                                  onClick={() => {
+                                    setIsPasswordVisible((visible) => !visible)
+                                  }}
+                                >
+                                  {isPasswordVisible ? <EyeOff /> : <Eye />}
+                                </InputGroupButton>
+                              </InputGroupAddon>
+                            </InputGroup>
+
+                            <field.AuthFormFieldError />
+                          </Field>
+                        )
+                      }}
+                    </form.AppField>
+
+                    {emailAndPassword.rememberMe && (
+                      <form.AppField name="rememberMe">
+                        {(field) => (
+                          <Field className="my-1">
+                            <div className="flex items-center gap-3">
+                              <Checkbox
+                                id="rememberMe"
+                                name={field.name}
+                                checked={field.state.value}
+                                disabled={isPending}
+                                onCheckedChange={(checked) => {
+                                  field.handleChange(
+                                    typeof checked === "boolean" && checked
+                                  )
+                                }}
+                              />
+
+                              <FieldLabel
+                                htmlFor="rememberMe"
+                                className="cursor-pointer text-sm font-normal"
+                              >
+                                {localization.auth.rememberMe}
+                              </FieldLabel>
+                            </div>
+                          </Field>
+                        )}
+                      </form.AppField>
                     )}
-                  </div>
-                </FieldGroup>
-              </form.AuthFormRoot>
-            </form.AppForm>
-          )}
 
-          {socialPosition === "bottom" && (
-            <>
-              {showSeparator && (
-                <FieldSeparator className="*:data-[slot=field-separator-content]:bg-card text-xs flex items-center">
-                  {localization.auth.or}
-                </FieldSeparator>
-              )}
+                    {Captcha && (
+                      <div className="flex justify-center">{Captcha}</div>
+                    )}
 
-              {socialProviders && socialProviders.length > 0 && (
-                <ProviderButtons socialLayout={socialLayout} view="signIn" />
-              )}
-            </>
-          )}
-        </div>
+                    <form.AuthFormServerError />
 
-        <div className="flex flex-col gap-3 items-center w-full mt-4">
-          {emailAndPassword.enabled && emailAndPassword.forgotPassword && (
-            <Link
-              href={`${basePaths.auth}/${viewPaths.auth.forgotPassword}`}
-              className="self-center text-sm underline-offset-4 hover:underline"
-            >
-              {localization.auth.forgotPasswordLink}
-            </Link>
-          )}
-        </div>
-      </CardContent>
-    </Card>
+                    <div className="flex flex-col gap-3">
+                      <form.AuthFormSubmitButton
+                        isPending={signInEmailPending}
+                        className="btn-aqua relative overflow-visible"
+                        disabled={isPending}
+                      >
+                        {localization.auth.signIn}
+
+                        <LastUsedBadge method="email" floating />
+                      </form.AuthFormSubmitButton>
+
+                      {plugins.flatMap((plugin) =>
+                        (plugin.authButtons ?? []).map((AuthButton, index) => (
+                          <AuthButton
+                            key={`${plugin.id}-${index.toString()}`}
+                            view="signIn"
+                          />
+                        ))
+                      )}
+                    </div>
+                  </FieldGroup>
+                </form.AuthFormRoot>
+              </form.AppForm>
+            )}
+
+            {emailAndPassword.enabled && (
+              <button
+                type="button"
+                onClick={() => {
+                  setUsePassword((prev) => !prev)
+                }}
+                className="cursor-pointer self-center text-xs text-[var(--fg-muted)] underline-offset-4 transition-colors hover:text-[var(--fg-ink)] hover:underline"
+              >
+                {usePassword
+                  ? "Use email code instead"
+                  : "Use password instead"}
+              </button>
+            )}
+
+            {socialPosition === "bottom" && (
+              <>
+                {showSeparator && (
+                  <FieldSeparator className="*:data-[slot=field-separator-content]:bg-card flex items-center text-xs">
+                    {localization.auth.or}
+                  </FieldSeparator>
+                )}
+
+                {socialProviders && socialProviders.length > 0 && (
+                  <ProviderButtons socialLayout={socialLayout} view="signIn" />
+                )}
+              </>
+            )}
+          </div>
+
+          <div className="mt-4 flex w-full flex-col items-center gap-3">
+            {emailAndPassword.enabled && emailAndPassword.forgotPassword && (
+              <Link
+                href={`${basePaths.auth}/${viewPaths.auth.forgotPassword}`}
+                className="self-center text-sm underline-offset-4 hover:underline"
+              >
+                {localization.auth.forgotPasswordLink}
+              </Link>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+    </div>
   )
 }

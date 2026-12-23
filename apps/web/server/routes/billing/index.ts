@@ -2,9 +2,9 @@ import { and, count, eq } from "drizzle-orm"
 import { Elysia, t, type UnwrapModels } from "elysia"
 
 import {
-  liveGrants,
   paymentService,
   PaymentServiceError,
+  type Grant,
   type Offers,
 } from "@kompyutah/billing"
 import { db } from "@kompyutah/db"
@@ -157,19 +157,39 @@ export const billingRoutes = new Elysia({ prefix: "/billing" })
       const scope = await scopeFor(user.id, query.organizationId)
       if (!scope.ok) return status(403, forbidden)
       const fresh = query.fresh === "1"
-      const [grants, offers, entitlement, organization] = await Promise.all([
-        liveGrants([scope.referenceId], { fresh }),
+      let resolvedGrants: Grant[] = []
+      const [offers, entitlement, orgMemberCount] = await Promise.all([
         readOffers(),
         resolveUserEntitlements(
           user.id,
           query.organizationId ?? session.activeOrganizationId,
-          { fresh }
+          {
+            fresh,
+            onGrants: (grants) => {
+              resolvedGrants = grants
+            },
+          }
         ),
         scope.kind === "organization"
-          ? resolveOrgEntitlement(scope.referenceId, { fresh })
-          : Promise.resolve(null),
+          ? db
+              .select({ total: count() })
+              .from(member)
+              .where(eq(member.organizationId, scope.referenceId))
+              .then((rows) => Number(rows[0]?.total ?? 0))
+          : Promise.resolve(0),
       ])
-      const current = grants.find((grant) => grant.plan === scope.plan)
+      const scopeGrants = resolvedGrants.filter(
+        (grant) => grant.referenceId === scope.referenceId
+      )
+      const current = scopeGrants.find((grant) => grant.plan === scope.plan)
+      const organization =
+        scope.kind === "organization"
+          ? await resolveOrgEntitlement(scope.referenceId, {
+              fresh,
+              grants: scopeGrants,
+              memberCount: orgMemberCount,
+            })
+          : null
       return {
         billingConfigured: paymentService() !== null,
         scope: scope.kind,

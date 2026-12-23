@@ -133,6 +133,7 @@ export function EmailCodePanel() {
       ) : null}
       <Button
         type="button"
+        className="btn-aqua"
         disabled={pending || address === "" || (codeSent && otp.trim() === "")}
         onClick={() => {
           void (codeSent ? verifyCode() : sendCode())
@@ -143,6 +144,7 @@ export function EmailCodePanel() {
       <Button
         type="button"
         variant="outline"
+        className="btn-paper"
         disabled={pending || address === ""}
         onClick={() => {
           void sendLink()

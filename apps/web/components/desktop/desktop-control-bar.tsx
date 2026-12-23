@@ -1,6 +1,10 @@
 "use client"
 
 import { Eye, MousePointerClick } from "lucide-react"
+import { memo } from "react"
+
+const focusRing =
+  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-cobalt)]"
 
 type DesktopControlBarProps = {
   isControlling: boolean
@@ -15,7 +19,7 @@ type DesktopControlBarProps = {
  * Floating bottom bezel pill for switching between watch-only mode and
  * interactive desktop control.
  */
-export function DesktopControlBar({
+export const DesktopControlBar = memo(function DesktopControlBar({
   isControlling,
   canTakeControl,
   busy,
@@ -24,9 +28,9 @@ export function DesktopControlBar({
   onToggleControl,
 }: DesktopControlBarProps) {
   return (
-    <div className="flex items-center justify-center bg-neutral-950 px-4 py-3">
+    <div className="flex items-center justify-center border-t border-[var(--border-subtle)] bg-[var(--bg-chrome)] px-4 py-3">
       <div
-        className={`inline-flex items-center gap-2 rounded-full bg-white pl-3.5 text-xs font-medium text-neutral-700 shadow-[0_4px_20px_rgba(0,0,0,0.4)] ring-1 ring-black/10 ${
+        className={`inline-flex items-center gap-2 rounded-full bg-[var(--bg-surface)] pl-3.5 text-xs font-medium text-[var(--fg-ink)] shadow-[var(--window-shadow)] ring-1 ring-[var(--border-subtle)] ${
           canTakeControl ? "p-1" : "py-1.5 pr-3.5"
         }`}
       >
@@ -37,14 +41,14 @@ export function DesktopControlBar({
                 className="size-3.5 text-[var(--accent-cobalt)]"
                 aria-hidden
               />
-              <span className="text-neutral-900">In control</span>
+              <span className="text-[var(--fg-ink)]">In control</span>
             </>
           ) : (
             <>
-              <Eye className="size-3.5 text-neutral-500" aria-hidden />
-              <span className="text-neutral-700">Watching</span>
+              <Eye className="size-3.5 text-[var(--fg-muted)]" aria-hidden />
+              <span className="text-[var(--fg-ink)]">Watching</span>
               {takeoverActive && takeoverByName ? (
-                <span className="max-w-[140px] truncate text-neutral-400">
+                <span className="max-w-[140px] truncate text-[var(--fg-muted)]">
                   · {takeoverByName} in control
                 </span>
               ) : null}
@@ -58,10 +62,8 @@ export function DesktopControlBar({
             disabled={busy}
             aria-pressed={isControlling}
             onClick={onToggleControl}
-            className={`cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-medium text-white transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-cobalt)] disabled:cursor-not-allowed disabled:opacity-50 ${
-              isControlling
-                ? "bg-[var(--accent-cobalt)] hover:opacity-90"
-                : "bg-neutral-900 hover:bg-neutral-800"
+            className={`px-3.5 py-1.5 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-50 ${focusRing} ${
+              isControlling ? "btn-paper" : "btn-aqua"
             }`}
           >
             {isControlling
@@ -76,4 +78,4 @@ export function DesktopControlBar({
       </div>
     </div>
   )
-}
+})
