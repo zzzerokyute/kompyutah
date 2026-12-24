@@ -27,9 +27,12 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardFooter } from "@/components/ui/card"
 import { Field, FieldLabel } from "@/components/ui/field"
 import {
-  NativeSelect,
-  NativeSelectOption,
-} from "@/components/ui/native-select"
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { Spinner } from "@/components/ui/spinner"
 import { readApiError } from "@/lib/billing/api-error"
 import {
@@ -82,17 +85,46 @@ const STEP_LABEL: Record<KompStep["step"], string> = {
   subscribe: "Confirm the subscription in your wallet.",
 }
 
+const STEP_STAGES = [
+  { id: "approving", label: "Approving" },
+  { id: "paying", label: "Paying" },
+  { id: "confirming", label: "Confirming" },
+] as const
+
+type StepStage = (typeof STEP_STAGES)[number]["id"]
+
 function progress(
   state: KompPayState
-): { id: string; label: string } | null {
+): { id: string; stage: StepStage; label: string } | null {
   if (state.status === "quoting") {
-    return { id: "quote", label: "Getting a price quote." }
+    return { id: "quote", stage: "approving", label: "Getting a price quote." }
   }
   if (state.status === "working") {
-    return { id: state.step.step, label: STEP_LABEL[state.step.step] }
+    const stage: StepStage =
+      state.step.step === "subscribe" ? "paying" : "approving"
+    return { id: state.step.step, stage, label: STEP_LABEL[state.step.step] }
+  }
+  if (state.status === "sent") {
+    return {
+      id: "confirming",
+      stage: "confirming",
+      label: "Waiting for confirmation on Robinhood Chain.",
+    }
   }
   return null
 }
+
+const paperTheme = lightTheme({
+  accentColor: "#2b6ce6",
+  accentColorForeground: "#ffffff",
+  borderRadius: "medium",
+})
+
+const inkTheme = darkTheme({
+  accentColor: "#5b94ff",
+  accentColorForeground: "#ffffff",
+  borderRadius: "medium",
+})
 
 let walletConfig: Promise<Config> | undefined
 
@@ -108,7 +140,7 @@ export function KompCheckout(props: KompCheckoutProps) {
   return (
     <WagmiProvider config={config}>
       <RainbowKitProvider
-        theme={resolvedTheme === "dark" ? darkTheme() : lightTheme()}
+        theme={resolvedTheme === "dark" ? inkTheme : paperTheme}
         modalSize="compact"
         appInfo={{ appName: "Kompyutah" }}
       >
@@ -148,7 +180,7 @@ function KompCard({ komp, cardCents, busy, onSent }: KompCheckoutProps) {
     gas: gas.data?.value,
   })
   const working = kompPayBusy(pay)
-  const step = progress(pay)
+  const step = pay.status === "sent" && !busy ? null : progress(pay)
   const connecting =
     account.status === "connecting" || account.status === "reconnecting"
 
@@ -194,26 +226,43 @@ function KompCard({ komp, cardCents, busy, onSent }: KompCheckoutProps) {
             {formatKomp(komp.pricePerMonth)} KOMP per month
           </span>
         </div>
-        <Field className="max-w-48">
-          <FieldLabel htmlFor="billing-komp-months">Months</FieldLabel>
-          <NativeSelect
-            id="billing-komp-months"
-            value={String(months)}
-            disabled={working}
-            onChange={(event) => {
-              setMonths(Number(event.target.value))
-            }}
-          >
-            {MONTHS.map((count) => (
-              <NativeSelectOption key={count} value={String(count)}>
-                {count === 1 ? "1 month" : `${count} months`}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
-        </Field>
-        <p className="text-sm tabular-nums" data-testid="komp-total">
-          Total {formatKomp(total)} KOMP
-        </p>
+        <div className="flex flex-wrap items-end justify-between gap-3 rounded-lg border bg-muted/30 p-3">
+          <Field className="w-36">
+            <FieldLabel htmlFor="billing-komp-months">Months</FieldLabel>
+            <Select
+              value={String(months)}
+              disabled={working}
+              onValueChange={(value) => {
+                if (!value) return
+                setMonths(Number(value))
+              }}
+            >
+              <SelectTrigger id="billing-komp-months" className="w-full">
+                <SelectValue>
+                  {months === 1 ? "1 month" : `${months} months`}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent align="start">
+                {MONTHS.map((count) => (
+                  <SelectItem key={count} value={String(count)}>
+                    {count === 1 ? "1 month" : `${count} months`}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Field>
+          <div className="flex flex-col items-end gap-0.5 text-right">
+            <span className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
+              Quote
+            </span>
+            <p
+              className="text-base font-semibold tabular-nums"
+              data-testid="komp-total"
+            >
+              Total {formatKomp(total)} KOMP
+            </p>
+          </div>
+        </div>
         {account.address ? (
           <WalletSummary
             address={account.address}
@@ -232,32 +281,67 @@ function KompCard({ komp, cardCents, busy, onSent }: KompCheckoutProps) {
           </p>
         )}
         {step && (
-          <p
+          <div
             role="status"
             data-testid="komp-pay-step"
             data-step={step.id}
-            className="flex items-center gap-2 text-sm"
+            className="flex flex-col gap-2 rounded-lg border bg-muted/30 p-3 text-sm"
           >
-            <Spinner />
-            {step.label}
-          </p>
+            <div className="flex items-center gap-1.5">
+              {STEP_STAGES.map((item, index) => {
+                const activeIndex = STEP_STAGES.findIndex(
+                  (s) => s.id === step.stage
+                )
+                const done = index < activeIndex
+                const active = index === activeIndex
+                return (
+                  <div
+                    key={item.id}
+                    className={`flex flex-1 items-center justify-center rounded-md px-2 py-1 text-xs font-medium transition-colors ${
+                      active
+                        ? "bg-primary/10 text-foreground ring-1 ring-primary/30"
+                        : done
+                          ? "bg-muted text-foreground"
+                          : "text-muted-foreground"
+                    }`}
+                  >
+                    {item.label}
+                  </div>
+                )
+              })}
+            </div>
+            <p className="flex items-center gap-2 text-xs text-muted-foreground">
+              <Spinner />
+              {step.label}
+            </p>
+          </div>
         )}
         {pay.status === "failed" && (
-          <p
-            role="alert"
-            data-testid="komp-pay-error"
-            className="text-sm text-destructive"
-          >
-            {pay.message}
-          </p>
+          <Alert variant="destructive" data-testid="komp-pay-error">
+            <AlertTitle>Payment did not complete</AlertTitle>
+            <AlertDescription className="flex items-center justify-between gap-3">
+              <span>{pay.message}</span>
+              <Button
+                type="button"
+                variant="ghost"
+                size="xs"
+                className="btn-paper shrink-0"
+                onClick={() => {
+                  dispatch({ type: "reset" })
+                }}
+              >
+                Dismiss
+              </Button>
+            </AlertDescription>
+          </Alert>
         )}
       </CardContent>
       <CardFooter>
         {account.address ? (
           <Button
-            className="w-full"
-            variant="outline"
+            className="btn-aqua w-full"
             data-testid="komp-pay"
+            aria-busy={working}
             disabled={busy || working || !kompCanPay(readiness)}
             onClick={() => {
               void start()
@@ -268,9 +352,9 @@ function KompCard({ komp, cardCents, busy, onSent }: KompCheckoutProps) {
           </Button>
         ) : (
           <Button
-            className="w-full"
-            variant="outline"
+            className="btn-aqua w-full"
             data-testid="komp-connect"
+            aria-busy={connecting}
             disabled={connecting || !openConnectModal}
             onClick={() => {
               openConnectModal?.()
@@ -314,6 +398,7 @@ function WalletSummary({
         <Button
           variant="ghost"
           size="sm"
+          className="btn-paper"
           data-testid="komp-disconnect"
           disabled={disabled}
           onClick={onDisconnect}

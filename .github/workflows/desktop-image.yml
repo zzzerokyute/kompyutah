@@ -26,7 +26,7 @@ jobs:
     env:
       IMAGE: kompyutah-desktop:local
       TAR_NAME: kompyutah-desktop.tar
-      FILTER: ${{ vars.NIGHTLY_APP_CONTAINER_FILTER || 'g57crpqxgmnmwbr4qgwpkpu0' }}
+      FILTER: ${{ vars.NIGHTLY_APP_CONTAINER_FILTER || 'uxz9nzvmd1aswuca3xpxgfg6' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -57,7 +57,7 @@ jobs:
           container="$(cat "$RUNNER_TEMP/nightly-container")"
           docker cp "$RUNNER_TEMP/$TAR_NAME" "${container}:/tmp/${TAR_NAME}"
           docker exec "$container" \
-            /app/node_modules/.bin/msb image load \
+            /repo/node_modules/.pnpm/node_modules/.bin/msb image load \
             -i "/tmp/${TAR_NAME}" \
             -t "$IMAGE"
           docker exec "$container" rm -f "/tmp/${TAR_NAME}"
@@ -65,7 +65,7 @@ jobs:
       - name: List loaded images
         run: |
           container="$(cat "$RUNNER_TEMP/nightly-container")"
-          docker exec "$container" /app/node_modules/.bin/msb image ls
+          docker exec "$container" /repo/node_modules/.pnpm/node_modules/.bin/msb image ls
 
       - name: Remove the tar inside the container
         if: always()

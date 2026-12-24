@@ -19,6 +19,10 @@ rm -f \
   "$HOME/.config/chromium/SingletonCookie" \
   "$HOME/.config/chromium/SingletonSocket"
 
+if [ -f "$HOME/.config/chromium/Default/Preferences" ]; then
+  sed -i 's/"exit_type":"Crashed"/"exit_type":"Normal"/g' "$HOME/.config/chromium/Default/Preferences" || true
+fi
+
 chrome_args=(
   --disable-dev-shm-usage
   --no-first-run
@@ -27,6 +31,8 @@ chrome_args=(
   --disable-sync
   --password-store=basic
   --force-renderer-accessibility
+  --test-type
+  --hide-crash-restore-bubble
   --remote-debugging-address=127.0.0.1
   --remote-debugging-port=9222
   --user-data-dir="$HOME/.config/chromium"

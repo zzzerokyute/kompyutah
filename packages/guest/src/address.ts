@@ -22,6 +22,12 @@ export function microsandboxName(userId: string): string {
   return `desk-${suffix}`.slice(0, NAME_LIMIT).replace(/-+$/g, "")
 }
 
+export function microsandboxHomeVolumeName(desktopId: string): string {
+  return `home-${microsandboxName(desktopId)}`
+    .slice(0, NAME_LIMIT)
+    .replace(/-+$/g, "")
+}
+
 export function microsandboxRestoreName(
   userId: string,
   now = Date.now()

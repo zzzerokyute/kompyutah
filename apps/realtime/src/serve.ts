@@ -47,6 +47,7 @@ export type RealtimeDeps = {
     ownerUserId: string
     organizationId: string | null
     readOnly: boolean
+    viewerUserId: string
   }) => Promise<unknown>
   authorizeVnc: (
     desktopId: string,
@@ -59,6 +60,7 @@ export type RealtimeDeps = {
 type SseClient = {
   desktopId: string
   viewerUserId: string
+  ownerUserId: string
   seenAuditIds: Set<string>
   write: (chunk: Uint8Array) => void
   buffer: DesktopFact[]
@@ -126,7 +128,23 @@ function writeFact(client: SseClient, fact: DesktopFact): void {
     client.write(formatSseEvent("snapshots", fact.snapshots))
     return
   }
-  client.write(formatSseEvent("help", fact.pending))
+  client.write(
+    formatSseEvent(
+      "help",
+      helpForViewer(fact.pending, client.viewerUserId, client.ownerUserId)
+    )
+  )
+}
+
+function helpForViewer(
+  pending: unknown,
+  viewerUserId: string,
+  ownerUserId: string
+): unknown {
+  if (viewerUserId === ownerUserId || !Array.isArray(pending)) return pending
+  return pending.map((item) =>
+    isRecord(item) ? { ...item, approval: null } : item
+  )
 }
 
 function corsHeaders(origin: string): Record<string, string> {
@@ -287,6 +305,7 @@ export async function startRealtime(deps: RealtimeDeps): Promise<{
     const client: SseClient = {
       desktopId: authz.desktopId ?? "",
       viewerUserId: authz.viewerUserId,
+      ownerUserId: authz.ownerUserId,
       seenAuditIds: new Set(),
       write: (chunk) => {
         if (closed) return
@@ -335,6 +354,7 @@ export async function startRealtime(deps: RealtimeDeps): Promise<{
         ownerUserId: authz.ownerUserId,
         organizationId: authz.organizationId,
         readOnly: authz.readOnly,
+        viewerUserId: authz.viewerUserId,
       })
       if (!shouldAttachDesktopStream(closed)) return
       rememberSyncAudits(payload, client.seenAuditIds)

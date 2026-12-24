@@ -31,6 +31,8 @@ const serverEnvSpec = {
   E2B_DESKTOP_TEMPLATE: str({ default: "base" }),
   PAYMENT_SERVICE_URL: str({ default: "" }),
   PAYMENT_SERVICE_TOKEN: str({ default: "" }),
+  VAULT_SERVICE_URL: str({ default: "" }),
+  VAULT_SERVICE_TOKEN: str({ default: "" }),
 }
 
 export type ServerEnv = CleanedEnv<typeof serverEnvSpec>

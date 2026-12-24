@@ -53,6 +53,14 @@ export function answerFake(request: HostGuestRequest): HostGuestReply {
       exitCode: 0,
     })
   }
+  if (request.action === "vault-fill-login") {
+    phases.set(request.desktopId, "running")
+    return reply(request.desktopId, "running", {
+      stdout: "localhost",
+      stderr: "filled",
+      exitCode: 0,
+    })
+  }
   if (request.action === "screenshot") {
     phases.set(request.desktopId, "running")
     return reply(request.desktopId, "running", { stdout: SHOT })
@@ -102,8 +110,9 @@ export function answerFake(request: HostGuestRequest): HostGuestReply {
     }
   }
   let phase = current
-  if (request.action === "ensure-running") phase = "running"
-  else if (request.action === "ensure-paused") phase = "paused"
+  if (request.action === "ensure-running" || request.action === "upgrade") {
+    phase = "running"
+  } else if (request.action === "ensure-paused") phase = "paused"
   else if (request.action === "ensure-stopped") phase = "stopped"
   phases.set(request.desktopId, phase)
   return reply(request.desktopId, phase)

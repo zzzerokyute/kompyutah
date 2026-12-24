@@ -8,6 +8,7 @@
     "@kompyutah/guest": "workspace:*",
     "@kompyutah/observability": "workspace:*",
     "@kompyutah/secrets": "workspace:*",
+    "@kompyutah/vault": "workspace:*",
     "nats": "2.29.3"
   }
 }

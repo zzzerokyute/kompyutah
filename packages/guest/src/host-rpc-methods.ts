@@ -163,6 +163,16 @@ export function createHostRpcMethods(input: {
         action: "ensure-stopped",
       })
     },
+    async upgrade(sandboxId, desktopId) {
+      const id = desktopId ?? (await input.desktopIdForSandbox(sandboxId))
+      const reply = await ask({
+        commandId: randomUUID(),
+        desktopId: id,
+        sandboxId,
+        action: "upgrade",
+      })
+      return sandboxRefFromHostReply(reply)
+    },
     vncUrl(sandboxId, _domain, options) {
       return microsandboxVncUrl(sandboxId, input.vncHost, options)
     },
@@ -187,22 +197,48 @@ export function createHostRpcMethods(input: {
       })
       return reply.stdout === "true"
     },
-    async run(sandboxId, command) {
-      const desktopId = await input.desktopIdForSandbox(sandboxId)
+    async run(sandboxId, command, options) {
+      const desktopId =
+        options?.desktopId ?? (await input.desktopIdForSandbox(sandboxId))
       const reply = await ask({
         commandId: randomUUID(),
         desktopId,
         sandboxId,
         action: "shell",
         command,
+        ...(options?.envs ? { envs: options.envs } : {}),
+        ...(options?.stdin !== undefined ? { stdin: options.stdin } : {}),
+        ...(options?.timeoutMs !== undefined
+          ? { timeoutMs: options.timeoutMs }
+          : {}),
+        ...(options?.vaultLeaseId
+          ? { vaultLeaseId: options.vaultLeaseId }
+          : {}),
       })
       return commandResult(reply)
     },
-    async readFile(sandboxId, path) {
-      const desktopId = await input.desktopIdForSandbox(sandboxId)
+    async vaultFillLogin(sandboxId, fillInput) {
+      const desktopId =
+        fillInput.desktopId ?? (await input.desktopIdForSandbox(sandboxId))
       const reply = await ask({
         commandId: randomUUID(),
         desktopId,
+        sandboxId,
+        action: "vault-fill-login",
+        vaultLeaseId: fillInput.vaultLeaseId,
+        ...(fillInput.submit !== undefined ? { submit: fillInput.submit } : {}),
+      })
+      return {
+        ok: (reply.exitCode ?? 1) === 0,
+        ...(reply.stdout ? { host: reply.stdout } : {}),
+        message: reply.stderr || reply.stdout || "Login fill completed",
+      }
+    },
+    async readFile(sandboxId, path, desktopId) {
+      const id = desktopId ?? (await input.desktopIdForSandbox(sandboxId))
+      const reply = await ask({
+        commandId: randomUUID(),
+        desktopId: id,
         sandboxId,
         action: "read-file",
         path,

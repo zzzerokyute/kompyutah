@@ -21,6 +21,7 @@
     "apps/host-agent/**/*.ts",
     "apps/scheduler/**/*.ts",
     "apps/realtime/**/*.ts",
+    "apps/vault/**/*.ts",
     "packages/**/*.ts",
     "scripts/**/*.ts"
   ],

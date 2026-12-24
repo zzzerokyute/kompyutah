@@ -12,6 +12,7 @@ import { auth } from "@/server/auth"
 const settingsPaths = new Set<string>([
   ...Object.values(viewPaths.settings),
   "organizations",
+  "vault",
   "billing",
 ])
 

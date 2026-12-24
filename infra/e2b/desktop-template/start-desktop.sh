@@ -7,6 +7,23 @@ if [ "$(id -u)" -eq 0 ]; then
 else
   export HOME="${HOME:-/home/agent}"
 fi
+# Older microsandbox desktops ran as root, so their state lives under /root.
+# Copy it once into /home/agent. cp -n never overwrites newer agent files.
+if [ "$(id -u)" -ne 0 ] && [ ! -f "$HOME/.migrated-from-root" ] && command -v sudo >/dev/null 2>&1 && sudo -n true 2>/dev/null; then
+  sudo bash -c '
+    set -e
+    for sub in workspace notes .config/chromium .local/share/mise .config/mise .config/kompyutah; do
+      if [ -d "/root/$sub" ] && [ -n "$(ls -A "/root/$sub" 2>/dev/null)" ]; then
+        mkdir -p "/home/agent/$sub"
+        cp -an "/root/$sub/." "/home/agent/$sub/" 2>/dev/null || true
+      fi
+    done
+    chown -R agent:agent /home/agent
+    touch /home/agent/.migrated-from-root
+    chown agent:agent /home/agent/.migrated-from-root
+  ' || true
+fi
+
 export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/tmp/runtime-agent}"
 export ACCESSIBILITY_ENABLED=1
 export GTK_MODULES=gail:atk-bridge
@@ -20,10 +37,27 @@ export MISE_DATA_DIR="${MISE_DATA_DIR:-$HOME/.local/share/mise}"
 export MISE_CONFIG_DIR="${MISE_CONFIG_DIR:-$HOME/.config/mise}"
 export MISE_CACHE_DIR="${MISE_CACHE_DIR:-$HOME/.cache/mise}"
 export MISE_YES=1
-export PATH="$MISE_DATA_DIR/shims:$HOME/.local/bin:$PATH"
+export NPM_CONFIG_PREFIX="${NPM_CONFIG_PREFIX:-$HOME/.local}"
+export PATH="$MISE_DATA_DIR/shims:$HOME/.local/bin:/opt/kompyutah/bin:$PATH"
 
-mkdir -p "$HOME/workspace" "$HOME/notes" "$HOME/.config/chromium" "$MISE_CONFIG_DIR" "$MISE_DATA_DIR" "$HOME/.local/bin" "$MISE_CACHE_DIR" "$XDG_RUNTIME_DIR"
+if [ "$(id -u)" -ne 0 ] && [ ! -w "$HOME" ] && command -v sudo >/dev/null 2>&1 && sudo -n true 2>/dev/null; then
+  sudo chown agent:agent "$HOME" || true
+fi
+
+mkdir -p "$HOME/workspace" "$HOME/notes" "$HOME/.config/alacritty" "$HOME/.config/openbox" "$HOME/.config/chromium" "$MISE_CONFIG_DIR" "$MISE_DATA_DIR" "$HOME/.local/bin" "$HOME/.local/lib" "$MISE_CACHE_DIR" "$XDG_RUNTIME_DIR"
 chmod 700 "$XDG_RUNTIME_DIR"
+
+for dotfile in .bashrc .profile; do
+  if [ ! -f "$HOME/$dotfile" ] && [ -f "/usr/share/kompyutah/skel/$dotfile" ]; then
+    cp -n "/usr/share/kompyutah/skel/$dotfile" "$HOME/$dotfile" || true
+  fi
+done
+if [ ! -f "$HOME/.config/openbox/rc.xml" ] && [ -f /usr/share/kompyutah/openbox/rc.xml ]; then
+  cp -n /usr/share/kompyutah/openbox/rc.xml "$HOME/.config/openbox/rc.xml" || true
+fi
+if [ ! -f "$HOME/.config/openbox/menu.xml" ] && [ -f /usr/share/kompyutah/openbox/menu.xml ]; then
+  cp -n /usr/share/kompyutah/openbox/menu.xml "$HOME/.config/openbox/menu.xml" || true
+fi
 
 if [ ! -f "$MISE_CONFIG_DIR/config.toml" ] && [ -f /usr/share/kompyutah/mise/config.toml ]; then
   cp /usr/share/kompyutah/mise/config.toml "$MISE_CONFIG_DIR/config.toml"
@@ -32,22 +66,24 @@ fi
 ready_tries=30
 at_spi_tries=30
 if [ "${KOMPYUTAH_GUEST:-}" = "microsandbox" ]; then
-  mkdir -p /tmp/.X11-unix
-  chmod 1777 /tmp/.X11-unix
+  (mkdir -p /tmp/.X11-unix && chmod 1777 /tmp/.X11-unix) 2>/dev/null || sudo sh -c 'mkdir -p /tmp/.X11-unix && chmod 1777 /tmp/.X11-unix'
   ready_tries=100
   at_spi_tries=50
 fi
 
 # Clean stale X11, D-Bus, and Chromium locks after sandbox resume/restart
-rm -f \
-  /tmp/.X99-lock \
-  /tmp/.X11-unix/X99 \
-  "$XDG_RUNTIME_DIR/bus" \
-  "$HOME/.config/chromium/SingletonLock" \
-  "$HOME/.config/chromium/SingletonCookie" \
+stale_locks=(
+  /tmp/.X99-lock
+  /tmp/.X11-unix/X99
+  "$XDG_RUNTIME_DIR/bus"
+  "$HOME/.config/chromium/SingletonLock"
+  "$HOME/.config/chromium/SingletonCookie"
   "$HOME/.config/chromium/SingletonSocket"
+  /tmp/kompyutah-session.env
+)
+rm -f "${stale_locks[@]}" 2>/dev/null || sudo rm -f "${stale_locks[@]}"
 
-Xvfb "$DISPLAY" -screen 0 1440x900x24 -ac +extension GLX +render -noreset >/tmp/xvfb.log 2>&1 &
+Xvfb "$DISPLAY" -screen 0 1440x900x24 -ac +extension GLX +extension COMPOSITE +extension DAMAGE +render -noreset >/tmp/xvfb.log 2>&1 &
 XVFB_PID=$!
 
 for _ in $(seq 1 "$ready_tries"); do
@@ -145,7 +181,12 @@ for _ in $(seq 1 30); do
   sleep 0.1
 done
 
+xcompmgr >/tmp/xcompmgr.log 2>&1 &
+XCOMPMGR_PID=$!
+
 /usr/local/bin/kompyutah-theme apply || true
+
+sleep 0.2
 
 quickshell -p /etc/kompyutah/quickshell >/tmp/quickshell.log 2>&1 &
 QUICKSHELL_PID=$!
@@ -162,6 +203,6 @@ x11vnc \
   -bg \
   -o /tmp/x11vnc.log
 
-trap 'kill "$QUICKSHELL_PID" "$XVFB_PID" "$DBUS_PID" 2>/dev/null || true' EXIT
+trap 'kill "$QUICKSHELL_PID" "$XCOMPMGR_PID" "$XVFB_PID" "$DBUS_PID" 2>/dev/null || true' EXIT
 
 exec websockify --web=/usr/share/novnc 6080 localhost:5900

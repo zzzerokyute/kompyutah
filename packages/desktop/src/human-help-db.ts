@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto"
-import { and, desc, eq } from "drizzle-orm"
+import { and, desc, eq, gte, isNotNull, ne, or } from "drizzle-orm"
 
 import { db } from "@kompyutah/db"
 import {
@@ -10,11 +10,14 @@ import {
 
 import { configuredDesktopTemplateId } from "./template-id"
 import { publishDesktopFact } from "./facts"
+import { vaultApprovalConsume } from "@kompyutah/vault/approval"
 import {
+  type HelpApproval,
   type HelpKind,
   type HelpRequest,
   type HelpStatus,
   isHelpKind,
+  parseHelpApproval,
   planHelpRequest,
   publicHelpNotices,
 } from "./human-help"
@@ -48,6 +51,7 @@ function toRequest(
     userId: row.userId,
     kind: row.kind,
     reason: row.reason,
+    approval: parseHelpApproval(row.approval),
     pageUrl: row.pageUrl,
     tabKey: row.tabKey,
     status,
@@ -152,10 +156,13 @@ async function publishPendingHelp(desktopId: string): Promise<void> {
   })
 }
 
-export async function noticesForDesktop(desktopId: string) {
+export async function noticesForDesktop(
+  desktopId: string,
+  options: { includeApproval?: boolean } = {}
+) {
   const pending = await listHelpRequests(desktopId, "pending")
   const audits = await recentHelpAudits(desktopId)
-  return publicHelpNotices(pending, audits)
+  return publicHelpNotices(pending, audits, options)
 }
 
 export async function settleHelpRow(input: {
@@ -171,7 +178,13 @@ export async function settleHelpRow(input: {
       and(
         eq(humanHelpRequest.id, input.id),
         eq(humanHelpRequest.desktopId, input.desktopId),
-        eq(humanHelpRequest.status, "pending")
+        eq(humanHelpRequest.status, "pending"),
+        input.status === "resolved"
+          ? or(
+              ne(humanHelpRequest.kind, "vault_approval"),
+              isNotNull(humanHelpRequest.approval)
+            )
+          : undefined
       )
     )
     .returning()
@@ -180,10 +193,40 @@ export async function settleHelpRow(input: {
   return toRequest(row)
 }
 
+export async function consumeVaultApproval(input: {
+  userId: string
+  approvalRequestId: string | undefined
+  digest: string
+  now?: Date
+}): Promise<boolean> {
+  if (!input.approvalRequestId) return false
+  const { match, grantedSince, set } = vaultApprovalConsume({
+    requestId: input.approvalRequestId,
+    userId: input.userId,
+    digest: input.digest,
+    now: input.now ?? new Date(),
+  })
+  const [consumed] = await db
+    .update(humanHelpRequest)
+    .set(set)
+    .where(
+      and(
+        ...Object.entries(match).map(([column, value]) =>
+          eq(humanHelpRequest[column as keyof typeof match], value)
+        ),
+        isNotNull(humanHelpRequest.approval),
+        gte(humanHelpRequest.updatedAt, grantedSince)
+      )
+    )
+    .returning({ id: humanHelpRequest.id })
+  return Boolean(consumed)
+}
+
 export async function saveHelpRequest(input: {
   userId: string
   kind: HelpKind
   reason: string | null
+  approval?: HelpApproval | null
   pageUrl: string
   tabKey: string
   now?: Date
@@ -194,31 +237,53 @@ export async function saveHelpRequest(input: {
   desktopId: string
 }> {
   const row = await ensureDesktopRow(input.userId)
-  const pending = await listHelpRequests(row.id, "pending")
-  const planned = planHelpRequest({
-    desktopId: row.id,
-    userId: input.userId,
-    kind: input.kind,
-    reason: input.reason,
-    pageUrl: input.pageUrl,
-    tabKey: input.tabKey,
-    pending,
-    now: input.now ?? new Date(),
-    newId: randomUUID(),
-  })
-  if (planned.created) {
-    await db.insert(humanHelpRequest).values({
-      id: planned.request.id,
-      desktopId: planned.request.desktopId,
-      userId: planned.request.userId,
-      kind: planned.request.kind,
-      reason: planned.request.reason,
-      pageUrl: planned.request.pageUrl,
-      tabKey: planned.request.tabKey,
-      status: planned.request.status,
-      createdAt: planned.request.createdAt,
+  const planned = await db.transaction(async (tx) => {
+    await tx
+      .select({ id: desktop.id })
+      .from(desktop)
+      .where(eq(desktop.id, row.id))
+      .for("update")
+    const pendingRows = await tx
+      .select()
+      .from(humanHelpRequest)
+      .where(
+        and(
+          eq(humanHelpRequest.desktopId, row.id),
+          eq(humanHelpRequest.status, "pending")
+        )
+      )
+    const pending = pendingRows.flatMap((helpRow) => {
+      const parsed = toRequest(helpRow)
+      return parsed ? [parsed] : []
     })
-  }
+    const next = planHelpRequest({
+      desktopId: row.id,
+      userId: input.userId,
+      kind: input.kind,
+      reason: input.reason,
+      approval: input.approval,
+      pageUrl: input.pageUrl,
+      tabKey: input.tabKey,
+      pending,
+      now: input.now ?? new Date(),
+      newId: randomUUID(),
+    })
+    if (next.created) {
+      await tx.insert(humanHelpRequest).values({
+        id: next.request.id,
+        desktopId: next.request.desktopId,
+        userId: next.request.userId,
+        kind: next.request.kind,
+        reason: next.request.reason,
+        approval: next.request.approval,
+        pageUrl: next.request.pageUrl,
+        tabKey: next.request.tabKey,
+        status: next.request.status,
+        createdAt: next.request.createdAt,
+      })
+    }
+    return next
+  })
   await publishPendingHelp(row.id)
   return {
     request: planned.request,
@@ -276,22 +341,4 @@ export async function setHelpStatus(
     .where(eq(humanHelpRequest.id, id))
     .returning({ desktopId: humanHelpRequest.desktopId })
   if (row) await publishPendingHelp(row.desktopId)
-}
-
-export async function resolvePendingHelp(
-  desktopId: string
-): Promise<HelpRequest[]> {
-  const pending = await listHelpRequests(desktopId, "pending")
-  if (pending.length === 0) return []
-  await db
-    .update(humanHelpRequest)
-    .set({ status: "resolved" })
-    .where(
-      and(
-        eq(humanHelpRequest.desktopId, desktopId),
-        eq(humanHelpRequest.status, "pending")
-      )
-    )
-  await publishPendingHelp(desktopId)
-  return pending
 }

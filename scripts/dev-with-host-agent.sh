@@ -15,8 +15,9 @@ else
 fi
 
 pids=""
+vault_pid=""
 cleanup() {
-  for pid in $pids; do
+  for pid in $pids $vault_pid; do
     kill "$pid" 2>/dev/null || true
   done
 }
@@ -29,11 +30,17 @@ if [ -z "${DATABASE_URL:-}" ] && [ -f .env ]; then
   export DATABASE_URL
 fi
 
+vault_master_key="${VAULT_MASTER_KEY:-}"
+vault_key_ring="${VAULT_KEY_RING:-}"
+unset VAULT_MASTER_KEY VAULT_KEY_RING
+
 HOST_AGENT_RUNTIME="$mode" node --experimental-strip-types --import ./scripts/register-ts-hooks.mjs apps/host-agent/src/main.ts &
 pids="$pids $!"
+VAULT_MASTER_KEY="$vault_master_key" VAULT_KEY_RING="$vault_key_ring" node --experimental-strip-types --import ./scripts/register-ts-hooks.mjs apps/vault/src/main.ts &
+vault_pid=$!
 node --experimental-strip-types --import ./scripts/register-ts-hooks.mjs apps/scheduler/src/main.ts &
 pids="$pids $!"
-node --env-file=.env --experimental-strip-types --import ./scripts/register-ts-hooks.mjs apps/realtime/src/main.ts &
+node --experimental-strip-types --import ./scripts/register-ts-hooks.mjs apps/realtime/src/main.ts &
 pids="$pids $!"
 pnpm dev &
 pids="$pids $!"
@@ -44,5 +51,9 @@ while true; do
       exit 1
     fi
   done
+  if [ -n "$vault_pid" ] && ! kill -0 "$vault_pid" 2>/dev/null; then
+    vault_pid=""
+    echo "dev: the vault service is not running (see its error above). Vault features are unavailable. The rest of the stack keeps running." >&2
+  fi
   sleep 0.5
 done

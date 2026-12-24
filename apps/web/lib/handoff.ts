@@ -1,10 +1,19 @@
-export type HandoffKind = "2fa" | "captcha" | "sso" | "push" | "passkey"
+import type { HelpApproval } from "@kompyutah/desktop/server"
+
+export type HandoffKind =
+  | "2fa"
+  | "captcha"
+  | "sso"
+  | "push"
+  | "passkey"
+  | "vault_approval"
 
 export type HandoffNotice = {
   id: string
   kind: HandoffKind
   host: string
   reason: string | null
+  approval: HelpApproval | null
   activity: string | null
   createdAt: string
   expiresAt: string | null
@@ -30,6 +39,7 @@ const KIND_LABEL: Record<HandoffKind, string> = {
   sso: "a single sign-on prompt",
   push: "a push approval",
   passkey: "a passkey prompt",
+  vault_approval: "approval to use a Vault item",
 }
 
 export const SECRET_HANDOFF_NOTE =
@@ -93,6 +103,16 @@ export function canSettleHandoff(input: {
   canTakeover: boolean
 }): boolean {
   return input.isOwnDesktop || input.canTakeover
+}
+
+export function canCompleteHandoff(input: {
+  notice: HandoffNotice
+  canSettle: boolean
+  isOwnDesktop: boolean
+}): boolean {
+  if (!input.canSettle) return false
+  if (input.notice.kind !== "vault_approval") return true
+  return input.isOwnDesktop && Boolean(input.notice.approval)
 }
 
 export function handoffAlert(input: {

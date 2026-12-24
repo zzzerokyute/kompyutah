@@ -28,6 +28,7 @@ export function trackGuestRequest(
   ) {
     trackDesktopCommand(running, request)
   }
+  if (request.action === "upgrade") running.add(request.desktopId)
 }
 
 export function hostCapacity(input: {

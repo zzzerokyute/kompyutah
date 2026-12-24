@@ -1,6 +1,7 @@
 "use client"
 
 import {
+  memo,
   useEffect,
   useRef,
   useState,
@@ -35,7 +36,7 @@ type VncFrameProps = {
  * app's VNC proxy, and shows a connecting state until then. After a bounded wait
  * it shows an error with a retry button instead of a 502 body.
  */
-export function VncFrame({
+export const VncFrame = memo(function VncFrame({
   src,
   frameRef,
   className,
@@ -116,6 +117,7 @@ export function VncFrame({
         ref={frameRef}
         src={src}
         title="Kompyutah Cloud Desktop"
+        data-testid="vnc-frame"
         allow="clipboard-read; clipboard-write"
         className={className}
         onLoad={(event) => {
@@ -132,23 +134,25 @@ export function VncFrame({
       <div
         role="alert"
         data-testid="desktop-display-unreachable"
-        className={`${boxClassName} relative z-20 flex flex-col items-center justify-center gap-3 bg-black px-6 text-center`}
+        className={`${boxClassName} halftone-bg relative z-20 flex flex-col items-center justify-center bg-[var(--bg-paper)]/85 px-6 text-center`}
       >
-        <p className="text-sm font-medium text-white">
-          the desktop display is not answering
-        </p>
-        <p className="max-w-sm text-xs leading-relaxed text-neutral-400">
-          the desktop is running, but its screen did not come up within{" "}
-          {Math.round(DISPLAY_WAIT_MS / 1000)} seconds.
-        </p>
-        <button
-          type="button"
-          onClick={retry}
-          data-testid="desktop-display-retry"
-          className="rounded-full bg-white px-3 py-1.5 font-mono text-[11px] font-medium text-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-        >
-          retry display
-        </button>
+        <div className="os-window flex max-w-sm flex-col items-center gap-3 p-5">
+          <p className="text-sm font-medium text-[var(--fg-ink)]">
+            the desktop display is not answering
+          </p>
+          <p className="text-xs leading-relaxed text-[var(--fg-muted)]">
+            the desktop is running, but its screen did not come up within{" "}
+            {Math.round(DISPLAY_WAIT_MS / 1000)} seconds.
+          </p>
+          <button
+            type="button"
+            onClick={retry}
+            data-testid="desktop-display-retry"
+            className="btn-paper px-3.5 py-1.5 font-mono text-[11px] font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-cobalt)]"
+          >
+            retry display
+          </button>
+        </div>
       </div>
     )
   }
@@ -157,11 +161,13 @@ export function VncFrame({
     <div
       role="status"
       data-testid="desktop-display-connecting"
-      className={`${boxClassName} flex items-center justify-center bg-black px-6 text-center`}
+      className={`${boxClassName} halftone-bg flex items-center justify-center bg-[var(--bg-paper)]/85 px-6 text-center`}
     >
-      <p className="animate-pulse font-mono text-xs text-neutral-300">
-        connecting to the desktop display…
-      </p>
+      <div className="os-window px-5 py-3">
+        <p className="animate-pulse font-mono text-xs text-[var(--fg-muted)]">
+          connecting to the desktop display…
+        </p>
+      </div>
     </div>
   )
-}
+})

@@ -12,11 +12,18 @@ import {
 
 const VAULT_SECRET_PATH = "/v1/secret/data/kompyutah"
 
+const VAULT_ONLY_KEYS: readonly string[] = [
+  "VAULT_MASTER_KEY",
+  "VAULT_KEY_RING",
+]
+
+export type SecretScope = { vaultKeys?: boolean }
+
 let boot: Promise<ServerEnv> | undefined
 
-export function loadProcessSecrets(): Promise<ServerEnv> {
+export function loadProcessSecrets(scope?: SecretScope): Promise<ServerEnv> {
   if (boot) return boot
-  const pending = readProcessSecrets().then(
+  const pending = readProcessSecrets(scope).then(
     (value) => value,
     (error: unknown) => {
       if (boot === pending) boot = undefined
@@ -27,8 +34,8 @@ export function loadProcessSecrets(): Promise<ServerEnv> {
   return pending
 }
 
-async function readProcessSecrets(): Promise<ServerEnv> {
-  applyEnvFile(process.env, resolve(process.cwd(), ".env"))
+async function readProcessSecrets(scope?: SecretScope): Promise<ServerEnv> {
+  applyEnvFile(process.env, resolve(process.cwd(), ".env"), scope)
   const addr = process.env.VAULT_ADDR?.trim() ?? ""
   if (addr !== "") {
     const secret = await readVaultSecret(
@@ -36,13 +43,25 @@ async function readProcessSecrets(): Promise<ServerEnv> {
       process.env.VAULT_TOKEN?.trim() ?? ""
     )
     for (const [key, value] of Object.entries(secret)) {
+      if (isWithheld(key, scope)) continue
       process.env[key] = value
     }
   }
   return parseServerEnv(process.env)
 }
 
-export function applyEnvFile(env: NodeJS.ProcessEnv, filePath: string): void {
+function isWithheld(key: string, scope?: SecretScope): boolean {
+  return !scope?.vaultKeys && VAULT_ONLY_KEYS.includes(key)
+}
+
+export function applyEnvFile(
+  env: NodeJS.ProcessEnv,
+  filePath: string,
+  scope?: SecretScope
+): void {
+  for (const key of VAULT_ONLY_KEYS) {
+    if (isWithheld(key, scope)) delete env[key]
+  }
   if (!existsSync(filePath)) return
   const text = readFileSync(filePath, "utf8")
   for (const rawLine of text.split("\n")) {
@@ -53,6 +72,7 @@ export function applyEnvFile(env: NodeJS.ProcessEnv, filePath: string): void {
     if (eq <= 0) continue
     const key = body.slice(0, eq).trim()
     if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key)) continue
+    if (isWithheld(key, scope)) continue
     if (env[key] !== undefined && env[key] !== "") continue
     let value = body.slice(eq + 1).trim()
     if (

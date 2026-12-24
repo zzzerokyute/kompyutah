@@ -1,3 +1,5 @@
+import { posix } from "node:path"
+
 import {
   ExecFailedError,
   ImageNotFoundError,
@@ -7,11 +9,12 @@ import {
   Snapshot,
   SnapshotNotFoundError,
 } from "microsandbox"
-import { RestoreBuilder } from "microsandbox/native"
+import { RestoreBuilder, Volume, VolumeBuilder } from "microsandbox/native"
 
 import {
   allocateMicrosandboxVncPort,
   collectUsedVncPorts,
+  microsandboxHomeVolumeName,
   microsandboxName,
   microsandboxRestoreName,
   microsandboxVncPort,
@@ -33,6 +36,13 @@ import {
   waitUntilSandboxStopped,
 } from "./control"
 import { memoryReleaseSteps } from "@kompyutah/domain"
+import {
+  GUEST_HOME_ARCHIVE,
+  PACK_HOME_SCRIPT,
+  extractHomeScript,
+  pendingHomeArchive,
+  runHomeUpgrade,
+} from "./home-upgrade"
 import { activeDiskLayout, resumeDiskLog, runResume } from "./recover-disk"
 import {
   DesktopRuntimeError,
@@ -42,7 +52,16 @@ import {
 } from "./types"
 
 const ROOT_DISK_MIB = 8192
+const HOME_DIR = "/home/agent"
+const HOME_ARCHIVE_TIMEOUT_MS = 600_000
 const DESKTOP_ENTRY = "/usr/local/bin/start-desktop.sh"
+// The v1 image ran the desktop as root, so a disk from it holds files in /tmp that agent cannot replace.
+const START_DESKTOP = [
+  'if [ "$(id -u)" -ne 0 ]; then',
+  '  sudo -n chown -R "$(id -u):$(id -g)" /tmp/runtime-agent /tmp/*.log 2>/dev/null || true',
+  "fi",
+  `exec bash ${DESKTOP_ENTRY}`,
+].join("\n")
 const NOT_CONFIGURED = {
   status: 503 as const,
   code: "MSB_NOT_CONFIGURED",
@@ -58,6 +77,7 @@ export type MicrosandboxDesktopConfig = {
   vncBind: string
   listUsedVncPorts?: () => Promise<readonly number[]>
   probeVncPort?: (port: number) => Promise<boolean>
+  ensureHomeVolume?: (desktopId: string) => Promise<string>
   onVncPortInUse?: (event: {
     desktopId: string
     sandboxId: string
@@ -122,6 +142,26 @@ async function outputOf(
   }
 }
 
+async function giveToDesktopUser(
+  sandbox: Sandbox,
+  path: string
+): Promise<void> {
+  const full = posix.resolve("/", path)
+  const owner = full.startsWith(`${HOME_DIR}/`)
+    ? "agent:agent"
+    : `--reference=${posix.dirname(full)}`
+  const output = await sandbox.execWith("chown", (builder) =>
+    builder.user("root").args([owner, "--", full]).timeoutMilliseconds(10_000)
+  )
+  if (output.code !== 0) {
+    throw new DesktopRuntimeError(
+      output.stderr() || `Could not set the owner of ${path}`,
+      502,
+      "MSB_WRITE_FAILED"
+    )
+  }
+}
+
 async function vncIsUp(sandbox: Sandbox): Promise<boolean> {
   const result = await outputOf(
     sandbox,
@@ -134,7 +174,7 @@ async function vncIsUp(sandbox: Sandbox): Promise<boolean> {
 async function ensureDesktop(sandbox: Sandbox): Promise<void> {
   if (await vncIsUp(sandbox)) return
   await sandbox.execDetachedWith("bash", (builder) =>
-    builder.args([DESKTOP_ENTRY]).stdinNull()
+    builder.args(["-c", START_DESKTOP]).stdinNull()
   )
   for (let attempt = 0; attempt < 100; attempt += 1) {
     if (await vncIsUp(sandbox)) return
@@ -156,6 +196,22 @@ function observeStatus(status: string): ObservedSandbox {
   return "crashed"
 }
 
+function homeMount(config: unknown): string | null {
+  const mounts = (
+    config as { spec?: { mounts?: { guest?: string; name?: string }[] } }
+  )?.spec?.mounts
+  return mounts?.find((mount) => mount.guest === HOME_DIR)?.name ?? null
+}
+
+async function checkpointNeedsHome(snapshotId: string): Promise<boolean> {
+  const manifest = await (await Checkpoint.get(snapshotId)).manifest()
+  const extensions = manifest.extensions as
+    | Record<string, { guest_paths?: string[] }>
+    | undefined
+  const mounts = extensions?.["microsandbox.external-mounts"]?.guest_paths
+  return mounts?.includes(HOME_DIR) ?? false
+}
+
 async function openSandbox(name: string): Promise<Sandbox | null> {
   try {
     return await Sandbox.get(name)
@@ -169,6 +225,33 @@ export async function boundVncPort(sandboxId: string): Promise<number | null> {
   const sandbox = await openSandbox(sandboxId)
   if (!sandbox) return null
   return publishedVncHostPort(await sandbox.config())
+}
+
+function stopBounded(sandbox: Sandbox): Promise<void> {
+  return stopSandboxBounded({
+    status: () => sandbox.status(),
+    resume: () => sandbox.resume(),
+    stopWithTimeout: (timeoutMs) => sandbox.stopWithTimeout(timeoutMs),
+    killWithTimeout: (timeoutMs) => sandbox.killWithTimeout(timeoutMs),
+  })
+}
+
+async function runningOnVolume(volName: string): Promise<string[]> {
+  const names: string[] = []
+  let cursor: string | undefined
+  do {
+    const page = await Sandbox.listWith((list) => {
+      const limited = list.limit(100)
+      return cursor ? limited.cursor(cursor) : limited
+    })
+    for (const listed of page.sandboxes) {
+      const state = observeStatus(await listed.status())
+      if (state !== "running" && state !== "paused") continue
+      if (homeMount(await listed.config()) === volName) names.push(listed.name)
+    }
+    cursor = page.nextCursor ?? undefined
+  } while (cursor)
+  return names
 }
 
 export async function listPersistedVncPorts(): Promise<number[]> {
@@ -369,18 +452,62 @@ export function createMicrosandboxRuntime(
     })
   }
 
-  async function bootNew(name: string, desktopId: string): Promise<void> {
-    const port = await allocatePort()
+  async function ensureHomeVolume(desktopId: string): Promise<string> {
+    const volName = microsandboxHomeVolumeName(desktopId)
+    let vol: Volume
     try {
-      const sandbox = await Sandbox.builder(name)
+      vol = await Volume.get(volName)
+    } catch {
+      vol = await new VolumeBuilder(volName).disk().size(ROOT_DISK_MIB).create()
+    }
+    for (const dir of ["workspace", "notes"]) {
+      try {
+        await vol.fs().mkdir(dir)
+      } catch {
+        // Directory may already exist on the volume.
+      }
+    }
+    return volName
+  }
+
+  async function homeVolumeExists(desktopId: string): Promise<boolean> {
+    const volName = microsandboxHomeVolumeName(desktopId)
+    try {
+      await Volume.get(volName)
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  function homeVolume(desktopId: string): Promise<string> {
+    return config.ensureHomeVolume
+      ? config.ensureHomeVolume(desktopId)
+      : ensureHomeVolume(desktopId)
+  }
+
+  async function bootNew(
+    name: string,
+    desktopId: string,
+    withHome = true
+  ): Promise<void> {
+    const port = await allocatePort()
+    const volName = withHome ? await homeVolume(desktopId) : null
+    try {
+      const builder = Sandbox.builder(name)
         .image(image)
         .cpus(config.cpus)
         .memory(config.memoryMib)
         .rootDisk(ROOT_DISK_MIB)
+        .workdir(HOME_DIR)
         .portBind(config.vncBind, port, 6080)
         .detached(true)
         .pullPolicy("if-missing")
-        .connectOrCreate()
+      const sandbox = await (
+        volName
+          ? builder.volume(HOME_DIR, (mount) => mount.named(volName))
+          : builder
+      ).connectOrCreate()
       await sandbox.detach()
       await startNamed(name, desktopId, port)
     } catch (error) {
@@ -413,7 +540,8 @@ export function createMicrosandboxRuntime(
 
   async function ensureNamed(
     name: string,
-    desktopId: string
+    desktopId: string,
+    recoverWithHome = true
   ): Promise<DesktopSandboxRef> {
     const disk = activeDiskLayout()
     const slot: { reason?: string } = {}
@@ -424,7 +552,13 @@ export function createMicrosandboxRuntime(
         await startNamed(name, desktopId)
       },
       park: () => disk.park(name),
-      createEmpty: () => bootNew(name, desktopId),
+      createEmpty: async () => {
+        // A disk that predates the home volume holds /home/agent itself, so a mount would hide it.
+        const withHome =
+          (await disk.readState(name)) === "absent" ||
+          (recoverWithHome && (await homeVolumeExists(desktopId)))
+        await bootNew(name, desktopId, withHome)
+      },
       stopKeepingDisk: async () => {
         const sandbox = await openSandbox(name)
         if (!sandbox) return
@@ -483,13 +617,32 @@ export function createMicrosandboxRuntime(
       const name = microsandboxRestoreName(input.userId)
       const port = await allocatePort()
       const priorDisk = await activeDiskLayout().readState(name)
+      const stopped: string[] = []
       try {
+        const volName = (await checkpointNeedsHome(input.snapshotId))
+          ? await homeVolume(input.userId)
+          : null
+        // microsandbox attaches a disk volume to one running sandbox at a time.
+        for (const holder of volName ? await runningOnVolume(volName) : []) {
+          stopped.push(holder)
+          const sandbox = await openSandbox(holder)
+          if (sandbox) await stopBounded(sandbox)
+        }
         await bindRestoredSandbox({
           snapshotId: input.snapshotId,
           name,
           bind: config.vncBind,
           port,
-          open: (snapshotId) => new RestoreBuilder(snapshotId),
+          cpus: config.cpus,
+          memoryMib: config.memoryMib,
+          open: (snapshotId) => {
+            const builder = new RestoreBuilder(snapshotId)
+              .cpus(config.cpus)
+              .memory(config.memoryMib)
+            return volName
+              ? builder.volume(HOME_DIR, (mount) => mount.named(volName))
+              : builder
+          },
         })
         await startNamed(name, input.userId, port)
         return { sandboxId: name, vncPort: port }
@@ -497,14 +650,7 @@ export function createMicrosandboxRuntime(
         try {
           const leftover = await openSandbox(name)
           if (leftover) {
-            await stopSandboxBounded({
-              status: () => leftover.status(),
-              resume: () => leftover.resume(),
-              stopWithTimeout: (timeoutMs) =>
-                leftover.stopWithTimeout(timeoutMs),
-              killWithTimeout: (timeoutMs) =>
-                leftover.killWithTimeout(timeoutMs),
-            })
+            await stopBounded(leftover)
             if (priorDisk === "absent") {
               await Sandbox.remove(name)
             } else {
@@ -518,6 +664,20 @@ export function createMicrosandboxRuntime(
             }
           }
         } catch {}
+        for (const holder of stopped) {
+          await startNamed(holder, input.userId).catch((restartError) =>
+            console.error(
+              JSON.stringify({
+                code: "MSB_RESTORE_RESTART_FAILED",
+                sandboxId: holder,
+                detail:
+                  restartError instanceof Error
+                    ? restartError.message
+                    : "restart failed",
+              })
+            )
+          )
+        }
         raiseIfPortTaken(input.userId, name, port, error)
         fail(error, "MSB_RESTORE_FAILED")
       }
@@ -588,15 +748,74 @@ export function createMicrosandboxRuntime(
       try {
         const sandbox = await openSandbox(sandboxId)
         if (!sandbox) return
-        await stopSandboxBounded({
-          status: () => sandbox.status(),
-          resume: () => sandbox.resume(),
-          stopWithTimeout: (timeoutMs) => sandbox.stopWithTimeout(timeoutMs),
-          killWithTimeout: (timeoutMs) => sandbox.killWithTimeout(timeoutMs),
-        })
+        await stopBounded(sandbox)
       } catch (error) {
         if (error instanceof SandboxNotFoundError) return
         fail(error, "MSB_KILL_FAILED")
+      }
+    },
+    async upgrade(sandboxId, desktopId = "") {
+      if (!desktopId) {
+        throw new DesktopRuntimeError(
+          "desktopId is required to upgrade a microsandbox desktop",
+          400,
+          "MSB_UPGRADE_INVALID"
+        )
+      }
+      try {
+        const disk = await activeDiskLayout().readState(sandboxId)
+        const registered = (await openSandbox(sandboxId)) !== null
+        if (disk === "hold" || (disk === "user-data" && !registered)) {
+          await ensureNamed(sandboxId, desktopId, false)
+        }
+        const existing = await openSandbox(sandboxId)
+        const hadVolume = await homeVolumeExists(desktopId)
+        await runHomeUpgrade({
+          pending: pendingHomeArchive(desktopId),
+          needsPack:
+            existing !== null && homeMount(await existing.config()) === null,
+          pack: async () =>
+            outputOf(await startNamed(sandboxId, desktopId), PACK_HOME_SCRIPT, {
+              timeoutMs: HOME_ARCHIVE_TIMEOUT_MS,
+            }),
+          copyToHost: async (path) => {
+            const packed = await startNamed(sandboxId, desktopId)
+            await packed.fs().copyToHost(GUEST_HOME_ARCHIVE, path)
+          },
+          stopOld: async () => {
+            if (existing) await stopBounded(existing)
+          },
+          removeOld: async () => {
+            if (!existing) return
+            try {
+              await Sandbox.remove(sandboxId)
+            } catch (error) {
+              if (!(error instanceof SandboxNotFoundError)) throw error
+            }
+          },
+          bootNew: () => bootNew(sandboxId, desktopId),
+          extract: async (path) => {
+            const upgraded = await startNamed(sandboxId, desktopId)
+            await upgraded.fs().copyFromHost(path, GUEST_HOME_ARCHIVE)
+            return outputOf(
+              upgraded,
+              extractHomeScript({ keepExisting: hadVolume }),
+              { timeoutMs: HOME_ARCHIVE_TIMEOUT_MS }
+            )
+          },
+        })
+
+        const port = await boundVncPort(sandboxId)
+        if (port === null) {
+          throw new DesktopRuntimeError(
+            `Microsandbox desktop ${sandboxId} has no published VNC port after upgrade`,
+            502,
+            "MSB_VNC_PORT_MISSING"
+          )
+        }
+        return { sandboxId, vncPort: port }
+      } catch (error) {
+        fail(error, "MSB_UPGRADE_FAILED")
       }
     },
     vncUrl(sandboxId, _domain, options) {
@@ -658,7 +877,10 @@ export function createMicrosandboxRuntime(
     async writeFile(sandboxId, path, content, desktopId = "") {
       try {
         const sandbox = await startNamed(sandboxId, desktopId)
-        await sandbox.fs().write(path, content)
+        const files = sandbox.fs()
+        const existed = await files.exists(path)
+        await files.write(path, content)
+        if (!existed) await giveToDesktopUser(sandbox, path)
       } catch (error) {
         fail(error, "MSB_WRITE_FAILED")
       }

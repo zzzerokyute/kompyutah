@@ -1,4 +1,4 @@
-import { relations } from "drizzle-orm"
+import { relations, sql } from "drizzle-orm"
 import {
   pgTable,
   text,
@@ -6,6 +6,8 @@ import {
   boolean,
   integer,
   index,
+  uniqueIndex,
+  jsonb,
 } from "drizzle-orm/pg-core"
 
 import { user } from "./auth-schema"
@@ -41,6 +43,7 @@ export const desktop = pgTable(
     hostId: text("host_id").references(() => host.id),
     sandboxId: text("sandbox_id"),
     templateId: text("template_id").default("base").notNull(),
+    imageVersion: text("image_version").default("1").notNull(),
     status: text("status").default("stopped").notNull(),
     vncUrl: text("vnc_url"),
     vncPort: integer("vnc_port"),
@@ -96,6 +99,7 @@ export const humanHelpRequest = pgTable(
       .references(() => user.id, { onDelete: "cascade" }),
     kind: text("kind").notNull(),
     reason: text("reason"),
+    approval: jsonb("approval"),
     pageUrl: text("page_url").notNull(),
     tabKey: text("tab_key").notNull(),
     status: text("status").default("pending").notNull(),
@@ -202,3 +206,84 @@ export const desktopSnapshotRelations = relations(
     }),
   })
 )
+
+export const vaultItem = pgTable(
+  "vault_item",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull(),
+    label: text("label").notNull(),
+    hints: text("hints"),
+    accessPolicy: text("access_policy").default("auto").notNull(),
+    envName: text("env_name"),
+    metaJson: jsonb("meta_json").notNull(),
+    secretCiphertext: text("secret_ciphertext").notNull(),
+    secretIv: text("secret_iv").notNull(),
+    secretTag: text("secret_tag").notNull(),
+    wrappedDek: text("wrapped_dek").notNull(),
+    kekId: text("kek_id").notNull(),
+    lastUsedAt: timestamp("last_used_at"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at")
+      .defaultNow()
+      .$onUpdate(() => /* @__PURE__ */ new Date())
+      .notNull(),
+  },
+  (table) => [
+    index("vault_item_userId_idx").on(table.userId),
+    index("vault_item_userId_kind_idx").on(table.userId, table.kind),
+    uniqueIndex("vault_item_user_env_name_uidx")
+      .on(table.userId, table.envName)
+      .where(sql`kind = 'env_secret' AND env_name IS NOT NULL`),
+  ]
+)
+
+export const vaultSpendLog = pgTable(
+  "vault_spend_log",
+  {
+    id: text("id").primaryKey(),
+    itemId: text("item_id")
+      .notNull()
+      .references(() => vaultItem.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    chainId: integer("chain_id").notNull(),
+    toAddress: text("to_address").notNull(),
+    valueWei: text("value_wei").notNull(),
+    txHash: text("tx_hash"),
+    status: text("status").default("reserved").notNull(),
+    idempotencyKey: text("idempotency_key"),
+    requestHash: text("request_hash"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [
+    index("vault_spend_log_item_created_idx").on(table.itemId, table.createdAt),
+    uniqueIndex("vault_spend_log_item_key_uidx").on(
+      table.itemId,
+      table.idempotencyKey
+    ),
+  ]
+)
+
+export const vaultItemRelations = relations(vaultItem, ({ one, many }) => ({
+  user: one(user, {
+    fields: [vaultItem.userId],
+    references: [user.id],
+  }),
+  spendLogs: many(vaultSpendLog),
+}))
+
+export const vaultSpendLogRelations = relations(vaultSpendLog, ({ one }) => ({
+  item: one(vaultItem, {
+    fields: [vaultSpendLog.itemId],
+    references: [vaultItem.id],
+  }),
+  user: one(user, {
+    fields: [vaultSpendLog.userId],
+    references: [user.id],
+  }),
+}))

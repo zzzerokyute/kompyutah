@@ -49,6 +49,18 @@ export type HostGuestRequest =
       sandboxId?: string
       action: "shell"
       command: string
+      envs?: Record<string, string>
+      stdin?: string
+      timeoutMs?: number
+      vaultLeaseId?: string
+    }
+  | {
+      commandId: string
+      desktopId: string
+      sandboxId?: string
+      action: "vault-fill-login"
+      vaultLeaseId: string
+      submit?: boolean
     }
   | {
       commandId: string
@@ -83,6 +95,12 @@ export type HostGuestRequest =
       desktopId: string
       action: "delete-snapshot"
       snapshotId: string
+    }
+  | {
+      commandId: string
+      desktopId: string
+      sandboxId?: string
+      action: "upgrade"
     }
 
 export type IdleGuestPhase =

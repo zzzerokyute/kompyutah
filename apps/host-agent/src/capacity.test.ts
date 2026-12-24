@@ -73,3 +73,14 @@ test("rpc ensure-running and ensure-stopped count one desktop and a repeat does 
   })
   assert.equal(running.size, 0)
 })
+
+test("an upgraded desktop counts as running, since upgrade leaves it booted", () => {
+  const running = new Set<string>()
+  trackGuestRequest(running, {
+    commandId: "1",
+    desktopId: "desk-1",
+    sandboxId: "sandbox-1",
+    action: "upgrade",
+  })
+  assert.equal(running.size, 1)
+})

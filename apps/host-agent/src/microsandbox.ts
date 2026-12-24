@@ -140,15 +140,86 @@ export async function answerMicrosandbox(
       return replyFor(sandboxId, phase)
     }
     case "shell": {
+      let envs = request.envs ? { ...request.envs } : undefined
+      const secretsToRedact: Array<{ name: string; value: string }> = []
+      if (request.vaultLeaseId) {
+        const { commandDigest, createVaultClient } =
+          await import("@kompyutah/vault")
+        const vaultUrl = process.env.VAULT_SERVICE_URL?.trim()
+        const vaultToken = process.env.VAULT_SERVICE_TOKEN?.trim()
+        if (!vaultUrl || !vaultToken) {
+          throw new Error(
+            "Vault service is not configured on host-agent (set VAULT_SERVICE_URL and VAULT_SERVICE_TOKEN)"
+          )
+        }
+        const vault = createVaultClient({ url: vaultUrl, token: vaultToken })
+        const redeemed = await vault.redeemLease(
+          request.vaultLeaseId,
+          request.desktopId,
+          commandDigest(request.command)
+        )
+        if (redeemed.purpose !== "env") {
+          throw new Error("Vault lease purpose mismatch for shell execution")
+        }
+        envs = { ...envs, ...redeemed.secrets }
+        for (const [name, value] of Object.entries(redeemed.secrets)) {
+          secretsToRedact.push({ name, value })
+        }
+      }
       const result = await guest.run(sandboxId, request.command, {
         desktopId: request.desktopId,
+        ...(envs ? { envs } : {}),
+        ...(request.stdin !== undefined ? { stdin: request.stdin } : {}),
+        ...(request.timeoutMs !== undefined
+          ? { timeoutMs: request.timeoutMs }
+          : {}),
       })
+      let stdout = result.stdout
+      let stderr = result.stderr
+      if (secretsToRedact.length > 0) {
+        const { redactSecrets } = await import("@kompyutah/vault")
+        stdout = redactSecrets(stdout, secretsToRedact)
+        stderr = redactSecrets(stderr, secretsToRedact)
+      }
       const phase = await guest.observe(sandboxId)
       return replyFor(sandboxId, phase, {
-        stdout: result.stdout,
-        stderr: result.stderr,
+        stdout,
+        stderr,
         exitCode: result.exitCode,
       })
+    }
+    case "vault-fill-login": {
+      const { createVaultClient } = await import("@kompyutah/vault")
+      const { fillVaultLogin } = await import("./vault-login-fill")
+      const vaultUrl = process.env.VAULT_SERVICE_URL?.trim()
+      const vaultToken = process.env.VAULT_SERVICE_TOKEN?.trim()
+      if (!vaultUrl || !vaultToken) {
+        throw new Error(
+          "Vault service is not configured on host-agent (set VAULT_SERVICE_URL and VAULT_SERVICE_TOKEN)"
+        )
+      }
+      const vault = createVaultClient({ url: vaultUrl, token: vaultToken })
+      const filled = await fillVaultLogin({
+        run: (command, options) =>
+          guest.run(sandboxId, command, {
+            desktopId: request.desktopId,
+            ...options,
+          }),
+        redeem: () =>
+          vault.redeemLease(request.vaultLeaseId, request.desktopId),
+        submit: Boolean(request.submit),
+        onTimings: (timings) => {
+          console.log(
+            JSON.stringify({
+              event: "vault_login_fill",
+              desktopId: request.desktopId,
+              ...timings,
+            })
+          )
+        },
+      })
+      const phase = await guest.observe(sandboxId)
+      return replyFor(sandboxId, phase, filled)
     }
     case "screenshot": {
       const png = await guest.screenshot(sandboxId, request.desktopId)
@@ -197,6 +268,22 @@ export async function answerMicrosandbox(
         phase: "stopped",
         stdout: removed ? "true" : "false",
         exitCode: removed ? 0 : 1,
+      }
+    }
+    case "upgrade": {
+      if (!guest.upgrade) {
+        throw new Error("guest runtime does not support upgrade")
+      }
+      const upgraded = await guest.upgrade(sandboxId, request.desktopId)
+      if (typeof upgraded.vncPort !== "number") {
+        throw new Error(
+          `sandbox ${upgraded.sandboxId} is running without a VNC port`
+        )
+      }
+      return {
+        sandboxId: upgraded.sandboxId,
+        phase: "running",
+        vncPort: upgraded.vncPort,
       }
     }
     default: {

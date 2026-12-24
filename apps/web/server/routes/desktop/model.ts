@@ -1,5 +1,6 @@
 import { t, type UnwrapModels } from "elysia"
 
+import type { HelpApproval } from "@kompyutah/desktop/server"
 import type { EntitlementSummary } from "@kompyutah/plans"
 
 export type DesktopStatus =
@@ -40,6 +41,7 @@ export const DesktopModels = {
     id: t.String(),
     sandboxId: NullableString,
     templateId: t.String(),
+    imageVersion: t.String(),
     status: StatusSchema,
     vncUrl: NullableString,
     takeoverActive: t.Boolean(),
@@ -89,6 +91,7 @@ export const DesktopModels = {
       trialDays: t.Number(),
       dailyMcpCallsLimit: NullableNumber,
       maxSnapshots: t.Number(),
+      maxVaultItems: t.Number(),
       auditRetentionDays: t.Number(),
       sandboxTimeoutSeconds: t.Number(),
       sharedVncWatch: t.Boolean(),
@@ -202,6 +205,12 @@ export type OrgEntitlementDto = DesktopModels["OrgEntitlement"]
 export type TeamMemberDesktopDto = DesktopModels["TeamMemberDesktop"]
 export type TeamDesktopsResponse = DesktopModels["TeamDesktopsResponse"]
 
+const HelpApprovalFieldSchema = t.Object({
+  label: t.String(),
+  text: t.String(),
+  hiddenBytes: t.Number(),
+})
+
 export const PendingHelpSchema = t.Object({
   id: t.String(),
   kind: t.Union([
@@ -210,9 +219,20 @@ export const PendingHelpSchema = t.Object({
     t.Literal("sso"),
     t.Literal("push"),
     t.Literal("passkey"),
+    t.Literal("vault_approval"),
   ]),
   host: t.String(),
   reason: t.Union([t.String(), t.Null()]),
+  approval: t.Union([
+    t.Object({
+      title: t.String(),
+      claim: t.Union([t.String(), t.Null()]),
+      fields: t.Array(HelpApprovalFieldSchema),
+      details: t.Array(HelpApprovalFieldSchema),
+      hiddenFields: t.Number(),
+    }),
+    t.Null(),
+  ]),
   activity: t.Union([t.String(), t.Null()]),
   createdAt: t.String(),
   expiresAt: t.Union([t.String(), t.Null()]),
@@ -222,6 +242,14 @@ export const SettleHelpBody = t.Object({
   requestId: t.String(),
   outcome: t.Union([t.Literal("done"), t.Literal("declined")]),
   note: t.Optional(t.String()),
+})
+
+export const DesktopImageUpdateSchema = t.Object({
+  currentVersion: t.String(),
+  latestVersion: t.String(),
+  available: t.Boolean(),
+  summary: t.String(),
+  highlights: t.Array(t.String()),
 })
 
 export const DesktopResponseSchema = t.Object({
@@ -236,6 +264,7 @@ export const DesktopResponseSchema = t.Object({
   readOnly: t.Boolean(),
   canTakeover: t.Boolean(),
   pendingHelp: t.Array(PendingHelpSchema),
+  imageUpdate: DesktopImageUpdateSchema,
 })
 
 export type DesktopResponse = {
@@ -254,10 +283,24 @@ export type DesktopResponse = {
     kind: HelpKindNotice
     host: string
     reason: string | null
+    approval: HelpApproval | null
     activity: string | null
     createdAt: string
     expiresAt: string | null
   }[]
+  imageUpdate: {
+    currentVersion: string
+    latestVersion: string
+    available: boolean
+    summary: string
+    highlights: string[]
+  }
 }
 
-type HelpKindNotice = "2fa" | "captcha" | "sso" | "push" | "passkey"
+type HelpKindNotice =
+  | "2fa"
+  | "captcha"
+  | "sso"
+  | "push"
+  | "passkey"
+  | "vault_approval"

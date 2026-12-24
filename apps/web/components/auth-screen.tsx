@@ -64,7 +64,13 @@ function WorkspaceNavHeader({
 export function AuthScreen({ path }: { path: string }) {
   return (
     <PaperCanvas>
-      <main className="flex min-h-svh items-center justify-center p-6">
+      <main className="flex min-h-svh flex-col items-center justify-center gap-6 p-6">
+        <Link
+          href="/"
+          className="text-sm font-semibold tracking-tighter text-[var(--fg-ink)] transition-opacity hover:opacity-75"
+        >
+          kompyutah
+        </Link>
         <Auth path={path} socialPosition="top" />
       </main>
     </PaperCanvas>
@@ -101,8 +107,8 @@ export function OrganizationScreen({
 }) {
   return (
     <HydrationBoundary state={state}>
-      <PaperCanvas>
-        <WorkspaceNavHeader section="organization" width="max-w-5xl" />
+      <PaperCanvas sheet>
+        <WorkspaceNavHeader section="organization" width="max-w-7xl" />
         <main className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-6">
           <Organization path={path} />
         </main>

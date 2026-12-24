@@ -25,6 +25,7 @@ import {
   settleDesktopHelp,
   startOrResumeDesktop,
   terminateDesktop,
+  upgradeDesktop,
 } from "./service"
 
 export const desktopRoutes = new Elysia({ prefix: "/desktop" })
@@ -86,6 +87,7 @@ export const desktopRoutes = new Elysia({ prefix: "/desktop" })
         200: DesktopResponseSchema,
         401: DesktopModels.ErrorResponse,
         404: DesktopModels.ErrorResponse,
+        409: DesktopModels.ErrorResponse,
         502: DesktopModels.ErrorResponse,
         503: DesktopModels.ErrorResponse,
       },
@@ -109,6 +111,7 @@ export const desktopRoutes = new Elysia({ prefix: "/desktop" })
         200: DesktopResponseSchema,
         401: DesktopModels.ErrorResponse,
         404: DesktopModels.ErrorResponse,
+        409: DesktopModels.ErrorResponse,
         502: DesktopModels.ErrorResponse,
         503: DesktopModels.ErrorResponse,
       },
@@ -117,6 +120,40 @@ export const desktopRoutes = new Elysia({ prefix: "/desktop" })
       const result = await terminateDesktop(
         user.id,
         session.activeOrganizationId
+      )
+      if (!result.ok) {
+        return status(result.status, {
+          code: result.code,
+          message: result.message,
+        })
+      }
+      return result.data
+    }
+  )
+  .post(
+    "/upgrade",
+    {
+      auth: true,
+      response: {
+        200: DesktopResponseSchema,
+        401: DesktopModels.ErrorResponse,
+        404: DesktopModels.ErrorResponse,
+        409: DesktopModels.ErrorResponse,
+        501: DesktopModels.ErrorResponse,
+        502: DesktopModels.ErrorResponse,
+        503: DesktopModels.ErrorResponse,
+      },
+    },
+    async ({ user, session, status, request }) => {
+      const result = await upgradeDesktop(
+        user.id,
+        session.activeOrganizationId,
+        {
+          shorterSessionSeconds: devSessionLimitSeconds(
+            request.headers.get("cookie"),
+            process.env.NODE_ENV
+          ),
+        }
       )
       if (!result.ok) {
         return status(result.status, {
@@ -245,6 +282,7 @@ export const desktopRoutes = new Elysia({ prefix: "/desktop" })
         200: DesktopResponseSchema,
         401: DesktopModels.ErrorResponse,
         404: DesktopModels.ErrorResponse,
+        409: DesktopModels.ErrorResponse,
         502: DesktopModels.ErrorResponse,
         503: DesktopModels.ErrorResponse,
       },

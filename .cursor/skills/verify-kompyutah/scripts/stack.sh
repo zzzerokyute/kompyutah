@@ -142,11 +142,14 @@ app_up() {
     die "db:migrate failed against $STACK_INFRA_HOST"
   }
   log "migrated"
+  VAULT_MASTER_KEY="$STACK_VAULT_MASTER_KEY" detach app-vault "${NODE_RUN[@]}" node --experimental-strip-types \
+    --import ./scripts/register-ts-hooks.mjs apps/vault/src/main.ts
   HEALTH_PORT=3011 detach app-scheduler "${NODE_RUN[@]}" node --experimental-strip-types \
     --import ./scripts/register-ts-hooks.mjs apps/scheduler/src/main.ts
   detach app-realtime "${NODE_RUN[@]}" node --experimental-strip-types \
     --import ./scripts/register-ts-hooks.mjs apps/realtime/src/main.ts
   detach app-web "${NODE_RUN[@]}" pnpm dev
+  wait_http app-vault "$STACK_VAULT_HEALTH" 60
   wait_http app-scheduler "$STACK_SCHEDULER_HEALTH" 60
   wait_http app-realtime "${NEXT_PUBLIC_REALTIME_URL%/}/healthz" 60
   wait_http app-web "$KOMPYUTAH_ORIGIN/" 120

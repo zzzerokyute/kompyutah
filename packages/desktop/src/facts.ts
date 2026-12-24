@@ -60,7 +60,6 @@ export async function publishDesktopFact(
       factDesktopSubject(event.desktopId),
       sc.encode(JSON.stringify(event))
     )
-    await nc.flush()
   } catch (error) {
     const detail = error instanceof Error ? error.message : "publish failed"
     console.log(

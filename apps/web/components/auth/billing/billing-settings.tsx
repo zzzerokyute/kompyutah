@@ -49,12 +49,18 @@ const KompCheckout = dynamic(
   {
     ssr: false,
     loading: () => (
-      <Card>
+      <Card data-testid="komp-checkout">
         <KompCardHeader discountBps={null} />
-        <CardContent className="flex min-h-40 items-center justify-center">
+        <CardContent className="flex min-h-44 flex-1 items-center justify-center">
           <Spinner />
           <span className="sr-only">Loading wallet</span>
         </CardContent>
+        <CardFooter>
+          <div
+            className="h-9 w-full rounded-full bg-muted/50"
+            aria-hidden="true"
+          />
+        </CardFooter>
       </Card>
     ),
   }
@@ -203,7 +209,12 @@ function Waiting({
           <span>This page updates when the card payment lands.</span>
         )}
         <span>
-          <Button variant="ghost" size="sm" onClick={onStop}>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="btn-paper"
+            onClick={onStop}
+          >
             Stop waiting
           </Button>
         </span>
@@ -291,7 +302,7 @@ function PayWithCard({
       </CardContent>
       <CardFooter>
         <Button
-          className="w-full"
+          className="btn-aqua w-full"
           disabled={busy || checkout.isPending}
           onClick={() => {
             checkout.mutate()

@@ -20,12 +20,22 @@ import { desktop } from "@kompyutah/db/schema"
 import {
   type BuiltAgentCommand,
   buildBrowserCommand,
+  buildClipboardSetCommand,
+  buildFindCommand,
+  buildOpenCommand,
   buildUiCommand,
+  buildWindowCommand,
+  findSucceeded,
+  formatFindOutput,
+  openAuditSummary,
+  resolveDesktopPathExpr,
   shellQuote,
   validateShellCommandForMise,
+  warmBrowser,
 } from "@/server/lib/agent-tools"
 import { characterAudit } from "@/server/lib/audit-summary"
 import {
+  VAULT_APPROVAL_TTL_MS,
   boundReason,
   buildRequestHumanPayload,
   captureLocation,
@@ -42,6 +52,7 @@ import {
   withChallengeHint,
 } from "@kompyutah/desktop/server"
 import {
+  consumeVaultApproval,
   countPendingHelp,
   ensureDesktopRow,
   listHelpRequests,
@@ -49,6 +60,24 @@ import {
   saveHelpRequest,
   setHelpStatus,
 } from "@kompyutah/desktop/server"
+import {
+  VAULT_NOT_CONFIGURED_MESSAGE,
+  getVaultClient,
+} from "@/server/lib/vault-client"
+import {
+  type ApprovalSummary,
+  type EnvExecRequest,
+  type LoginFillRequest,
+  type WalletRequest,
+  VaultClientError,
+  VaultOutcomeUnknownError,
+  commandDigest,
+  showsWholeRequest,
+  summarizeEnvExec,
+  summarizeLoginFill,
+  summarizeWalletRequest,
+  vaultRequestDigest,
+} from "@kompyutah/vault"
 import { getDesktopRuntime } from "@/server/lib/desktop-runtime"
 import {
   buildTypeCodeCommand,
@@ -356,7 +385,11 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
     },
     {
       instructions:
-        "This persistent cloud desktop enforces mise for development environments and CLI tools. Default tools (node@24, pnpm, bun, glow, uv, ripgrep) are pre-installed via /home/agent/.config/mise/config.toml. Always install or switch runtimes and tools with mise (e.g. `mise use -g glow` or `mise install`) rather than apt, apt-get, dpkg, brew, nvm, fnm, or volta." +
+        "This persistent cloud desktop enforces mise for development environments and CLI tools. Default tools (node@24, pnpm, bun, glow, uv, ripgrep) are pre-installed via /home/agent/.config/mise/config.toml. Always install or switch runtimes and tools with mise (e.g. `mise use -g glow` or `mise install`) rather than apt, apt-get, dpkg, brew, nvm, fnm, or volta. " +
+        "Preinstalled desktop apps and CLIs include alacritty, mousepad, libreoffice (Writer/Calc/Impress), evince, pdftotext, pandoc, gh, jq, rg, fdfind, sqlite3, ffmpeg, xclip, wmctrl, and Python libraries pypdf, openpyxl, python-docx, and pandas. " +
+        "The desktop runs as the non-root user agent (HOME=/home/agent) with passwordless sudo for admin tasks such as fixing file ownership or reading system logs. " +
+        "Use desktop_clipboard for clipboard get/set, desktop_window for listing/focusing/minimizing/maximizing/closing windows, desktop_find for searching workspace files and content, and desktop_open to open files or URLs in their default GUI application. " +
+        "Before asking the user to paste an API key, password, or crypto private key in chat, call vault_list to check their Vault. Pass env secret names via desktop_shell({ command, vaultSecrets }) so values are injected into that command and redacted from output. Use vault_fill_login to sign into matching websites blindly over CDP stdin. Use vault_sign_message, vault_sign_typed_data, and vault_send_transaction to sign or send EVM transactions without ever reading a private key. When any Vault tool returns approval_required, call check_human_status with the returned requestId until it is resolved, then retry with approvalRequestId." +
         HUMAN_HELP_RULE,
       requestState: codeState ? { verify: codeState.verify } : undefined,
     }
@@ -639,13 +672,15 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
     {
       title: "Run Shell Command",
       description:
-        "Execute a shell command inside the user's persistent cloud desktop with DISPLAY=:99. mise is active and enforced for installing dev runtimes/tools (node@24, pnpm, bun, glow, uv, ripgrep pre-installed in ~/.config/mise/config.toml; use `mise use -g <tool>`). Blocked while human takeover is active." +
+        "Execute a shell command inside the user's persistent cloud desktop with DISPLAY=:99. mise is active and enforced for installing dev runtimes/tools (node@24, pnpm, bun, glow, uv, ripgrep pre-installed in ~/.config/mise/config.toml; use `mise use -g <tool>`). Pass vaultSecrets (env variable names from vault_list) to blindly inject secrets into this command with stdout/stderr redaction. Blocked while human takeover is active." +
         HUMAN_HELP_RULE,
       inputSchema: z.object({
         command: z.string().min(1),
+        vaultSecrets: z.array(z.string().min(1)).max(16).optional(),
+        approvalRequestId: z.string().min(1).max(80).optional(),
       }),
     },
-    async ({ command }) => {
+    async ({ command, vaultSecrets, approvalRequestId }) => {
       if (!userId) {
         return {
           isError: true,
@@ -690,16 +725,82 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
         }
       }
 
+      let vaultLeaseId: string | undefined
+      if (vaultSecrets && vaultSecrets.length > 0) {
+        const vault = getVaultClient()
+        if (!vault) {
+          return {
+            isError: true,
+            content: [{ type: "text", text: VAULT_NOT_CONFIGURED_MESSAGE }],
+          }
+        }
+        const request: EnvExecRequest = {
+          op: "env",
+          command,
+          envNames: Array.from(new Set(vaultSecrets)).sort(),
+        }
+        const digest = vaultRequestDigest(request)
+        const approved = await consumeVaultApproval({
+          userId,
+          approvalRequestId,
+          digest,
+        })
+        let lease
+        try {
+          lease = await vault.issueEnvLease({
+            userId,
+            desktopId: target.desktopId,
+            envNames: request.envNames,
+            commandDigest: commandDigest(command),
+            approved,
+          })
+        } catch (error) {
+          return {
+            isError: true,
+            content: [
+              {
+                type: "text",
+                text:
+                  error instanceof VaultClientError
+                    ? error.message
+                    : "Vault lease request failed",
+              },
+            ],
+          }
+        }
+        if (lease.approvalRequired) {
+          return requestVaultApproval({
+            userId,
+            digest,
+            approval: summarizeEnvExec(request),
+          })
+        }
+        vaultLeaseId = lease.leaseId
+      }
+
       try {
-        const result = await desktopRuntime.run(target.sandboxId, command)
+        const result = await desktopRuntime.run(
+          target.sandboxId,
+          command,
+          vaultLeaseId
+            ? { vaultLeaseId, desktopId: target.desktopId }
+            : undefined
+        )
+        const auditSummary =
+          vaultSecrets && vaultSecrets.length > 0
+            ? `vault.env.exec keys=${vaultSecrets.join(",")} (exit ${result.exitCode})`
+            : characterAudit("shell", command.length, [
+                `exit ${result.exitCode}`,
+              ])
         await recordAuditEvent({
           desktopId: target.desktopId,
           userId,
           actor: "agent",
-          tool: "desktop_shell",
-          summary: characterAudit("shell", command.length, [
-            `exit ${result.exitCode}`,
-          ]),
+          tool:
+            vaultSecrets && vaultSecrets.length > 0
+              ? "vault.env.exec"
+              : "desktop_shell",
+          summary: auditSummary,
           status: result.exitCode === 0 ? "ok" : "error",
         })
         return {
@@ -818,6 +919,142 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
           content: [{ type: "text", text: message }],
         }
       }
+    }
+  )
+
+  server.registerTool(
+    "desktop_clipboard",
+    {
+      title: "Desktop Clipboard",
+      description:
+        "Get or set the X11 clipboard on DISPLAY=:99 using xclip. Blocked while human takeover is active." +
+        HUMAN_HELP_RULE,
+      inputSchema: z.object({
+        action: z.enum(["get", "set"]),
+        text: z.string().optional(),
+      }),
+    },
+    async ({ action, text }) => {
+      if (action === "set" && text === undefined) {
+        return {
+          isError: true,
+          content: [
+            { type: "text", text: "text is required when action is 'set'" },
+          ],
+        }
+      }
+
+      const summary =
+        action === "get" ? "get" : characterAudit("set", text?.length ?? 0)
+      const cmd =
+        action === "get"
+          ? "DISPLAY=:99 xclip -o -selection clipboard 2>/dev/null || true"
+          : buildClipboardSetCommand(text ?? "")
+
+      return runGuardedDesktopCommand({
+        userId,
+        tool: "desktop_clipboard",
+        summary,
+        command: cmd,
+        formatOutput: (result) =>
+          action === "get"
+            ? result.stdout
+            : `Copied ${(text ?? "").length} characters to clipboard`,
+      })
+    }
+  )
+
+  server.registerTool(
+    "desktop_window",
+    {
+      title: "Manage Desktop Windows",
+      description:
+        "List, focus, minimize, maximize, or close windows on DISPLAY=:99 via wmctrl and xdotool. Blocked while human takeover is active." +
+        HUMAN_HELP_RULE,
+      inputSchema: z.object({
+        action: z.enum(["list", "focus", "minimize", "maximize", "close"]),
+        windowId: z.string().optional(),
+        title: z.string().optional(),
+      }),
+    },
+    async ({ action, windowId, title }) => {
+      if (action !== "list" && !windowId && !title) {
+        return {
+          isError: true,
+          content: [
+            {
+              type: "text",
+              text: "windowId or title is required when action is not 'list'",
+            },
+          ],
+        }
+      }
+
+      const cmd = buildWindowCommand(action, windowId, title)
+      const summary = windowId
+        ? `${action} ${windowId}`
+        : title
+          ? `${action} ${title}`
+          : action
+
+      return runGuardedDesktopCommand({
+        userId,
+        tool: "desktop_window",
+        summary,
+        command: cmd,
+        formatOutput: (result) =>
+          result.stdout ||
+          (action === "list" ? "(no open windows)" : `Window ${action} ok`),
+      })
+    }
+  )
+
+  server.registerTool(
+    "desktop_find",
+    {
+      title: "Find Files or Content",
+      description:
+        "Search workspace files (fd/fdfind) or file contents (rg) on the persistent cloud desktop. Defaults path to $HOME/workspace and kind to 'content'. Blocked while human takeover is active." +
+        HUMAN_HELP_RULE,
+      inputSchema: z.object({
+        query: z.string().min(1),
+        path: z.string().optional(),
+        kind: z.enum(["content", "files"]).optional(),
+        maxResults: z.number().int().min(1).max(200).optional(),
+      }),
+    },
+    async ({ query, path, kind = "content", maxResults = 50 }) => {
+      const targetExpr = resolveDesktopPathExpr(path, "$HOME/workspace")
+      return runGuardedDesktopCommand({
+        userId,
+        tool: "desktop_find",
+        summary: `${kind} ${characterAudit("query", query.length)}`,
+        command: buildFindCommand({ query, kind, maxResults, targetExpr }),
+        isSuccess: (result) => findSucceeded(kind, result),
+        formatOutput: (result) => formatFindOutput(result.stdout, maxResults),
+      })
+    }
+  )
+
+  server.registerTool(
+    "desktop_open",
+    {
+      title: "Open File or URL in GUI",
+      description:
+        "Open a file path or URL in its default GUI application on DISPLAY=:99 using xdg-open. Relative paths start at $HOME/workspace, and a path that does not exist is an error. Blocked while human takeover is active." +
+        HUMAN_HELP_RULE,
+      inputSchema: z.object({
+        target: z.string().min(1),
+      }),
+    },
+    async ({ target: openTarget }) => {
+      return runGuardedDesktopCommand({
+        userId,
+        tool: "desktop_open",
+        summary: openAuditSummary(openTarget),
+        command: buildOpenCommand(openTarget),
+        formatOutput: () => `Opened ${openTarget}`,
+      })
     }
   )
 
@@ -1108,7 +1345,17 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
       const echoed = ctx.mcpReq.requestState<{ requestId: string }>()
       const echoedId = echoed?.requestId ?? null
       let saved: {
-        request: { id: string; kind: typeof kind; pageUrl: string }
+        request: {
+          id: string
+          kind:
+            | "2fa"
+            | "captcha"
+            | "sso"
+            | "push"
+            | "passkey"
+            | "vault_approval"
+          pageUrl: string
+        }
         desktopId: string
         created: boolean
         auditSummary: string | null
@@ -1280,6 +1527,505 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
   )
 
   server.registerTool(
+    "vault_list",
+    {
+      title: "List Vault Items",
+      description:
+        "List metadata for the user's Vault items (env_secret, login, wallet). Never returns secret values, passwords, or private keys.",
+      inputSchema: z.object({
+        kind: z.enum(["env_secret", "login", "wallet"]).optional(),
+        query: z.string().max(120).optional(),
+        domain: z.string().max(255).optional(),
+      }),
+    },
+    async ({ kind, query, domain }) => {
+      if (!userId) {
+        return {
+          isError: true,
+          content: [{ type: "text", text: "Missing authenticated user ID." }],
+        }
+      }
+      const vault = getVaultClient()
+      if (!vault) {
+        return {
+          isError: true,
+          content: [{ type: "text", text: VAULT_NOT_CONFIGURED_MESSAGE }],
+        }
+      }
+      try {
+        const list = await vault.listItems(userId, { kind, query, domain })
+        return {
+          content: [{ type: "text", text: JSON.stringify(list, null, 2) }],
+        }
+      } catch (error) {
+        return {
+          isError: true,
+          content: [
+            {
+              type: "text",
+              text:
+                error instanceof VaultClientError
+                  ? error.message
+                  : "Failed to list Vault items",
+            },
+          ],
+        }
+      }
+    }
+  )
+
+  server.registerTool(
+    "vault_fill_login",
+    {
+      title: "Fill Login from Vault",
+      description:
+        "Blindly fill username/email and password into the active Chromium tab on DISPLAY=:99 over CDP stdin. Refuses if the active tab hostname does not match the login's allowed websites or uses insecure HTTP (except localhost).",
+      inputSchema: z.object({
+        itemId: z.string().min(1),
+        submit: z.boolean().optional(),
+        approvalRequestId: z.string().min(1).max(80).optional(),
+      }),
+    },
+    async ({ itemId, submit, approvalRequestId }) => {
+      if (!userId) {
+        return {
+          isError: true,
+          content: [{ type: "text", text: "Missing authenticated user ID." }],
+        }
+      }
+      const vault = getVaultClient()
+      if (!vault) {
+        return {
+          isError: true,
+          content: [{ type: "text", text: VAULT_NOT_CONFIGURED_MESSAGE }],
+        }
+      }
+      if (!desktopRuntime.vaultFillLogin) {
+        return {
+          isError: true,
+          content: [
+            {
+              type: "text",
+              text: "Current desktop runtime does not support blind login fill.",
+            },
+          ],
+        }
+      }
+      const target = await resolveTargetDesktop(
+        userId,
+        "vault_fill_login",
+        `login fill ${itemId}`,
+        true
+      )
+      if (!target.ok) {
+        return {
+          isError: true,
+          content: [{ type: "text", text: target.message }],
+        }
+      }
+      const warmupError = await warmBrowser((command, timeoutMs) =>
+        desktopRuntime.run(target.sandboxId, command, {
+          timeoutMs,
+          desktopId: target.desktopId,
+        })
+      )
+      if (warmupError) {
+        return {
+          isError: true,
+          content: [{ type: "text", text: warmupError }],
+        }
+      }
+      const request: LoginFillRequest = {
+        op: "login",
+        itemId,
+        submit: submit === true,
+      }
+      const digest = vaultRequestDigest(request)
+      const approved = await consumeVaultApproval({
+        userId,
+        approvalRequestId,
+        digest,
+      })
+      let lease
+      try {
+        lease = await vault.issueLoginLease({
+          userId,
+          desktopId: target.desktopId,
+          itemId,
+          approved,
+        })
+      } catch (error) {
+        return {
+          isError: true,
+          content: [
+            {
+              type: "text",
+              text:
+                error instanceof VaultClientError
+                  ? error.message
+                  : "Failed to issue login lease",
+            },
+          ],
+        }
+      }
+      if (lease.approvalRequired) {
+        return requestVaultApproval({
+          userId,
+          digest,
+          approval: summarizeLoginFill(request, lease.item),
+        })
+      }
+      try {
+        const res = await desktopRuntime.vaultFillLogin(target.sandboxId, {
+          vaultLeaseId: lease.leaseId,
+          submit,
+          desktopId: target.desktopId,
+        })
+        await recordAuditEvent({
+          desktopId: target.desktopId,
+          userId,
+          actor: "agent",
+          tool: "vault.login.fill",
+          summary: res.ok
+            ? `filled login host=${res.host ?? lease.item.websites[0] ?? "unknown"}`
+            : `login fill failed: ${res.message}`,
+          status: res.ok ? "ok" : "error",
+        })
+        const challenge = res.ok
+          ? await challengeKindForDesktop(target.sandboxId)
+          : null
+        const body = res.ok
+          ? `Filled login on ${res.host ?? lease.item.websites[0] ?? "page"}.`
+          : res.message
+        return {
+          isError: !res.ok,
+          content: [
+            {
+              type: "text",
+              text: withChallengeHint(body, challenge),
+            },
+          ],
+        }
+      } catch (error) {
+        return {
+          isError: true,
+          content: [
+            {
+              type: "text",
+              text:
+                error instanceof Error ? error.message : "Login fill failed",
+            },
+          ],
+        }
+      }
+    }
+  )
+
+  server.registerTool(
+    "vault_sign_message",
+    {
+      title: "Sign Message with Vault Wallet",
+      description:
+        "Sign an EIP-191 personal message inside Kompyutah Vault without exposing the wallet private key.",
+      inputSchema: z.object({
+        itemId: z.string().min(1),
+        message: z.string().min(1),
+        reason: z.string().min(1).max(300),
+        approvalRequestId: z.string().min(1).max(80).optional(),
+      }),
+    },
+    async ({ itemId, message, reason, approvalRequestId }) => {
+      if (!userId) {
+        return {
+          isError: true,
+          content: [{ type: "text", text: "Missing authenticated user ID." }],
+        }
+      }
+      const vault = getVaultClient()
+      if (!vault) {
+        return {
+          isError: true,
+          content: [{ type: "text", text: VAULT_NOT_CONFIGURED_MESSAGE }],
+        }
+      }
+      const request: WalletRequest = { op: "sign_message", itemId, message }
+      const digest = vaultRequestDigest(request)
+      const approved = await consumeVaultApproval({
+        userId,
+        approvalRequestId,
+        digest,
+      })
+      try {
+        const res = await vault.signMessage({
+          userId,
+          itemId,
+          message,
+          approved,
+        })
+        if (res.approvalRequired) {
+          return requestVaultApproval({
+            userId,
+            digest,
+            approval: summarizeWalletRequest(request, res, reason),
+          })
+        }
+        const row = await ensureDesktopRow(userId)
+        await recordAuditEvent({
+          desktopId: row.id,
+          userId,
+          actor: "agent",
+          tool: "vault.wallet.sign_message",
+          summary: `signed message address=${res.address}`,
+        })
+        return {
+          content: [{ type: "text", text: JSON.stringify(res, null, 2) }],
+        }
+      } catch (error) {
+        return {
+          isError: true,
+          content: [
+            {
+              type: "text",
+              text:
+                error instanceof VaultClientError
+                  ? error.message
+                  : "Message signing failed",
+            },
+          ],
+        }
+      }
+    }
+  )
+
+  server.registerTool(
+    "vault_sign_typed_data",
+    {
+      title: "Sign EIP-712 Typed Data with Vault Wallet",
+      description:
+        "Sign EIP-712 typed data (x402 payments, EIP-3009 USDC authorization, ERC-20 Permit, orders) inside Kompyutah Vault without exposing the private key.",
+      inputSchema: z.object({
+        itemId: z.string().min(1),
+        domain: z.record(z.string(), z.unknown()),
+        types: z.record(z.string(), z.unknown()),
+        primaryType: z.string().min(1),
+        message: z.record(z.string(), z.unknown()),
+        reason: z.string().min(1).max(300),
+        approvalRequestId: z.string().min(1).max(80).optional(),
+      }),
+    },
+    async ({
+      itemId,
+      domain,
+      types,
+      primaryType,
+      message,
+      reason,
+      approvalRequestId,
+    }) => {
+      if (!userId) {
+        return {
+          isError: true,
+          content: [{ type: "text", text: "Missing authenticated user ID." }],
+        }
+      }
+      const vault = getVaultClient()
+      if (!vault) {
+        return {
+          isError: true,
+          content: [{ type: "text", text: VAULT_NOT_CONFIGURED_MESSAGE }],
+        }
+      }
+      const request: WalletRequest = {
+        op: "sign_typed_data",
+        itemId,
+        domain,
+        types,
+        primaryType,
+        message,
+      }
+      const digest = vaultRequestDigest(request)
+      const approved = await consumeVaultApproval({
+        userId,
+        approvalRequestId,
+        digest,
+      })
+      try {
+        const res = await vault.signTypedData({
+          userId,
+          itemId,
+          domain,
+          types,
+          primaryType,
+          message,
+          approved,
+        })
+        if (res.approvalRequired) {
+          return requestVaultApproval({
+            userId,
+            digest,
+            approval: summarizeWalletRequest(request, res, reason),
+          })
+        }
+        const row = await ensureDesktopRow(userId)
+        await recordAuditEvent({
+          desktopId: row.id,
+          userId,
+          actor: "agent",
+          tool: "vault.wallet.sign_typed_data",
+          summary: `signed ${primaryType} address=${res.address}`,
+        })
+        return {
+          content: [{ type: "text", text: JSON.stringify(res, null, 2) }],
+        }
+      } catch (error) {
+        return {
+          isError: true,
+          content: [
+            {
+              type: "text",
+              text:
+                error instanceof VaultClientError
+                  ? error.message
+                  : "Typed data signing failed",
+            },
+          ],
+        }
+      }
+    }
+  )
+
+  server.registerTool(
+    "vault_send_transaction",
+    {
+      title: "Sign or Send EVM Transaction with Vault Wallet",
+      description:
+        "Sign (and optionally broadcast) an EVM transaction inside Kompyutah Vault. Enforces allowedChains, maxTxValueWei, dailySpendLimitWei, and user approval policy. A wallet set to auto signs only a plain native transfer (no data) without approval. A transaction signed with broadcast false still counts toward dailySpendLimitWei. Repeating a call with the same arguments never sends twice: it returns the recorded result. If the outcome is unknown, repeat the same call to check it. Pass a new idempotencyKey only to retry a failed send or to make a second identical payment on purpose.",
+      inputSchema: z.object({
+        itemId: z.string().min(1),
+        chainId: z.number().int().positive(),
+        to: z.string().min(1),
+        valueWei: z.string().optional(),
+        data: z.string().optional(),
+        broadcast: z.boolean().optional(),
+        idempotencyKey: z.string().min(1).max(128).optional(),
+        reason: z.string().min(1).max(300),
+        approvalRequestId: z.string().min(1).max(80).optional(),
+      }),
+    },
+    async ({
+      itemId,
+      chainId,
+      to,
+      valueWei,
+      data,
+      broadcast,
+      idempotencyKey,
+      reason,
+      approvalRequestId,
+    }) => {
+      if (!userId) {
+        return {
+          isError: true,
+          content: [{ type: "text", text: "Missing authenticated user ID." }],
+        }
+      }
+      const vault = getVaultClient()
+      if (!vault) {
+        return {
+          isError: true,
+          content: [{ type: "text", text: VAULT_NOT_CONFIGURED_MESSAGE }],
+        }
+      }
+      const request: WalletRequest = {
+        op: "send_tx",
+        itemId,
+        chainId,
+        to,
+        valueWei: valueWei ?? "0",
+        data: data ?? "",
+        broadcast: broadcast !== false,
+      }
+      const digest = vaultRequestDigest(request)
+      const approved = await consumeVaultApproval({
+        userId,
+        approvalRequestId,
+        digest,
+      })
+      try {
+        const res = await vault.sendTransaction({
+          userId,
+          itemId,
+          chainId,
+          to,
+          valueWei,
+          data,
+          broadcast,
+          idempotencyKey,
+          approved,
+        })
+        if (res.approvalRequired) {
+          return requestVaultApproval({
+            userId,
+            digest,
+            approval: summarizeWalletRequest(request, res, reason),
+          })
+        }
+        let auditNote = ""
+        try {
+          const row = await ensureDesktopRow(userId)
+          await recordAuditEvent({
+            desktopId: row.id,
+            userId,
+            actor: "agent",
+            tool: "vault.wallet.tx",
+            summary: `chain=${chainId} to=${to} value=${valueWei ?? "0"} status=${res.status} tx=${res.txHash ?? "none"}${res.replayed ? " (repeat, not sent again)" : ""}`,
+          })
+        } catch {
+          auditNote =
+            "\n\nThe result above stands. Only its audit log entry could not be saved."
+        }
+        return {
+          isError: res.status === "failed",
+          content: [
+            { type: "text", text: JSON.stringify(res, null, 2) + auditNote },
+          ],
+        }
+      } catch (error) {
+        if (error instanceof VaultOutcomeUnknownError) {
+          return {
+            content: [
+              {
+                type: "text",
+                text: JSON.stringify(
+                  {
+                    status: "unknown",
+                    idempotencyKey: error.idempotencyKey,
+                    message: error.message,
+                  },
+                  null,
+                  2
+                ),
+              },
+            ],
+          }
+        }
+        return {
+          isError: true,
+          content: [
+            {
+              type: "text",
+              text:
+                error instanceof VaultClientError
+                  ? error.message
+                  : "Transaction failed",
+            },
+          ],
+        }
+      }
+    }
+  )
+
+  server.registerTool(
     "submit_code",
     {
       title: "Submit a verification code",
@@ -1304,6 +2050,81 @@ const mcpHttpHandler = createMcpHandler((ctx) => {
 
   return server
 })
+
+async function runGuardedDesktopCommand(input: {
+  userId: string | null | undefined
+  tool: string
+  summary: string
+  command: string
+  isSuccess?: (result: {
+    exitCode: number
+    stdout: string
+    stderr: string
+  }) => boolean
+  formatOutput: (result: {
+    exitCode: number
+    stdout: string
+    stderr: string
+  }) => string
+}) {
+  const { userId, tool, summary, command, isSuccess, formatOutput } = input
+  if (!userId) {
+    return {
+      isError: true,
+      content: [
+        { type: "text" as const, text: "Missing authenticated user ID." },
+      ],
+    }
+  }
+
+  const target = await resolveTargetDesktop(userId, tool, summary, true)
+  if (!target.ok) {
+    return {
+      isError: true,
+      content: [{ type: "text" as const, text: target.message }],
+    }
+  }
+
+  try {
+    const result = await desktopRuntime.run(target.sandboxId, command)
+    const ok = isSuccess ? isSuccess(result) : result.exitCode === 0
+    await recordAuditEvent({
+      desktopId: target.desktopId,
+      userId,
+      actor: "agent",
+      tool,
+      summary: ok ? summary : `${summary} (exit ${result.exitCode})`,
+      status: ok ? "ok" : "error",
+    })
+    return {
+      isError: !ok,
+      content: [
+        {
+          type: "text" as const,
+          text: ok
+            ? formatOutput(result)
+            : result.stderr ||
+              result.stdout ||
+              `Command exited with ${result.exitCode}`,
+        },
+      ],
+    }
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Command failed"
+    await recordAuditEvent({
+      desktopId: target.desktopId,
+      userId,
+      actor: "agent",
+      tool,
+      summary: `${summary}: failed`,
+      status: "error",
+    })
+    return {
+      isError: true,
+      content: [{ type: "text" as const, text: message }],
+    }
+  }
+}
 
 async function submitHelpCode(input: {
   userId: string
@@ -1407,6 +2228,61 @@ function scrubbed(text: string, code: string): string {
     scrubCode(text, code) ??
     "The code was not typed. Do not retry or resend. Call request_human if the page changed."
   )
+}
+
+async function requestVaultApproval(input: {
+  userId: string
+  digest: string
+  approval: ApprovalSummary
+}) {
+  if (!showsWholeRequest(input.approval)) {
+    return {
+      isError: true,
+      content: [
+        {
+          type: "text" as const,
+          text: "This request is too large to show the user in full, so it cannot be approved. Reduce the size of the command, message, or transaction data.",
+        },
+      ],
+    }
+  }
+  const created = await saveHelpRequest({
+    userId: input.userId,
+    kind: "vault_approval",
+    reason: boundReason(input.approval.title),
+    approval: input.approval,
+    pageUrl: "",
+    tabKey: input.digest,
+  })
+  if (created.created && created.auditSummary) {
+    await recordAuditEvent({
+      desktopId: created.desktopId,
+      userId: input.userId,
+      actor: "agent",
+      tool: "human.help.request",
+      summary: created.auditSummary,
+    })
+  }
+  const desktopUrl = new URL(
+    "/desktop",
+    publicEnv.NEXT_PUBLIC_APP_URL
+  ).toString()
+  return {
+    content: [
+      {
+        type: "text" as const,
+        text: JSON.stringify(
+          {
+            status: "approval_required",
+            requestId: created.request.id,
+            message: `Waiting for user approval on ${desktopUrl}. Call check_human_status with requestId "${created.request.id}" until status is "resolved", then repeat the identical call with approvalRequestId "${created.request.id}" within ${VAULT_APPROVAL_TTL_MS / 60_000} minutes. Any change to the call needs a new approval.`,
+          },
+          null,
+          2
+        ),
+      },
+    ],
+  }
 }
 
 export const handleMcpRequest = requireMcpAuth(

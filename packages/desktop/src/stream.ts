@@ -28,6 +28,7 @@ export type DesktopStatus =
 
 export function normalizeStatus(value: string): DesktopStatus {
   if (value === "pausing") return "paused"
+  if (value === "upgrading") return "starting"
   if (
     value === "stopped" ||
     value === "starting" ||
@@ -59,6 +60,7 @@ export function toDto(
     id: row.id,
     sandboxId: row.sandboxId,
     templateId: row.templateId,
+    imageVersion: row.imageVersion,
     status: normalizeStatus(row.status),
     vncUrl: toBrowserVncUrl({
       storedUrl: row.vncUrl,
@@ -303,7 +305,8 @@ export async function getStreamSyncPayload(
   desktopId: string,
   ownerUserId: string,
   activeOrganizationId: string | null,
-  readOnly: boolean
+  readOnly: boolean,
+  viewerUserId: string = ownerUserId
 ) {
   const [row] = await db
     .select()
@@ -324,7 +327,9 @@ export async function getStreamSyncPayload(
       resolveTakeoverByName(row.takeoverByUserId),
       listRecentAuditLogs(row.id, entitlement.limits.auditRetentionDays),
       listSnapshotsForDesktop(row.id),
-      noticesForDesktop(row.id),
+      noticesForDesktop(row.id, {
+        includeApproval: viewerUserId === ownerUserId,
+      }),
     ]
   )
 

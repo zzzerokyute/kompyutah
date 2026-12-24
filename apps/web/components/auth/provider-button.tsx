@@ -101,7 +101,7 @@ export function ProviderButton({
       variant={variant}
       disabled={isPending}
       onClick={handleSignIn}
-      className={cn("relative overflow-visible", className)}
+      className={cn("btn-paper relative overflow-visible", className)}
       {...props}
     >
       {signInSocialPending || signInPopupPending ? <Spinner /> : providerIcon}

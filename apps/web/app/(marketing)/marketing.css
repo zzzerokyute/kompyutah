@@ -140,7 +140,7 @@ html[data-ink="ink"],
   border-bottom: 1px solid var(--border-subtle);
 }
 
-[data-marketing] .btn-aqua {
+:is([data-marketing], html[data-ink]) .btn-aqua {
   background: linear-gradient(180deg, #528fff 0%, #2b6ce6 52%, #1d57cb 100%);
   color: #ffffff;
   border: 1px solid #1a4eb8;
@@ -155,7 +155,7 @@ html[data-ink="ink"],
   cursor: pointer;
 }
 
-[data-marketing] .btn-aqua:hover {
+:is([data-marketing], html[data-ink]) .btn-aqua:hover {
   transform: translateY(-1px);
   filter: brightness(1.04);
   box-shadow:
@@ -163,7 +163,7 @@ html[data-ink="ink"],
     0 6px 14px rgba(29, 87, 203, 0.34);
 }
 
-[data-marketing] .btn-aqua:active {
+:is([data-marketing], html[data-ink]) .btn-aqua:active {
   transform: translateY(1px);
   box-shadow:
     inset 0 1px 2px rgba(10, 28, 74, 0.35),
@@ -469,4 +469,6 @@ html[data-ink],
   --border: var(--border-subtle);
   --input: var(--border-strong);
   --ring: var(--accent-cobalt);
+  --destructive: var(--accent-crimson);
+  --destructive-foreground: #ffffff;
 }

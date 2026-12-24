@@ -251,6 +251,9 @@ export function createPaymentClient(options: PaymentClientOptions) {
   const now = options.now ?? Date.now
   const warn = options.warn ?? ((message: string) => console.warn(message))
   const cache = new Map<string, { grants: Grant[]; at: number }>()
+  const inFlightEntitlements = new Map<string, Promise<Grant[]>>()
+  let offersCache: { offers: Offers; at: number } | null = null
+  let inFlightOffers: Promise<Offers> | null = null
   let failing = false
 
   async function call(path: string, init?: RequestInit): Promise<unknown> {
@@ -296,36 +299,78 @@ export function createPaymentClient(options: PaymentClientOptions) {
     if (ids.length === 0) return []
     const key = ids.join(",")
     const hit = cache.get(key)
-    if (!opts.fresh && hit && now() - hit.at < ttlMs) return hit.grants
-    try {
-      const query = ids.map(encodeURIComponent).join(",")
-      const grants = parseGrants(
-        await call(`/v1/entitlements?reference_ids=${query}`)
-      ).filter((grant) => ids.includes(grant.referenceId))
-      cache.delete(key)
-      cache.set(key, { grants, at: now() })
-      if (cache.size > MAX_CACHED_SETS) {
-        const oldest = cache.keys().next().value
-        if (oldest !== undefined) cache.delete(oldest)
-      }
-      failing = false
-      return grants
-    } catch (error) {
-      if (!failing) {
-        failing = true
-        warn(
-          `[kompyutah:billing] entitlements unavailable, serving ${hit ? "last known grants" : "Free"}: ${error instanceof Error ? error.message : String(error)}`
-        )
-      }
-      return hit?.grants ?? []
+    if (!opts.fresh) {
+      if (hit && now() - hit.at < ttlMs) return hit.grants
+      const pending = inFlightEntitlements.get(key)
+      if (pending) return pending
     }
+    const load = async (): Promise<Grant[]> => {
+      try {
+        const query = ids.map(encodeURIComponent).join(",")
+        const grants = parseGrants(
+          await call(`/v1/entitlements?reference_ids=${query}`)
+        ).filter((grant) => ids.includes(grant.referenceId))
+        failing = false
+        if (inFlightEntitlements.get(key) !== run) return grants
+        cache.delete(key)
+        cache.set(key, { grants, at: now() })
+        if (cache.size > MAX_CACHED_SETS) {
+          const oldest = cache.keys().next().value
+          if (oldest !== undefined) cache.delete(oldest)
+        }
+        return grants
+      } catch (error) {
+        if (!failing) {
+          failing = true
+          warn(
+            `[kompyutah:billing] entitlements unavailable, serving ${hit ? "last known grants" : "Free"}: ${error instanceof Error ? error.message : String(error)}`
+          )
+        }
+        return hit?.grants ?? []
+      }
+    }
+    const run = load().finally(() => {
+      if (inFlightEntitlements.get(key) === run) {
+        inFlightEntitlements.delete(key)
+      }
+    })
+    inFlightEntitlements.set(key, run)
+    return run
+  }
+
+  async function offers(opts: { fresh?: boolean } = {}): Promise<Offers> {
+    if (!opts.fresh) {
+      if (offersCache && now() - offersCache.at < ttlMs) {
+        return offersCache.offers
+      }
+      if (inFlightOffers) return inFlightOffers
+    }
+    const run = (async () => {
+      try {
+        const parsed = parseOffers(await call("/v1/offers"))
+        offersCache = { offers: parsed, at: now() }
+        return parsed
+      } catch (error) {
+        if (offersCache) {
+          warn(
+            `[kompyutah:billing] offers unavailable, serving last known offers: ${error instanceof Error ? error.message : String(error)}`
+          )
+          return offersCache.offers
+        }
+        throw error
+      }
+    })().finally(() => {
+      if (inFlightOffers === run) {
+        inFlightOffers = null
+      }
+    })
+    inFlightOffers = run
+    return run
   }
 
   return {
     entitlements,
-    async offers(): Promise<Offers> {
-      return parseOffers(await call("/v1/offers"))
-    },
+    offers,
     async checkoutCard(body: CardCheckoutRequest): Promise<string> {
       return parseCheckoutUrl(await post("/v1/checkout/card", body))
     },

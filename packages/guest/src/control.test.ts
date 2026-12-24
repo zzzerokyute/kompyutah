@@ -63,6 +63,8 @@ test("RestoreBuilder is named, bound to 6080, restored, and detached", async () 
     name: "desk-user-r1",
     bind: "127.0.0.1",
     port: 20021,
+    cpus: 2,
+    memoryMib: 1536,
     open: (snapshotId) => {
       steps.push(`open:${snapshotId}`)
       return {
@@ -72,6 +74,14 @@ test("RestoreBuilder is named, bound to 6080, restored, and detached", async () 
         },
         portBind(bind: string, hostPort: number, guestPort: number) {
           steps.push(`port:${bind}:${hostPort}:${guestPort}`)
+          return this
+        },
+        cpus(count: number) {
+          steps.push(`cpus:${count}`)
+          return this
+        },
+        memory(mib: number) {
+          steps.push(`memory:${mib}`)
           return this
         },
         restore: async () => {
@@ -89,6 +99,8 @@ test("RestoreBuilder is named, bound to 6080, restored, and detached", async () 
     "open:snap-1",
     "name:desk-user-r1",
     "port:127.0.0.1:20021:6080",
+    "cpus:2",
+    "memory:1536",
     "restore",
     "detach",
   ])

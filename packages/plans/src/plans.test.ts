@@ -7,6 +7,9 @@ test("development removes the daily MCP tool-call cap and leaves other limits", 
   const free = entitlementsForRuntime(PLAN_CATALOG.free, "development")
   assert.equal(free.dailyMcpCallsLimit, null)
   assert.equal(free.maxSnapshots, PLAN_CATALOG.free.maxSnapshots)
+  assert.equal(free.maxVaultItems, 3)
+  assert.equal(PLAN_CATALOG.personal.maxVaultItems, 100)
+  assert.equal(PLAN_CATALOG.team.maxVaultItems, 500)
   assert.equal(
     free.sandboxTimeoutSeconds,
     PLAN_CATALOG.free.sandboxTimeoutSeconds
