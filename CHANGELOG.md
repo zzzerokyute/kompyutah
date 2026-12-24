@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Root `AGENTS.md`, `CLAUDE.md` include, and README AI policy**:
+  - **Agent notes**: Added root `AGENTS.md` with the maintainer line, the Next.js and changelog notes that `CLAUDE.md` previously loaded from `apps/web/AGENTS.md`, and a notice for external AI agents. `CLAUDE.md` now contains `@AGENTS.md`.
+  - **README**: Added an AI Policy section that points to `AGENTS.md`.
+  - **Reason**: Coding agents that read the repo root had no `AGENTS.md`, and `CLAUDE.md` pointed at the Next.js notes under `apps/web`. The README also had no short statement of the contribution rules for AI-assisted work.
+  - **Progress**: Done. Root `AGENTS.md` and `CLAUDE.md` are in place, and the README AI Policy section is at the bottom of the file.
+
 ### Fixed
 
 - **Stack #73 round three follow-up: replica send lock, approval races, teammate payload, npm prefix, and login ports**:
