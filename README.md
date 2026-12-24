@@ -308,3 +308,7 @@ Kompyutah is dual licensed. You may use it under either license.
 - [Apache License 2.0](LICENSE-APACHE)
 
 `LICENSE-MIT` names the copyright holder as Kompyutah, 2026, the same name and year as the site footer. `LICENSE-APACHE` is the Apache License 2.0 text. Packages you install keep their own licenses.
+
+## AI Policy
+
+AI-assisted contributions require an accepted issue, disclosure, and human review. Unsolicited AI PRs will be closed. See `AGENTS.md`.
