@@ -1,3 +1,15 @@
+diff --git a/crates/jailer/lib/seccomp_tests.rs b/crates/jailer/lib/seccomp_tests.rs
+index aba4336..6e55162 100644
+--- a/crates/jailer/lib/seccomp_tests.rs
++++ b/crates/jailer/lib/seccomp_tests.rs
+@@ -461,6 +461,7 @@ fn vmm_policy_denies_escape_syscalls_and_uninspectable_clone_flags() {
+     #[allow(clippy::unnecessary_cast)] // libc uses different ioctl types on musl/glibc.
+     let forbidden_ioctls = [
+         libc::TIOCSTI as u64,
++        libc::TCGETS2 as u64,
+         0xaeff,
+         0xae00 | (1 << 32),
+         0x4004_9409 | (1 << 32),
 diff --git a/sdk/rust/lib/runtime/jail_bundle.rs b/sdk/rust/lib/runtime/jail_bundle.rs
 index 4f74de5..fcbdfed 100644
 --- a/sdk/rust/lib/runtime/jail_bundle.rs

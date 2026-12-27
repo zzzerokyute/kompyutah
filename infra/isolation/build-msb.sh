@@ -1,13 +1,15 @@
 #!/bin/sh
-# Rebuild msb 0.9.0-rc.2 for Linux x86_64 with microsandbox-jail-loader.patch.
-# msb-jailer, msb-jail-runtime and libkrunfw stay the verified release files: the patch changes
-# neither the version nor the compiled jail policies they must match.
+# Rebuild msb 0.9.0-rc.2 for Linux x86_64 with microsandbox-jail-loader.patch and a pinned
+# libkrun stdin probe fix (microsandbox-libkrun-stdin-isatty.patch). msb-jailer,
+# msb-jail-runtime and libkrunfw stay the verified release files: the patch changes neither the
+# version nor the compiled jail policies they must match.
 # Usage: sh infra/isolation/build-msb.sh OUTPUT_DIRECTORY. Needs git, curl, mise and Docker.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd -P)
 out=${1:?output directory}
 tag=v0.9.0-rc.2
 commit=975d378d8fe956e52c9a15973137c4aaaa0cafa4
+libkrun_rev=77cad8a1b7d3c519fe12fd1e1e8dc6b2c5d383a3
 image=quay.io/pypa/manylinux_2_28_x86_64@sha256:0c87ccb5996dab6c3b7612ee4fda7b80c4ab3c44a86c2541e4a872afdf4f131b
 tools="rust@1.101.0 zig@0.16.0 cargo:cargo-zigbuild@0.25.1"
 release=https://github.com/microsandbox/microsandbox/releases/download/$tag
@@ -18,6 +20,13 @@ trap 'rm -rf "$work"' EXIT
 git clone -q --depth 1 --branch "$tag" https://github.com/microsandbox/microsandbox "$work/src"
 test "$(git -C "$work/src" rev-parse HEAD)" = "$commit"
 git -C "$work/src" apply "$here/microsandbox-jail-loader.patch"
+git clone -q --depth 1 https://github.com/superradcompany/libkrun "$work/libkrun"
+git -C "$work/libkrun" fetch -q --depth 1 origin "$libkrun_rev"
+git -C "$work/libkrun" checkout -q "$libkrun_rev"
+test "$(git -C "$work/libkrun" rev-parse HEAD)" = "$libkrun_rev"
+git -C "$work/libkrun" apply "$here/microsandbox-libkrun-stdin-isatty.patch"
+# Keep upstream cargo flags and all other locked sources intact.
+git -C "$work/src" apply "$here/microsandbox-libkrun-source.patch"
 mkdir "$work/embed" "$work/bundle"
 curl -fsSL "$release/agentd-x86_64" -o "$work/embed/agentd"
 curl -fsSL "$release/microsandbox-linux-x86_64.tar.gz" -o "$work/release.tgz"

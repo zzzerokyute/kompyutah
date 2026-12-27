@@ -1,0 +1,88 @@
+diff --git a/src/vmm/src/builder.rs b/src/vmm/src/builder.rs
+index 0d07216..03da9bf 100644
+--- a/src/vmm/src/builder.rs
++++ b/src/vmm/src/builder.rs
+@@ -21,8 +21,6 @@ use std::fmt::{Display, Formatter};
+ ))]
+ use std::fs::File;
+ use std::io;
+-#[cfg(not(target_os = "windows"))]
+-use std::io::IsTerminal;
+ #[cfg(not(all(target_arch = "x86_64", target_os = "windows")))]
+ use std::io::Read;
+ #[cfg(not(target_os = "windows"))]
+@@ -1530,7 +1528,7 @@ pub fn build_microvm_paused(
+     #[cfg(not(target_os = "windows"))]
+     for s in &vm_resources.serial_consoles {
+         let input = unsafe { BorrowedFd::borrow_raw(s.input_fd) };
+-        if input.is_terminal() {
++        if likely_interactive_terminal(input) {
+             serial_ttys.push(input);
+         }
+         let input: Option<Box<dyn devices::legacy::ReadableFd + Send>> = if s.input_fd >= 0 {
+@@ -4258,6 +4256,23 @@ fn attach_custom_fs_devices(
+     Ok(())
+ }
+
++#[cfg(not(target_os = "windows"))]
++fn likely_interactive_terminal(fd: BorrowedFd<'_>) -> bool {
++    #[cfg(target_os = "linux")]
++    {
++        use nix::sys::stat::{fstat, SFlag};
++        let Ok(stat) = fstat(fd) else { return false };
++        // Noninteractive jail stdio can be pipes, files or /dev/null (1:3).
++        // Avoid libc terminal probes on descriptors known to be non-terminals.
++        if SFlag::from_bits_truncate(stat.st_mode) & SFlag::S_IFMT != SFlag::S_IFCHR
++            || stat.st_rdev == libc::makedev(1, 3)
++        {
++            return false;
++        }
++    }
++    isatty(fd).is_ok_and(|v| v)
++}
++
+ #[cfg(not(target_os = "windows"))]
+ fn autoconfigure_console_ports(
+     vmm: &mut Vmm,
+@@ -4279,7 +4294,7 @@ fn autoconfigure_console_ports(
+         // Manually emulate our Legacy behavior: In the case of output_path we have always used the
+         // stdin to determine the console size
+         let stdin_fd = unsafe { BorrowedFd::borrow_raw(STDIN_FILENO) };
+-        let term_fd = if isatty(stdin_fd).is_ok_and(|v| v) {
++        let term_fd = if likely_interactive_terminal(stdin_fd) {
+             port_io::term_fd(stdin_fd.as_raw_fd()).unwrap()
+         } else {
+             port_io::term_fixed_size(0, 0)
+@@ -4294,12 +4309,12 @@ fn autoconfigure_console_ports(
+             Some(c) => (c.input_fd, c.output_fd, c.err_fd),
+             None => (STDIN_FILENO, STDOUT_FILENO, STDERR_FILENO),
+         };
+-        let input_is_terminal =
+-            input_fd >= 0 && isatty(unsafe { BorrowedFd::borrow_raw(input_fd) }).unwrap_or(false);
+-        let output_is_terminal =
+-            output_fd >= 0 && isatty(unsafe { BorrowedFd::borrow_raw(output_fd) }).unwrap_or(false);
++        let input_is_terminal = input_fd >= 0
++            && likely_interactive_terminal(unsafe { BorrowedFd::borrow_raw(input_fd) });
++        let output_is_terminal = output_fd >= 0
++            && likely_interactive_terminal(unsafe { BorrowedFd::borrow_raw(output_fd) });
+         let error_is_terminal =
+-            err_fd >= 0 && isatty(unsafe { BorrowedFd::borrow_raw(err_fd) }).unwrap_or(false);
++            err_fd >= 0 && likely_interactive_terminal(unsafe { BorrowedFd::borrow_raw(err_fd) });
+
+         let term_fd = if input_is_terminal {
+             Some(unsafe { BorrowedFd::borrow_raw(input_fd) })
+@@ -4865,6 +4880,14 @@ pub mod tests {
+
+     use crate::resources::{HostMemoryPolicy, NumaDistance, NumaNodeConfig, NumaTopology};
+
++    #[test]
++    #[cfg(target_os = "linux")]
++    fn null_stdin_skips_terminal_probe() {
++        use std::os::fd::AsFd;
++        let null = std::fs::File::open("/dev/null").unwrap();
++        assert!(!super::likely_interactive_terminal(null.as_fd()));
++    }
++
+     #[test]
+     fn initial_kernel_cmdline_preserves_clock_argument_order() {
+         // Cover both sources accepted by the boot builder. Arguments after `--`

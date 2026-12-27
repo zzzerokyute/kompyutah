@@ -1,6 +1,6 @@
 # Linux desktop isolation
 
-**Rollout blocked.** The patched Linux supervisor passed broker setup on a merged-/usr host. The confined VMM then received SIGSYS on ioctl before the guest agent started. The audit entry identified syscall 16 without the request argument. Keep the jail mandatory. Require a successful confined desktop boot, checkpoint restore and live limit checks before deployment.
+**Rollout blocked.** The patched bundle fixes broker setup on merged-/usr hosts and skips terminal probes on jailed `/dev/null` stdin after a trace showed `TCGETS2` immediately before SIGSYS (see `microsandbox-libkrun-stdin-isatty.patch`). Keep the jail mandatory. Require a successful confined desktop boot, checkpoint restore and live limit checks on staging before deployment.
 
 This is a staging candidate. Use a disposable Linux KVM host first. The old host-agent container has neither the delegated systemd subtree nor the release bundle. Run the Linux agent and supervisor as the same dedicated, unprivileged service account on the host. Bind VNC only to a private interface reachable by the authorized proxy. Do not give the container privileged mode.
 

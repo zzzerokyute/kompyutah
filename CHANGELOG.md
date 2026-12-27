@@ -27,7 +27,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Microsandbox jail library paths on merged-/usr Linux**:
   - **Reason**: The supervisor projected libraries under host aliases that the cacheless jail loader could not search, preventing broker confirmation.
-  - **Progress**: Added a pinned supervisor build and resolver regression test. The patched bundle passed broker setup with the original jailer and runtime policies. A later SIGSYS on ioctl still blocks desktop startup and combined Linux restore verification.
+  - **Progress**: Added a pinned supervisor build and resolver regression test. The patched bundle passed broker setup with the original jailer and runtime policies.
+
+- **Jailed VMM SIGSYS on stdin terminal probe (TCGETS2)**:
+  - **Reason**: A scratch trace showed the jailed VMM receiving SIGSYS immediately after `ioctl(0</dev/null>, 0x802c542a)` (TCGETS2). The console code probed a noninteractive descriptor before guest startup.
+  - **Progress**: In progress. The pinned libkrun build skips terminal probes on files, pipes and `/dev/null`, without widening the jail ioctl allowlist. `build-msb.sh` applies it with the existing jail-loader patch; jailer seccomp tests pin `TCGETS2` as denied. Linux jailed desktop boot still needs staging verification (`sh infra/isolation/test-jail.sh` and a full v3 desktop).
 
 - **Named home disk for jailed Linux create and snapshot restore**:
   - **Reason**: The jailed path passed the home volume to the `msb` CLI as `--volume NAME:/home/agent`. In Microsandbox 0.9.0-rc.2 that flag requests a directory volume, so create and restore failed with `named volume ... already exists as disk, but this sandbox requested dir`. `msb restore` has no flag that requests a disk volume. The SDK path was unaffected because `mount.named()` reuses the existing volume whatever its kind.
