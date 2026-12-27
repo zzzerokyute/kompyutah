@@ -25,6 +25,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Microsandbox jail library paths on merged-/usr Linux**:
+  - **Reason**: The supervisor projected libraries under host aliases that the cacheless jail loader could not search, preventing broker confirmation.
+  - **Progress**: Added a pinned supervisor build and resolver regression test. The patched bundle passed broker setup with the original jailer and runtime policies. A later SIGSYS on ioctl still blocks desktop startup and combined Linux restore verification.
+
 - **Named home disk for jailed Linux create and snapshot restore**:
   - **Reason**: The jailed path passed the home volume to the `msb` CLI as `--volume NAME:/home/agent`. In Microsandbox 0.9.0-rc.2 that flag requests a directory volume, so create and restore failed with `named volume ... already exists as disk, but this sandbox requested dir`. `msb restore` has no flag that requests a disk volume. The SDK path was unaffected because `mount.named()` reuses the existing volume whatever its kind.
   - **Progress**: Done locally, Linux jail run pending. `packages/guest` now mounts the home with `--mount-named NAME:/home/agent:kind=disk,size=8G` and restores through `msb create --from-snapshot <checkpoint path>`, resolving a bare checkpoint ID to its path first. The supervisor, jail profile and limit flags are unchanged. A new VM test in `jail.test.ts` runs when `MSB_TEST_IMAGE_TAR` is set. It fails on the old arguments and passes on macOS with a fresh `MSB_HOME`. It also checks that, even with a real checkpoint present, restore is refused when no supervisor is running.
