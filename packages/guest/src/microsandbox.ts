@@ -198,13 +198,19 @@ function homeMount(config: unknown): string | null {
   return mounts?.find((mount) => mount.guest === HOME_DIR)?.name ?? null
 }
 
-async function checkpointNeedsHome(snapshotId: string): Promise<boolean> {
-  const manifest = await (await Checkpoint.get(snapshotId)).manifest()
+async function openCheckpoint(
+  snapshotId: string
+): Promise<{ reference: string; needsHome: boolean }> {
+  const checkpoint = await Checkpoint.get(snapshotId)
+  const manifest = await checkpoint.manifest()
   const extensions = manifest.extensions as
     | Record<string, { guest_paths?: string[] }>
     | undefined
   const mounts = extensions?.["microsandbox.external-mounts"]?.guest_paths
-  return mounts?.includes(HOME_DIR) ?? false
+  return {
+    reference: checkpoint.reference,
+    needsHome: mounts?.includes(HOME_DIR) ?? false,
+  }
 }
 
 async function openSandbox(name: string): Promise<Sandbox | null> {
@@ -641,7 +647,8 @@ export function createMicrosandboxRuntime(
       const priorDisk = await activeDiskLayout().readState(name)
       const stopped: string[] = []
       try {
-        const volName = (await checkpointNeedsHome(input.snapshotId))
+        const checkpoint = await openCheckpoint(input.snapshotId)
+        const volName = checkpoint.needsHome
           ? await homeVolume(input.userId)
           : null
         // microsandbox attaches a disk volume to one running sandbox at a time.
@@ -651,7 +658,7 @@ export function createMicrosandboxRuntime(
           if (sandbox) await stopBounded(sandbox)
         }
         if (jailed)
-          await launch(name, port, volName, { snapshot: input.snapshotId })
+          await launch(name, port, volName, { snapshot: checkpoint.reference })
         else
           await bindRestoredSandbox({
             snapshotId: input.snapshotId,

@@ -6,6 +6,7 @@ import { promisify } from "node:util"
 const exec = promisify(execFile)
 const profile = "linux-jail-v1"
 const tasks = 256
+const disk = "8G"
 type Plan = { cpus: number; memoryMib: number; vncBind: string }
 
 export function jailArgs(
@@ -15,9 +16,8 @@ export function jailArgs(
   home: string | null,
   source: { image: string } | { snapshot: string }
 ) {
-  const restore = "snapshot" in source
   return [
-    restore ? "restore" : "create",
+    "create",
     "--local",
     "--supervised",
     "--require-running",
@@ -35,10 +35,13 @@ export function jailArgs(
     plan.memoryMib + "M",
     "--port",
     plan.vncBind + ":" + port + ":6080",
-    ...(home ? ["--volume", home + ":/home/agent"] : []),
-    ...(restore ? [] : ["--root-disk", "8G", "--workdir", "/home/agent"]),
-    "--",
-    restore ? source.snapshot : source.image,
+    // -v NAME:DEST requests a directory volume, and restore has no other named-volume flag.
+    ...(home
+      ? ["--mount-named", home + ":/home/agent:kind=disk,size=" + disk]
+      : []),
+    ...("snapshot" in source
+      ? ["--from-snapshot", source.snapshot]
+      : ["--root-disk", disk, "--workdir", "/home/agent", "--", source.image]),
   ]
 }
 
