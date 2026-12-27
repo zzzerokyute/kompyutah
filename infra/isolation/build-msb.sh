@@ -1,7 +1,7 @@
 #!/bin/sh
 # Rebuild msb 0.9.0-rc.2 for Linux x86_64 with microsandbox-jail-loader.patch and a pinned
-# libkrun stdin probe fix (microsandbox-libkrun-stdin-isatty.patch). msb-jailer,
-# msb-jail-runtime and libkrunfw stay the verified release files: the patch changes neither the
+# libkrun stdin probe fix (microsandbox-libkrun-stdin-isatty.patch). msb-jailer
+# and libkrunfw stay the verified release files: the patch changes neither the
 # version nor the compiled jail policies they must match.
 # Usage: sh infra/isolation/build-msb.sh OUTPUT_DIRECTORY. Needs git, curl, mise and Docker.
 set -eu
@@ -37,7 +37,7 @@ curl -fsSL "$release/microsandbox-linux-x86_64.tar.gz" -o "$work/release.tgz"
     65843c3bfd732aa82b746217b0735f1df1605a0b470a76bc75fe9a019af50f3d release.tgz >sums
   if command -v sha256sum >/dev/null; then sha256sum -c sums; else shasum -a 256 -c sums; fi
 )
-tar xzf "$work/release.tgz" -C "$work/bundle" msb-jailer msb-jail-runtime libkrunfw.so.5.6.1
+tar xzf "$work/release.tgz" -C "$work/bundle" msb-jailer libkrunfw.so.5.6.1
 # shellcheck disable=SC2086
 mise exec $tools -- rustup target add x86_64-unknown-linux-gnu
 (
@@ -46,8 +46,16 @@ mise exec $tools -- rustup target add x86_64-unknown-linux-gnu
   MSB_EMBED_ARTIFACTS_DIR="$work/embed" CARGO_TARGET_DIR="$work/target" mise exec $tools -- \
     cargo zigbuild --release --locked --target x86_64-unknown-linux-gnu.2.28 \
     --no-default-features --features embed-binaries,net,ssh,keyring -p microsandbox-cli --bin msb
+  # The broker mounts this separate executable as /bundle/msb. Match upstream's jail RPATH.
+  # shellcheck disable=SC2086
+  RUSTFLAGS='-C link-arg=-Wl,-rpath,$ORIGIN' MSB_EMBED_ARTIFACTS_DIR="$work/embed" \
+    CARGO_TARGET_DIR="$work/target-jail" mise exec $tools -- \
+    cargo zigbuild --release --locked --target x86_64-unknown-linux-gnu.2.28 \
+    --no-default-features --features embed-binaries,net,ssh,keyring,jail-runtime \
+    -p microsandbox-cli --bin msb-jail-runtime
 )
 cp "$work/target/x86_64-unknown-linux-gnu/release/msb" "$work/bundle/msb"
+cp "$work/target-jail/x86_64-unknown-linux-gnu/release/msb-jail-runtime" "$work/bundle/msb-jail-runtime"
 docker run --rm --platform linux/amd64 -v "$work:/w" -w /w/bundle "$image" sh -ec '
   test "$(./msb --version)" = "msb 0.9.0-rc.2"
   ./msb-jailer --bundle-identity >/w/jailer.cbor
