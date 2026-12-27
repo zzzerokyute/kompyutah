@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Desktop authorization regression tests**:
+  - **Reason**: A missing session check or owner filter could expose another account’s desktop or snapshots, including through organization sharing.
+  - **Progress**: Done. Local tests exercise MCP bearer verification, takeover, snapshot restore and deletion, realtime events, and VNC access with in-memory fixtures. They cover missing and expired credentials, cross-account requests, and sharing permissions.
+
 - **Root `AGENTS.md`, `CLAUDE.md` include, and README AI policy**:
   - **Agent notes**: Added root `AGENTS.md` with the maintainer line, the Next.js and changelog notes that `CLAUDE.md` previously loaded from `apps/web/AGENTS.md`, and a notice for external AI agents. `CLAUDE.md` now contains `@AGENTS.md`.
   - **README**: Added an AI Policy section that points to `AGENTS.md`.
