@@ -6,7 +6,7 @@ import { createServer } from "node:net"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
-import { jailArgs, verifyJail } from "./jail"
+import { jailArgs, jailedSnapshotSelector, verifyJail } from "./jail"
 
 const plan = { cpus: 2, memoryMib: 1536, vncBind: "127.0.0.1" }
 const binary = fileURLToPath(
@@ -14,7 +14,9 @@ const binary = fileURLToPath(
 )
 for (const source of [
   { image: "alpine" },
-  { snapshot: "/nonexistent/checkpoint" },
+  {
+    snapshot: { group: "missing-grp", checkpoint: "missing-member" },
+  },
 ]) {
   test(
     "jailed CLI rejects missing prerequisites for " + Object.keys(source)[0],
@@ -31,7 +33,9 @@ for (const source of [
               stdio: "pipe",
               timeout: 15000,
             }),
-          source.snapshot ? /snapshot input/i : /supervisor|supervised mode/i
+          "snapshot" in source
+            ? /snapshot|checkpoint/i
+            : /supervisor|supervised mode/i
         )
       } finally {
         rmSync(home, { recursive: true, force: true })
@@ -136,6 +140,26 @@ test(
       const reference = msb("snapshot", "create", "--sandbox", "desk-a", "grp")
         .split("\n")
         .at(-1)!
+      const meta = JSON.parse(
+        execFileSync(
+          process.execPath,
+          [
+            "--input-type=module",
+            "-e",
+            `import { Checkpoint } from "microsandbox"
+         const { group, id, reference } = await Checkpoint.get(process.argv[1])
+         console.log(JSON.stringify({group, id, reference}))`,
+            reference,
+          ],
+          {
+            cwd: fileURLToPath(new URL("..", import.meta.url)),
+            env: { ...process.env, MSB_HOME: home },
+            encoding: "utf8",
+          }
+        )
+      )
+      assert.equal(meta.group, "grp")
+      const snapshot = jailedSnapshotSelector(reference, meta)
       msb("exec", "desk-a", "--", "sh", "-c", "echo after > /home/agent/marker")
       msb(
         "exec",
@@ -148,7 +172,7 @@ test(
       msb("snapshot", "checkpoint", "grp")
       msb("stop", "desk-a")
       const restore = jailArgs(small, "desk-b", await freePort(), "home-test", {
-        snapshot: reference,
+        snapshot,
       })
       assert.throws(() => msb(...restore), /supervisor|supervised mode/i)
       msb(...withoutSupervisor(restore))

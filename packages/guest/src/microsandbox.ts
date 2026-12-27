@@ -1,4 +1,11 @@
-import { jailArgs, jailCli, inspectJail, requireJailStorage } from "./jail"
+import {
+  jailArgs,
+  jailCli,
+  inspectJail,
+  jailedSnapshotSelector,
+  type JailedSnapshotRestore,
+  requireJailStorage,
+} from "./jail"
 
 import {
   ExecFailedError,
@@ -198,9 +205,7 @@ function homeMount(config: unknown): string | null {
   return mounts?.find((mount) => mount.guest === HOME_DIR)?.name ?? null
 }
 
-async function openCheckpoint(
-  snapshotId: string
-): Promise<{ reference: string; needsHome: boolean }> {
+async function openCheckpoint(snapshotId: string) {
   const checkpoint = await Checkpoint.get(snapshotId)
   const manifest = await checkpoint.manifest()
   const extensions = manifest.extensions as
@@ -208,8 +213,8 @@ async function openCheckpoint(
     | undefined
   const mounts = extensions?.["microsandbox.external-mounts"]?.guest_paths
   return {
-    reference: checkpoint.reference,
     needsHome: mounts?.includes(HOME_DIR) ?? false,
+    meta: checkpoint,
   }
 }
 
@@ -352,7 +357,7 @@ export function createMicrosandboxRuntime(
     name: string,
     port: number,
     home: string | null,
-    source: { image: string } | { snapshot: string }
+    source: { image: string } | { snapshot: JailedSnapshotRestore }
   ) {
     requireJailStorage()
     if ((await jailCli(["--version"])) !== "msb 0.9.0-rc.2")
@@ -648,6 +653,9 @@ export function createMicrosandboxRuntime(
       const stopped: string[] = []
       try {
         const checkpoint = await openCheckpoint(input.snapshotId)
+        const selector = jailed
+          ? jailedSnapshotSelector(input.snapshotId, checkpoint.meta)
+          : null
         const volName = checkpoint.needsHome
           ? await homeVolume(input.userId)
           : null
@@ -657,8 +665,7 @@ export function createMicrosandboxRuntime(
           const sandbox = await openSandbox(holder)
           if (sandbox) await stopBounded(sandbox)
         }
-        if (jailed)
-          await launch(name, port, volName, { snapshot: checkpoint.reference })
+        if (selector) await launch(name, port, volName, { snapshot: selector })
         else
           await bindRestoredSandbox({
             snapshotId: input.snapshotId,

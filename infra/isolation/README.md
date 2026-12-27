@@ -1,6 +1,6 @@
 # Linux desktop isolation
 
-**Rollout blocked.** The patched bundle fixes broker setup on merged-/usr hosts and skips terminal probes on jailed `/dev/null` stdin after a trace showed `TCGETS2` immediately before SIGSYS (see `microsandbox-libkrun-stdin-isatty.patch`). Keep the jail mandatory. Require a successful confined desktop boot, checkpoint restore and live limit checks on staging before deployment.
+**Staging only.** The patched bundle fixes broker setup on merged-/usr hosts and skips terminal probes on jailed `/dev/null` stdin after a trace showed `TCGETS2` immediately before SIGSYS (see `microsandbox-libkrun-stdin-isatty.patch`). Keep the jail mandatory. The isolated Linux run verified desktop startup, disk restore, CPU throttling and ext4 capacity. Validate the application and private VNC proxy on a separate staging host before deployment.
 
 This is a staging candidate. Use a disposable Linux KVM host first. The old host-agent container has neither the delegated systemd subtree nor the release bundle. Run the Linux agent and supervisor as the same dedicated, unprivileged service account on the host. Bind VNC only to a private interface reachable by the authorized proxy. Do not give the container privileged mode.
 
@@ -11,6 +11,12 @@ This is a staging candidate. Use a disposable Linux KVM host first. The old host
 3. Install kompyutah-supervisor as root-owned mode 0755 in /usr/local/libexec and msb-supervisor.service as a user unit. Enable lingering for the account. From its user session run systemctl --user daemon-reload and systemctl --user enable --now msb-supervisor.service. On first start the launcher writes config.json only if absent. Require linux-jail-v1 in msb supervisor status. The defaults allow up to two CPUs, 256 host tasks and guest RAM plus 768 MiB per jail. Guest processes are separate from host threads.
 4. On the idle disposable host run sh infra/isolation/test-jail.sh. Also verify an actual v3 desktop starts, resumes, saves a checkpoint and restores it under the same profile. Check VNC through the proxy. Generate two disposable files on a small separate ext4 test volume and verify their combined size hits ENOSPC. Never fill a live pool.
 5. On a local Docker daemon run test-helper.sh and test-limits.sh. The latter tests cgroup v2 controllers under load and shared tmpfs exhaustion independently of Microsandbox.
+
+## Verify checkpoint selection
+
+Use `create --from-snapshot GROUP --checkpoint MEMBER` with the exact SDK member ID and the same jail and named disk flags as the original boot. In 0.9.0-rc.2 an absolute path can start a fresh root under supervision. An available desktop alone cannot establish restore success.
+
+Write a marker to `/var/tmp/checkpoint`, capture the first checkpoint, then change the marker and write a second file under `/home/agent`. Capture a second checkpoint and stop the VM. Restore the first member. Check the original root marker and the later home file, then verify the jail and its occupied cgroup again.
 
 ## Cutover and reversal
 
