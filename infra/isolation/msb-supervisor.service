@@ -1,0 +1,15 @@
+[Unit]
+Description=Kompyutah jailed Microsandbox supervisor
+
+[Service]
+Type=simple
+Environment=MSB_HOME=%h/.microsandbox
+ExecStart=/usr/local/libexec/kompyutah-supervisor
+Delegate=cpu memory pids
+LimitNOFILE=65536
+KillMode=process
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

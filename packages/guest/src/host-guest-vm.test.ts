@@ -106,6 +106,7 @@ function handleFor(row: Row) {
     },
     async execWith(_bin: string, configure: (builder: Builder) => Builder) {
       let args: string[] = []
+      let input: Buffer | undefined
       const builder: Builder = {
         args(value: string[]) {
           args = value
@@ -120,7 +121,8 @@ function handleFor(row: Row) {
         timeoutMilliseconds() {
           return builder
         },
-        stdinBytes() {
+        stdinBytes(bytes: Buffer) {
+          input = bytes
           return builder
         },
         stdinNull() {
@@ -128,6 +130,15 @@ function handleFor(row: Row) {
         },
       }
       configure(builder)
+      if (_bin === "/usr/bin/python3") {
+        const path = args[3]
+        if (input) row.files.set(path, input.toString())
+        return {
+          stdout: () => row.files.get(path) ?? "",
+          stderr: () => "",
+          code: 0,
+        }
+      }
       const script = args.join("\n")
       if (script.includes("scrot")) {
         row.files.set("/tmp/kompyutah-shot.png", "PNG")
@@ -164,7 +175,7 @@ type Builder = {
   envs: () => Builder
   user: () => Builder
   timeoutMilliseconds: () => Builder
-  stdinBytes: () => Builder
+  stdinBytes: (bytes: Buffer) => Builder
   stdinNull: () => Builder
 }
 
@@ -180,7 +191,7 @@ test("screenshot, files, restore, and delete use the mocked guest", async () => 
   const { answerGuest } = await import("../../../apps/host-agent/src/answer")
   const snaps = new Set<string>(["snap-disk"])
   const groups = new Set<string>(["snap-disk"])
-  snapFiles.set("snap-disk", new Map([["/root/note", "from-snap"]]))
+  snapFiles.set("snap-disk", new Map([["/home/agent/note", "from-snap"]]))
   const originalRemove = Checkpoint.remove
   const originalCheckpointGet = Checkpoint.get
   const originalGroupGet = Snapshot.get
@@ -213,7 +224,7 @@ test("screenshot, files, restore, and delete use the mocked guest", async () => 
     port: 20_111,
     bind: "127.0.0.1",
     status: "running",
-    files: new Map([["/root/note", "kept"]]),
+    files: new Map([["/home/agent/note", "kept"]]),
     removed: false,
   })
   Sandbox.get = (async (name: string) => {
@@ -268,9 +279,9 @@ test("screenshot, files, restore, and delete use the mocked guest", async () => 
   })
 
   try {
-    await guest.writeFile("desk-1", "/root/extra", "more")
-    assert.equal(await guest.readFile("desk-1", "/root/extra"), "more")
-    assert.equal(await guest.readFile("desk-1", "/root/note"), "kept")
+    await guest.writeFile("desk-1", "/home/agent/extra", "more")
+    assert.equal(await guest.readFile("desk-1", "/home/agent/extra"), "more")
+    assert.equal(await guest.readFile("desk-1", "/home/agent/note"), "kept")
     const shot = Buffer.from(await guest.screenshot("desk-1"), "base64")
     assert.equal(shot.toString(), "PNG")
     assert.equal(world.get("desk-1")?.status, "running")
@@ -285,10 +296,10 @@ test("screenshot, files, restore, and delete use the mocked guest", async () => 
     const restoredRow = world.get(restored.sandboxId)
     assert.equal(restoredRow?.status, "running")
     assert.equal(
-      await guest.readFile(restored.sandboxId, "/root/note"),
+      await guest.readFile(restored.sandboxId, "/home/agent/note"),
       "from-snap"
     )
-    assert.equal(world.get("desk-1")?.files.get("/root/note"), "kept")
+    assert.equal(world.get("desk-1")?.files.get("/home/agent/note"), "kept")
     assert.equal(world.get("desk-1")?.removed, false)
 
     assert.equal(await guest.deleteSnapshot("missing-snap"), false)

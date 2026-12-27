@@ -102,7 +102,11 @@ async function withDirectorySandboxes(
   const shim = (name: string, body: string) =>
     writeFile(join(shims, name), `#!/bin/bash\n${body}\n`, { mode: 0o755 })
   await mkdir(shims, { recursive: true })
-  await shim("sudo", '[ "$1" = -n ] && shift\nexec "$@"')
+  await shim(
+    "sudo",
+    `[ "$*" = "-n /usr/local/sbin/desktop-maintenance migration" ] || exit 1
+cat "${root}/import.tar.gz"`
+  )
   await shim("chown", "exit 0")
   await shim("mise", "exit 0")
   await shim("timeout", 'shift\nexec "$@"')
@@ -211,8 +215,10 @@ async function withDirectorySandboxes(
         await copyFile(inGuest(guestPath), hostPath)
         if (world.read === "short") await truncate(hostPath, 40)
       },
-      copyFromHost: (hostPath: string, guestPath: string) =>
-        copyFile(hostPath, inGuest(guestPath)),
+      copyFromHost: (hostPath: string, guestPath: string) => {
+        assert.equal(guestPath, "/run/kompyutah-import/home.tar.gz")
+        return copyFile(hostPath, join(root, "import.tar.gz"))
+      },
     }),
     execWith: async (
       _command: string,

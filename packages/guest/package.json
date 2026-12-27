@@ -9,6 +9,6 @@
   "dependencies": {
     "@kompyutah/desktop": "workspace:*",
     "@kompyutah/domain": "workspace:*",
-    "microsandbox": "^0.8.4"
+    "microsandbox": "0.9.0-rc.2"
   }
 }

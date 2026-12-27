@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Desktop v3 maintenance and Linux VM isolation**:
+  - **Reason**: Guest-wide sudo and shared VMM resources exposed unrelated maintenance operations and allowed one workload to consume host capacity.
+  - **Progress**: Implemented fixed startup and import operations, agent-owned file I/O, Microsandbox 0.9.0-rc.2 jail admission, CPU and task ceilings, memory overhead and a capped host storage pool. Local helper and controller checks passed. Successful jailed startup and ext4 capacity validation on a Linux KVM staging host remain pending.
+
 - **Desktop authorization regression tests**:
   - **Reason**: A missing session check or owner filter could expose another account’s desktop or snapshots, including through organization sharing.
   - **Progress**: Done. Local tests exercise MCP bearer verification, takeover, snapshot restore and deletion, realtime events, and VNC access with in-memory fixtures. They cover missing and expired credentials, cross-account requests, and sharing permissions.

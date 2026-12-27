@@ -1,0 +1,17 @@
+# Linux desktop isolation
+
+This is a staging candidate. Use a disposable Linux KVM host first. The old host-agent container has neither the delegated systemd subtree nor the release bundle. Run the Linux agent and supervisor as the same dedicated, unprivileged service account on the host. Bind VNC only to a private interface reachable by the authorized proxy. Do not give the container privileged mode.
+
+## Prepare a fresh host
+
+1. Install the verified Microsandbox 0.9.0-rc.2 Linux release with msb, msb-jailer and msb-jail-runtime together in /usr/local/bin. Follow the [upstream jailer prerequisites](https://github.com/microsandbox/microsandbox/blob/v0.9.0-rc.2/docs/operations/jailer.mdx) for KVM permissions, user namespaces, AppArmor and fs-verity. Use a private service home. Run msb doctor.
+2. Allocate an independent, fixed-size, fully provisioned block volume. Format **only a new empty volume** as ext4 with verity enabled. Mount it persistently at the service account's ~/.microsandbox, owned by that account with mode 0700. Keep every subdirectory on this filesystem. Set MSB_HOME to its absolute path for both processes and MICROSANDBOX_STORAGE_GIB to the approved capacity in whole GiB for the agent. The capacity covers the host pool including disks, cache, checkpoints and migration archives. It is shared across tenants. Reserve operational headroom and alert before exhaustion. Backups live elsewhere.
+3. Install kompyutah-supervisor as root-owned mode 0755 in /usr/local/libexec and msb-supervisor.service as a user unit. Enable lingering for the account. From its user session run systemctl --user daemon-reload and systemctl --user enable --now msb-supervisor.service. On first start the launcher writes config.json only if absent. Require linux-jail-v1 in msb supervisor status. The defaults allow up to two CPUs, 256 host tasks and guest RAM plus 768 MiB per jail. Guest processes are separate from host threads.
+4. On the idle disposable host run sh infra/isolation/test-jail.sh. Also verify an actual v3 desktop starts, resumes, saves a checkpoint and restores it under the same profile. Check VNC through the proxy. Generate two disposable files on a small separate ext4 test volume and verify their combined size hits ENOSPC. Never fill a live pool.
+5. On a local Docker daemon run test-helper.sh and test-limits.sh. The latter tests cgroup v2 controllers under load and shared tmpfs exhaustion independently of Microsandbox.
+
+## Cutover and reversal
+
+Require deployment approval and passing staging checks. Drain admission, quiesce guests and take a consistent offline backup of the entire old runtime home, database, home volumes, image and snapshot metadata. Retain the exact old binaries and configuration. Verify a restore on separate storage. Export legacy root-owned data on the old runtime before cutover. A non-root exporter cannot see private /root files. Preserve the original backup until owners verify their files.
+
+Use a fresh supervisor catalog and v3 image. Import user data into new homes. Do not resume direct-mode registrations or restore legacy system disks that retain broad sudo. Validate ownership, browser state, limits, migration and proxy behavior on one canary before increasing admission. On failure stop admission, preserve post-cutover changes separately, and switch back to the original binaries, database and untouched storage together. Reconcile new writes before reopening. Never downgrade a migrated catalog in place.
