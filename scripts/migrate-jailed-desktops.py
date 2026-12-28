@@ -202,6 +202,36 @@ def write_state(backup_dir: Path, desktop_id: str, state: dict) -> None:
     tmp.replace(path)
 
 
+def volatile_home_file(name: str) -> bool:
+    live_prefixes = (
+        ".config/",
+        ".mozilla/",
+        ".local/share/",
+    )
+    if name.startswith(live_prefixes):
+        return True
+    return name.endswith(("-journal", "-wal", "-shm"))
+
+
+def verify_sample(hashes: dict[str, str]) -> list[str]:
+    preferred = [
+        name
+        for name in hashes
+        if name in {".Xresources", "resume-marker"}
+        or name.startswith("notes/")
+        or name.startswith("workspace/")
+    ]
+    stable = [
+        name
+        for name in hashes
+        if name not in preferred and not volatile_home_file(name)
+    ]
+    sample = (preferred + stable)[:12]
+    if sample:
+        return sample
+    return list(hashes)[:12]
+
+
 def next_phase(current: str | None, target: str) -> bool:
     if current == "verified":
         return False
@@ -351,8 +381,21 @@ def umount(mountpoint: Path) -> None:
     sh(["umount", str(mountpoint)], check=False)
 
 
-def named_home_disk(legacy_home: Path, sandbox: str) -> Path:
-    return legacy_home / "volumes" / f"home-{sandbox}" / "disk.raw"
+def named_home_disk(legacy_home: Path, sandbox: str, desktop_id: str = "") -> Path:
+    candidates: list[Path] = []
+    if sandbox:
+        candidates.append(legacy_home / "volumes" / f"home-{sandbox}" / "disk.raw")
+    if desktop_id:
+        candidates.append(
+            legacy_home / "volumes" / f"home-desk-{desktop_id}" / "disk.raw"
+        )
+        candidates.append(legacy_home / "volumes" / f"home-{desktop_id}" / "disk.raw")
+    for path in candidates:
+        if path.exists():
+            return path
+    if candidates:
+        return candidates[0]
+    return legacy_home / "volumes" / "home-missing" / "disk.raw"
 
 
 def msb(args: list[str]) -> str:
@@ -467,12 +510,37 @@ def backup_desktop(row: dict, backup_dir: Path, legacy_home: Path) -> dict:
     dest.mkdir(parents=True, exist_ok=True)
     (dest / "row.json").write_text(json.dumps(row, indent=2) + "\n")
     sandbox = row.get("sandbox_id") or ""
+    if not sandbox:
+        home_disk = named_home_disk(legacy_home, "", desktop_id)
+        if home_disk.exists():
+            home_backup = dest / "legacy-home.disk.raw"
+            if home_backup.exists():
+                home_sha = sha256_file(home_disk)
+                if sha256_file(home_backup) != home_sha:
+                    raise RuntimeError("named home backup no longer matches the live disk")
+            else:
+                home_sha = copy_disk(home_disk, home_backup)
+            return {
+                "source": None,
+                "backup": None,
+                "homeDisk": str(home_disk),
+                "homeBackup": str(home_backup),
+                "homeSha256": home_sha,
+                "missing": False,
+                "empty": False,
+            }
+        return {
+            "source": None,
+            "backup": None,
+            "missing": False,
+            "empty": True,
+        }
     source = legacy_home / "sandboxes" / sandbox
-    if source.is_dir():
+    if source.is_dir() and source.name == sandbox:
         archive = dest / "legacy-sandbox.tar"
         if not archive.exists():
             sh(["tar", "-C", str(source.parent), "-cf", str(archive), source.name])
-        home_disk = named_home_disk(legacy_home, sandbox)
+        home_disk = named_home_disk(legacy_home, sandbox, desktop_id)
         home_backup = dest / "legacy-home.disk.raw"
         home_sha = None
         if home_disk.exists():
@@ -489,8 +557,9 @@ def backup_desktop(row: dict, backup_dir: Path, legacy_home: Path) -> dict:
             "homeBackup": str(home_backup) if home_sha else None,
             "homeSha256": home_sha,
             "missing": False,
+            "empty": False,
         }
-    return {"source": None, "backup": None, "missing": True}
+    return {"source": None, "backup": None, "missing": True, "empty": False}
 
 
 def restore_row(row: dict) -> None:
@@ -554,22 +623,32 @@ def migrate_one(row: dict, backup_dir: Path, legacy_home: Path) -> dict:
             return report
 
         archive = backup_dir / desktop_id / "home.tar.gz"
-        if next_phase(state.get("phase"), "extracted"):
-            disk = Path(state["source"]) / "upper.ext4"
-            if not disk.exists():
-                report["reason"] = "legacy upper disk missing"
-                return report
+        if state.get("empty"):
+            state["hashes"] = {}
+            state["journalRecovered"] = []
+            state["phase"] = "extracted"
+            write_state(backup_dir, desktop_id, state)
+        elif next_phase(state.get("phase"), "extracted"):
             recovered = []
+            home_disk = Path(state["homeDisk"]) if state.get("homeDisk") else None
+            overlay_root = backup_dir / desktop_id / "empty-overlay"
             try:
-                upper_info = recover_disk_copy(
-                    disk,
-                    backup_dir / desktop_id / "legacy-upper.ext4",
-                    work_upper,
-                )
-                if upper_info["journalRecovered"]:
-                    recovered.append("upper")
-                mount_disk(work_upper, mountpoint)
-                home_disk = Path(state["homeDisk"]) if state.get("homeDisk") else None
+                if state.get("source"):
+                    disk = Path(state["source"]) / "upper.ext4"
+                    if not disk.exists():
+                        report["reason"] = "legacy upper disk missing"
+                        return report
+                    upper_info = recover_disk_copy(
+                        disk,
+                        backup_dir / desktop_id / "legacy-upper.ext4",
+                        work_upper,
+                    )
+                    if upper_info["journalRecovered"]:
+                        recovered.append("upper")
+                    mount_disk(work_upper, mountpoint)
+                    overlay_root = mountpoint / "upper"
+                else:
+                    overlay_root.mkdir(parents=True, exist_ok=True)
                 if home_disk and home_disk.exists():
                     home_info = recover_disk_copy(
                         home_disk,
@@ -581,13 +660,15 @@ def migrate_one(row: dict, backup_dir: Path, legacy_home: Path) -> dict:
                     mount_disk(work_home, home_mount)
                     agent_root = home_mount
                 else:
-                    agent_root = mountpoint / "upper" / "home" / "agent"
-                hashes = pack_home_trees(agent_root, mountpoint / "upper", archive)
+                    agent_root = overlay_root / "home" / "agent"
+                hashes = pack_home_trees(agent_root, overlay_root, archive)
                 if home_disk and home_disk.exists():
                     packed_agent = [
                         name for name in hashes if not name.startswith("from-root/")
                     ]
                     if collect_tree(agent_root) and not packed_agent:
+                        raise RuntimeError("named home volume packed no files")
+                    if not hashes:
                         raise RuntimeError("named home volume packed no files")
             finally:
                 umount(home_mount)
@@ -614,19 +695,13 @@ def migrate_one(row: dict, backup_dir: Path, legacy_home: Path) -> dict:
             raise RuntimeError("sandbox id missing after start")
 
         if next_phase(state.get("phase"), "imported"):
-            import_archive(sandbox_id, archive)
+            if archive.exists():
+                import_archive(sandbox_id, archive)
             state["phase"] = "imported"
             write_state(backup_dir, desktop_id, state)
 
         hashes = state.get("hashes") or {}
-        preferred = [
-            name
-            for name in hashes
-            if name in {".Xresources", "resume-marker"}
-            or name.startswith("notes/")
-            or name.startswith("workspace/")
-        ]
-        sample = (preferred + [name for name in hashes if name not in preferred])[:12]
+        sample = verify_sample(hashes)
         observed = guest_hashes(sandbox_id, sample)
         mismatched = [
             name for name in sample if observed.get(name) != hashes.get(name)
