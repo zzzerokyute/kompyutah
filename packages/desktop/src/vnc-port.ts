@@ -9,7 +9,7 @@ export function microsandboxVncPort(name: string): number {
   return PORT_BASE + (hash % PORT_SPAN)
 }
 
-// cloudflared already owns this wildcard listener on the production host.
+// Reserve this port across all environments to avoid listener conflicts.
 export function isDesktopVncPort(port: number): boolean {
   return (
     Number.isInteger(port) &&

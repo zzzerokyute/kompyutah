@@ -58,3 +58,7 @@ next-env.d.ts
 
 # husky
 .husky/_
+
+# Site-specific deployment files
+/infra/isolation/host-agent.env
+/infra/isolation/vnc-relay.cfg

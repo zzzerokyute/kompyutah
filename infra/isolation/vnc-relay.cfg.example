@@ -1,0 +1,14 @@
+global
+    maxconn 2048
+
+defaults
+    mode tcp
+    timeout connect 3s
+    timeout client 1h
+    timeout server 1h
+
+listen desktop
+    bind <RELAY_IP>:20000-20240
+    bind <RELAY_IP>:20242-20999
+    tcp-request connection reject unless { src <WEB_IP> <REALTIME_IP> }
+    server jailed <VNC_GATEWAY> source <RELAY_BACKEND_IP>

@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url"
 
 const guestRoot = fileURLToPath(new URL("..", import.meta.url))
 const repoRoot = fileURLToPath(new URL("../../..", import.meta.url))
-const productionEnv = join(repoRoot, "infra/isolation/host-agent.env")
+const productionEnv = join(repoRoot, "infra/isolation/host-agent.env.example")
 const approvedGiB = 250
 const bsize = 4096
 
@@ -71,8 +71,8 @@ requireJailStorage()
 
 test("production host-agent env carries the approved jail storage pool", () => {
   const env = parseEnvFile(productionEnv)
-  assert.equal(env.MICROSANDBOX_VNC_BIND, "172.30.240.1")
-  assert.equal(env.MICROSANDBOX_VNC_HOST, "172.30.240.10")
+  assert.equal(env.MICROSANDBOX_VNC_BIND, "<VNC_GATEWAY>")
+  assert.equal(env.MICROSANDBOX_VNC_HOST, "<RELAY_IP>")
   assert.equal(env.MSB_PATH, "/usr/local/bin/msb")
   assert.equal(env.MICROSANDBOX_STORAGE_GIB, String(approvedGiB))
   assert.equal(env.MICROSANDBOX_DESKTOP_CPUS, "2")

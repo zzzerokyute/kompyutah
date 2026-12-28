@@ -9,7 +9,7 @@ The product is five processes: web, realtime, host-agent, scheduler, and vault. 
 
 Postgres holds the desktop rows. NATS carries host RPC and facts. When `NATS_URL` contains a token or user and password, that is the NATS auth. Vault is optional and is read only when `VAULT_ADDR` is set. RustFS holds snapshot objects. `launch.sh` starts Postgres and the web process only. `mise run dev` starts the web app, a fake host-agent, one scheduler, and realtime. A guest proof needs host-agent with `HOST_AGENT_RUNTIME=microsandbox`. `scripts/stack.sh` starts all of it for real, across two machines when Docker and `msb` live on one and the browser on another. See Real stack.
 
-Coolify nightly is the devel environment on the network named `kompyutah-nightly`. Coolify prod is the destination named `kompyutah-prod`, on a private network that does not publish VNC ports. Reach those hosts over the tailnet. Do not write hostnames, addresses, tokens, or secrets into this skill or its artifacts.
+Resolve each environment from private deployment configuration. Keep display ports private. Never record hostnames, addresses, tokens or secrets in verification artifacts.
 
 Two verification runs must not share one Next process. This skill records the pid it started and refuses to drive a different listener.
 

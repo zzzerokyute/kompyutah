@@ -7,7 +7,6 @@ on:
       - devel
     paths:
       - infra/e2b/desktop-template/**
-      - .github/workflows/desktop-image.yml
 
 concurrency:
   group: desktop-image-${{ github.ref }}
@@ -26,7 +25,8 @@ jobs:
     env:
       IMAGE: kompyutah-desktop:nightly-${{ github.sha }}
       TAR_NAME: kompyutah-nightly-${{ github.run_id }}.tar
-      FILTER: uxz9nzvmd1aswuca3xpxgfg6
+      FILTER: ${{ vars.NIGHTLY_APP_CONTAINER_FILTER }}
+      NETWORK: ${{ vars.NIGHTLY_DOCKER_NETWORK }}
     steps:
       - uses: actions/checkout@v4
 
@@ -43,10 +43,13 @@ jobs:
 
       - name: Find nightly app container
         run: |
-          names="$(docker ps --filter network=kompyutah-nightly --filter "name=^/${FILTER}-" --format '{{.Names}}')"
+          [[ "$FILTER" =~ ^[a-zA-Z0-9_-]+$ && "$NETWORK" =~ ^[a-zA-Z0-9_.-]+$ ]] || {
+            echo "Configure the nightly container selector and network." >&2
+            exit 1
+          }
+          names="$(docker ps --filter "network=$NETWORK" --filter "name=^/${FILTER}-" --format '{{.Names}}')"
           name="${names%%$'\n'*}"
           if [[ -z "$name" || "$name" != "$names" ]]; then
-            echo "No running container matched name filter '${FILTER}'." >&2
             echo "Expected exactly one nightly host-agent." >&2
             exit 1
           fi

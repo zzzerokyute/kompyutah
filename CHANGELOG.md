@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Portable deployment examples**:
+  - **Reason**: Deployment inventory belongs in private configuration.
+  - **Progress**: Replaced site-specific examples with placeholders and removed the default deployment selector.
+
+
 - **Linux guest test isolation**:
   - **Reason**: Nine mocked guest tests selected the real jailed CLI on Linux, bypassing the in-memory SDK fixtures.
   - **Progress**: Route only the four mocked suites through the direct SDK fixture. A separate Linux test verifies the host agent rejects a missing jail binary configuration.
@@ -20,8 +25,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 - **Production storage and private display plan**:
-  - **Reason**: The owner approved a 250 GiB aggregate pool. The shared production bridge has 12 endpoints and cloudflared already listens on wildcard TCP 20241.
-  - **Progress**: Added local host-agent settings, storage boundary tests, a two-bridge relay configuration and scoped firewall and rollback instructions. Allocation, rebind and proxy authorization exclude 20241. Production is unchanged.
+  - **Reason**: The owner approved a 250 GiB aggregate pool. The display relay needs a dedicated network and must exclude reserved ports.
+  - **Progress**: Added local host-agent settings, storage boundary tests, a two-bridge relay configuration and scoped firewall and rollback instructions. Allocation, rebind and proxy authorization exclude the reserved port. Production is unchanged.
 
 
 - **Private VNC upstream checks**:

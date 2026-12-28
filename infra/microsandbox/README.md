@@ -62,7 +62,7 @@ Run `.github/workflows/desktop-image.yml` from the Actions tab, or push a change
 
 That runner is a container on the deploy host. The host Docker socket is mounted, so `docker` commands use the host daemon. Mounting the host Docker socket gives root-equivalent access to the host.
 
-The job builds the `microsandbox` target of `infra/e2b/desktop-template/e2b.Dockerfile`. `docker save` writes that image to a tar. `msb image load` runs inside the nightly app container. The container name filter is the Actions variable `NIGHTLY_APP_CONTAINER_FILTER`. When that variable is empty, the filter is `g57crpqxgmnmwbr4qgwpkpu0`.
+The job builds the `microsandbox` target of `infra/e2b/desktop-template/e2b.Dockerfile`. `docker save` writes that image to a tar. `msb image load` runs inside the nightly app container. Set the Actions variables `NIGHTLY_APP_CONTAINER_FILTER` and `NIGHTLY_DOCKER_NETWORK` privately. The workflow requires exactly one matching container.
 
 `msb image load` updates the image cache. Existing desktop microVMs keep their old disk. Recreate those desktops after a new image loads.
 
