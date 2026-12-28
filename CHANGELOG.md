@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Forced desktop migration and maintenance notice**:
   - **Reason**: Existing desktops need a server-side move onto the jailed runtime, and users need a short maintenance notice that can be enabled per environment.
-  - **Progress**: Added an operator migration that backs up, imports, verifies, and can roll back one desktop at a time. Added a `MAINTENANCE_NOTICE` banner. Nightly image loads now target the native agent runtime.
+  - **Progress**: Added an operator migration that backs up, imports, verifies, and can roll back one desktop at a time. Added a `MAINTENANCE_NOTICE` banner. Nightly image loads now target the native agent runtime. The operator client sends a User-Agent and stages home archives where the jailed runtime user can read them.
 
 - **Web image typecheck scope**:
   - **Reason**: The production web image typechecks application sources only. A test file imported a sibling service that is not copied into that image, so the image build failed.
