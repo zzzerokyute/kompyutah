@@ -80,6 +80,22 @@ class MigrationHelpersTest(unittest.TestCase):
             self.assertIn("notes/todo.txt", names)
             self.assertNotIn(".cache/skip", names)
 
+    def test_web_auth_secret_prefers_vault_when_configured(self):
+        original_env = mod.web_container_env
+        original_vault = mod.vault_secret_map
+        try:
+            mod.web_container_env = lambda: {
+                "VAULT_ADDR": "http://vault.example:8200",
+                "BETTER_AUTH_SECRET": "container-secret",
+            }
+            mod.vault_secret_map = lambda: {"BETTER_AUTH_SECRET": "vault-secret"}
+            self.assertEqual(mod.web_auth_secret(), "vault-secret")
+            mod.web_container_env = lambda: {"BETTER_AUTH_SECRET": "container-secret"}
+            self.assertEqual(mod.web_auth_secret(), "container-secret")
+        finally:
+            mod.web_container_env = original_env
+            mod.vault_secret_map = original_vault
+
     def test_copy_disk_keeps_original_bytes(self):
         with tempfile.TemporaryDirectory() as tmp:
             source = Path(tmp) / "disk.raw"

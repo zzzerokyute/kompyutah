@@ -97,13 +97,57 @@ def container(resource: str) -> str:
     return name
 
 
-def web_env(key: str) -> str:
+def web_container_env() -> dict[str, str]:
     cid = container(required("WEB_RESOURCE"))
     env = json.loads(sh(["docker", "inspect", cid, "--format", "{{json .Config.Env}}"]))
+    parsed: dict[str, str] = {}
     for item in env:
-        if item.startswith(key + "="):
-            return item.split("=", 1)[1]
+        if "=" not in item:
+            continue
+        key, value = item.split("=", 1)
+        parsed[key] = value
+    return parsed
+
+
+def web_env(key: str) -> str:
+    value = web_container_env().get(key, "")
+    if value:
+        return value
     raise SystemExit(f"missing {key}")
+
+
+def vault_secret_map() -> dict[str, str]:
+    cid = container(required("WEB_RESOURCE"))
+    script = (
+        "(async()=>{"
+        "const addr=(process.env.VAULT_ADDR||'').replace(/\\/$/,'');"
+        "if(!addr){process.stdout.write('{}');return;}"
+        "const token=process.env.VAULT_TOKEN||'';"
+        "const response=await fetch(addr+'/v1/secret/data/kompyutah',"
+        "{headers:{'X-Vault-Token':token}});"
+        "if(!response.ok){console.error('vault read failed '+response.status);process.exit(2);}"
+        "const data=((await response.json()).data||{}).data||{};"
+        "process.stdout.write(JSON.stringify(data));"
+        "})().catch((error)=>{console.error(error.message);process.exit(1);})"
+    )
+    raw = sh(["docker", "exec", cid, "node", "-e", script])
+    payload = json.loads(raw or "{}")
+    if not isinstance(payload, dict):
+        raise SystemExit("vault secret payload is invalid")
+    return {str(key): str(value) for key, value in payload.items()}
+
+
+def web_auth_secret() -> str:
+    env = web_container_env()
+    if env.get("VAULT_ADDR", "").strip():
+        secret = vault_secret_map().get("BETTER_AUTH_SECRET", "").strip()
+        if not secret:
+            raise SystemExit("missing vault BETTER_AUTH_SECRET")
+        return secret
+    secret = env.get("BETTER_AUTH_SECRET", "").strip()
+    if not secret:
+        raise SystemExit("missing BETTER_AUTH_SECRET")
+    return secret
 
 
 def psql(sql: str) -> str:
@@ -338,7 +382,7 @@ def owner_session(user_id: str) -> tuple[str, str]:
         "insert into session (id, expires_at, token, created_at, updated_at, user_id) "
         f"values ('{sid}', now() + interval '2 hours', '{token}', now(), now(), '{user_id}');"
     )
-    cookie = f"__Secure-better-auth.session_token={sign(token, web_env('BETTER_AUTH_SECRET'))}"
+    cookie = f"__Secure-better-auth.session_token={sign(token, web_auth_secret())}"
     return sid, cookie
 
 
