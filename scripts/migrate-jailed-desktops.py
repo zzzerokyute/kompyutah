@@ -204,10 +204,9 @@ def write_state(backup_dir: Path, desktop_id: str, state: dict) -> None:
 
 def volatile_home_file(name: str) -> bool:
     live_prefixes = (
-        ".config/chromium/",
-        ".config/google-chrome/",
-        ".config/BraveSoftware/",
+        ".config/",
         ".mozilla/",
+        ".local/share/",
     )
     if name.startswith(live_prefixes):
         return True

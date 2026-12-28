@@ -96,7 +96,7 @@ class MigrationHelpersTest(unittest.TestCase):
     def test_verify_sample_skips_live_chromium_databases(self):
         hashes = {
             ".config/chromium/Default/Account Web Data": "a",
-            ".config/google-chrome/Crash Reports/settings.dat": "b",
+            ".config/Social Browser/LicensingV2/state-anchor-v2.json": "b",
             "notes/todo.txt": "c",
             "workspace/readme.md": "d",
         }

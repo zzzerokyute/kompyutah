@@ -83,8 +83,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - **Progress**: Done. The operator migration finds the named home by sandbox id or desktop id, and it refuses to verify a named home that packed no files.
 
 - **Legacy desktop migration Chromium verify sample**:
-  - **Reason**: A running guest rewrites Chromium and Chrome profile files, so hash checks against those files failed even after a successful home import.
-  - **Progress**: Done. The operator migration still imports browser profile files, and it verifies stable home files instead of live browser state.
+  - **Reason**: A running guest rewrites browser and app config files, so hash checks against those files failed even after a successful home import.
+  - **Progress**: Done. The operator migration still imports config files, and it verifies stable home files instead of live application state.
 
 - **Microsandbox jail library paths on merged-/usr Linux**:
   - **Reason**: The supervisor projected libraries under host aliases that the cacheless jail loader could not search, preventing broker confirmation.
