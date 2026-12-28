@@ -39,7 +39,7 @@ const owner = {
   id: "desk",
   userId: "owner",
   sandboxId: "vm",
-  vncHost: "local",
+  vncHost: "127.0.0.1",
   vncPort: 20001,
   status: "running",
   sharedWithOrg: true,

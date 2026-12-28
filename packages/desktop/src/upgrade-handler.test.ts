@@ -81,11 +81,28 @@ function rawUpgrade(port: number, path: string): Promise<string> {
   })
 }
 
-test("unauthenticated and other-user upgrades are rejected before dialing", async () => {
+test("unauthorized users and unapproved targets are rejected before dialing", async () => {
   const dialed: string[] = []
   const decisions = new Map<string, VncProxyDecision>([
     ["guest", unauthenticated],
     ["other", denied],
+    ...["127.0.0.1", "192.168.1.1"].map(
+      (vncHost, i): [string, VncProxyDecision] => [
+        "blocked" + i,
+        decideVncProxy({
+          sessionUserId: "owner",
+          allowedHosts: ["host-a"],
+          desktop: {
+            userId: "owner",
+            sandboxId: "sandbox",
+            status: "running",
+            vncHost,
+            vncPort: 20001,
+          },
+          stream: { ok: true },
+        }),
+      ]
+    ),
   ])
   const server = createServer()
   server.on("upgrade", (req, socket, head) => {
@@ -109,6 +126,14 @@ test("unauthenticated and other-user upgrades are rejected before dialing", asyn
     assert.match(anonymous, /UNAUTHORIZED/)
     assert.match(stranger, /^HTTP\/1\.1 403 /)
     assert.match(stranger, /FORBIDDEN/)
+    for (const id of ["blocked0", "blocked1"]) {
+      const response = await rawUpgrade(
+        port,
+        `/api/desktop/vnc/${id}/websockify`
+      )
+      assert.match(response, /^HTTP\/1\.1 409 /)
+      assert.match(response, /VNC_TARGET_DENIED/)
+    }
     assert.deepEqual(dialed, [])
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()))
@@ -250,13 +275,14 @@ test("a row whose vnc host is host A is not dialed as host B", async () => {
       vnc: "dial",
       authorize: async () =>
         decideVncProxy({
+          allowedHosts: ["host-a"],
           sessionUserId: "user-a",
           desktop: {
             id: "row-a",
             userId: "user-a",
             sandboxId: "sb-a",
             status: "running",
-            vncPort: 5901,
+            vncPort: 20591,
             vncHost: "host-a",
           },
           inputControl: true,
@@ -279,7 +305,7 @@ test("a row whose vnc host is host A is not dialed as host B", async () => {
       client.once("error", () => resolve())
       client.once("close", () => resolve())
     })
-    assert.deepEqual(dialed, ["ws://host-a:5901/websockify"])
+    assert.deepEqual(dialed, ["ws://host-a:20591/websockify"])
     assert.equal(
       dialed.some((url) => url.includes("host-b")),
       false

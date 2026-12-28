@@ -6,7 +6,12 @@ import { createServer } from "node:net"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
-import { jailArgs, jailedSnapshotSelector, verifyJail } from "./jail"
+import {
+  jailArgs,
+  jailedSnapshotSelector,
+  requireJailStorage,
+  verifyJail,
+} from "./jail"
 
 const plan = { cpus: 2, memoryMib: 1536, vncBind: "127.0.0.1" }
 const binary = fileURLToPath(
@@ -194,3 +199,16 @@ test(
     }
   }
 )
+
+test("a packaged CLI cannot silently diverge from the supervisor", () => {
+  const original = process.env.MSB_PATH
+  try {
+    delete process.env.MSB_PATH
+    assert.throws(requireJailStorage, /MSB_PATH/)
+    process.env.MSB_PATH = "/tmp/other/msb"
+    assert.throws(requireJailStorage, /MSB_PATH/)
+  } finally {
+    if (original === undefined) delete process.env.MSB_PATH
+    else process.env.MSB_PATH = original
+  }
+})

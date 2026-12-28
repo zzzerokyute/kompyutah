@@ -6,6 +6,7 @@ import { promisify } from "node:util"
 import { DesktopRuntimeError } from "./types"
 
 const exec = promisify(execFile)
+const jailBinary = "/usr/local/bin/msb"
 const profile = "linux-jail-v1"
 const tasks = 256
 const disk = "8G"
@@ -114,6 +115,8 @@ export function verifyJail(
 }
 
 export function requireJailStorage() {
+  if (process.env.MSB_PATH !== jailBinary)
+    throw new Error("Set MSB_PATH=/usr/local/bin/msb for the jailed host agent")
   const home = process.env.MSB_HOME
   const limit = Number(process.env.MICROSANDBOX_STORAGE_GIB)
   if (!home || !isAbsolute(home) || !Number.isSafeInteger(limit) || limit < 1)
@@ -133,7 +136,7 @@ export function requireJailStorage() {
 
 export async function jailCli(args: string[]) {
   try {
-    const { stdout } = await exec("/usr/local/bin/msb", args, {
+    const { stdout } = await exec(jailBinary, args, {
       timeout: 180000,
       maxBuffer: 8 * 1024 * 1024,
     })

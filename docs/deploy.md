@@ -42,6 +42,8 @@ The web image build also takes `NEXT_PUBLIC_ROBINHOOD_RPC_URL` and `NEXT_PUBLIC_
 
 Coolify nightly is the devel environment on the network `kompyutah-nightly`. Coolify prod is the destination `kompyutah-prod`, on a private network, and does not publish VNC ports. Set `MICROSANDBOX_VNC_BIND=0.0.0.0` there so realtime can dial the guest. Do not publish ports 20000–20999.
 
+Set `VNC_PROXY_HOSTS` on both web and realtime to the exact comma-separated private listener addresses registered by the host agents. It defaults to `127.0.0.1` for local runs. Use only operator-controlled addresses and reserve TCP 20000–20999 exclusively for desktop listeners. The proxy rejects other addresses and ports before dialing. For a native jailed supervisor, bind only to its private interface, never to all host interfaces. Use `REALTIME_VNC=dial` for a live guest.
+
 ## Vault service
 
 `apps/vault` stores env secrets, website logins, and agent wallets. Web and host-agent call it. Do not publish port 3012.

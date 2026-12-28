@@ -3,6 +3,7 @@ Description=Kompyutah jailed Microsandbox supervisor
 
 [Service]
 Type=simple
+Environment=MSB_PATH=/usr/local/bin/msb
 Environment=MSB_HOME=%h/.microsandbox
 ExecStart=/usr/local/libexec/kompyutah-supervisor
 Delegate=cpu memory pids
