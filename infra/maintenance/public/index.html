@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>kompyutah · maintenance</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Geist+Mono:wght@400;500&family=Inter:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --bg-paper: #faf9f5;
+        --bg-surface: #ffffff;
+        --bg-chrome: #f3f2ec;
+        --fg-ink: #161b22;
+        --fg-muted: #5c6776;
+        --border-subtle: rgba(22, 27, 34, 0.12);
+        --border-strong: rgba(22, 27, 34, 0.24);
+        --grid-cyan: rgba(75, 156, 211, 0.15);
+        --accent-cobalt: #2b6ce6;
+        --accent-pen: #2442d8;
+        --window-shadow:
+          0 1px 2px rgba(22, 27, 34, 0.05), 0 12px 32px -12px rgba(22, 27, 34, 0.14);
+        --font-sans: Inter, ui-sans-serif, system-ui, sans-serif;
+        --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, monospace;
+        --font-note: Caveat, cursive;
+      }
+
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg-paper: #12151b;
+          --bg-surface: #1a1f28;
+          --bg-chrome: #212733;
+          --fg-ink: #f2f1ec;
+          --fg-muted: #98a2b3;
+          --border-subtle: rgba(242, 241, 236, 0.12);
+          --border-strong: rgba(242, 241, 236, 0.24);
+          --grid-cyan: rgba(107, 182, 232, 0.11);
+          --accent-cobalt: #5b94ff;
+          --accent-pen: #7ba4ff;
+          --window-shadow:
+            0 1px 2px rgba(0, 0, 0, 0.28), 0 14px 36px -12px rgba(0, 0, 0, 0.52);
+        }
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        min-height: 100%;
+      }
+
+      body {
+        min-height: 100svh;
+        color: var(--fg-ink);
+        font-family: var(--font-sans);
+        background-color: var(--bg-paper);
+        background-image:
+          radial-gradient(
+            circle at 50% 18%,
+            rgba(255, 255, 255, 0.72),
+            transparent 65%
+          ),
+          linear-gradient(to right, var(--grid-cyan) 1px, transparent 1px),
+          linear-gradient(to bottom, var(--grid-cyan) 1px, transparent 1px);
+        background-size:
+          100% 100%,
+          28px 28px,
+          28px 28px;
+      }
+
+      @media (prefers-color-scheme: dark) {
+        body {
+          background-image:
+            radial-gradient(
+              circle at 50% 18%,
+              rgba(33, 39, 51, 0.55),
+              transparent 65%
+            ),
+            linear-gradient(to right, var(--grid-cyan) 1px, transparent 1px),
+            linear-gradient(to bottom, var(--grid-cyan) 1px, transparent 1px);
+        }
+      }
+
+      ::selection {
+        background: var(--accent-cobalt);
+        color: #ffffff;
+      }
+
+      main {
+        min-height: 100svh;
+        display: grid;
+        place-items: center;
+        padding: 32px 16px;
+      }
+
+      .os-window {
+        width: min(560px, 100%);
+        background: var(--bg-surface);
+        border: 1px solid var(--border-subtle);
+        border-radius: 12px;
+        box-shadow: var(--window-shadow);
+        overflow: hidden;
+      }
+
+      .os-titlebar {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 10px 14px;
+        background: var(--bg-chrome);
+        border-bottom: 1px solid var(--border-subtle);
+        font-family: var(--font-mono);
+        font-size: 11px;
+        color: var(--fg-muted);
+      }
+
+      .lights {
+        display: flex;
+        gap: 6px;
+      }
+
+      .lights span {
+        width: 10px;
+        height: 10px;
+        border-radius: 999px;
+        border: 1px solid var(--border-strong);
+      }
+
+      .lights span:nth-child(1) {
+        background: #ff5f57;
+      }
+      .lights span:nth-child(2) {
+        background: #febc2e;
+      }
+      .lights span:nth-child(3) {
+        background: #28c840;
+      }
+
+      .body {
+        padding: 28px 24px 26px;
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 18px;
+      }
+
+      .brand svg {
+        width: 22px;
+        height: 22px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2.1;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+
+      .brand strong {
+        font-size: 18px;
+        letter-spacing: -0.02em;
+      }
+
+      h1 {
+        margin: 0 0 10px;
+        font-size: clamp(28px, 5vw, 36px);
+        line-height: 1.1;
+        letter-spacing: -0.03em;
+      }
+
+      .note {
+        margin: 0 0 16px;
+        font-family: var(--font-note);
+        font-size: 28px;
+        color: var(--accent-pen);
+      }
+
+      p {
+        margin: 0;
+        color: var(--fg-muted);
+        line-height: 1.6;
+        font-size: 15px;
+      }
+
+      .status {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        margin-top: 22px;
+        padding: 8px 12px;
+        border: 1px solid var(--border-strong);
+        border-radius: 999px;
+        background: linear-gradient(180deg, var(--bg-surface), var(--bg-chrome));
+        font-family: var(--font-mono);
+        font-size: 11px;
+      }
+
+      .dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 999px;
+        background: var(--accent-cobalt);
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section class="os-window" aria-labelledby="maintenance-title">
+        <div class="os-titlebar">
+          <div class="lights" aria-hidden="true">
+            <span></span><span></span><span></span>
+          </div>
+          maintenance
+        </div>
+        <div class="body">
+          <div class="brand">
+            <svg viewBox="0 0 32 32" aria-hidden="true">
+              <path
+                d="M5 10 L7 5 L12 9 H20 L25 5 L27 10 V22 C27 24.2 25.2 26 23 26 H9 C6.8 26 5 24.2 5 22 Z"
+              />
+              <path d="M11 16.5 V17.5" />
+              <path d="M21 16.5 V17.5" />
+              <path d="M14.5 20 Q16 21.5 17.5 20" />
+            </svg>
+            <strong>kompyutah</strong>
+          </div>
+          <p class="note">back shortly</p>
+          <h1 id="maintenance-title">maintenance in progress</h1>
+          <p>
+            The site is closed for a short while. Your desktops and files are
+            safe.
+          </p>
+          <div class="status">
+            <span class="dot" aria-hidden="true"></span>
+            we'll be back shortly
+          </div>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

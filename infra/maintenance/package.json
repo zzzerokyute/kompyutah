@@ -1,0 +1,13 @@
+{
+  "name": "@kompyutah/maintenance",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "test": "node --experimental-strip-types --test src/gate.test.ts",
+    "deploy:preview": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "4.177.0"
+  }
+}
