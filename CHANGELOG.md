@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Web image typecheck scope**:
+  - **Reason**: The production web image typechecks application sources only. A test file imported a sibling service that is not copied into that image, so the image build failed.
+  - **Progress**: Exclude `*.test.ts` from the web TypeScript project used by the image build. Unit tests still run through the repo test script.
+
 - **Portable deployment examples**:
   - **Reason**: Deployment inventory belongs in private configuration.
   - **Progress**: Replaced site-specific examples with placeholders and removed the default deployment selector.
