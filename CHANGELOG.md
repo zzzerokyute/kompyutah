@@ -74,6 +74,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - **Reason**: Production web loads `BETTER_AUTH_SECRET` from Vault at boot, so a cookie signed with the container environment secret is rejected and desktop start returns 401.
   - **Progress**: Done. The operator migration signs the owner session with the Vault secret when `VAULT_ADDR` is set, and keeps the container secret when Vault is unset.
 
+- **Legacy desktop migration renamed sandbox home volumes**:
+  - **Reason**: Some desktops keep `/home/agent` on a named volume keyed by desktop id, while the current sandbox id is a restore name. The migrate tool looked up only the sandbox id and packed an empty home.
+  - **Progress**: Done. The operator migration finds the named home by sandbox id or desktop id, and it refuses to verify a named home that packed no files.
+
 - **Legacy desktop migration Chromium verify sample**:
   - **Reason**: A running guest rewrites Chromium and Chrome profile files, so hash checks against those files failed even after a successful home import.
   - **Progress**: Done. The operator migration still imports browser profile files, and it verifies stable home files instead of live browser state.

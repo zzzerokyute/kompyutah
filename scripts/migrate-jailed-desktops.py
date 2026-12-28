@@ -382,8 +382,21 @@ def umount(mountpoint: Path) -> None:
     sh(["umount", str(mountpoint)], check=False)
 
 
-def named_home_disk(legacy_home: Path, sandbox: str) -> Path:
-    return legacy_home / "volumes" / f"home-{sandbox}" / "disk.raw"
+def named_home_disk(legacy_home: Path, sandbox: str, desktop_id: str = "") -> Path:
+    candidates: list[Path] = []
+    if sandbox:
+        candidates.append(legacy_home / "volumes" / f"home-{sandbox}" / "disk.raw")
+    if desktop_id:
+        candidates.append(
+            legacy_home / "volumes" / f"home-desk-{desktop_id}" / "disk.raw"
+        )
+        candidates.append(legacy_home / "volumes" / f"home-{desktop_id}" / "disk.raw")
+    for path in candidates:
+        if path.exists():
+            return path
+    if candidates:
+        return candidates[0]
+    return legacy_home / "volumes" / "home-missing" / "disk.raw"
 
 
 def msb(args: list[str]) -> str:
@@ -503,7 +516,7 @@ def backup_desktop(row: dict, backup_dir: Path, legacy_home: Path) -> dict:
         archive = dest / "legacy-sandbox.tar"
         if not archive.exists():
             sh(["tar", "-C", str(source.parent), "-cf", str(archive), source.name])
-        home_disk = named_home_disk(legacy_home, sandbox)
+        home_disk = named_home_disk(legacy_home, sandbox, desktop_id)
         home_backup = dest / "legacy-home.disk.raw"
         home_sha = None
         if home_disk.exists():
@@ -619,6 +632,8 @@ def migrate_one(row: dict, backup_dir: Path, legacy_home: Path) -> dict:
                         name for name in hashes if not name.startswith("from-root/")
                     ]
                     if collect_tree(agent_root) and not packed_agent:
+                        raise RuntimeError("named home volume packed no files")
+                    if not hashes:
                         raise RuntimeError("named home volume packed no files")
             finally:
                 umount(home_mount)

@@ -80,6 +80,19 @@ class MigrationHelpersTest(unittest.TestCase):
             self.assertIn("notes/todo.txt", names)
             self.assertNotIn(".cache/skip", names)
 
+    def test_named_home_disk_finds_desktop_volume_when_sandbox_renamed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            legacy = Path(tmp)
+            desktop_id = "d4b763d8-6ace-4cb6-bd81-7244ad54976d"
+            volume = legacy / "volumes" / f"home-desk-{desktop_id}"
+            volume.mkdir(parents=True)
+            disk = volume / "disk.raw"
+            disk.write_bytes(b"home")
+            found = mod.named_home_disk(
+                legacy, "desk-vkrvtomxlj7wrfgibb5haaicuefdzrpe", desktop_id
+            )
+            self.assertEqual(found, disk)
+
     def test_verify_sample_skips_live_chromium_databases(self):
         hashes = {
             ".config/chromium/Default/Account Web Data": "a",
