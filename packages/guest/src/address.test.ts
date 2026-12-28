@@ -100,3 +100,14 @@ test("microsandboxVncUrl points at noVNC on that port", () => {
     `http://127.0.0.1:${port}/vnc.html?autoconnect=true&resize=scale&view_only=true`
   )
 })
+
+test("the wildcard tunnel port is skipped even if a probe would allow it", async () => {
+  const port = await allocateMicrosandboxVncPort({
+    usedPorts: Array.from({ length: 241 }, (_, i) => 20000 + i),
+    probe: async (candidate) => {
+      assert.notEqual(candidate, 20241)
+      return true
+    },
+  })
+  assert.equal(port, 20242)
+})

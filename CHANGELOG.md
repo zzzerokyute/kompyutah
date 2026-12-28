@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Production storage and private display plan**:
+  - **Reason**: The owner approved a 250 GiB aggregate pool. The shared production bridge has 12 endpoints and cloudflared already listens on wildcard TCP 20241.
+  - **Progress**: Added local host-agent settings, storage boundary tests, a two-bridge relay configuration and scoped firewall and rollback instructions. Allocation, rebind and proxy authorization exclude 20241. Production is unchanged.
+
+
 - **Private VNC upstream checks**:
   - **Reason**: A permitted desktop session could use an unexpected host or service from a stale or incorrect placement row.
   - **Progress**: Web and realtime now check the destination against `VNC_PROXY_HOSTS` and the reserved desktop port range before dialing. Regression tests cover denied targets and access decisions. Scratch HTTP and WebSocket checks passed before and after jailed restore with real session validation.

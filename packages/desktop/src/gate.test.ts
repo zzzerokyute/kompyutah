@@ -107,6 +107,7 @@ test("even an owner cannot select an unapproved host or service", () => {
     ["192.168.1.1", 20001],
     ["host-a@localhost", 20000],
     ["host-a", 22],
+    ["host-a", 20241],
     ["host-a", 21000],
     ["host-a", 20000.5],
     ["host-a", NaN],

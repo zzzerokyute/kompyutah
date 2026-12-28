@@ -40,9 +40,7 @@ The web image build also takes `NEXT_PUBLIC_POSTHOG_KEY`, `NEXT_PUBLIC_POSTHOG_H
 
 The web image build also takes `NEXT_PUBLIC_ROBINHOOD_RPC_URL` and `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` for Pay with $KOMP. An empty RPC URL uses viem's default Robinhood Chain RPC. An empty project ID leaves WalletConnect out of the wallet list; browser wallets and Coinbase Wallet still work. `NEXT_PUBLIC_KOMP_BURNER` has no effect in a production build.
 
-Coolify nightly is the devel environment on the network `kompyutah-nightly`. Coolify prod is the destination `kompyutah-prod`, on a private network, and does not publish VNC ports. Set `MICROSANDBOX_VNC_BIND=0.0.0.0` there so realtime can dial the guest. Do not publish ports 20000–20999.
-
-Set `VNC_PROXY_HOSTS` on both web and realtime to the exact comma-separated private listener addresses registered by the host agents. It defaults to `127.0.0.1` for local runs. Use only operator-controlled addresses and reserve TCP 20000–20999 exclusively for desktop listeners. The proxy rejects other addresses and ports before dialing. For a native jailed supervisor, bind only to its private interface, never to all host interfaces. Use `REALTIME_VNC=dial` for a live guest.
+For the proposed native jailed production deployment follow the [private VNC plan](../infra/isolation/private-vnc.md). The native agent binds to 172.30.240.1 and advertises the relay frontend 172.30.240.10. Set `VNC_PROXY_HOSTS=172.30.240.10` on web and realtime. Keep the browser on the application origin. Never publish the listener range. Reserve TCP 20241 for cloudflared.
 
 ## Vault service
 

@@ -1,4 +1,4 @@
-import { microsandboxVncPort } from "./vnc-port"
+import { isDesktopVncPort, microsandboxVncPort } from "./vnc-port"
 
 export type VncProxyDecision =
   | {
@@ -91,9 +91,7 @@ export function decideVncProxy(input: {
   if (
     !/^[a-zA-Z0-9_-]+(?:\.[a-zA-Z0-9_-]+)*$/.test(vncHost) ||
     !input.allowedHosts?.includes(vncHost) ||
-    !Number.isInteger(upstreamPort) ||
-    upstreamPort < 20000 ||
-    upstreamPort > 20999
+    !isDesktopVncPort(upstreamPort)
   ) {
     return {
       ok: false,
