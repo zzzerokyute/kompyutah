@@ -74,6 +74,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - **Reason**: Production web loads `BETTER_AUTH_SECRET` from Vault at boot, so a cookie signed with the container environment secret is rejected and desktop start returns 401.
   - **Progress**: Done. The operator migration signs the owner session with the Vault secret when `VAULT_ADDR` is set, and keeps the container secret when Vault is unset.
 
+- **Legacy desktop migration empty sandbox rows**:
+  - **Reason**: A desktop row with no `sandbox_id` made the backup tar include the whole legacy sandboxes directory.
+  - **Progress**: Done. The operator migration refuses an empty sandbox path, backs up a named home when one exists, and starts a fresh jailed desktop when the row has no legacy disk.
+
 - **Legacy desktop migration renamed sandbox home volumes**:
   - **Reason**: Some desktops keep `/home/agent` on a named volume keyed by desktop id, while the current sandbox id is a restore name. The migrate tool looked up only the sandbox id and packed an empty home.
   - **Progress**: Done. The operator migration finds the named home by sandbox id or desktop id, and it refuses to verify a named home that packed no files.
