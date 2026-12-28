@@ -55,6 +55,41 @@ class MigrationHelpersTest(unittest.TestCase):
             mod.write_state(backup, "desk-1", {"phase": "extracted"})
             self.assertEqual(mod.read_state(backup, "desk-1")["phase"], "extracted")
 
+    def test_pack_named_home_volume_root(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp) / "home"
+            overlay = Path(tmp) / "upper"
+            (home / "notes").mkdir(parents=True)
+            (home / "notes" / "todo.txt").write_text("from-volume")
+            (home / ".cache").mkdir()
+            (home / ".cache" / "skip").write_text("nope")
+            (overlay / "root").mkdir(parents=True)
+            (overlay / "root" / "from-root.txt").write_text("root-file")
+            archive = Path(tmp) / "home.tar.gz"
+            hashes = mod.pack_home_trees(home, overlay, archive)
+            self.assertEqual(
+                hashes["notes/todo.txt"],
+                hashlib.sha256(b"from-volume").hexdigest(),
+            )
+            self.assertEqual(
+                hashes["from-root.txt"],
+                hashlib.sha256(b"root-file").hexdigest(),
+            )
+            with tarfile.open(archive, "r:gz") as tar:
+                names = set(tar.getnames())
+            self.assertIn("notes/todo.txt", names)
+            self.assertNotIn(".cache/skip", names)
+
+    def test_copy_disk_keeps_original_bytes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "disk.raw"
+            dest = Path(tmp) / "copy.raw"
+            source.write_bytes(b"legacy-home-bytes")
+            digest = mod.copy_disk(source, dest)
+            self.assertEqual(digest, hashlib.sha256(b"legacy-home-bytes").hexdigest())
+            self.assertEqual(source.read_bytes(), b"legacy-home-bytes")
+            self.assertEqual(dest.read_bytes(), b"legacy-home-bytes")
+
 
 if __name__ == "__main__":
     unittest.main()
