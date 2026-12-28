@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Linux guest test isolation**:
+  - **Reason**: Nine mocked guest tests selected the real jailed CLI on Linux, bypassing the in-memory SDK fixtures.
+  - **Progress**: Route only the four mocked suites through the direct SDK fixture. A separate Linux test verifies the host agent rejects a missing jail binary configuration.
+
+
 - **Nightly release checks**:
   - **Reason**: Pull requests into devel had no automated checks and the image workflow pruned unrelated Docker images on the shared host.
   - **Progress**: Run type checking and tests on a hosted runner. Scope image tags, temporary files and container selection to nightly and remove global pruning.
