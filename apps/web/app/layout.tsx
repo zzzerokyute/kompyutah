@@ -2,6 +2,7 @@ import { Geist_Mono, Inter } from "next/font/google"
 
 import "./globals.css"
 import "./(marketing)/marketing.css"
+import { MaintenanceNotice } from "@/components/maintenance-notice"
 import { Providers } from "@/components/providers"
 import { ThemeProvider } from "@/components/theme-provider"
 import { rootMetadata } from "@/lib/site"
@@ -34,6 +35,7 @@ export default function RootLayout({
     >
       <body>
         <ThemeProvider>
+          <MaintenanceNotice />
           <Providers>{children}</Providers>
         </ThemeProvider>
       </body>

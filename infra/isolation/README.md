@@ -24,6 +24,8 @@ Require deployment approval and passing staging checks. Drain admission, quiesce
 
 Use a fresh supervisor catalog and v3 image. Import user data into new homes. Do not resume direct-mode registrations or restore legacy system disks that retain broad sudo. Validate ownership, browser state, limits, migration and proxy behavior on one canary before increasing admission. On failure stop admission, preserve post-cutover changes separately, and switch back to the original binaries, database and untouched storage together. Reconcile new writes before reopening. Never downgrade a migrated catalog in place.
 
+`scripts/migrate-jailed-desktops.py` is the operator path for existing desktops. Per desktop it backs up the legacy sandbox, packs user files from the overlay upper layer, starts a jailed desktop, imports the home archive, checks owner VNC and file hashes, then pauses. Re-run the same desktop to resume. `--rollback DESKTOP_ID` restores that desktop's database row and removes the jailed sandbox created by the run. Keep `BACKUP_DIR` off the live runtime volume.
+
 ### Production approval checklist
 
 1. After maintenance window and deploy approval, record the approved commit, v3 image digest, runtime bundle checksum, private listener IP, pool capacity and maintenance window. Build the web, realtime and host-agent releases from that commit. Verify the jailer identity and glibc checks in the build script. Keep the old release, image digests, service definitions and protected environment references for rollback.

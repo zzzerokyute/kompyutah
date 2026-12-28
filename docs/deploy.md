@@ -42,6 +42,8 @@ The web image build also takes `NEXT_PUBLIC_ROBINHOOD_RPC_URL` and `NEXT_PUBLIC_
 
 For native jail deployments follow the [private VNC plan](../infra/isolation/private-vnc.md). Bind to the backend gateway and advertise only the relay frontend. Keep the browser on the application origin.
 
+Web reads `MAINTENANCE_NOTICE` at request time. A non-empty value shows that copy as a banner on every page. Leave it unset to hide the banner. Set it per environment.
+
 ## Vault service
 
 `apps/vault` stores env secrets, website logins, and agent wallets. Web and host-agent call it. Do not publish port 3012.
