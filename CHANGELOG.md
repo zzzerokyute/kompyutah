@@ -70,6 +70,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - **Reason**: A read-only mount of a dirty legacy `upper.ext4` or named home `disk.raw` fails when the journal needs recovery, and named home volumes were not packed.
   - **Progress**: The operator migration copies each disk, recovers the journal on the copy, packs named home volumes when present, and leaves the original disks unchanged.
 
+- **Legacy desktop migration session signing**:
+  - **Reason**: Production web loads `BETTER_AUTH_SECRET` from Vault at boot, so a cookie signed with the container environment secret is rejected and desktop start returns 401.
+  - **Progress**: Done. The operator migration signs the owner session with the Vault secret when `VAULT_ADDR` is set, and keeps the container secret when Vault is unset.
+
 - **Microsandbox jail library paths on merged-/usr Linux**:
   - **Reason**: The supervisor projected libraries under host aliases that the cacheless jail loader could not search, preventing broker confirmation.
   - **Progress**: Added a pinned supervisor build and resolver regression test. The patched bundle passed broker setup with the original jailer and runtime policies.
