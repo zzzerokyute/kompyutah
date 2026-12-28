@@ -1,0 +1,35 @@
+#!/bin/sh
+set -eu
+umask 077
+test "$(id -u)" != 0
+test -c /dev/kvm
+test "$(/usr/local/bin/msb --version)" = 'msb 0.9.0-rc.2'
+mountpoint -q "$MSB_HOME"
+base=/sys/fs/cgroup$(awk -F: '$1=="0"{print $3}' /proc/self/cgroup)
+test "$base" != /sys/fs/cgroup/
+mkdir -p "$base/svc" "$base/jails"
+echo $$ > "$base/svc/cgroup.procs"
+for dir in "$base" "$base/jails"; do
+  echo '+cpu +memory +pids' > "$dir/cgroup.subtree_control"
+done
+# Never rewrite the catalog or an existing supervisor configuration.
+if [ ! -e "$MSB_HOME/config.json" ]; then
+  tmp=$(mktemp "$MSB_HOME/.config.XXXXXX")
+  trap 'rm -f "$tmp"' EXIT
+  python3 - "$base/jails" "$MSB_HOME" > "$tmp" <<'PY'
+import json,sys
+def limit(low, default, high):
+    return dict(min=low,default=default,max=high)
+print(json.dumps({"supervisor":{"enabled":True,"jailer":{
+    "cgroup_parent":sys.argv[1],"bundle_directory":sys.argv[2]+"/verity-bundles",
+    "memory_overhead_mib":768,"limits":{
+        "runtime_scratch_mib":limit(16,96,256),"max_tasks":limit(32,256,256),
+        "max_open_files":limit(1024,4096,8192),"cpu_quota_millicores":limit(100,2000,2000)
+    }
+}}}))
+PY
+  ln "$tmp" "$MSB_HOME/config.json"
+  rm "$tmp"
+  trap - EXIT
+fi
+exec /usr/local/bin/msb --info supervisor serve --launch-profile service-managed

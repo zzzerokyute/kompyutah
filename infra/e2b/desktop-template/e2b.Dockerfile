@@ -132,15 +132,15 @@ RUN set -eux; \
   test -x /usr/local/bin/agent-desktop; \
   rm -rf "$tmpdir"
 
+COPY --chmod=0755 desktop-maintenance /usr/local/sbin/desktop-maintenance
 RUN useradd -m -s /bin/bash agent \
-  && usermod -aG sudo agent \
-  && printf 'agent ALL=(ALL) NOPASSWD:ALL\n' > /etc/sudoers.d/agent \
-  && chmod 0440 /etc/sudoers.d/agent \
+  && printf 'agent ALL=(root) NOPASSWD: /usr/local/sbin/desktop-maintenance startup, /usr/local/sbin/desktop-maintenance migration\n' > /etc/sudoers.d/agent \
+  && chmod 0440 /etc/sudoers.d/agent && visudo -cf /etc/sudoers.d/agent \
   && mkdir -p /tmp/.X11-unix \
   && chmod 1777 /tmp/.X11-unix \
   && mkdir -p /home/agent/workspace /home/agent/notes /home/agent/.config/alacritty /home/agent/.config/openbox /home/agent/.config/chromium /home/agent/.config/mise /home/agent/.local/share/mise /home/agent/.local/bin /home/agent/.cache/mise \
   && mkdir -p /usr/share/kompyutah/skel /opt/kompyutah/mise /opt/kompyutah/bin /etc/kompyutah \
-  && printf '2\n' > /etc/kompyutah/version \
+  && printf '3\n' > /etc/kompyutah/version \
   && printf '\nexport PATH="$HOME/.local/share/mise/shims:$HOME/.local/bin:/opt/kompyutah/bin:$PATH"\n[ -f /tmp/kompyutah-session.env ] && . /tmp/kompyutah-session.env\nif [ -x /usr/local/bin/mise ]; then eval "$(/usr/local/bin/mise activate bash)"; fi\n' >> /home/agent/.bashrc \
   && printf '\nexport PATH="$HOME/.local/share/mise/shims:$HOME/.local/bin:/opt/kompyutah/bin:$PATH"\n' >> /home/agent/.profile \
   && cp /home/agent/.bashrc /usr/share/kompyutah/skel/.bashrc \

@@ -7,22 +7,7 @@ if [ "$(id -u)" -eq 0 ]; then
 else
   export HOME="${HOME:-/home/agent}"
 fi
-# Older microsandbox desktops ran as root, so their state lives under /root.
-# Copy it once into /home/agent. cp -n never overwrites newer agent files.
-if [ "$(id -u)" -ne 0 ] && [ ! -f "$HOME/.migrated-from-root" ] && command -v sudo >/dev/null 2>&1 && sudo -n true 2>/dev/null; then
-  sudo bash -c '
-    set -e
-    for sub in workspace notes .config/chromium .local/share/mise .config/mise .config/kompyutah; do
-      if [ -d "/root/$sub" ] && [ -n "$(ls -A "/root/$sub" 2>/dev/null)" ]; then
-        mkdir -p "/home/agent/$sub"
-        cp -an "/root/$sub/." "/home/agent/$sub/" 2>/dev/null || true
-      fi
-    done
-    chown -R agent:agent /home/agent
-    touch /home/agent/.migrated-from-root
-    chown agent:agent /home/agent/.migrated-from-root
-  ' || true
-fi
+sudo -n /usr/local/sbin/desktop-maintenance startup
 
 export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/tmp/runtime-agent}"
 export ACCESSIBILITY_ENABLED=1
@@ -39,10 +24,6 @@ export MISE_CACHE_DIR="${MISE_CACHE_DIR:-$HOME/.cache/mise}"
 export MISE_YES=1
 export NPM_CONFIG_PREFIX="${NPM_CONFIG_PREFIX:-$HOME/.local}"
 export PATH="$MISE_DATA_DIR/shims:$HOME/.local/bin:/opt/kompyutah/bin:$PATH"
-
-if [ "$(id -u)" -ne 0 ] && [ ! -w "$HOME" ] && command -v sudo >/dev/null 2>&1 && sudo -n true 2>/dev/null; then
-  sudo chown agent:agent "$HOME" || true
-fi
 
 mkdir -p "$HOME/workspace" "$HOME/notes" "$HOME/.config/alacritty" "$HOME/.config/openbox" "$HOME/.config/chromium" "$MISE_CONFIG_DIR" "$MISE_DATA_DIR" "$HOME/.local/bin" "$HOME/.local/lib" "$MISE_CACHE_DIR" "$XDG_RUNTIME_DIR"
 chmod 700 "$XDG_RUNTIME_DIR"
@@ -66,7 +47,6 @@ fi
 ready_tries=30
 at_spi_tries=30
 if [ "${KOMPYUTAH_GUEST:-}" = "microsandbox" ]; then
-  (mkdir -p /tmp/.X11-unix && chmod 1777 /tmp/.X11-unix) 2>/dev/null || sudo sh -c 'mkdir -p /tmp/.X11-unix && chmod 1777 /tmp/.X11-unix'
   ready_tries=100
   at_spi_tries=50
 fi
@@ -81,7 +61,7 @@ stale_locks=(
   "$HOME/.config/chromium/SingletonSocket"
   /tmp/kompyutah-session.env
 )
-rm -f "${stale_locks[@]}" 2>/dev/null || sudo rm -f "${stale_locks[@]}"
+rm -f "${stale_locks[@]}" 2>/dev/null || true
 
 Xvfb "$DISPLAY" -screen 0 1440x900x24 -ac +extension GLX +extension COMPOSITE +extension DAMAGE +render -noreset >/tmp/xvfb.log 2>&1 &
 XVFB_PID=$!

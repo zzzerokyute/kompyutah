@@ -14,7 +14,7 @@ Persistent Linux GUI desktop image (`kompyutah-desktop`) for Kompyutah microVMs,
 - **Agent Automation CLIs**: `agent-browser` (CDP browser control) and `agent-desktop` (Linux AT-SPI desktop UI control), plus `xdotool`, `scrot`, `imagemagick`, `xfce4-terminal`, `pcmanfm`, `git`, `python3`, `jq`
 - **Dev Environment (`mise`)**: `/usr/local/bin/mise` enforced for runtime and CLI tool installation, with `/home/agent/.config/mise/config.toml` pre-installing `node@24`, `pnpm`, `bun`, `glow`, `uv`, and `ripgrep`
 - **Persistent Home**: `$HOME/workspace` and `$HOME/notes` (`/home/agent`)
-- **Non-root user**: Everything runs as `agent` with passwordless `sudo` for admin tasks. Legacy microsandbox desktops that ran as root keep their state under `/root`, and `start-desktop.sh` copies it once into `/home/agent` on first boot (marker `~/.migrated-from-root`).
+- **Non-root user**: Only fixed startup and migration operations may run through sudo. Upgrade legacy desktops through the home exporter before switching images.
 
 ## Microsandbox image
 

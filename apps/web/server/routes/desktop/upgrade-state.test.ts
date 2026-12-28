@@ -25,13 +25,13 @@ function offered(
     .available
 }
 
-test("a v1 desktop is offered the v2 image", () => {
+test("a v1 desktop is offered the v3 image", () => {
   assert.equal(offered(v1), true)
 })
 
 test("no update is offered when there is nothing the upgrade could do", () => {
   assert.equal(offered({ ...v1, sandboxId: null }), false)
-  assert.equal(offered({ ...v1, imageVersion: "2" }), false)
+  assert.equal(offered({ ...v1, imageVersion: "3" }), false)
   assert.equal(offered({ ...v1, status: "upgrading" }), false)
   assert.equal(
     desktopUpdateOffer({ row: null, runtimeCanUpgrade: true }).available,
@@ -58,7 +58,7 @@ test("a first boot records the current image and a resume keeps the recorded one
   assert.equal(imageVersionAfterBoot({ ...boot, provisioned: false }), "1")
 })
 
-test("restoring a v1 checkpoint records version 1 so the v2 update is offered again", () => {
+test("restoring a v1 checkpoint records version 1 so the v3 update is offered again", () => {
   assert.equal(imageVersionAfterRestore("1\n"), "1")
   assert.equal(imageVersionAfterRestore(""), "1")
   assert.equal(imageVersionAfterRestore(null), "1")
@@ -72,7 +72,7 @@ test("restoring a v2 checkpoint records version 2", () => {
   assert.equal(imageVersionAfterRestore("2\n"), "2")
   assert.equal(
     offered({ ...v1, imageVersion: imageVersionAfterRestore("2") }),
-    false
+    true
   )
 })
 

@@ -9,6 +9,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Linux guest test isolation**:
+  - **Reason**: Nine mocked guest tests selected the real jailed CLI on Linux, bypassing the in-memory SDK fixtures.
+  - **Progress**: Route only the four mocked suites through the direct SDK fixture. A separate Linux test verifies the host agent rejects a missing jail binary configuration.
+
+
+- **Nightly release checks**:
+  - **Reason**: Pull requests into devel had no automated checks and the image workflow pruned unrelated Docker images on the shared host.
+  - **Progress**: Run type checking and tests on a hosted runner. Scope image tags, temporary files and container selection to nightly and remove global pruning.
+
+
+- **Production storage and private display plan**:
+  - **Reason**: The owner approved a 250 GiB aggregate pool. The shared production bridge has 12 endpoints and cloudflared already listens on wildcard TCP 20241.
+  - **Progress**: Added local host-agent settings, storage boundary tests, a two-bridge relay configuration and scoped firewall and rollback instructions. Allocation, rebind and proxy authorization exclude 20241. Production is unchanged.
+
+
+- **Private VNC upstream checks**:
+  - **Reason**: A permitted desktop session could use an unexpected host or service from a stale or incorrect placement row.
+  - **Progress**: Web and realtime now check the destination against `VNC_PROXY_HOSTS` and the reserved desktop port range before dialing. Regression tests cover denied targets and access decisions. Scratch HTTP and WebSocket checks passed before and after jailed restore with real session validation.
+
+
+- **Jailed runtime path alignment**:
+  - **Reason**: The Node SDK chose its packaged binary and the supervisor rejected the checkpoint because `paths.msb` differed.
+  - **Progress**: The supervisor unit sets `MSB_PATH=/usr/local/bin/msb` and the jailed agent requires that exact path. Matching paths passed scratch checkpoint and restore.
+
+- **Desktop v3 maintenance and Linux VM isolation**:
+  - **Reason**: Guest-wide sudo and shared VMM resources exposed unrelated maintenance operations and allowed one workload to consume host capacity.
+  - **Progress**: Implemented fixed startup and import operations, agent-owned file I/O, Microsandbox 0.9.0-rc.2 jail admission, CPU and task ceilings, memory overhead and a capped host storage pool. Local helper and controller checks passed. Linux KVM scratch startup and ext4 capacity validation passed.
+
+- **Desktop authorization regression tests**:
+  - **Reason**: A missing session check or owner filter could expose another account’s desktop or snapshots, including through organization sharing.
+  - **Progress**: Done. Local tests exercise MCP bearer verification, takeover, snapshot restore and deletion, realtime events, and VNC access with in-memory fixtures. They cover missing and expired credentials, cross-account requests, and sharing permissions.
+
 - **Root `AGENTS.md`, `CLAUDE.md` include, and README AI policy**:
   - **Agent notes**: Added root `AGENTS.md` with the maintainer line, the Next.js and changelog notes that `CLAUDE.md` previously loaded from `apps/web/AGENTS.md`, and a notice for external AI agents. `CLAUDE.md` now contains `@AGENTS.md`.
   - **README**: Added an AI Policy section that points to `AGENTS.md`.
@@ -16,6 +48,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - **Progress**: Done. Root `AGENTS.md` and `CLAUDE.md` are in place, and the README AI Policy section is at the bottom of the file.
 
 ### Fixed
+
+- **Microsandbox jail library paths on merged-/usr Linux**:
+  - **Reason**: The supervisor projected libraries under host aliases that the cacheless jail loader could not search, preventing broker confirmation.
+  - **Progress**: Added a pinned supervisor build and resolver regression test. The patched bundle passed broker setup with the original jailer and runtime policies.
+
+- **Jailed VMM SIGSYS on stdin terminal probe (TCGETS2)**:
+  - **Reason**: A scratch trace showed the jailed VMM receiving SIGSYS immediately after `ioctl(0</dev/null>, 0x802c542a)` (TCGETS2). The console code probed a noninteractive descriptor before guest startup.
+  - **Progress**: Verified on Linux KVM. A CLI-only rebuild reproduced SIGSYS because the broker launches the separate `msb-jail-runtime` as `/bundle/msb`. Both executables now build from the same pinned source. The patched libkrun skips terminal probes on files, pipes and `/dev/null`, without widening the jail ioctl allowlist. `build-msb.sh` applies it with the existing jail-loader patch; jailer seccomp tests pin `TCGETS2` as denied. A v3 desktop reached noVNC before and after disk restore under linux-jail-v1. The occupied cgroup had a two-core quota, 2,304 MiB and 256 tasks. CPU throttling and aggregate ext4 ENOSPC were observed.
+
+- **Named home disk for jailed Linux create and snapshot restore**:
+  - **Reason**: The jailed path passed the home volume to the `msb` CLI as `--volume NAME:/home/agent`. In Microsandbox 0.9.0-rc.2 that flag requests a directory volume, so create and restore failed with `named volume ... already exists as disk, but this sandbox requested dir`. `msb restore` has no flag that requests a disk volume. The SDK path was unaffected because `mount.named()` reuses the existing volume whatever its kind.
+  - **Progress**: Verified with a supervised Linux disk checkpoint. `packages/guest` now mounts the home with `--mount-named NAME:/home/agent:kind=disk,size=8G` and restores through `msb create --from-snapshot GROUP --checkpoint MEMBER` using SDK checkpoint metadata (group plus exact id). The SDK stores local paths, but supervised `create_with_mode` omits the pending path source and can boot a blank root. Resolve the stored reference before launching. Restoring the first of two checkpoints recovered the original root marker and retained the later home write. The SDK `RestoreBuilder` restore path is unchanged. The supervisor, jail profile and limit flags are unchanged. Unit tests cover selector validation; `jail.test.ts` runs when `MSB_TEST_IMAGE_TAR` is set.
 
 - **Stack #73 round three follow-up: replica send lock, approval races, teammate payload, npm prefix, and login ports**:
   - **Send ordering across vault replicas**: `apps/vault` holds `pg_advisory_xact_lock` for the wallet from the nonce read through broadcast (`withSendLock`). The in-process queue in `packages/vault/src/wallet.ts` still covers one process.

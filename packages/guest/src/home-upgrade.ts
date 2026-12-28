@@ -20,18 +20,16 @@ const CLOSE_CHROME_JS = [
 ].join(" ")
 
 const STOP_CHROME = [
-  'SUDO=""',
-  'if [ "$(id -u)" -ne 0 ]; then SUDO="sudo -n"; fi',
   // The brackets keep the pattern from matching the shell that carries this script.
   "CHROME='[u]ser-data-dir=[^ ]*/[.]config/chromium'",
   "stop_chrome() {",
   // Chrome's helper processes match too, and site data is lost if they get the signal before the browser process.
-  `  timeout 5 node -e '${CLOSE_CHROME_JS}' >/dev/null 2>&1 || $SUDO pkill -TERM -o -f "$CHROME" || return 0`,
+  `  timeout 5 node -e '${CLOSE_CHROME_JS}' >/dev/null 2>&1 || pkill -TERM -o -f "$CHROME" || return 0`,
   "  for _ in $(seq 1 100); do",
   '    pgrep -f "$CHROME" >/dev/null || return 0',
   "    sleep 0.1",
   "  done",
-  '  $SUDO pkill -KILL -f "$CHROME" || true',
+  '  pkill -KILL -f "$CHROME" || true',
   "  sleep 0.5",
   "}",
 ].join("\n")
@@ -111,7 +109,7 @@ def same(rel):
         return os.path.islink(a) and os.path.islink(b) and os.readlink(a) == os.readlink(b)
     return os.path.isfile(a) and os.path.isfile(b) and filecmp.cmp(a, b, shallow=False)
 
-agent, root = user_entries(AGENT), user_entries(ROOT)
+agent, root = user_entries(AGENT), user_entries(ROOT) if os.geteuid() == 0 or os.access(ROOT, os.R_OK | os.X_OK) else {}
 two_profiles = any(rel.startswith(CHROME) for rel in agent)
 
 def blocked(rel, is_dir):
@@ -157,8 +155,8 @@ export const PACK_HOME_SCRIPT = [
   STOP_CHROME,
   "trap '[ $? -eq 0 ] || kompyutah-ensure-browser || true' EXIT",
   "stop_chrome",
-  `$SUDO rm -f ${GUEST_HOME_ARCHIVE}`,
-  `$SUDO python3 - ${GUEST_HOME_ARCHIVE} <<'KOMPYUTAH_PACK'`,
+  `rm -f ${GUEST_HOME_ARCHIVE}`,
+  `python3 - ${GUEST_HOME_ARCHIVE} <<'KOMPYUTAH_PACK'`,
   PACK_HOME_PY.trim(),
   "KOMPYUTAH_PACK",
 ].join("\n")
@@ -166,18 +164,16 @@ export const PACK_HOME_SCRIPT = [
 export function extractHomeScript(input: { keepExisting: boolean }): string {
   const tarFlags = input.keepExisting ? " --backup=numbered" : ""
   return [
-    "set -e",
+    "set -eo pipefail",
     STOP_CHROME,
     "PROFILE=/home/agent/.config/chromium",
     'ASIDE="$PROFILE.before-upgrade-$(date +%s)"',
     "trap 'kompyutah-ensure-browser || true' EXIT",
     "stop_chrome",
-    'if [ -e "$PROFILE" ]; then $SUDO mv "$PROFILE" "$ASIDE"; fi',
-    `$SUDO tar -xzf ${GUEST_HOME_ARCHIVE} -C /home/agent --no-same-owner${tarFlags}`,
-    'if [ ! -e "$PROFILE" ] && [ -e "$ASIDE" ]; then $SUDO mv "$ASIDE" "$PROFILE"; fi',
-    ...(input.keepExisting ? [] : ['$SUDO rm -rf "$PROFILE".before-upgrade-*']),
-    "$SUDO chown -R agent:agent /home/agent",
-    `$SUDO rm -f ${GUEST_HOME_ARCHIVE}`,
+    'if [ -e "$PROFILE" ]; then mv "$PROFILE" "$ASIDE"; fi',
+    `sudo -n /usr/local/sbin/desktop-maintenance migration | tar -xzf - -C /home/agent --no-same-owner${tarFlags}`,
+    'if [ ! -e "$PROFILE" ] && [ -e "$ASIDE" ]; then mv "$ASIDE" "$PROFILE"; fi',
+    ...(input.keepExisting ? [] : ['rm -rf "$PROFILE".before-upgrade-*']),
     "mise reshim || true",
     "/usr/local/bin/kompyutah-theme apply || true",
   ].join("\n")

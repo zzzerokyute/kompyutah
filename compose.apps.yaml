@@ -91,6 +91,7 @@ services:
       context: .
       dockerfile: apps/realtime/Dockerfile
     environment:
+      VNC_PROXY_HOSTS: host-agent
       DATABASE_URL: postgres://kompyutah:kompyutah@postgres:5432/kompyutah
       NATS_URL: nats://nats:4222
       BETTER_AUTH_URL: http://127.0.0.1:3000
@@ -114,6 +115,7 @@ services:
         NEXT_PUBLIC_APP_URL: http://localhost:3000
         NEXT_PUBLIC_REALTIME_URL: http://localhost:3001
     environment:
+      VNC_PROXY_HOSTS: host-agent
       DATABASE_URL: postgres://kompyutah:kompyutah@postgres:5432/kompyutah
       NATS_URL: nats://nats:4222
       BETTER_AUTH_URL: http://localhost:3000

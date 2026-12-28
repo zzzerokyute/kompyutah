@@ -40,6 +40,9 @@ export async function authorizeVncProxy(
   )
 
   return decideVncProxy({
+    allowedHosts: (process.env.VNC_PROXY_HOSTS ?? "127.0.0.1")
+      .split(",")
+      .map((host) => host.trim()),
     sessionUserId: session.user.id,
     desktop: row
       ? {

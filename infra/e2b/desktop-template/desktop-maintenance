@@ -1,0 +1,47 @@
+#!/usr/bin/python3 -I
+"""Only fixed, descriptor-relative repairs. Never traverse the user's tree."""
+import os
+import pwd
+import stat
+import sys
+
+agent = pwd.getpwnam("agent")
+directory = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+if sys.argv[1:] == ["startup"]:
+    os.makedirs("/run/kompyutah-import", mode=0o755, exist_ok=True)
+    home = os.open("/home/agent", directory)
+    os.fchown(home, agent.pw_uid, agent.pw_gid)
+    for name in ("workspace", "notes"):
+        try:
+            child = os.open(name, directory, dir_fd=home)
+        except FileNotFoundError:
+            continue
+        os.fchown(child, agent.pw_uid, agent.pw_gid)
+        os.close(child)
+    try:
+        os.mkdir("/tmp/.X11-unix", 0o1777)
+    except FileExistsError:
+        pass
+    x11 = os.open("/tmp/.X11-unix", directory)
+    if os.fstat(x11).st_uid != 0:
+        sys.exit("untrusted X11 directory")
+    os.fchmod(x11, 0o1777)
+elif sys.argv[1:] == ["migration"]:
+    # Only the host transfer can populate this root-owned directory.
+    staging = os.open("/run/kompyutah-import", directory)
+    meta = os.fstat(staging)
+    if meta.st_uid or meta.st_mode & 0o022:
+        sys.exit("unsafe import directory")
+    archive = os.open("home.tar.gz", os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=staging)
+    meta = os.fstat(archive)
+    if not stat.S_ISREG(meta.st_mode) or meta.st_nlink != 1:
+        sys.exit("unsafe archive")
+    os.unlink("home.tar.gz", dir_fd=staging)
+    # Drop privileges before interpreting or writing any archive content.
+    os.setgroups([])
+    os.setgid(agent.pw_gid)
+    os.setuid(agent.pw_uid)
+    while chunk := os.read(archive, 65536):
+        sys.stdout.buffer.write(chunk)
+else:
+    sys.exit("invalid maintenance operation")

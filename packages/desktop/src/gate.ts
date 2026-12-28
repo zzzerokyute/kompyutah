@@ -1,4 +1,4 @@
-import { microsandboxVncPort } from "./vnc-port"
+import { isDesktopVncPort, microsandboxVncPort } from "./vnc-port"
 
 export type VncProxyDecision =
   | {
@@ -17,6 +17,7 @@ export type VncProxyDecision =
     }
 
 export function decideVncProxy(input: {
+  allowedHosts?: readonly string[]
   sessionUserId: string | null
   desktop: {
     id?: string
@@ -86,6 +87,19 @@ export function decideVncProxy(input: {
     typeof storedPort === "number"
       ? storedPort
       : microsandboxVncPort(input.desktop.sandboxId)
+
+  if (
+    !/^[a-zA-Z0-9_-]+(?:\.[a-zA-Z0-9_-]+)*$/.test(vncHost) ||
+    !input.allowedHosts?.includes(vncHost) ||
+    !isDesktopVncPort(upstreamPort)
+  ) {
+    return {
+      ok: false,
+      status: 409,
+      code: "VNC_TARGET_DENIED",
+      message: "Desktop display target is unavailable.",
+    }
+  }
 
   return {
     ok: true,
