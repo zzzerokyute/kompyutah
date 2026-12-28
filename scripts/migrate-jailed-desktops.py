@@ -122,7 +122,11 @@ def sign(token: str, secret: str) -> str:
 
 
 def request(method: str, path: str, cookie: str | None = None, timeout: int = 60):
-    headers = {"origin": required("APP_ORIGIN"), "accept": "application/json"}
+    headers = {
+        "origin": required("APP_ORIGIN"),
+        "accept": "application/json",
+        "user-agent": "kompyutah-migrate/1",
+    }
     if cookie:
         headers["cookie"] = cookie
     req = urllib.request.Request(
@@ -299,14 +303,22 @@ def guest_hashes(sandbox_id: str, names: list[str]) -> dict[str, str]:
 
 
 def import_archive(sandbox_id: str, archive: Path) -> None:
+    user = required("JAILED_AGENT_USER")
+    staging_dir = Path(required("JAILED_MSB_HOME")) / "upgrades"
+    staging_dir.mkdir(parents=True, exist_ok=True)
+    staged = staging_dir / f"{sandbox_id}.tar.gz"
+    shutil.copy2(archive, staged)
+    os.chmod(staged, 0o600)
+    sh(["chown", f"{user}:{user}", str(staging_dir), str(staged)])
     msb(["exec", "-u", "root", sandbox_id, "--", "mkdir", "-p", "/run/kompyutah-import"])
     msb(
         [
             "copy",
-            str(archive),
+            str(staged),
             f"{sandbox_id}:/run/kompyutah-import/home.tar.gz",
         ]
     )
+    staged.unlink(missing_ok=True)
     msb(
         [
             "exec",
@@ -435,7 +447,14 @@ def migrate_one(row: dict, backup_dir: Path, legacy_home: Path) -> dict:
             write_state(backup_dir, desktop_id, state)
 
         hashes = state.get("hashes") or {}
-        sample = list(hashes)[:12]
+        preferred = [
+            name
+            for name in hashes
+            if name in {".Xresources", "resume-marker"}
+            or name.startswith("notes/")
+            or name.startswith("workspace/")
+        ]
+        sample = (preferred + [name for name in hashes if name not in preferred])[:12]
         observed = guest_hashes(sandbox_id, sample)
         mismatched = [
             name for name in sample if observed.get(name) != hashes.get(name)
