@@ -206,9 +206,78 @@ def collect_tree(root: Path) -> list[tuple[str, Path]]:
     return found
 
 
-def pack_legacy_home(upper: Path, archive: Path) -> dict[str, str]:
-    agent = dict(collect_tree(upper / "home" / "agent"))
-    root = dict(collect_tree(upper / "root"))
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def copy_disk(source: Path, dest: Path) -> str:
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    if dest.exists():
+        dest.unlink()
+    copied = subprocess.run(
+        ["cp", "--sparse=always", "--reflink=auto", str(source), str(dest)],
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+    if copied.returncode != 0:
+        detail = (copied.stderr or copied.stdout or "").lower()
+        if "illegal option" in detail or "unrecognized" in detail:
+            shutil.copy2(source, dest)
+        else:
+            raise RuntimeError(
+                f"cp failed for {source.name}: {(copied.stderr or copied.stdout or '').strip()}"
+            )
+    source_sha = sha256_file(source)
+    copy_sha = sha256_file(dest)
+    if source_sha != copy_sha:
+        dest.unlink(missing_ok=True)
+        raise RuntimeError(f"disk copy checksum mismatch for {source.name}")
+    os.chmod(dest, 0o600)
+    return source_sha
+
+
+def disk_needs_recovery(disk: Path) -> bool:
+    info = sh(["tune2fs", "-l", str(disk)])
+    return "needs_recovery" in info
+
+
+def recover_disk_copy(source: Path, backup_copy: Path, work_copy: Path) -> dict:
+    original_sha = sha256_file(source)
+    if backup_copy.exists():
+        if sha256_file(backup_copy) != original_sha:
+            raise RuntimeError(f"backup disk no longer matches {source.name}")
+    else:
+        copy_disk(source, backup_copy)
+    copy_disk(backup_copy, work_copy)
+    recovered = False
+    if disk_needs_recovery(work_copy):
+        result = subprocess.run(
+            ["e2fsck", "-fy", str(work_copy)],
+            text=True,
+            capture_output=True,
+            check=False,
+        )
+        if result.returncode not in (0, 1, 2):
+            detail = (result.stderr or result.stdout or "").strip()
+            raise RuntimeError(f"e2fsck failed on copy of {source.name}: {detail}")
+        recovered = True
+    if sha256_file(source) != original_sha:
+        raise RuntimeError(f"original disk changed during recovery of {source.name}")
+    return {
+        "originalSha256": original_sha,
+        "journalRecovered": recovered,
+        "workCopy": str(work_copy),
+    }
+
+
+def pack_home_trees(agent_root: Path, overlay_root: Path, archive: Path) -> dict[str, str]:
+    agent = dict(collect_tree(agent_root))
+    root = dict(collect_tree(overlay_root / "root"))
     hashes: dict[str, str] = {}
     archive.parent.mkdir(parents=True, exist_ok=True)
     with tarfile.open(archive, "w:gz") as tar:
@@ -225,13 +294,21 @@ def pack_legacy_home(upper: Path, archive: Path) -> dict[str, str]:
     return hashes
 
 
-def mount_upper(disk: Path, mountpoint: Path) -> None:
+def pack_legacy_home(upper: Path, archive: Path) -> dict[str, str]:
+    return pack_home_trees(upper / "home" / "agent", upper, archive)
+
+
+def mount_disk(disk: Path, mountpoint: Path) -> None:
     mountpoint.mkdir(parents=True, exist_ok=True)
     sh(["mount", "-o", "loop,ro", str(disk), str(mountpoint)])
 
 
 def umount(mountpoint: Path) -> None:
     sh(["umount", str(mountpoint)], check=False)
+
+
+def named_home_disk(legacy_home: Path, sandbox: str) -> Path:
+    return legacy_home / "volumes" / f"home-{sandbox}" / "disk.raw"
 
 
 def msb(args: list[str]) -> str:
@@ -351,7 +428,24 @@ def backup_desktop(row: dict, backup_dir: Path, legacy_home: Path) -> dict:
         archive = dest / "legacy-sandbox.tar"
         if not archive.exists():
             sh(["tar", "-C", str(source.parent), "-cf", str(archive), source.name])
-        return {"source": str(source), "backup": str(archive), "missing": False}
+        home_disk = named_home_disk(legacy_home, sandbox)
+        home_backup = dest / "legacy-home.disk.raw"
+        home_sha = None
+        if home_disk.exists():
+            if home_backup.exists():
+                home_sha = sha256_file(home_disk)
+                if sha256_file(home_backup) != home_sha:
+                    raise RuntimeError("named home backup no longer matches the live disk")
+            else:
+                home_sha = copy_disk(home_disk, home_backup)
+        return {
+            "source": str(source),
+            "backup": str(archive),
+            "homeDisk": str(home_disk) if home_disk.exists() else None,
+            "homeBackup": str(home_backup) if home_sha else None,
+            "homeSha256": home_sha,
+            "missing": False,
+        }
     return {"source": None, "backup": None, "missing": True}
 
 
@@ -402,6 +496,9 @@ def migrate_one(row: dict, backup_dir: Path, legacy_home: Path) -> dict:
     report = {"desktopId": desktop_id, "result": "fail"}
     session_id = None
     mountpoint = backup_dir / desktop_id / "mnt"
+    home_mount = backup_dir / desktop_id / "home-mnt"
+    work_upper = backup_dir / desktop_id / "upper.work.ext4"
+    work_home = backup_dir / desktop_id / "home.work.disk.raw"
     try:
         if next_phase(state.get("phase"), "backed-up"):
             backup = backup_desktop(row, backup_dir, legacy_home)
@@ -418,12 +515,43 @@ def migrate_one(row: dict, backup_dir: Path, legacy_home: Path) -> dict:
             if not disk.exists():
                 report["reason"] = "legacy upper disk missing"
                 return report
+            recovered = []
             try:
-                mount_upper(disk, mountpoint)
-                hashes = pack_legacy_home(mountpoint / "upper", archive)
+                upper_info = recover_disk_copy(
+                    disk,
+                    backup_dir / desktop_id / "legacy-upper.ext4",
+                    work_upper,
+                )
+                if upper_info["journalRecovered"]:
+                    recovered.append("upper")
+                mount_disk(work_upper, mountpoint)
+                home_disk = Path(state["homeDisk"]) if state.get("homeDisk") else None
+                if home_disk and home_disk.exists():
+                    home_info = recover_disk_copy(
+                        home_disk,
+                        backup_dir / desktop_id / "legacy-home.disk.raw",
+                        work_home,
+                    )
+                    if home_info["journalRecovered"]:
+                        recovered.append("home")
+                    mount_disk(work_home, home_mount)
+                    agent_root = home_mount
+                else:
+                    agent_root = mountpoint / "upper" / "home" / "agent"
+                hashes = pack_home_trees(agent_root, mountpoint / "upper", archive)
+                if home_disk and home_disk.exists():
+                    packed_agent = [
+                        name for name in hashes if not name.startswith("from-root/")
+                    ]
+                    if collect_tree(agent_root) and not packed_agent:
+                        raise RuntimeError("named home volume packed no files")
             finally:
+                umount(home_mount)
                 umount(mountpoint)
+                work_upper.unlink(missing_ok=True)
+                work_home.unlink(missing_ok=True)
             state["hashes"] = hashes
+            state["journalRecovered"] = recovered
             state["phase"] = "extracted"
             write_state(backup_dir, desktop_id, state)
 
@@ -480,6 +608,7 @@ def migrate_one(row: dict, backup_dir: Path, legacy_home: Path) -> dict:
                 "vnc": vnc_status,
                 "filesChecked": len(sample),
                 "sandboxId": sandbox_id,
+                "journalRecovered": state.get("journalRecovered") or [],
             }
         )
         return report
@@ -494,7 +623,10 @@ def migrate_one(row: dict, backup_dir: Path, legacy_home: Path) -> dict:
     finally:
         if session_id:
             drop_session(session_id)
+        umount(home_mount)
         umount(mountpoint)
+        work_upper.unlink(missing_ok=True)
+        work_home.unlink(missing_ok=True)
 
 
 def list_desktops() -> list[dict]:
