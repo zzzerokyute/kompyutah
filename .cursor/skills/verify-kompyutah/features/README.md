@@ -35,6 +35,6 @@ These are for `launch.sh` (Postgres and web only). The full stack (infra, host-a
 
 ## Nightly and prod
 
-Nightly is the Coolify devel environment on the Docker network `kompyutah-nightly`. Prod is the Coolify destination `kompyutah-prod`, on a private network, with no published VNC ports. Drive those from a shell on the host, reached by SSH over the tailnet, plus a signed-in test session. Do not record hostnames, addresses, tokens, or secrets.
+Resolve each environment from private deployment configuration. Keep display ports private. Never record hostnames, addresses, tokens or secrets in verification artifacts.
 
 The scheduler idle window is `DESKTOP_IDLE_MS` (default `1200000`). A nightly idle-pause drive sets that variable to `1000` on the scheduler only, then restarts the scheduler. Put it back to `1200000` when the drive ends. Host-agent must be `HOST_AGENT_RUNTIME=microsandbox`. New sandboxes bind VNC with `MICROSANDBOX_VNC_BIND` (nightly uses `0.0.0.0`). The stored name is `desktop.sandbox_id`. Resume reuses that disk when it is still on disk. A missing catalog entry and a missing disk log `DESKTOP_FRESH_DISK`.

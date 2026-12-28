@@ -21,6 +21,7 @@ function positiveNumber(raw: string | undefined, fallback: number): number {
 async function loadRuntime() {
   const { createMicrosandboxRuntime } = await import("@kompyutah/guest/runtime")
   return createMicrosandboxRuntime({
+    requireLinuxJail: process.platform === "linux",
     image: imageName(),
     memoryMib: positiveNumber(
       process.env.MICROSANDBOX_DESKTOP_MEMORY_MIB,

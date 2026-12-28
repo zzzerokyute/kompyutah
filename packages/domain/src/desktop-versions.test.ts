@@ -7,17 +7,17 @@ import {
   LEGACY_DESKTOP_VERSION,
 } from "./desktop-versions"
 
-test("latestDesktopRelease defaults to v2", () => {
+test("latestDesktopRelease defaults to v3", () => {
   const latest = latestDesktopRelease()
-  assert.equal(latest.version, "2")
-  assert.equal(latest.label, "v2")
+  assert.equal(latest.version, "3")
+  assert.equal(latest.label, "v3")
   assert.ok(latest.highlights.length > 0)
 })
 
 test("describeDesktopUpdate flags legacy v1 desktops as upgradable", () => {
   const update = describeDesktopUpdate(LEGACY_DESKTOP_VERSION)
   assert.equal(update.currentVersion, "1")
-  assert.equal(update.latestVersion, "2")
+  assert.equal(update.latestVersion, "3")
   assert.equal(update.available, true)
   assert.ok(update.highlights.length > 0)
 })
@@ -29,7 +29,7 @@ test("describeDesktopUpdate treats missing version as v1", () => {
 })
 
 test("describeDesktopUpdate returns unavailable when already on latest", () => {
-  const update = describeDesktopUpdate("2")
+  const update = describeDesktopUpdate("3")
   assert.equal(update.available, false)
 })
 

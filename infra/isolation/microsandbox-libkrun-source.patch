@@ -1,0 +1,101 @@
+diff --git a/Cargo.lock b/Cargo.lock
+index 53b539f..bc8a64c 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -4767,7 +4767,6 @@ dependencies = [
+ [[package]]
+ name = "msb_krun"
+ version = "0.1.46"
+-source = "git+https://github.com/superradcompany/libkrun?rev=77cad8a1b7d3c519fe12fd1e1e8dc6b2c5d383a3#77cad8a1b7d3c519fe12fd1e1e8dc6b2c5d383a3"
+ dependencies = [
+  "crossbeam-channel",
+  "kvm-bindings",
+@@ -4786,7 +4785,6 @@ dependencies = [
+ [[package]]
+ name = "msb_krun_arch"
+ version = "0.1.46"
+-source = "git+https://github.com/superradcompany/libkrun?rev=77cad8a1b7d3c519fe12fd1e1e8dc6b2c5d383a3#77cad8a1b7d3c519fe12fd1e1e8dc6b2c5d383a3"
+ dependencies = [
+  "kvm-bindings",
+  "kvm-ioctls",
+@@ -4800,12 +4798,10 @@ dependencies = [
+ [[package]]
+ name = "msb_krun_arch_gen"
+ version = "0.1.46"
+-source = "git+https://github.com/superradcompany/libkrun?rev=77cad8a1b7d3c519fe12fd1e1e8dc6b2c5d383a3#77cad8a1b7d3c519fe12fd1e1e8dc6b2c5d383a3"
+
+ [[package]]
+ name = "msb_krun_cpuid"
+ version = "0.1.46"
+-source = "git+https://github.com/superradcompany/libkrun?rev=77cad8a1b7d3c519fe12fd1e1e8dc6b2c5d383a3#77cad8a1b7d3c519fe12fd1e1e8dc6b2c5d383a3"
+ dependencies = [
+  "kvm-bindings",
+  "kvm-ioctls",
+@@ -4815,7 +4811,6 @@ dependencies = [
+ [[package]]
+ name = "msb_krun_devices"
+ version = "0.1.46"
+-source = "git+https://github.com/superradcompany/libkrun?rev=77cad8a1b7d3c519fe12fd1e1e8dc6b2c5d383a3#77cad8a1b7d3c519fe12fd1e1e8dc6b2c5d383a3"
+ dependencies = [
+  "bincode",
+  "bitflags 1.3.2",
+@@ -4845,7 +4840,6 @@ dependencies = [
+ [[package]]
+ name = "msb_krun_hvf"
+ version = "0.1.46"
+-source = "git+https://github.com/superradcompany/libkrun?rev=77cad8a1b7d3c519fe12fd1e1e8dc6b2c5d383a3#77cad8a1b7d3c519fe12fd1e1e8dc6b2c5d383a3"
+ dependencies = [
+  "crossbeam-channel",
+  "libloading 0.8.9",
+@@ -4857,7 +4851,6 @@ dependencies = [
+ [[package]]
+ name = "msb_krun_kernel"
+ version = "0.1.46"
+-source = "git+https://github.com/superradcompany/libkrun?rev=77cad8a1b7d3c519fe12fd1e1e8dc6b2c5d383a3#77cad8a1b7d3c519fe12fd1e1e8dc6b2c5d383a3"
+ dependencies = [
+  "msb-vm-memory",
+  "msb_krun_utils",
+@@ -4866,7 +4859,6 @@ dependencies = [
+ [[package]]
+ name = "msb_krun_polly"
+ version = "0.1.46"
+-source = "git+https://github.com/superradcompany/libkrun?rev=77cad8a1b7d3c519fe12fd1e1e8dc6b2c5d383a3#77cad8a1b7d3c519fe12fd1e1e8dc6b2c5d383a3"
+ dependencies = [
+  "libc",
+  "msb_krun_utils",
+@@ -4875,7 +4867,6 @@ dependencies = [
+ [[package]]
+ name = "msb_krun_smbios"
+ version = "0.1.46"
+-source = "git+https://github.com/superradcompany/libkrun?rev=77cad8a1b7d3c519fe12fd1e1e8dc6b2c5d383a3#77cad8a1b7d3c519fe12fd1e1e8dc6b2c5d383a3"
+ dependencies = [
+  "msb-vm-memory",
+ ]
+@@ -4883,7 +4874,6 @@ dependencies = [
+ [[package]]
+ name = "msb_krun_utils"
+ version = "0.1.46"
+-source = "git+https://github.com/superradcompany/libkrun?rev=77cad8a1b7d3c519fe12fd1e1e8dc6b2c5d383a3#77cad8a1b7d3c519fe12fd1e1e8dc6b2c5d383a3"
+ dependencies = [
+  "bitflags 1.3.2",
+  "crossbeam-channel",
+@@ -4898,7 +4888,6 @@ dependencies = [
+ [[package]]
+ name = "msb_krun_vmm"
+ version = "0.1.46"
+-source = "git+https://github.com/superradcompany/libkrun?rev=77cad8a1b7d3c519fe12fd1e1e8dc6b2c5d383a3#77cad8a1b7d3c519fe12fd1e1e8dc6b2c5d383a3"
+ dependencies = [
+  "bincode",
+  "bzip2",
+diff --git a/Cargo.toml b/Cargo.toml
+index 000ce4e..727ff42 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -236,5 +236,5 @@ russh-sftp = "2.3.0"
+ # Replace these patches with the maintainer's published native version before
+ # publishing dependent crates: workspace patches do not propagate to consumers.
+ [patch.crates-io]
+-msb_krun = { git = "https://github.com/superradcompany/libkrun", rev = "77cad8a1b7d3c519fe12fd1e1e8dc6b2c5d383a3" }
+-msb_krun_utils = { git = "https://github.com/superradcompany/libkrun", rev = "77cad8a1b7d3c519fe12fd1e1e8dc6b2c5d383a3" }
++msb_krun = { path = "../libkrun/src/krun" }
++msb_krun_utils = { path = "../libkrun/src/utils" }

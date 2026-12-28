@@ -35,6 +35,12 @@ export const DESKTOP_IMAGE_RELEASES: readonly DesktopImageRelease[] = [
       "Persistent home volume for lossless future updates",
     ],
   },
+  {
+    version: "3",
+    label: "v3",
+    summary: "Desktop maintenance runs with limited privileges.",
+    highlights: ["Only startup and home import can request elevation"],
+  },
 ]
 
 export function latestDesktopRelease(

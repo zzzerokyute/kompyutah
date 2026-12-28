@@ -1,6 +1,6 @@
 import { createServer } from "node:net"
 
-import { microsandboxVncPort } from "@kompyutah/desktop"
+import { isDesktopVncPort, microsandboxVncPort } from "@kompyutah/desktop"
 
 import { DesktopRuntimeError } from "./types"
 
@@ -96,12 +96,13 @@ export async function planVncPublish(input: {
 }): Promise<{ port: number; bind: string; rebind: boolean }> {
   const held = new Set(input.heldByOthers)
   const stored = input.storedPort
-  const shared = stored !== null && held.has(stored)
+  const unavailable =
+    stored !== null && (!isDesktopVncPort(stored) || held.has(stored))
   const bindMismatch = input.storedBind !== input.configuredBind
-  if (stored !== null && !shared && !input.portBusy && !bindMismatch) {
+  if (stored !== null && !unavailable && !input.portBusy && !bindMismatch) {
     return { port: stored, bind: input.configuredBind, rebind: false }
   }
-  if (stored !== null && !shared && !input.portBusy) {
+  if (stored !== null && !unavailable && !input.portBusy) {
     return { port: stored, bind: input.configuredBind, rebind: true }
   }
   const used = [...held]
@@ -211,7 +212,7 @@ export async function allocateMicrosandboxVncPort(input: {
     if (typeof port === "number") used.add(port)
   }
   for (let port = VNC_PORT_MIN; port <= VNC_PORT_MAX; port += 1) {
-    if (used.has(port)) continue
+    if (!isDesktopVncPort(port) || used.has(port)) continue
     if (await input.probe(port)) return port
   }
   throw new DesktopRuntimeError(

@@ -1,4 +1,11 @@
-import { posix } from "node:path"
+import {
+  jailArgs,
+  jailCli,
+  inspectJail,
+  jailedSnapshotSelector,
+  type JailedSnapshotRestore,
+  requireJailStorage,
+} from "./jail"
 
 import {
   ExecFailedError,
@@ -55,13 +62,7 @@ const ROOT_DISK_MIB = 8192
 const HOME_DIR = "/home/agent"
 const HOME_ARCHIVE_TIMEOUT_MS = 600_000
 const DESKTOP_ENTRY = "/usr/local/bin/start-desktop.sh"
-// The v1 image ran the desktop as root, so a disk from it holds files in /tmp that agent cannot replace.
-const START_DESKTOP = [
-  'if [ "$(id -u)" -ne 0 ]; then',
-  '  sudo -n chown -R "$(id -u):$(id -g)" /tmp/runtime-agent /tmp/*.log 2>/dev/null || true',
-  "fi",
-  `exec bash ${DESKTOP_ENTRY}`,
-].join("\n")
+const START_DESKTOP = `exec bash ${DESKTOP_ENTRY}`
 const NOT_CONFIGURED = {
   status: 503 as const,
   code: "MSB_NOT_CONFIGURED",
@@ -70,6 +71,7 @@ const NOT_CONFIGURED = {
 }
 
 export type MicrosandboxDesktopConfig = {
+  requireLinuxJail?: boolean
   image: string
   memoryMib: number
   cpus: number
@@ -142,24 +144,24 @@ async function outputOf(
   }
 }
 
-async function giveToDesktopUser(
-  sandbox: Sandbox,
-  path: string
-): Promise<void> {
-  const full = posix.resolve("/", path)
-  const owner = full.startsWith(`${HOME_DIR}/`)
-    ? "agent:agent"
-    : `--reference=${posix.dirname(full)}`
-  const output = await sandbox.execWith("chown", (builder) =>
-    builder.user("root").args([owner, "--", full]).timeoutMilliseconds(10_000)
-  )
-  if (output.code !== 0) {
-    throw new DesktopRuntimeError(
-      output.stderr() || `Could not set the owner of ${path}`,
-      502,
-      "MSB_WRITE_FAILED"
-    )
-  }
+// The SDK filesystem operates outside the workload user. Keep caller-selected
+// paths under the guest kernel's agent permissions, including symlink targets.
+async function desktopFile(sandbox: Sandbox, path: string, content?: string) {
+  const result = await sandbox.execWith("/usr/bin/python3", (builder) => {
+    const script =
+      content === undefined
+        ? "import sys;sys.stdout.buffer.write(open(sys.argv[1], 'rb').read())"
+        : "import sys;open(sys.argv[1], 'wb').write(sys.stdin.buffer.read())"
+    const command = builder
+      .user("agent")
+      .args(["-I", "-c", script, path])
+      .timeoutMilliseconds(30000)
+    return content === undefined
+      ? command
+      : command.stdinBytes(Buffer.from(content))
+  })
+  if (result.code !== 0) throw new Error("Desktop file operation failed")
+  return result.stdout()
 }
 
 async function vncIsUp(sandbox: Sandbox): Promise<boolean> {
@@ -203,13 +205,17 @@ function homeMount(config: unknown): string | null {
   return mounts?.find((mount) => mount.guest === HOME_DIR)?.name ?? null
 }
 
-async function checkpointNeedsHome(snapshotId: string): Promise<boolean> {
-  const manifest = await (await Checkpoint.get(snapshotId)).manifest()
+async function openCheckpoint(snapshotId: string) {
+  const checkpoint = await Checkpoint.get(snapshotId)
+  const manifest = await checkpoint.manifest()
   const extensions = manifest.extensions as
     | Record<string, { guest_paths?: string[] }>
     | undefined
   const mounts = extensions?.["microsandbox.external-mounts"]?.guest_paths
-  return mounts?.includes(HOME_DIR) ?? false
+  return {
+    needsHome: mounts?.includes(HOME_DIR) ?? false,
+    meta: checkpoint,
+  }
 }
 
 async function openSandbox(name: string): Promise<Sandbox | null> {
@@ -306,6 +312,7 @@ async function restartCrashed(
 
 async function runningSandbox(
   name: string,
+  verify?: () => Promise<void>,
   onStartError?: (error: unknown) => void | Promise<void>
 ): Promise<Sandbox> {
   let sandbox = await openSandbox(name)
@@ -333,6 +340,7 @@ async function runningSandbox(
     if (onStartError) await onStartError(error)
     throw error
   }
+  await verify?.()
   await ensureDesktop(sandbox)
   return sandbox
 }
@@ -341,6 +349,21 @@ export function createMicrosandboxRuntime(
   config: MicrosandboxDesktopConfig
 ): DesktopRuntime {
   const image = config.image.trim()
+  const jailed =
+    config.requireLinuxJail ||
+    (process.platform === "linux" && process.env.NODE_ENV === "production")
+  if (jailed) requireJailStorage()
+  async function launch(
+    name: string,
+    port: number,
+    home: string | null,
+    source: { image: string } | { snapshot: JailedSnapshotRestore }
+  ) {
+    requireJailStorage()
+    if ((await jailCli(["--version"])) !== "msb 0.9.0-rc.2")
+      throw new Error("Microsandbox CLI version mismatch")
+    await jailCli(jailArgs(config, name, port, home, source))
+  }
 
   function raiseIfPortTaken(
     desktopId: string,
@@ -424,6 +447,7 @@ export function createMicrosandboxRuntime(
     fallback?: number
   ): Promise<Sandbox> {
     const existing = await openSandbox(name)
+    if (jailed) await inspectJail(name, config, false)
     if (existing) {
       const status = await settledStatus(existing)
       if (
@@ -434,9 +458,13 @@ export function createMicrosandboxRuntime(
         await alignVncPublish(name, desktopId)
       }
     }
-    return runningSandbox(name, async (error) => {
-      raiseIfPortTaken(desktopId, name, await portFor(name, fallback), error)
-    })
+    return runningSandbox(
+      name,
+      jailed ? () => inspectJail(name, config, true) : undefined,
+      async (error) => {
+        raiseIfPortTaken(desktopId, name, await portFor(name, fallback), error)
+      }
+    )
   }
 
   async function allocatePort(): Promise<number> {
@@ -494,6 +522,11 @@ export function createMicrosandboxRuntime(
     const port = await allocatePort()
     const volName = withHome ? await homeVolume(desktopId) : null
     try {
+      if (jailed) {
+        await launch(name, port, volName, { image })
+        await startNamed(name, desktopId, port)
+        return
+      }
       const builder = Sandbox.builder(name)
         .image(image)
         .cpus(config.cpus)
@@ -619,7 +652,11 @@ export function createMicrosandboxRuntime(
       const priorDisk = await activeDiskLayout().readState(name)
       const stopped: string[] = []
       try {
-        const volName = (await checkpointNeedsHome(input.snapshotId))
+        const checkpoint = await openCheckpoint(input.snapshotId)
+        const selector = jailed
+          ? jailedSnapshotSelector(input.snapshotId, checkpoint.meta)
+          : null
+        const volName = checkpoint.needsHome
           ? await homeVolume(input.userId)
           : null
         // microsandbox attaches a disk volume to one running sandbox at a time.
@@ -628,22 +665,24 @@ export function createMicrosandboxRuntime(
           const sandbox = await openSandbox(holder)
           if (sandbox) await stopBounded(sandbox)
         }
-        await bindRestoredSandbox({
-          snapshotId: input.snapshotId,
-          name,
-          bind: config.vncBind,
-          port,
-          cpus: config.cpus,
-          memoryMib: config.memoryMib,
-          open: (snapshotId) => {
-            const builder = new RestoreBuilder(snapshotId)
-              .cpus(config.cpus)
-              .memory(config.memoryMib)
-            return volName
-              ? builder.volume(HOME_DIR, (mount) => mount.named(volName))
-              : builder
-          },
-        })
+        if (selector) await launch(name, port, volName, { snapshot: selector })
+        else
+          await bindRestoredSandbox({
+            snapshotId: input.snapshotId,
+            name,
+            bind: config.vncBind,
+            port,
+            cpus: config.cpus,
+            memoryMib: config.memoryMib,
+            open: (snapshotId) => {
+              const builder = new RestoreBuilder(snapshotId)
+                .cpus(config.cpus)
+                .memory(config.memoryMib)
+              return volName
+                ? builder.volume(HOME_DIR, (mount) => mount.named(volName))
+                : builder
+            },
+          })
         await startNamed(name, input.userId, port)
         return { sandboxId: name, vncPort: port }
       } catch (error) {
@@ -697,6 +736,7 @@ export function createMicrosandboxRuntime(
         if (!sandbox) return null
         const status = observeStatus(await sandbox.status())
         if (status === "running") {
+          if (jailed) await inspectJail(sandboxId, config, true)
           await ensureDesktop(sandbox)
           return { sandboxId, state: "running" }
         }
@@ -796,7 +836,9 @@ export function createMicrosandboxRuntime(
           bootNew: () => bootNew(sandboxId, desktopId),
           extract: async (path) => {
             const upgraded = await startNamed(sandboxId, desktopId)
-            await upgraded.fs().copyFromHost(path, GUEST_HOME_ARCHIVE)
+            await upgraded
+              .fs()
+              .copyFromHost(path, "/run/kompyutah-import/home.tar.gz")
             return outputOf(
               upgraded,
               extractHomeScript({ keepExisting: hadVolume }),
@@ -869,7 +911,7 @@ export function createMicrosandboxRuntime(
     async readFile(sandboxId, path, desktopId = "") {
       try {
         const sandbox = await startNamed(sandboxId, desktopId)
-        return await sandbox.fs().readToString(path)
+        return await desktopFile(sandbox, path)
       } catch (error) {
         fail(error, "MSB_READ_FAILED")
       }
@@ -877,10 +919,7 @@ export function createMicrosandboxRuntime(
     async writeFile(sandboxId, path, content, desktopId = "") {
       try {
         const sandbox = await startNamed(sandboxId, desktopId)
-        const files = sandbox.fs()
-        const existed = await files.exists(path)
-        await files.write(path, content)
-        if (!existed) await giveToDesktopUser(sandbox, path)
+        await desktopFile(sandbox, path, content)
       } catch (error) {
         fail(error, "MSB_WRITE_FAILED")
       }

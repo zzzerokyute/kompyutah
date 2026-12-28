@@ -8,3 +8,13 @@ export function microsandboxVncPort(name: string): number {
   }
   return PORT_BASE + (hash % PORT_SPAN)
 }
+
+// Reserve this port across all environments to avoid listener conflicts.
+export function isDesktopVncPort(port: number): boolean {
+  return (
+    Number.isInteger(port) &&
+    port >= PORT_BASE &&
+    port < PORT_BASE + PORT_SPAN &&
+    port !== 20241
+  )
+}

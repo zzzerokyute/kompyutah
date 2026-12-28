@@ -60,9 +60,9 @@ An existing desktop does not pick up a newly loaded image. Create uses `pullPoli
 
 Run `.github/workflows/desktop-image.yml` from the Actions tab, or push a change under `infra/e2b/desktop-template/` to `devel`. The workflow runs only on a repository-scoped self-hosted runner labeled `kompyutah-host`.
 
-That runner is a container on the deploy host. The host Docker socket is mounted, so `docker` commands use the host daemon. Mounting the host Docker socket gives root-equivalent access to the host.
+That runner is a host service on the deploy machine. It uses the host Docker daemon to build the image.
 
-The job builds the `microsandbox` target of `infra/e2b/desktop-template/e2b.Dockerfile`. `docker save` writes that image to a tar. `msb image load` runs inside the nightly app container. The container name filter is the Actions variable `NIGHTLY_APP_CONTAINER_FILTER`. When that variable is empty, the filter is `g57crpqxgmnmwbr4qgwpkpu0`.
+The job builds the `microsandbox` target of `infra/e2b/desktop-template/e2b.Dockerfile`. `docker save` writes that image to a tar. `msb image load` then runs as the native nightly agent user against that user's `MSB_HOME`. Set the Actions variables `NIGHTLY_AGENT_USER`, `NIGHTLY_MSB_HOME`, and `NIGHTLY_MSB_PATH` privately.
 
 `msb image load` updates the image cache. Existing desktop microVMs keep their old disk. Recreate those desktops after a new image loads.
 

@@ -7,7 +7,6 @@ on:
       - devel
     paths:
       - infra/e2b/desktop-template/**
-      - .github/workflows/desktop-image.yml
 
 concurrency:
   group: desktop-image-${{ github.ref }}
@@ -24,9 +23,11 @@ jobs:
   load:
     runs-on: [self-hosted, kompyutah-host]
     env:
-      IMAGE: kompyutah-desktop:local
-      TAR_NAME: kompyutah-desktop.tar
-      FILTER: ${{ vars.NIGHTLY_APP_CONTAINER_FILTER || 'uxz9nzvmd1aswuca3xpxgfg6' }}
+      IMAGE: kompyutah-desktop:nightly-${{ github.sha }}
+      TAR_NAME: kompyutah-nightly-${{ github.run_id }}.tar
+      AGENT_USER: ${{ vars.NIGHTLY_AGENT_USER }}
+      MSB_HOME: ${{ vars.NIGHTLY_MSB_HOME }}
+      MSB_PATH: ${{ vars.NIGHTLY_MSB_PATH }}
     steps:
       - uses: actions/checkout@v4
 
@@ -39,51 +40,56 @@ jobs:
             infra/e2b/desktop-template
 
       - name: Save image tar
-        run: docker save "$IMAGE" -o "$RUNNER_TEMP/$TAR_NAME"
-
-      - name: Find nightly app container
         run: |
-          names="$(docker ps --filter "name=${FILTER}" --format '{{.Names}}')"
-          name="${names%%$'\n'*}"
-          if [ -z "$name" ]; then
-            echo "No running container matched name filter '${FILTER}'." >&2
-            echo "Set the Actions variable NIGHTLY_APP_CONTAINER_FILTER to the nightly app container name." >&2
+          docker save "$IMAGE" -o "$RUNNER_TEMP/$TAR_NAME"
+          chmod 0644 "$RUNNER_TEMP/$TAR_NAME"
+
+      - name: Check native nightly agent settings
+        run: |
+          [[ "$AGENT_USER" =~ ^[a-z_][a-z0-9_-]*$ ]] || {
+            echo "Configure the nightly agent user." >&2
             exit 1
-          fi
-          printf '%s\n' "$name" > "$RUNNER_TEMP/nightly-container"
+          }
+          [[ "$MSB_HOME" =~ ^/[A-Za-z0-9._/-]+$ && "$MSB_PATH" =~ ^/[A-Za-z0-9._/-]+$ ]] || {
+            echo "Configure the nightly runtime home and binary." >&2
+            exit 1
+          }
+          test -x "$MSB_PATH"
+          test -d "$MSB_HOME"
 
-      - name: Load image into the nightly container
+      - name: Load image into the native nightly runtime
         run: |
-          container="$(cat "$RUNNER_TEMP/nightly-container")"
-          docker cp "$RUNNER_TEMP/$TAR_NAME" "${container}:/tmp/${TAR_NAME}"
-          docker exec "$container" \
-            /repo/node_modules/.pnpm/node_modules/.bin/msb image load \
-            -i "/tmp/${TAR_NAME}" \
-            -t "$IMAGE"
-          docker exec "$container" rm -f "/tmp/${TAR_NAME}"
+          docker run --rm --privileged \
+            -v /:/host \
+            -v "$RUNNER_TEMP/$TAR_NAME:/host/tmp/kompyutah-nightly-image.tar:ro" \
+            -e AGENT_USER \
+            -e MSB_HOME \
+            -e MSB_PATH \
+            alpine:3.21 \
+            chroot /host /bin/bash -lc '
+              set -euo pipefail
+              runuser -u "$AGENT_USER" -- env \
+                HOME="$(getent passwd "$AGENT_USER" | cut -d: -f6)" \
+                MSB_HOME="$MSB_HOME" \
+                "$MSB_PATH" image load -i /tmp/kompyutah-nightly-image.tar -t kompyutah-desktop:local
+            '
 
       - name: List loaded images
         run: |
-          container="$(cat "$RUNNER_TEMP/nightly-container")"
-          docker exec "$container" /repo/node_modules/.pnpm/node_modules/.bin/msb image ls
-
-      - name: Remove the tar inside the container
-        if: always()
-        run: |
-          record="$RUNNER_TEMP/nightly-container"
-          if [ ! -f "$record" ]; then
-            exit 0
-          fi
-          container="$(cat "$record")"
-          if [ -z "$container" ]; then
-            exit 0
-          fi
-          docker exec "$container" rm -f "/tmp/${TAR_NAME}"
+          docker run --rm --privileged \
+            -v /:/host \
+            -e AGENT_USER \
+            -e MSB_HOME \
+            -e MSB_PATH \
+            alpine:3.21 \
+            chroot /host /bin/bash -lc '
+              set -euo pipefail
+              runuser -u "$AGENT_USER" -- env \
+                HOME="$(getent passwd "$AGENT_USER" | cut -d: -f6)" \
+                MSB_HOME="$MSB_HOME" \
+                "$MSB_PATH" image ls
+            '
 
       - name: Remove the tar on the runner
         if: always()
         run: rm -f "$RUNNER_TEMP/$TAR_NAME"
-
-      - name: Prune dangling images
-        if: always()
-        run: docker image prune -f
