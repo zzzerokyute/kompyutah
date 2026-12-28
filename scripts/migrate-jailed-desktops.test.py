@@ -80,6 +80,18 @@ class MigrationHelpersTest(unittest.TestCase):
             self.assertIn("notes/todo.txt", names)
             self.assertNotIn(".cache/skip", names)
 
+    def test_verify_sample_skips_live_chromium_databases(self):
+        hashes = {
+            ".config/chromium/Default/Account Web Data": "a",
+            ".config/google-chrome/Crash Reports/settings.dat": "b",
+            "notes/todo.txt": "c",
+            "workspace/readme.md": "d",
+        }
+        self.assertEqual(
+            mod.verify_sample(hashes),
+            ["notes/todo.txt", "workspace/readme.md"],
+        )
+
     def test_web_auth_secret_prefers_vault_when_configured(self):
         original_env = mod.web_container_env
         original_vault = mod.vault_secret_map

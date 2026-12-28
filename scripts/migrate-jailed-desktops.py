@@ -202,6 +202,37 @@ def write_state(backup_dir: Path, desktop_id: str, state: dict) -> None:
     tmp.replace(path)
 
 
+def volatile_home_file(name: str) -> bool:
+    live_prefixes = (
+        ".config/chromium/",
+        ".config/google-chrome/",
+        ".config/BraveSoftware/",
+        ".mozilla/",
+    )
+    if name.startswith(live_prefixes):
+        return True
+    return name.endswith(("-journal", "-wal", "-shm"))
+
+
+def verify_sample(hashes: dict[str, str]) -> list[str]:
+    preferred = [
+        name
+        for name in hashes
+        if name in {".Xresources", "resume-marker"}
+        or name.startswith("notes/")
+        or name.startswith("workspace/")
+    ]
+    stable = [
+        name
+        for name in hashes
+        if name not in preferred and not volatile_home_file(name)
+    ]
+    sample = (preferred + stable)[:12]
+    if sample:
+        return sample
+    return list(hashes)[:12]
+
+
 def next_phase(current: str | None, target: str) -> bool:
     if current == "verified":
         return False
@@ -619,14 +650,7 @@ def migrate_one(row: dict, backup_dir: Path, legacy_home: Path) -> dict:
             write_state(backup_dir, desktop_id, state)
 
         hashes = state.get("hashes") or {}
-        preferred = [
-            name
-            for name in hashes
-            if name in {".Xresources", "resume-marker"}
-            or name.startswith("notes/")
-            or name.startswith("workspace/")
-        ]
-        sample = (preferred + [name for name in hashes if name not in preferred])[:12]
+        sample = verify_sample(hashes)
         observed = guest_hashes(sandbox_id, sample)
         mismatched = [
             name for name in sample if observed.get(name) != hashes.get(name)
