@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Nightly release checks**:
+  - **Reason**: Pull requests into devel had no automated checks and the image workflow pruned unrelated Docker images on the shared host.
+  - **Progress**: Run type checking and tests on a hosted runner. Scope image tags, temporary files and container selection to nightly and remove global pruning.
+
+
 - **Production storage and private display plan**:
   - **Reason**: The owner approved a 250 GiB aggregate pool. The shared production bridge has 12 endpoints and cloudflared already listens on wildcard TCP 20241.
   - **Progress**: Added local host-agent settings, storage boundary tests, a two-bridge relay configuration and scoped firewall and rollback instructions. Allocation, rebind and proxy authorization exclude 20241. Production is unchanged.
