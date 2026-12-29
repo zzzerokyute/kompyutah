@@ -418,17 +418,44 @@ def newer_run_exists(connection: sqlite3.Connection, sandbox_id: int, run_id: in
     return row is not None
 
 
-def load_records(db_path: Path) -> list[tuple[int, bytes, int | None, str | None]]:
+def optional_int(value: object, label: str) -> int | None:
+    if value is None:
+        return None
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise RecoveryError(f"{label} is malformed")
+    return value
+
+
+def required_int(value: object, label: str) -> int:
+    parsed = optional_int(value, label)
+    if parsed is None or parsed <= 0:
+        raise RecoveryError(f"{label} is missing")
+    return parsed
+
+
+def as_blob(value: object) -> bytes | None:
+    if value is None:
+        return None
+    if isinstance(value, memoryview):
+        return value.tobytes()
+    if isinstance(value, bytes):
+        return value
+    raise RecoveryError("runtime record is not a blob")
+
+
+def load_records(db_path: Path) -> list[sqlite3.Row]:
     uri = db_path.resolve().as_uri() + "?mode=ro"
     connection = sqlite3.connect(uri, uri=True)
     try:
         connection.row_factory = sqlite3.Row
         rows = connection.execute(
             """
-            SELECT sr.run_id, sr.process_identity, r.sandbox_id, r.status
+            SELECT sr.id, sr.run_id, sr.process_identity, sr.terminal_at,
+                   r.sandbox_id, r.status
             FROM supervisor_run sr
             LEFT JOIN run r ON r.id = sr.run_id
-            WHERE substr(sr.process_identity, 1, 8) = ?
+            WHERE sr.process_identity IS NOT NULL
+              AND substr(sr.process_identity, 1, 8) = ?
             LIMIT ?
             """,
             (RECORD_MAGIC, MAX_HOST_RUNS + 1),
@@ -437,13 +464,7 @@ def load_records(db_path: Path) -> list[tuple[int, bytes, int | None, str | None
         connection.close()
     if len(rows) > MAX_HOST_RUNS:
         raise RecoveryError("supervised host run capacity exceeded")
-    loaded = []
-    for row in rows:
-        blob = row["process_identity"]
-        if blob is None:
-            continue
-        loaded.append((int(row["run_id"]), bytes(blob), row["sandbox_id"], row["status"]))
-    return loaded
+    return rows
 
 
 def ensure_quarantine(home: Path, boot_id: str, run_id: int) -> Path:
@@ -541,21 +562,38 @@ def recover(
     records = load_records(db_path)
     connection = sqlite3.connect(db_path.resolve().as_uri() + "?mode=ro", uri=True)
     try:
-        for run_id, blob, sandbox_id, _status in records:
+        for row in records:
             summary["runs"] += 1
+            label = "unknown"
             try:
+                optional_int(row["id"], "supervisor row id")
+                sql_run_id = optional_int(row["run_id"], "run id")
+                sandbox_id = optional_int(row["sandbox_id"], "sandbox id")
+                status = row["status"]
+                if status is not None and not isinstance(status, str):
+                    raise RecoveryError("run status is malformed")
+                blob = as_blob(row["process_identity"])
+                if blob is None:
+                    summary["skipped"] += 1
+                    continue
                 record = decode_record(blob)
-                if int(record.get("run_id", 0)) != run_id:
+                run_id = required_int(record.get("run_id"), "record run id")
+                label = str(run_id)
+                if sql_run_id is not None and sql_run_id != run_id:
                     raise RecoveryError("record run identity changed")
+                if sql_run_id is None and row["terminal_at"] is None:
+                    raise RecoveryError("detached history is missing a terminal marker")
+                if sql_run_id is not None and sandbox_id is None:
+                    raise RecoveryError("attached run is missing its catalog row")
                 if not previous_boot(record, boot_id):
                     summary["skipped"] += 1
                     continue
-                recorded_sandbox = record.get("sandbox_id")
+                recorded_sandbox = required_int(
+                    record.get("sandbox_id"), "record sandbox id"
+                )
                 if sandbox_id is not None and recorded_sandbox != sandbox_id:
                     raise RecoveryError("record sandbox identity changed")
-                if isinstance(recorded_sandbox, int) and newer_run_exists(
-                    connection, recorded_sandbox, run_id
-                ):
+                if newer_run_exists(connection, recorded_sandbox, run_id):
                     summary["skipped"] += 1
                     continue
                 artifacts = collect_artifacts(home, record, live)
@@ -582,10 +620,11 @@ def recover(
                 if str(error) == "interrupted":
                     raise
                 summary["blocked"] += 1
-                log(f"left run {run_id} unchanged: {error}")
-            except OSError as error:
+                log(f"left run {label} unchanged: {error}")
+            except (OSError, TypeError, ValueError, sqlite3.Error) as error:
                 summary["blocked"] += 1
-                log(f"left run {run_id} unchanged: {error.strerror or 'os error'}")
+                detail = getattr(error, "strerror", None) or error.__class__.__name__
+                log(f"left run {label} unchanged: {detail}")
     finally:
         connection.close()
     return summary

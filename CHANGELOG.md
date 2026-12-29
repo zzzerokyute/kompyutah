@@ -65,6 +65,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Detached runtime history during boot recovery**:
+  - **Reason**: Real Microsandbox databases keep detached history rows whose `supervisor_run.run_id` is null. The boot recovery helper converted that column with `int()`, raised `TypeError`, and skipped recovery for every desktop.
+  - **Progress**: Done. The helper now reads the real `run` and `supervisor_run` schema, treats a null or detached row as a single-row skip or recovery, and continues with the remaining runs. Unparseable rows stay untouched. Test fixtures use the real schema, including a regression for a null `run_id`.
+
 - **Desktop recovery after a host reboot**:
   - **Reason**: After a host reboot, a loop-mounted runtime pool can return on a different loop device. Microsandbox then refuses to clean previous-boot sockets and empty jail staging directories, and a desktop that was running stays stuck.
   - **Progress**: Done. The supervisor launcher now runs a pre-start helper that quarantines only validated previous-boot runtime leftovers when the saved device number changed. Disks, volumes, and the runtime database stay untouched. A helper failure is logged and does not block supervisor start. The owner can start the recovered desktop on its existing disk. Application status mapping is unchanged.

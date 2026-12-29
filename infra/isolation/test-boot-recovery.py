@@ -63,20 +63,90 @@ class Fixture:
         connection = sqlite3.connect(self.db)
         connection.executescript(
             """
-            CREATE TABLE run (
-              id INTEGER PRIMARY KEY,
-              sandbox_id INTEGER NOT NULL,
-              status TEXT NOT NULL
+            CREATE TABLE "run" (
+              "id" integer NOT NULL PRIMARY KEY AUTOINCREMENT,
+              "sandbox_id" integer NOT NULL,
+              "pid" integer,
+              "status" text NOT NULL,
+              "exit_code" integer,
+              "exit_signal" integer,
+              "termination_reason" text,
+              "termination_detail" text,
+              "signals_sent" text,
+              "started_at" datetime_text,
+              "terminated_at" datetime_text,
+              FOREIGN KEY ("sandbox_id") REFERENCES "sandbox" ("id") ON DELETE CASCADE
             );
             CREATE TABLE supervisor_run (
-              run_id INTEGER PRIMARY KEY,
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              run_id INTEGER UNIQUE REFERENCES run(id) ON DELETE CASCADE,
+              sandbox_lineage_id BLOB NOT NULL,
+              control_mode TEXT NOT NULL CHECK (control_mode IN ('direct', 'supervised')),
+              runtime_boot_id BLOB NOT NULL UNIQUE,
+              launch_attempt_id BLOB UNIQUE,
+              observed_lifecycle TEXT NOT NULL,
+              active_config_generation BIGINT,
+              runtime_revision BIGINT,
+              ownership_epoch BIGINT,
+              last_control_event_revision BIGINT,
               process_identity BLOB,
-              terminal_at TEXT
+              agent_endpoint TEXT NOT NULL,
+              launch_plan_digest BLOB,
+              jail_plan_digest BLOB,
+              runtime_bundle_digest BLOB,
+              created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+              activated_at DATETIME,
+              terminal_at DATETIME,
+              terminal_disposition TEXT,
+              jail_limits_applied BLOB,
+              jail_binding_names TEXT,
+              jail_binding_generation INTEGER NOT NULL DEFAULT 0
             );
             """
         )
         connection.commit()
         connection.close()
+
+    def insert_catalog_run(
+        self,
+        connection: sqlite3.Connection,
+        run_id: int,
+        sandbox_id: int,
+        status: str,
+    ) -> None:
+        connection.execute(
+            "INSERT INTO run (id, sandbox_id, status) VALUES (?, ?, ?)",
+            (run_id, sandbox_id, status),
+        )
+
+    def insert_supervisor_run(
+        self,
+        connection: sqlite3.Connection,
+        *,
+        run_id: int | None,
+        record: dict | bytes,
+        runtime_boot: bytes,
+        agent_endpoint: str,
+        terminal: bool,
+    ) -> None:
+        blob = record if isinstance(record, bytes) else encode_record(record)
+        connection.execute(
+            """
+            INSERT INTO supervisor_run (
+              run_id, sandbox_lineage_id, control_mode, runtime_boot_id,
+              observed_lifecycle, process_identity, agent_endpoint, terminal_at
+            ) VALUES (?, ?, 'supervised', ?, ?, ?, ?, ?)
+            """,
+            (
+                run_id,
+                bytes([1] * 16),
+                runtime_boot,
+                "terminated" if terminal else "running",
+                blob,
+                agent_endpoint,
+                "2026-01-01 00:00:00" if terminal else None,
+            ),
+        )
 
     def socket_dir(self) -> Path:
         digest = hashlib.sha256(SANDBOX.encode()).hexdigest()[:24]
@@ -165,19 +235,17 @@ class Fixture:
         if extra_record:
             record.update(extra_record)
         connection = sqlite3.connect(self.db)
-        connection.execute(
-            "INSERT INTO run (id, sandbox_id, status) VALUES (?, ?, ?)",
-            (run_id, sandbox_id, status),
-        )
-        connection.execute(
-            "INSERT INTO supervisor_run (run_id, process_identity, terminal_at) VALUES (?, ?, ?)",
-            (run_id, encode_record(record), None if status == "Running" else "done"),
+        self.insert_catalog_run(connection, run_id, sandbox_id, status)
+        self.insert_supervisor_run(
+            connection,
+            run_id=run_id,
+            record=record,
+            runtime_boot=RUNTIME_BOOT,
+            agent_endpoint=str(self.socket_dir() / "agent.sock"),
+            terminal=status != "Running",
         )
         if newer_run:
-            connection.execute(
-                "INSERT INTO run (id, sandbox_id, status) VALUES (?, ?, ?)",
-                (run_id + 1, sandbox_id, "Running"),
-            )
+            self.insert_catalog_run(connection, run_id + 1, sandbox_id, "Running")
         connection.commit()
         connection.close()
         return record
@@ -371,12 +439,14 @@ class BootRecoveryTests(unittest.TestCase):
 
     def test_unknown_record_magic_is_ignored(self) -> None:
         connection = sqlite3.connect(self.fx.db)
-        connection.execute(
-            "INSERT INTO run (id, sandbox_id, status) VALUES (1, 7, 'Running')"
-        )
-        connection.execute(
-            "INSERT INTO supervisor_run (run_id, process_identity) VALUES (1, ?)",
-            (b"XXXXXXXX{}",),
+        self.fx.insert_catalog_run(connection, 1, 7, "Running")
+        self.fx.insert_supervisor_run(
+            connection,
+            run_id=1,
+            record=b"XXXXXXXX{}",
+            runtime_boot=RUNTIME_BOOT,
+            agent_endpoint=str(self.fx.socket_dir() / "agent.sock"),
+            terminal=False,
         )
         connection.commit()
         connection.close()
@@ -458,12 +528,14 @@ class BootRecoveryTests(unittest.TestCase):
             },
         }
         connection = sqlite3.connect(self.fx.db)
-        connection.execute(
-            "INSERT INTO run (id, sandbox_id, status) VALUES (2, 8, 'Running')"
-        )
-        connection.execute(
-            "INSERT INTO supervisor_run (run_id, process_identity) VALUES (2, ?)",
-            (encode_record(record),),
+        self.fx.insert_catalog_run(connection, 2, 8, "Running")
+        self.fx.insert_supervisor_run(
+            connection,
+            run_id=2,
+            record=record,
+            runtime_boot=runtime_boot,
+            agent_endpoint=str(agent),
+            terminal=False,
         )
         connection.commit()
         connection.close()
@@ -483,6 +555,68 @@ class BootRecoveryTests(unittest.TestCase):
         summary = self.fx.recover()
         self.assertEqual(summary["moved"], 0)
         self.assertEqual(self.fx.disk_bytes(), DISK_MARKER)
+
+    def test_detached_null_run_id_does_not_disable_recovery(self) -> None:
+        self.fx.add_run(run_id=2, sandbox_id=8, saved_dev=1)
+        self.fx.release_sockets()
+        detached = {
+            "run_id": 1,
+            "sandbox_id": 7,
+            "sandbox_name": "desk-detached",
+            "lineage": [3] * 16,
+            "boot": list(bytes([4] * 16)),
+            "launcher": {"pid": 31, "host_boot": PREVIOUS_BOOT, "start_ticks": 1},
+            "process": {"pid": 32, "host_boot": PREVIOUS_BOOT, "start_ticks": 2},
+            "run_dir": str(self.fx.home / "run"),
+            "runtime_dir": str(self.fx.home / "run" / "runtime"),
+            "agent_endpoint": str(
+                self.fx.home
+                / "run"
+                / "sandboxes"
+                / hashlib.sha256(b"desk-detached").hexdigest()[:24]
+                / "agent.sock"
+            ),
+            "endpoints": None,
+            "jail": None,
+        }
+        connection = sqlite3.connect(self.fx.db)
+        self.fx.insert_supervisor_run(
+            connection,
+            run_id=None,
+            record=detached,
+            runtime_boot=bytes([4] * 16),
+            agent_endpoint=detached["agent_endpoint"],
+            terminal=True,
+        )
+        connection.commit()
+        connection.close()
+        summary = self.fx.recover()
+        self.assertEqual(summary["moved"], 4)
+        self.assertFalse(self.active_socket("agent.sock").exists())
+        self.assertTrue((self.quarantine(2) / "agent.sock").exists())
+        self.assertEqual(self.fx.disk_bytes(), DISK_MARKER)
+
+    def test_unparseable_detached_row_does_not_block_other_runs(self) -> None:
+        self.fx.add_run(run_id=2, sandbox_id=8, saved_dev=1)
+        self.fx.release_sockets()
+        leftover = self.fx.home / "run" / "jail-roots" / ("ab" * 16)
+        leftover.mkdir(mode=0o700)
+        connection = sqlite3.connect(self.fx.db)
+        self.fx.insert_supervisor_run(
+            connection,
+            run_id=None,
+            record=b"MSBHOST1{not-json",
+            runtime_boot=bytes([5] * 16),
+            agent_endpoint=str(self.fx.home / "run" / "detached.sock"),
+            terminal=True,
+        )
+        connection.commit()
+        connection.close()
+        summary = self.fx.recover()
+        self.assertEqual(summary["blocked"], 1)
+        self.assertEqual(summary["moved"], 4)
+        self.assertTrue(leftover.is_dir())
+        self.assertTrue((self.quarantine(2) / "agent.sock").exists())
 
     def test_helper_main_never_raises_when_home_is_missing(self) -> None:
         previous = os.environ.get("MSB_HOME")
