@@ -65,6 +65,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Desktop recovery after a host reboot**:
+  - **Reason**: After a host reboot, a loop-mounted runtime pool can return on a different loop device. Microsandbox then refuses to clean previous-boot sockets and empty jail staging directories, and a desktop that was running stays stuck.
+  - **Progress**: Done. The supervisor launcher now runs a pre-start helper that quarantines only validated previous-boot runtime leftovers when the saved device number changed. Disks, volumes, and the runtime database stay untouched. A helper failure is logged and does not block supervisor start. The owner can start the recovered desktop on its existing disk. Application status mapping is unchanged.
+
 - **Desktop host unavailable after a missed heartbeat**:
   - **Reason**: When no host agent answered, desktop start returned HTTP 502. The edge replaced that JSON body with an HTML error page, and the console showed the HTML. Operators also had no Discord alert when host heartbeats went stale.
   - **Progress**: Done. Missing-host and silent-host RPC failures now return 503 with the existing JSON message. Desktop routes keep that status instead of rewriting it to 502. MCP still reads the failure message and does not depend on 502. The console shows a short fallback for HTML or oversized error bodies. Web alerts once when no host is subscribed and once when a later call succeeds. The scheduler alerts on stale or missing heartbeats after a short startup grace, and on recovery. The Discord notifier still dedupes repeats. This repository has no systemd mount or host-agent unit sources, so boot ordering on the host is unchanged here.

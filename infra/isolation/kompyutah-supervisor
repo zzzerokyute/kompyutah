@@ -5,6 +5,11 @@ test "$(id -u)" != 0
 test -c /dev/kvm
 test "$(/usr/local/bin/msb --version)" = 'msb 0.9.0-rc.2'
 mountpoint -q "$MSB_HOME"
+# Previous-boot leftovers must not keep the supervisor from starting.
+helper=/usr/local/libexec/kompyutah-boot-recovery
+if [ -x "$helper" ]; then
+  "$helper" || echo "boot recovery did not complete" >&2
+fi
 base=/sys/fs/cgroup$(awk -F: '$1=="0"{print $3}' /proc/self/cgroup)
 test "$base" != /sys/fs/cgroup/
 mkdir -p "$base/svc" "$base/jails"
