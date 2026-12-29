@@ -33,3 +33,12 @@ test("a request no host received, or that the host refused, is finished", () => 
     false
   )
 })
+
+test("a missing host or a silent host is an application 503, not 502", () => {
+  const missing = hostRequestError(natsError("503"))
+  assert.equal(missing.status, 503)
+  assert.equal(missing.message, "The desktop host is not available.")
+  const silent = hostRequestError(natsError("TIMEOUT"))
+  assert.equal(silent.status, 503)
+  assert.equal(silent.message, "The desktop host did not answer in time.")
+})

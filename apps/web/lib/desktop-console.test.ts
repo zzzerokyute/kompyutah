@@ -7,6 +7,7 @@ const {
   applySyncEntitlementUsage,
   desktopStartDisabled,
   desktopStreamShouldConnect,
+  readErrorMessage,
   nextVncFrameSrc,
   setVncFrameViewOnly,
   shouldRefetchAfterUtcMidnight,
@@ -14,6 +15,40 @@ const {
 } = (await import(
   new URL("./desktop-console.ts", import.meta.url).href
 )) as typeof ConsoleModule
+
+test("desktop errors keep a short API message and hide HTML bodies", () => {
+  assert.equal(
+    readErrorMessage(
+      { value: { message: "The desktop host is not available." } },
+      "Failed to start cloud desktop"
+    ),
+    "The desktop host is not available."
+  )
+  assert.equal(
+    readErrorMessage(
+      {
+        value:
+          "<!DOCTYPE html><html><body>502 Bad Gateway cloudflare</body></html>",
+      },
+      "Failed to start cloud desktop"
+    ),
+    "Failed to start cloud desktop"
+  )
+  assert.equal(
+    readErrorMessage(
+      { message: "<html>error</html>" },
+      "Failed to start cloud desktop"
+    ),
+    "Failed to start cloud desktop"
+  )
+  assert.equal(
+    readErrorMessage(
+      { value: "x".repeat(400) },
+      "Failed to start cloud desktop"
+    ),
+    "Failed to start cloud desktop"
+  )
+})
 
 test("start stays disabled while the desktop is starting", () => {
   assert.equal(desktopStartDisabled({ busy: false, status: "starting" }), true)

@@ -3,6 +3,14 @@ import { createLogger } from "./logger"
 import { installProcessGuards } from "./process"
 
 export { createAuthSpikeTracker, type AuthSpikeTracker } from "./auth-spike"
+export {
+  createHostHeartbeatAlerter,
+  createHostRequestAlerter,
+  type HostHeartbeatAlert,
+  type HostHeartbeatAlerter,
+  type HostHeartbeatSnapshot,
+  type HostRequestAlerter,
+} from "./host-availability"
 export { resolveAppEnv, resolveDedupeWindowMs, resolveLogLevel } from "./env"
 export {
   buildDiscordPayload,
