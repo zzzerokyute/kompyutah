@@ -23,13 +23,13 @@ export function hostRequestError(error: unknown): DesktopRuntimeError {
   if (natsCode === "503") {
     return new DesktopRuntimeError(
       "The desktop host is not available.",
-      502,
+      503,
       "DESKTOP_RUNTIME_ERROR"
     )
   }
   return new DesktopRuntimeError(
     "The desktop host did not answer in time.",
-    502,
+    503,
     HOST_RPC_NO_REPLY
   )
 }

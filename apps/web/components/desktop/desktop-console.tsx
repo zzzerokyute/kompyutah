@@ -57,6 +57,7 @@ import {
   desktopStartDisabled,
   desktopStreamShouldConnect,
   nextVncFrameSrc,
+  readErrorMessage,
   setVncFrameViewOnly,
   shouldRefetchAfterUtcMidnight,
   utcDayKey,
@@ -88,19 +89,6 @@ type DesktopConsoleProps = {
     name: string
     email: string
   }
-}
-
-function readErrorMessage(error: unknown, fallback: string): string {
-  if (!error || typeof error !== "object") return fallback
-  const err = error as { value?: unknown; message?: unknown }
-  if (err.value && typeof err.value === "object") {
-    const val = err.value as { message?: unknown; error?: unknown }
-    if (typeof val.message === "string" && val.message) return val.message
-    if (typeof val.error === "string" && val.error) return val.error
-  }
-  if (typeof err.value === "string" && err.value) return err.value
-  if (typeof err.message === "string" && err.message) return err.message
-  return fallback
 }
 
 function statusDotClass(

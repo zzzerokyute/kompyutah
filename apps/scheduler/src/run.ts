@@ -6,7 +6,10 @@ import type { DesktopCommand, HostCapacity } from "@kompyutah/domain"
 import { connect, StringCodec } from "nats"
 
 import { DESKTOP_IDLE_MS_DEFAULT } from "@kompyutah/desktop"
-import { bootObservability } from "@kompyutah/observability"
+import {
+  bootObservability,
+  createHostHeartbeatAlerter,
+} from "@kompyutah/observability"
 import {
   freshHostIds,
   HOST_CAPACITY_HEARTBEAT_MS,
@@ -18,6 +21,7 @@ import { tickScheduler } from "./tick"
 const LOCAL_HOST_ID = "local"
 const sc = StringCodec()
 const { logger, notifier } = bootObservability("scheduler")
+const hostHeartbeats = createHostHeartbeatAlerter()
 
 function numberEnv(name: string, fallback: number): number {
   const raw = process.env[name]
@@ -56,12 +60,26 @@ async function tick(): Promise<void> {
   if (ticking) return
   ticking = true
   try {
+    const now = new Date()
     const result = await tickScheduler({
       lockClient,
       idleMs: numberEnv("DESKTOP_IDLE_MS", DESKTOP_IDLE_MS_DEFAULT),
-      now: new Date(),
+      now,
       publish,
     })
+    const hosts = freshHostIds(capacities.values(), now, heartbeatMs)
+    for (const next of hostHeartbeats.note({
+      knownIds: [...capacities.keys()],
+      freshIds: hosts,
+    })) {
+      logger.warn(next.summary, { event: next.event })
+      void notifier.notify({
+        level: next.event === "host.recovered" ? "IMPORTANT" : "WARNING",
+        event: next.event,
+        summary: next.summary,
+        fingerprint: next.fingerprint,
+      })
+    }
     console.log(
       JSON.stringify({
         tick: true,
@@ -69,7 +87,7 @@ async function tick(): Promise<void> {
         paused: result.paused,
         sessionLimited: result.sessionLimited,
         subject,
-        hosts: freshHostIds(capacities.values(), new Date(), heartbeatMs),
+        hosts,
       })
     )
   } catch (error) {

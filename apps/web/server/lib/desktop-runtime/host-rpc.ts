@@ -9,6 +9,11 @@ import {
 
 import { DesktopRuntimeError } from "@kompyutah/guest"
 
+import {
+  noteDesktopHostAvailable,
+  noteDesktopHostUnavailable,
+} from "@/server/lib/observe"
+
 import { hostRequestError, hostRpcTimeoutMs } from "./host-rpc-outcome"
 
 function isRuntimeErrorReply(
@@ -52,7 +57,11 @@ export async function askHost(
         { timeout: hostRpcTimeoutMs(request.action) }
       )
       .catch((error: unknown) => {
-        throw hostRequestError(error)
+        const mapped = hostRequestError(error)
+        if (mapped.message === "The desktop host is not available.") {
+          noteDesktopHostUnavailable()
+        }
+        throw mapped
       })
     const text = sc.decode(message.data)
     let payload: unknown
@@ -72,8 +81,17 @@ export async function askHost(
         payload.code
       )
     }
-    return parseHostGuestReply(payload)
+    const reply = parseHostGuestReply(payload)
+    noteDesktopHostAvailable()
+    return reply
   } catch (error) {
+    if (
+      error instanceof DesktopRuntimeError &&
+      error.message !== "The desktop host is not available." &&
+      error.message !== "The desktop host did not answer in time."
+    ) {
+      noteDesktopHostAvailable()
+    }
     if (error instanceof DesktopRuntimeError) throw error
     const detail =
       error instanceof Error ? error.message : "Host agent did not reply"

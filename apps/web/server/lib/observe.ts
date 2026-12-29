@@ -3,12 +3,14 @@ import "server-only"
 import {
   bootObservability,
   createAuthSpikeTracker,
+  createHostRequestAlerter,
   type DiscordAlert,
 } from "@kompyutah/observability"
 import { onBillingFailure } from "@kompyutah/billing"
 
 const { logger, notifier } = bootObservability("web")
 const authSpikes = createAuthSpikeTracker()
+const hostRequests = createHostRequestAlerter()
 
 onBillingFailure((detail) => {
   logger.error("billing sync failed", { detail })
@@ -56,6 +58,30 @@ export function noteApiFailure(input: {
     summary: input.summary,
     requestId: input.requestId,
     fingerprint: `api.5xx:${input.path ?? "unknown"}`,
+  })
+}
+
+export function noteDesktopHostUnavailable(): void {
+  const next = hostRequests.unavailable()
+  if (!next) return
+  logger.error("desktop host unavailable", { event: next.event })
+  alert({
+    level: "ERROR",
+    event: next.event,
+    summary: next.summary,
+    fingerprint: next.fingerprint,
+  })
+}
+
+export function noteDesktopHostAvailable(): void {
+  const next = hostRequests.available()
+  if (!next) return
+  logger.info("desktop host recovered", { event: next.event })
+  alert({
+    level: "IMPORTANT",
+    event: next.event,
+    summary: next.summary,
+    fingerprint: next.fingerprint,
   })
 }
 

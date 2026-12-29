@@ -1,3 +1,38 @@
+const MAX_ERROR_MESSAGE = 280
+
+function usableErrorText(value: string): string | null {
+  const text = value.trim()
+  if (!text || text.length > MAX_ERROR_MESSAGE) return null
+  if (text.startsWith("<") || /<\/?[a-z][\s\S]*>/i.test(text)) return null
+  return text
+}
+
+/** Reads a short API error. HTML bodies and oversized text use the fallback. */
+export function readErrorMessage(error: unknown, fallback: string): string {
+  if (!error || typeof error !== "object") return fallback
+  const err = error as { value?: unknown; message?: unknown }
+  if (err.value && typeof err.value === "object") {
+    const val = err.value as { message?: unknown; error?: unknown }
+    if (typeof val.message === "string") {
+      const message = usableErrorText(val.message)
+      if (message) return message
+    }
+    if (typeof val.error === "string") {
+      const nested = usableErrorText(val.error)
+      if (nested) return nested
+    }
+  }
+  if (typeof err.value === "string") {
+    const value = usableErrorText(err.value)
+    if (value) return value
+  }
+  if (typeof err.message === "string") {
+    const message = usableErrorText(err.message)
+    if (message) return message
+  }
+  return fallback
+}
+
 export function desktopStartDisabled(input: {
   busy: boolean
   status: string

@@ -101,6 +101,12 @@ const DESKTOP_BUSY = {
   message: "Desktop is starting or pausing. Try again in a moment.",
 } as const
 
+function runtimeFailureStatus(error: unknown): 502 | 503 {
+  return error instanceof DesktopRuntimeError && error.status === 503
+    ? 503
+    : 502
+}
+
 function parseRole(roleValue: string | null | undefined): ViewerRole {
   if (!roleValue) return "member"
   const roles = roleValue.split(",").map((part) => part.trim())
@@ -630,7 +636,7 @@ export async function startOrResumeDesktop(
 
     return {
       ok: false,
-      status: 502,
+      status: runtimeFailureStatus(error),
       code,
       message,
     }
@@ -742,7 +748,7 @@ export async function pauseDesktop(
 
     return {
       ok: false,
-      status: 502,
+      status: runtimeFailureStatus(error),
       code,
       message,
     }
@@ -911,7 +917,7 @@ export async function upgradeDesktop(
       })
       return {
         ok: false,
-        status: 502,
+        status: 503,
         code: "DESKTOP_UPGRADE_UNCONFIRMED",
         message,
       }
@@ -1025,7 +1031,7 @@ export async function terminateDesktop(
 
     return {
       ok: false,
-      status: 502,
+      status: runtimeFailureStatus(error),
       code,
       message,
     }
@@ -1400,7 +1406,7 @@ export async function createDesktopSnapshot(
 
     return {
       ok: false,
-      status: 502,
+      status: runtimeFailureStatus(error),
       code,
       message,
     }
@@ -1563,7 +1569,7 @@ export async function restoreDesktopSnapshot(
 
     return {
       ok: false,
-      status: 502,
+      status: runtimeFailureStatus(error),
       code,
       message,
     }
@@ -1575,7 +1581,7 @@ export async function deleteDesktopSnapshot(
   snapshotId: string
 ): Promise<
   | { ok: true; deletedId: string; snapshots: SnapshotDto[] }
-  | { ok: false; status: 404 | 502; code: string; message: string }
+  | { ok: false; status: 404 | 502 | 503; code: string; message: string }
 > {
   const [snap] = await db
     .select()
@@ -1614,7 +1620,7 @@ export async function deleteDesktopSnapshot(
       if (snapshotRowAfterDelete({ configured: true, thrown }) === "keep-row") {
         return {
           ok: false,
-          status: 502,
+          status: runtimeFailureStatus(error),
           code,
           message,
         }

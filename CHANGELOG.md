@@ -65,6 +65,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Desktop host unavailable after a missed heartbeat**:
+  - **Reason**: When no host agent answered, desktop start returned HTTP 502. The edge replaced that JSON body with an HTML error page, and the console showed the HTML. Operators also had no Discord alert when host heartbeats went stale.
+  - **Progress**: Done. Missing-host and silent-host RPC failures now return 503 with the existing JSON message. Desktop routes keep that status instead of rewriting it to 502. MCP still reads the failure message and does not depend on 502. The console shows a short fallback for HTML or oversized error bodies. Web alerts once when no host is subscribed and once when a later call succeeds. The scheduler alerts on stale or missing heartbeats after a short startup grace, and on recovery. The Discord notifier still dedupes repeats. This repository has no systemd mount or host-agent unit sources, so boot ordering on the host is unchanged here.
+
 - **Landing pricing and leftover copy**:
   - **Reason**: The scenic crew landing showed invented plan names, prices, and hardware claims, plus leftover placeholder and footer copy.
   - **Progress**: Done. The pricing section keeps the new card design and now lists the real free, personal, and team plans, including signed-in actions. Related landing copy uses the same plan, disk, and idle-pause facts. Removed the crew placeholder line, the unused blog footer link, and leftover design-tool names in comments.

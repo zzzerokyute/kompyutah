@@ -313,6 +313,7 @@ export const desktopRoutes = new Elysia({ prefix: "/desktop" })
         401: DesktopModels.ErrorResponse,
         404: DesktopModels.ErrorResponse,
         502: DesktopModels.ErrorResponse,
+        503: DesktopModels.ErrorResponse,
       },
     },
     async ({ user, params, status }) => {
