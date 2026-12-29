@@ -45,6 +45,62 @@
   --radius-2xl: calc(var(--radius) * 1.8);
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
+  --font-hand: var(--font-caveat);
+  --color-k-paper: var(--bg-paper);
+  --color-k-surface: var(--k-surface);
+  --color-k-ink: var(--fg-ink);
+  --color-k-muted: var(--fg-muted);
+  --color-k-blue: var(--k-blue);
+  --color-k-cobalt: var(--accent-cobalt);
+  --color-k-deep-blue: var(--k-deep-blue);
+  --color-k-pen: var(--accent-pen);
+  --color-k-crimson: var(--accent-crimson);
+  --color-k-highlight: var(--k-highlight);
+  --color-k-highlight-soft: var(--k-highlight-soft);
+  --color-k-highlight-tint: var(--k-highlight-tint);
+  --color-k-orange: var(--k-orange);
+  --color-k-orange-tint: var(--k-orange-tint);
+  --color-k-aqua-top: var(--k-aqua-top);
+  --color-k-aqua-mid: var(--k-aqua-mid);
+  --color-k-aqua-bot: var(--k-aqua-bot);
+  --color-k-sky-mid: var(--k-sky-mid);
+  --color-k-sky-bot: var(--k-sky-bot);
+  --color-k-indigo-soft: var(--k-indigo-soft);
+  --color-k-yellow-soft: var(--k-yellow-soft);
+  --color-k-success: var(--k-success);
+  --color-k-success-tint: var(--k-success-tint);
+  --color-k-chrome: var(--bg-chrome);
+  --color-k-canvas: #f5f5f5;
+  --color-k-subtle: #fafafa;
+  --color-k-terminal-bg: var(--k-terminal-bg);
+  --color-k-terminal-bar: var(--k-terminal-bar);
+  --color-k-ink-75: #000000bf;
+  --color-k-ink-60: #00000099;
+  --color-k-ink-50: #00000080;
+  --color-k-ink-12: #0000001f;
+  --color-k-ink-inverse-60: #ffffff99;
+  --color-k-border: var(--border-subtle);
+  --color-k-border-strong: var(--border-strong);
+  --color-k-traffic-red: #ff5f57;
+  --color-k-traffic-yellow: #febc2e;
+  --color-k-traffic-green: #28c840;
+}
+
+/* kompyutah.com v7 "scenic crew desktop" tokens */
+@theme {
+  --radius-k-xs: 2px;
+  --radius-k-sm: 4px;
+  --radius-k-md: 8px;
+  --radius-k-lg: 12px;
+  --radius-k-card: 16px;
+  --radius-k-pill: 999px;
+  --shadow-k-window: 0 1px 2px #161b220d, 0 12px 20px #161b2224;
+  --shadow-k-window-sm: 0 1px 3px #0000001a, 0 1px 1px #0000001a;
+  --shadow-k-thumb: 0 10px 22px #00000024;
+  --shadow-k-chip: 0 1px 3px #0000001a, 0 1px 1px #0000001a;
+  --shadow-k-sticker: 0 4px 10px #22189826;
+  --shadow-k-badge: 0 8px 20px #00000026;
+  --shadow-k-sticker-chip: 0 3px 10px #00000014;
 }
 
 :root {

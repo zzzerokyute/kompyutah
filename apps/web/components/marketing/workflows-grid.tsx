@@ -224,7 +224,7 @@ export function WorkflowsGrid() {
           ))}
         </StaggerGroup>
 
-        {/* Subtle bottom paper fade matching heyclicky grid */}
+        {/* Subtle bottom paper fade matching the grid */}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-[var(--bg-paper)] via-[var(--bg-paper)]/65 to-transparent"
