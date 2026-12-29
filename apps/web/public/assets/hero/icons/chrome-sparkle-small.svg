@@ -1,0 +1,32 @@
+<svg
+           
+            viewBox="0 0 18 18"
+            preserveAspectRatio="none"
+            xmlns="http://www.w3.org/2000/svg"
+           
+          >
+            <defs>
+              <linearGradient
+                id="svg25-g1"
+                x1="-1"
+                x2="1"
+                gradientUnits="userSpaceOnUse"
+                gradientTransform="matrix(-6.363961 6.363961 -6.363961 -6.363961 9 9)"
+              >
+                <stop offset="0" stop-color="#ffffff" />
+                <stop offset="0.35" stop-color="#a2c7ff" />
+                <stop offset="0.55" stop-color="#0f7fff" />
+                <stop offset="0.8" stop-color="#ffffff" />
+                <stop offset="1" stop-color="#221898" />
+              </linearGradient>
+            </defs>
+            <path
+              d="M9 0l2.025 6.975 6.975 2.025-6.975 2.025-2.025 6.975-2.025-6.975-6.975-2.025 6.975-2.025z"
+              fill="url(#svg25-g1)"
+            />
+            <path
+              d="M9.288-.084l2.025 6.975-.288 .084 .084-.288 7.967 2.313-7.967 2.313-.084-.288 .288 .084-2.313 7.967-2.313-7.967 .288-.084-.084 .288-7.967-2.313 7.967-2.313 .084 .288-.288-.084 2.313-7.967zM8.712 .084l.288-.084 .288 .084-2.071 7.133-7.133 2.071-.084-.288 .084-.288 7.133 2.071 2.071 7.133-.288 .084-.288-.084 2.071-7.133 7.133-2.071 .084 .288-.084 .288-7.133-2.071z"
+              fill="#ffffff"
+              fill-opacity="0.6"
+            />
+          </svg>
