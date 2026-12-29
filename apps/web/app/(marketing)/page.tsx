@@ -1,14 +1,6 @@
-import { Faq } from "@/components/marketing/faq"
-import { Hero } from "@/components/marketing/hero"
-import { Pricing } from "@/components/marketing/pricing"
-import { Sandbox } from "@/components/marketing/sandbox"
-import { Storyboard } from "@/components/marketing/storyboard"
-import { ThesisNote } from "@/components/marketing/thesis-note"
-import { WorkflowsGrid } from "@/components/marketing/workflows-grid"
+import { LandingPage } from "@/components/landing/landing-page"
 import { agentConnectPrompt } from "@/lib/agent-prompt"
 import {
-  marketingMcpSnippet,
-  mcpUrl,
   pageMetadata,
   siteOrigin,
   SITE_DESCRIPTION,
@@ -22,22 +14,5 @@ export const metadata = pageMetadata({
 })
 
 export default function Page() {
-  const endpoint = mcpUrl()
-  const snippet = marketingMcpSnippet(endpoint)
-
-  return (
-    <>
-      <Hero
-        snippet={snippet}
-        endpoint={endpoint}
-        prompt={agentConnectPrompt(siteOrigin())}
-      />
-      <Sandbox />
-      <Storyboard snippet={snippet} endpoint={endpoint} />
-      <ThesisNote />
-      <WorkflowsGrid />
-      <Pricing />
-      <Faq />
-    </>
-  )
+  return <LandingPage variant="v1" prompt={agentConnectPrompt(siteOrigin())} />
 }

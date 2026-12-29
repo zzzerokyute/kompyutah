@@ -521,13 +521,25 @@ function drawCrimsonOverlay(ctx: CanvasRenderingContext2D, mode: OverlayMode) {
   })
 }
 
-export function OperatorIdMascot({ compact = false }: { compact?: boolean }) {
+export function OperatorIdMascot({
+  compact = false,
+  variant = "card",
+  onOverlayHint,
+}: {
+  compact?: boolean
+  variant?: "card" | "portrait"
+  onOverlayHint?: (hint: string) => void
+}) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const overlayRef = useRef<OverlayMode>("glasses")
   const [overlayIndex, setOverlayIndex] = useState(0)
 
   const activeOverlay = OVERLAYS[overlayIndex]
   overlayRef.current = activeOverlay
+
+  useEffect(() => {
+    onOverlayHint?.(OVERLAY_HINTS[activeOverlay])
+  }, [activeOverlay, onOverlayHint])
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -851,6 +863,27 @@ export function OperatorIdMascot({ compact = false }: { compact?: boolean }) {
     setOverlayIndex((current) => (current + 1) % OVERLAYS.length)
   }
 
+  const canvasButton = (
+    <button
+      type="button"
+      onClick={cycleOverlay}
+      title="Click to cycle red-marker doodle"
+      aria-label="Click to cycle red-marker doodle overlay"
+      className="relative block w-full cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-[var(--accent-cobalt)]"
+    >
+      <canvas
+        ref={canvasRef}
+        width={LOGICAL_WIDTH}
+        height={LOGICAL_HEIGHT}
+        className="block h-auto w-full rounded-[6px]"
+      />
+    </button>
+  )
+
+  if (variant === "portrait") {
+    return <div className="w-full select-none">{canvasButton}</div>
+  }
+
   return (
     <div
       className={`group relative inline-flex items-start gap-2 select-none ${compact ? "max-w-[168px]" : "max-w-[214px]"}`}
@@ -867,19 +900,7 @@ export function OperatorIdMascot({ compact = false }: { compact?: boolean }) {
           </span>
         </div>
 
-        <button
-          type="button"
-          onClick={cycleOverlay}
-          title="Click to cycle red-marker doodle"
-          className="relative block w-full cursor-pointer p-1.5 text-left focus-visible:outline-2 focus-visible:outline-[var(--accent-cobalt)]"
-        >
-          <canvas
-            ref={canvasRef}
-            width={LOGICAL_WIDTH}
-            height={LOGICAL_HEIGHT}
-            className="block h-auto w-full rounded-[6px]"
-          />
-        </button>
+        <div className="p-1.5">{canvasButton}</div>
 
         <div className="flex items-center justify-between border-t border-[var(--border-subtle)] px-2.5 py-1 font-mono text-[10px] text-[var(--fg-muted)]">
           <span>4.0 × 3.0cm</span>

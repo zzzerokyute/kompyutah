@@ -45,8 +45,8 @@ export function Reveal({
 }) {
   return (
     <motion.div
-      initial={{ opacity: 0, y, x, scale }}
-      whileInView={{ opacity: 1, y: 0, x: 0, scale: 1 }}
+      initial={{ opacity: 0, y, x, scale, filter: "blur(8px)" }}
+      whileInView={{ opacity: 1, y: 0, x: 0, scale: 1, filter: "blur(0px)" }}
       viewport={VIEWPORT_ONCE}
       transition={{ ...SPRING_GENTLE, delay }}
       className={className}
@@ -91,11 +91,12 @@ export function StaggerGroup({
 }
 
 const staggerItemVariants: Variants = {
-  hidden: { opacity: 0, y: 18, scale: 0.98 },
+  hidden: { opacity: 0, y: 18, scale: 0.98, filter: "blur(6px)" },
   visible: {
     opacity: 1,
     y: 0,
     scale: 1,
+    filter: "blur(0px)",
     transition: SPRING_GENTLE,
   },
 }

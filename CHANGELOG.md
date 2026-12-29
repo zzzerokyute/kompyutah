@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Scenic crew landing page**:
+  - **Reason**: The public site needed a full landing rebuild with a shared marketing shell, scale variants, and the scenic crew visual system.
+  - **Progress**: Done. Rebuilt `/` as the scenic crew landing, kept `/v1`, `/v2`, and `/v3` as scale variants, and updated the shared marketing shell so `/docs`, legal pages, and `/links` use the same navbar, footer, doodle pad, and ink toggle. Added landing assets under `public/assets/hero` and `public/assets/landing`. The demo reel plays the existing `/demo.mp4`.
+
 - **Edge maintenance page**:
   - **Reason**: A full-site close needs a reusable switch that does not redeploy the app, and the page has to be reviewable before it is attached to the public hostname.
   - **Progress**: Added the maintenance page and Cloudflare Worker. The preview Worker always shows the page and has no production route. The production switch stays off. The page uses general maintenance copy.
@@ -25,26 +29,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - **Reason**: Deployment inventory belongs in private configuration.
   - **Progress**: Replaced site-specific examples with placeholders and removed the default deployment selector.
 
-
 - **Linux guest test isolation**:
   - **Reason**: Nine mocked guest tests selected the real jailed CLI on Linux, bypassing the in-memory SDK fixtures.
   - **Progress**: Route only the four mocked suites through the direct SDK fixture. A separate Linux test verifies the host agent rejects a missing jail binary configuration.
-
 
 - **Nightly release checks**:
   - **Reason**: Pull requests into devel had no automated checks and the image workflow pruned unrelated Docker images on the shared host.
   - **Progress**: Run type checking and tests on a hosted runner. Scope image tags, temporary files and container selection to nightly and remove global pruning.
 
-
 - **Production storage and private display plan**:
   - **Reason**: The owner approved a 250 GiB aggregate pool. The display relay needs a dedicated network and must exclude reserved ports.
   - **Progress**: Added local host-agent settings, storage boundary tests, a two-bridge relay configuration and scoped firewall and rollback instructions. Allocation, rebind and proxy authorization exclude the reserved port. Production is unchanged.
 
-
 - **Private VNC upstream checks**:
   - **Reason**: A permitted desktop session could use an unexpected host or service from a stale or incorrect placement row.
   - **Progress**: Web and realtime now check the destination against `VNC_PROXY_HOSTS` and the reserved desktop port range before dialing. Regression tests cover denied targets and access decisions. Scratch HTTP and WebSocket checks passed before and after jailed restore with real session validation.
-
 
 - **Jailed runtime path alignment**:
   - **Reason**: The Node SDK chose its packaged binary and the supervisor rejected the checkpoint because `paths.msb` differed.
