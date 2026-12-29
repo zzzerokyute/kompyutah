@@ -1,0 +1,651 @@
+#!/usr/bin/env python3
+"""Quarantine previous-boot runtime leftovers after a host reboot.
+
+Microsandbox 0.9.0-rc.2 pins runtime sockets and empty jail staging
+directories by (device, inode). A loop-mounted pool can return on a
+different loop device, so those checks refuse cleanup and a desktop stays
+stuck. This helper runs as the unprivileged supervisor account before the
+supervisor starts. It never writes the runtime database, never follows
+symlinks, and never touches disks or user data.
+
+Only previous-boot artifacts whose saved device number differs from the
+current device are moved. Same-boot objects, including a live VM after a
+supervisor restart, are left for Microsandbox.
+"""
+
+from __future__ import annotations
+
+import ctypes
+import errno
+import hashlib
+import json
+import os
+import sqlite3
+import stat
+import sys
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Iterable
+
+RECORD_MAGIC = b"MSBHOST1"
+MAX_RECORD_BYTES = 64 * 1024
+MAX_HOST_RUNS = 1024
+BOOT_ID_PATH = "/proc/sys/kernel/random/boot_id"
+EXT4_SUPER_MAGIC = 0xEF53
+AT_FDCWD = -100
+RENAME_NOREPLACE = 1
+QUARANTINE_DIR = "boot-recovery"
+
+_LIBC = ctypes.CDLL("libc.so.6", use_errno=True)
+_LIBC.renameat2.argtypes = [
+    ctypes.c_int,
+    ctypes.c_char_p,
+    ctypes.c_int,
+    ctypes.c_char_p,
+    ctypes.c_uint,
+]
+_LIBC.renameat2.restype = ctypes.c_int
+
+
+class RecoveryError(Exception):
+    """A single run or artifact failed validation and must be left alone."""
+
+
+@dataclass
+class Artifact:
+    path: Path
+    kind: str
+    saved_dev: int
+    saved_ino: int
+    current_dev: int
+    current_ino: int
+
+
+@dataclass
+class RunPlan:
+    run_id: int
+    sandbox_name: str
+    artifacts: list[Artifact] = field(default_factory=list)
+
+
+def log(message: str) -> None:
+    print(f"boot-recovery: {message}", file=sys.stderr)
+
+
+def current_boot_id(path: str = BOOT_ID_PATH) -> str:
+    text = Path(path).read_text(encoding="ascii")
+    boot = text.strip()
+    if len(boot) != 36:
+        raise RecoveryError("invalid host boot identity")
+    return boot
+
+
+def socket_hash(name: str) -> str:
+    return hashlib.sha256(name.encode("utf-8")).hexdigest()[:24]
+
+
+def boot_hex(value: object) -> str:
+    if not isinstance(value, list) or len(value) != 16:
+        raise RecoveryError("runtime boot identity is malformed")
+    raw = bytes(int(part) for part in value)
+    if raw == b"\x00" * 16:
+        raise RecoveryError("runtime boot identity is empty")
+    return raw.hex()
+
+
+def decode_record(blob: bytes) -> dict:
+    if not blob.startswith(RECORD_MAGIC) or len(blob) > MAX_RECORD_BYTES:
+        raise RecoveryError("unsupported runtime record")
+    try:
+        record = json.loads(blob[8:].decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as error:
+        raise RecoveryError("runtime record is not valid JSON") from error
+    if not isinstance(record, dict):
+        raise RecoveryError("runtime record is not an object")
+    return record
+
+
+def identity_boot(identity: object) -> str:
+    if not isinstance(identity, dict):
+        raise RecoveryError("process identity is malformed")
+    boot = identity.get("host_boot")
+    if not isinstance(boot, str) or len(boot) != 36:
+        raise RecoveryError("process boot identity is malformed")
+    return boot
+
+
+def record_boots(record: dict) -> list[str]:
+    boots = [identity_boot(record.get("launcher"))]
+    process = record.get("process")
+    if process is not None:
+        boots.append(identity_boot(process))
+    broker = record.get("broker")
+    if broker is not None:
+        boots.append(identity_boot(broker))
+    return boots
+
+
+def previous_boot(record: dict, boot_id: str) -> bool:
+    boots = record_boots(record)
+    if any(boot == boot_id for boot in boots):
+        if any(boot != boot_id for boot in boots):
+            raise RecoveryError("process boot identities disagree")
+        return False
+    if len(set(boots)) != 1:
+        raise RecoveryError("process boot identities disagree")
+    return True
+
+
+def open_nofollow(path: Path, directory: bool = False) -> int:
+    flags = os.O_RDONLY | os.O_CLOEXEC | os.O_NOFOLLOW
+    if directory:
+        flags |= os.O_DIRECTORY
+    fd = os.open("/", flags | os.O_DIRECTORY)
+    try:
+        parts = path.parts[1:]
+        if not parts:
+            return fd
+        for index, part in enumerate(parts):
+            last = index == len(parts) - 1
+            next_flags = os.O_RDONLY | os.O_CLOEXEC | os.O_NOFOLLOW
+            if not last or directory:
+                next_flags |= os.O_DIRECTORY
+            nxt = os.open(part, next_flags, dir_fd=fd)
+            os.close(fd)
+            fd = nxt
+        return fd
+    except Exception:
+        os.close(fd)
+        raise
+
+
+def lstat_nofollow(path: Path) -> os.stat_result:
+    parent = path.parent
+    fd = open_nofollow(parent, directory=True)
+    try:
+        return os.stat(path.name, dir_fd=fd, follow_symlinks=False)
+    finally:
+        os.close(fd)
+
+
+def path_exists(path: Path) -> bool:
+    try:
+        lstat_nofollow(path)
+        return True
+    except FileNotFoundError:
+        return False
+    except OSError as error:
+        if error.errno in (errno.ENOENT, errno.ENOTDIR):
+            return False
+        raise
+
+
+def is_mountpoint(path: Path) -> bool:
+    try:
+        current = lstat_nofollow(path)
+        parent = lstat_nofollow(path.parent)
+    except OSError:
+        return False
+    return current.st_dev != parent.st_dev or current.st_ino == parent.st_ino
+
+
+def unix_socket_paths() -> set[str]:
+    found: set[str] = set()
+    try:
+        lines = Path("/proc/net/unix").read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return found
+    for line in lines[1:]:
+        parts = line.split()
+        if len(parts) >= 8:
+            found.add(parts[-1])
+    return found
+
+
+def inode_is_open(dev: int, ino: int) -> bool:
+    proc = Path("/proc")
+    try:
+        pids = [entry for entry in proc.iterdir() if entry.name.isdigit()]
+    except OSError:
+        return False
+    for pid in pids:
+        fd_dir = pid / "fd"
+        try:
+            descriptors = list(fd_dir.iterdir())
+        except OSError:
+            continue
+        for descriptor in descriptors:
+            try:
+                info = descriptor.stat()
+            except OSError:
+                continue
+            if info.st_dev == dev and info.st_ino == ino:
+                return True
+    return False
+
+
+def rename_noreplace(source: Path, destination: Path) -> None:
+    result = _LIBC.renameat2(
+        AT_FDCWD,
+        os.fsencode(source),
+        AT_FDCWD,
+        os.fsencode(destination),
+        RENAME_NOREPLACE,
+    )
+    if result != 0:
+        err = ctypes.get_errno()
+        raise OSError(err, os.strerror(err), str(source))
+
+
+def fsync_dir(path: Path) -> None:
+    fd = open_nofollow(path, directory=True)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def verify_pool(home: Path, require_mount: bool) -> None:
+    if not home.is_absolute():
+        raise RecoveryError("runtime home must be an absolute path")
+    info = lstat_nofollow(home)
+    if not stat.S_ISDIR(info.st_mode):
+        raise RecoveryError("runtime home is not a directory")
+    if info.st_uid != os.geteuid():
+        raise RecoveryError("runtime home has an unexpected owner")
+    if require_mount:
+        if not os.path.ismount(home):
+            raise RecoveryError("runtime home is not a mount point")
+        parent = lstat_nofollow(home.parent)
+        if info.st_dev == parent.st_dev:
+            raise RecoveryError("runtime home is not a dedicated filesystem")
+        fstype = None
+        for line in Path("/proc/self/mountinfo").read_text(encoding="utf-8").splitlines():
+            fields = line.split()
+            if len(fields) >= 10 and fields[4] == str(home):
+                fstype = fields[fields.index("-") + 1]
+                break
+        if fstype != "ext4":
+            raise RecoveryError("runtime home is not ext4")
+        fs = os.statvfs(home)
+        # Linux statvfs does not expose f_type; mountinfo is the type check.
+        del fs
+
+
+def expected_socket_paths(home: Path, sandbox_name: str) -> dict[str, Path]:
+    digest = socket_hash(sandbox_name)
+    canonical = home / "run" / "sandboxes" / digest
+    return {
+        "agent": canonical / "agent.sock",
+        "control": canonical / "control.sock",
+        "agent_new": canonical / "agent.new",
+        "control_new": canonical / "control.new",
+    }
+
+
+def expected_staging_paths(home: Path, runtime_boot: str) -> dict[str, Path]:
+    parent = home / "run" / "jail-roots"
+    return {
+        "staging": parent / runtime_boot,
+        "broker_staging": parent / f"{runtime_boot}-broker",
+    }
+
+
+def validate_socket(path: Path, saved_dev: int, saved_ino: int, live: set[str]) -> Artifact | None:
+    if not path_exists(path):
+        return None
+    info = lstat_nofollow(path)
+    if not stat.S_ISSOCK(info.st_mode):
+        raise RecoveryError("runtime endpoint is not a socket")
+    if info.st_uid != os.geteuid():
+        raise RecoveryError("runtime endpoint has an unexpected owner")
+    if info.st_ino != saved_ino:
+        raise RecoveryError("runtime endpoint inode changed")
+    if is_mountpoint(path):
+        raise RecoveryError("runtime endpoint is a mount point")
+    if str(path) in live:
+        raise RecoveryError("runtime endpoint is still live")
+    if inode_is_open(info.st_dev, info.st_ino):
+        raise RecoveryError("runtime endpoint is still open")
+    return Artifact(path, "socket", saved_dev, saved_ino, info.st_dev, info.st_ino)
+
+
+def directory_is_empty(path: Path) -> bool:
+    fd = open_nofollow(path, directory=True)
+    try:
+        with os.scandir(fd) as entries:
+            return next(entries, None) is None
+    finally:
+        os.close(fd)
+
+
+def validate_staging(path: Path, saved_dev: int, saved_ino: int) -> Artifact | None:
+    if not path_exists(path):
+        return None
+    info = lstat_nofollow(path)
+    if not stat.S_ISDIR(info.st_mode):
+        raise RecoveryError("jail staging is not a directory")
+    if info.st_uid != os.geteuid():
+        raise RecoveryError("jail staging has an unexpected owner")
+    if info.st_mode & 0o022:
+        raise RecoveryError("jail staging is group- or world-writable")
+    if info.st_ino != saved_ino:
+        raise RecoveryError("jail staging inode changed")
+    if is_mountpoint(path):
+        raise RecoveryError("jail staging is a mount point")
+    if not directory_is_empty(path):
+        raise RecoveryError("jail staging is not empty")
+    return Artifact(path, "directory", saved_dev, saved_ino, info.st_dev, info.st_ino)
+
+
+def pair(value: object) -> tuple[int, int]:
+    if (
+        not isinstance(value, list)
+        or len(value) != 2
+        or not all(isinstance(part, int) for part in value)
+    ):
+        raise RecoveryError("saved identity pair is malformed")
+    return int(value[0]), int(value[1])
+
+
+def collect_artifacts(home: Path, record: dict, live: set[str]) -> list[Artifact]:
+    run_dir = Path(str(record.get("run_dir", "")))
+    if run_dir != home / "run":
+        raise RecoveryError("recorded run directory is unexpected")
+    sandbox_name = record.get("sandbox_name")
+    if not isinstance(sandbox_name, str) or not sandbox_name:
+        raise RecoveryError("sandbox name is missing")
+    expected = expected_socket_paths(home, sandbox_name)
+    agent = Path(str(record.get("agent_endpoint", "")))
+    if agent != expected["agent"]:
+        raise RecoveryError("recorded agent endpoint is unexpected")
+    artifacts: list[Artifact] = []
+    endpoints = record.get("endpoints")
+    if endpoints is not None:
+        if not isinstance(endpoints, list) or len(endpoints) != 2:
+            raise RecoveryError("endpoint identities are malformed")
+        agent_id = pair(endpoints[0])
+        control_id = pair(endpoints[1])
+        for key, saved in (
+            ("agent", agent_id),
+            ("control", control_id),
+            ("agent_new", agent_id),
+            ("control_new", control_id),
+        ):
+            artifact = validate_socket(expected[key], saved[0], saved[1], live)
+            if artifact is not None:
+                artifacts.append(artifact)
+    jail = record.get("jail")
+    if jail is not None:
+        if not isinstance(jail, dict):
+            raise RecoveryError("jail record is malformed")
+        runtime_boot = boot_hex(record.get("boot"))
+        staging_paths = expected_staging_paths(home, runtime_boot)
+        staging_path = Path(str(jail.get("staging_path", "")))
+        if staging_path != staging_paths["staging"]:
+            raise RecoveryError("recorded staging path is unexpected")
+        staging_dev = jail.get("staging_dev")
+        staging_ino = jail.get("staging_ino")
+        if not isinstance(staging_dev, int) or not isinstance(staging_ino, int):
+            raise RecoveryError("staging identity is malformed")
+        artifact = validate_staging(staging_path, staging_dev, staging_ino)
+        if artifact is not None:
+            artifacts.append(artifact)
+        broker = jail.get("broker_staging")
+        if broker is not None:
+            if not isinstance(broker, list) or len(broker) != 3:
+                raise RecoveryError("broker staging identity is malformed")
+            broker_path = Path(str(broker[0]))
+            if broker_path != staging_paths["broker_staging"]:
+                raise RecoveryError("recorded broker staging path is unexpected")
+            if not isinstance(broker[1], int) or not isinstance(broker[2], int):
+                raise RecoveryError("broker staging identity is malformed")
+            artifact = validate_staging(broker_path, broker[1], broker[2])
+            if artifact is not None:
+                artifacts.append(artifact)
+    return artifacts
+
+
+def needs_quarantine(artifacts: Iterable[Artifact]) -> bool:
+    return any(artifact.saved_dev != artifact.current_dev for artifact in artifacts)
+
+
+def newer_run_exists(connection: sqlite3.Connection, sandbox_id: int, run_id: int) -> bool:
+    row = connection.execute(
+        "SELECT 1 FROM run WHERE sandbox_id = ? AND id > ? LIMIT 1",
+        (sandbox_id, run_id),
+    ).fetchone()
+    return row is not None
+
+
+def optional_int(value: object, label: str) -> int | None:
+    if value is None:
+        return None
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise RecoveryError(f"{label} is malformed")
+    return value
+
+
+def required_int(value: object, label: str) -> int:
+    parsed = optional_int(value, label)
+    if parsed is None or parsed <= 0:
+        raise RecoveryError(f"{label} is missing")
+    return parsed
+
+
+def as_blob(value: object) -> bytes | None:
+    if value is None:
+        return None
+    if isinstance(value, memoryview):
+        return value.tobytes()
+    if isinstance(value, bytes):
+        return value
+    raise RecoveryError("runtime record is not a blob")
+
+
+def load_records(db_path: Path) -> list[sqlite3.Row]:
+    uri = db_path.resolve().as_uri() + "?mode=ro"
+    connection = sqlite3.connect(uri, uri=True)
+    try:
+        connection.row_factory = sqlite3.Row
+        rows = connection.execute(
+            """
+            SELECT sr.id, sr.run_id, sr.process_identity, sr.terminal_at,
+                   r.sandbox_id, r.status
+            FROM supervisor_run sr
+            LEFT JOIN run r ON r.id = sr.run_id
+            WHERE sr.process_identity IS NOT NULL
+              AND substr(sr.process_identity, 1, 8) = ?
+            LIMIT ?
+            """,
+            (RECORD_MAGIC, MAX_HOST_RUNS + 1),
+        ).fetchall()
+    finally:
+        connection.close()
+    if len(rows) > MAX_HOST_RUNS:
+        raise RecoveryError("supervised host run capacity exceeded")
+    return rows
+
+
+def ensure_quarantine(home: Path, boot_id: str, run_id: int) -> Path:
+    root = home / "run" / QUARANTINE_DIR
+    for path in (root, root / boot_id, root / boot_id / str(run_id)):
+        if path_exists(path):
+            info = lstat_nofollow(path)
+            if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.geteuid():
+                raise RecoveryError("quarantine path is unexpected")
+            if info.st_mode & 0o077:
+                os.chmod(path, 0o700, follow_symlinks=False)
+        else:
+            path.mkdir(mode=0o700)
+    return root / boot_id / str(run_id)
+
+
+def write_manifest(directory: Path, plan: RunPlan, boot_id: str) -> None:
+    manifest = directory / "manifest.json"
+    payload = {
+        "run_id": plan.run_id,
+        "sandbox_name": plan.sandbox_name,
+        "boot_id": boot_id,
+        "artifacts": [
+            {
+                "name": artifact.path.name,
+                "kind": artifact.kind,
+                "saved_dev": artifact.saved_dev,
+                "saved_ino": artifact.saved_ino,
+            }
+            for artifact in plan.artifacts
+        ],
+    }
+    data = json.dumps(payload, separators=(",", ":"), sort_keys=True).encode("utf-8")
+    flags = os.O_WRONLY | os.O_CREAT | os.O_CLOEXEC | os.O_NOFOLLOW
+    fd = os.open(manifest, flags, 0o600)
+    try:
+        os.ftruncate(fd, 0)
+        os.write(fd, data)
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+    fsync_dir(directory)
+
+
+def quarantine_run(
+    home: Path,
+    plan: RunPlan,
+    boot_id: str,
+    interrupt_after: int | None = None,
+) -> int:
+    moved = 0
+    directory = ensure_quarantine(home, boot_id, plan.run_id)
+    write_manifest(directory, plan, boot_id)
+    for artifact in plan.artifacts:
+        destination = directory / artifact.path.name
+        if path_exists(destination):
+            existing = lstat_nofollow(destination)
+            if existing.st_ino != artifact.current_ino:
+                raise RecoveryError("quarantine already holds a different object")
+            if path_exists(artifact.path):
+                raise RecoveryError("artifact exists in both active and quarantine paths")
+            continue
+        if not path_exists(artifact.path):
+            continue
+        current = lstat_nofollow(artifact.path)
+        if current.st_ino != artifact.current_ino or current.st_dev != artifact.current_dev:
+            raise RecoveryError("artifact changed before quarantine")
+        rename_noreplace(artifact.path, destination)
+        moved += 1
+        fsync_dir(artifact.path.parent)
+        fsync_dir(directory)
+        if interrupt_after is not None and moved >= interrupt_after:
+            raise RecoveryError("interrupted")
+    return moved
+
+
+def recover(
+    home: Path,
+    boot_id: str | None = None,
+    require_mount: bool = True,
+    interrupt_after: int | None = None,
+    interrupt_run: int | None = None,
+) -> dict:
+    summary = {"moved": 0, "blocked": 0, "skipped": 0, "runs": 0}
+    boot_id = boot_id or current_boot_id()
+    verify_pool(home, require_mount=require_mount)
+    db_path = home / "db" / "msb.db"
+    if not path_exists(db_path):
+        log("no runtime database; nothing to recover")
+        return summary
+    db_info = lstat_nofollow(db_path)
+    if not stat.S_ISREG(db_info.st_mode):
+        raise RecoveryError("runtime database is not a regular file")
+    live = unix_socket_paths()
+    records = load_records(db_path)
+    connection = sqlite3.connect(db_path.resolve().as_uri() + "?mode=ro", uri=True)
+    try:
+        for row in records:
+            summary["runs"] += 1
+            label = "unknown"
+            try:
+                optional_int(row["id"], "supervisor row id")
+                sql_run_id = optional_int(row["run_id"], "run id")
+                sandbox_id = optional_int(row["sandbox_id"], "sandbox id")
+                status = row["status"]
+                if status is not None and not isinstance(status, str):
+                    raise RecoveryError("run status is malformed")
+                blob = as_blob(row["process_identity"])
+                if blob is None:
+                    summary["skipped"] += 1
+                    continue
+                record = decode_record(blob)
+                run_id = required_int(record.get("run_id"), "record run id")
+                label = str(run_id)
+                if sql_run_id is not None and sql_run_id != run_id:
+                    raise RecoveryError("record run identity changed")
+                if sql_run_id is None and row["terminal_at"] is None:
+                    raise RecoveryError("detached history is missing a terminal marker")
+                if sql_run_id is not None and sandbox_id is None:
+                    raise RecoveryError("attached run is missing its catalog row")
+                if not previous_boot(record, boot_id):
+                    summary["skipped"] += 1
+                    continue
+                recorded_sandbox = required_int(
+                    record.get("sandbox_id"), "record sandbox id"
+                )
+                if sandbox_id is not None and recorded_sandbox != sandbox_id:
+                    raise RecoveryError("record sandbox identity changed")
+                if newer_run_exists(connection, recorded_sandbox, run_id):
+                    summary["skipped"] += 1
+                    continue
+                artifacts = collect_artifacts(home, record, live)
+                changed = [
+                    artifact
+                    for artifact in artifacts
+                    if artifact.saved_dev != artifact.current_dev
+                ]
+                if not changed:
+                    summary["skipped"] += 1
+                    continue
+                if len(changed) != len(artifacts):
+                    raise RecoveryError("run mixes changed and unchanged device numbers")
+                plan = RunPlan(
+                    run_id=run_id,
+                    sandbox_name=str(record["sandbox_name"]),
+                    artifacts=changed,
+                )
+                hook = interrupt_after if interrupt_run in (None, run_id) else None
+                moved = quarantine_run(home, plan, boot_id, interrupt_after=hook)
+                summary["moved"] += moved
+                log(f"quarantined previous-boot artifacts for run {run_id}")
+            except RecoveryError as error:
+                if str(error) == "interrupted":
+                    raise
+                summary["blocked"] += 1
+                log(f"left run {label} unchanged: {error}")
+            except (OSError, TypeError, ValueError, sqlite3.Error) as error:
+                summary["blocked"] += 1
+                detail = getattr(error, "strerror", None) or error.__class__.__name__
+                log(f"left run {label} unchanged: {detail}")
+    finally:
+        connection.close()
+    return summary
+
+
+def main(argv: list[str] | None = None) -> int:
+    del argv
+    home_value = os.environ.get("MSB_HOME", "").strip()
+    if not home_value:
+        log("MSB_HOME is unset; skipping recovery")
+        return 0
+    try:
+        recover(Path(home_value), require_mount=True)
+    except RecoveryError as error:
+        log(f"skipped recovery: {error}")
+        return 0
+    except Exception as error:  # noqa: BLE001 - helper must never block supervisor start
+        log(f"skipped recovery: {error.__class__.__name__}")
+        return 0
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
