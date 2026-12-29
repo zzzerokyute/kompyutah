@@ -65,6 +65,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Landing pricing and leftover copy**:
+  - **Reason**: The scenic crew landing showed invented plan names, prices, and hardware claims, plus leftover placeholder and footer copy.
+  - **Progress**: Done. The pricing section keeps the new card design and now lists the real free, personal, and team plans, including signed-in actions. Related landing copy uses the same plan, disk, and idle-pause facts. Removed the crew placeholder line, the unused blog footer link, and leftover design-tool names in comments.
+
 - **Legacy desktop migration journal recovery**:
   - **Reason**: A read-only mount of a dirty legacy `upper.ext4` or named home `disk.raw` fails when the journal needs recovery, and named home volumes were not packed.
   - **Progress**: The operator migration copies each disk, recovers the journal on the copy, packs named home volumes when present, and leaves the original disks unchanged.

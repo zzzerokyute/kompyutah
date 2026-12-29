@@ -145,9 +145,6 @@ export function CrewSection() {
                       </span>
                     ))}
                   </div>
-                  <span className="mt-1 font-mono text-[10px] leading-normal text-white/60">
-                    slot · 620 x 330 · replace with illustration &gt;w&lt;
-                  </span>
                 </div>
 
                 <Draggable className="h-[220px] sm:h-[260px] lg:h-[330px]">

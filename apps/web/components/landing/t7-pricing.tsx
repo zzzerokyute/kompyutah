@@ -5,11 +5,11 @@ import { motion } from "motion/react"
 import Link from "next/link"
 
 import {
-  Reveal,
   StaggerGroup,
   StaggerItem,
 } from "@/components/marketing/motion-primitives"
 import { Draggable } from "@/components/marketing/sticker-drag"
+import { useMarketingSession } from "@/components/marketing/shell"
 import {
   ChromeStar,
   FloatDeco,
@@ -21,36 +21,49 @@ import {
   Stamp,
   Tape,
 } from "@/components/landing/section-bits"
+import { DESKTOP_IDLE_MINUTES } from "@kompyutah/desktop"
 
 type Plan = {
+  id: string
   name: string
   price: string
   period: string
+  note: string
   desc: string
-  features: string[]
+  featuresPrefix: string
+  features: readonly string[]
   cta: string
   href: string
+  signedInCta: string
+  signedInHref: string
   card: string
   rule: string
   check: string
   ctaClass: string
   popular?: boolean
+  locked?: boolean
 }
 
-const PLANS: Plan[] = [
+const PLANS: readonly Plan[] = [
   {
-    name: "starter",
+    id: "free",
+    name: "free",
     price: "$0",
-    period: "/forever",
-    desc: "a parked desktop for the agent you already use.",
+    period: "free forever, no card needed",
+    note: "",
+    desc: "try a persistent cloud desktop for your agent.",
+    featuresPrefix: "includes",
     features: [
-      "1 desktop · 2 cpu · 1.5gb ram",
-      "live view in the browser",
-      "mcp url + rest api",
-      "20gb disk · 30 day snapshot",
+      `1 persistent cloud desktop that pauses after ${DESKTOP_IDLE_MINUTES} minutes idle`,
+      "1000 mcp tool calls per day",
+      "1 snapshot",
+      "live view in your browser, and take over anytime",
+      "7-day audit log",
     ],
     cta: "start free",
-    href: "/auth/sign-in?redirectTo=%2Fdesktop",
+    href: "/auth/sign-up",
+    signedInCta: "open desktop",
+    signedInHref: "/desktop",
     card: "bg-[var(--k-aqua-top)] border-[var(--k-aqua-mid)]",
     rule: "bg-[var(--k-aqua-mid)]",
     check: "text-k-success",
@@ -58,19 +71,24 @@ const PLANS: Plan[] = [
       "border-[#626262] bg-[linear-gradient(180deg,var(--k-silver-1)_0%,var(--k-silver-2)_42%,var(--k-silver-3)_100%)] text-k-ink shadow-[0_10px_24px_#0000001F,inset_0_1px_1px_#FFFFFFCC]",
   },
   {
-    name: "pro",
-    price: "$20",
-    period: "/month",
-    desc: "for daily work that has to survive your laptop.",
+    id: "personal",
+    name: "personal",
+    price: "74,000",
+    period: "$KOMP per month",
+    note: "15% off the $19/mo card rate. card checkout coming soon.",
+    desc: "for daily agent work. live now with $KOMP.",
+    featuresPrefix: "everything in free, plus",
     features: [
-      "4 desktops · 4 cpu · 8gb ram",
-      "priority wake in 2s",
-      "200gb disk · 7 day history",
-      "chrome profile + logins kept",
-      "handoff from cursor & claude",
+      "1 cloud desktop with 2 cpu, 1.5 gb ram, and 8 gb disk",
+      "unlimited mcp tool calls per day",
+      "10 snapshots",
+      "live view in your browser, and take over anytime",
+      "30-day audit log",
     ],
-    cta: "get pro",
-    href: "/auth/sign-in?redirectTo=%2Fdesktop",
+    cta: "sign in to upgrade",
+    href: "/auth/sign-in?redirectTo=%2Fsettings%2Fbilling",
+    signedInCta: "upgrade to personal",
+    signedInHref: "/settings/billing",
     card: "bg-[linear-gradient(180deg,var(--k-aqua-top)_0%,var(--k-aqua-mid)_35%,var(--k-aqua-bot)_100%)] border-k-deep-blue",
     rule: "bg-[#8DB7F5]",
     check: "text-k-deep-blue",
@@ -79,27 +97,36 @@ const PLANS: Plan[] = [
     popular: true,
   },
   {
-    name: "studio",
-    price: "$60",
-    period: "/month",
-    desc: "shared cloud desktops for a small team.",
+    id: "team",
+    name: "team",
+    price: "$39",
+    period: "per seat, per month, planned",
+    note: "",
+    desc: "one desktop per member, with shared watch. not available yet.",
+    featuresPrefix: "everything in personal, plus",
     features: [
-      "10 seats · 1tb pooled disk",
-      "shared snapshots & templates",
-      "sso + audit log",
-      "private mcp endpoint",
+      "1 persistent cloud desktop per team member",
+      "shared live view and admin handoff",
+      "25 snapshots per desktop",
+      "unlimited mcp calls and role controls",
+      "90-day audit log and team workspaces",
     ],
-    cta: "talk to us",
-    href: "/links",
+    cta: "coming later",
+    href: "/auth/sign-up",
+    signedInCta: "coming later",
+    signedInHref: "/organization/billing",
     card: "bg-[var(--k-highlight-soft)] border-k-highlight",
     rule: "bg-k-highlight",
     check: "text-k-success",
     ctaClass:
       "border-[#626262] bg-[linear-gradient(180deg,var(--k-silver-1)_0%,var(--k-silver-2)_42%,var(--k-silver-3)_100%)] text-k-ink shadow-[0_10px_24px_#0000001F,inset_0_1px_1px_#FFFFFFCC]",
+    locked: true,
   },
 ]
 
 export function PricingSection() {
+  const { isSignedIn } = useMarketingSession()
+
   return (
     <section
       id="pricing"
@@ -117,10 +144,10 @@ export function PricingSection() {
         <SectionHead
           pill="♡ PRICING ♡"
           pillClass="border-k-orange bg-k-orange text-white"
-          title="pay for the desktop, not the seat"
-          sub="every plan keeps the machine awake while you're gone. cancel whenever, the snapshot stays for 30 days."
-          subExtra="free is open now · personal is live with $KOMP · team is coming later ♪"
-          metaA="billed monthly · usd · no card for free (^_^)"
+          title="start free"
+          sub="free is open now. personal is live with $KOMP. team is coming later."
+          subExtra="personal is 74,000 $KOMP per month · 15% off the $19/mo card rate ♪"
+          metaA="free forever · no card needed (^_^)"
         />
 
         <div className="landing-head-gap relative">
@@ -128,7 +155,7 @@ export function PricingSection() {
             ariaHidden
             className="absolute top-[110px] right-[4%] z-30 hidden h-6 rotate-2 items-center rounded-full border border-k-orange bg-k-orange px-2.5 font-mono text-[10px] leading-none whitespace-nowrap text-white shadow-[0_2px_2px_#0000001F] lg:flex"
           >
-            (^_^) cancel anytime
+            (^_^) no card for free
           </Draggable>
           <Draggable
             ariaHidden
@@ -176,26 +203,38 @@ export function PricingSection() {
             className="grid items-stretch gap-5 md:grid-cols-3"
           >
             {PLANS.map((plan) => (
-              <StaggerItem key={plan.name} className="h-full">
+              <StaggerItem key={plan.id} className="h-full">
                 <motion.article
-                  whileHover={{ y: -5 }}
+                  whileHover={plan.locked ? undefined : { y: -5 }}
                   transition={{ type: "spring", stiffness: 320, damping: 24 }}
                   className={`flex h-full flex-col rounded-lg border p-[22px] shadow-[0_4px_12px_#00000014] ${
                     plan.card
                   } ${plan.popular ? "border-2" : ""}`}
                 >
-                  <div className="flex flex-1 flex-col gap-[11px]">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-[10px] leading-none text-k-ink/50">
-                        {plan.name}
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-[10px] leading-none text-k-ink/50">
+                      {plan.name}
+                    </span>
+                    {plan.popular ? (
+                      <span className="flex h-7 items-center rounded-full border border-k-deep-blue bg-[linear-gradient(180deg,var(--k-aqua-top)_0%,var(--k-aqua-2)_18%,var(--k-aqua-mid)_50%,var(--k-aqua-4)_80%,var(--k-aqua-bot)_100%)] px-3 text-[13px] leading-none font-medium tracking-[-0.32px] whitespace-nowrap text-k-ink">
+                        popular
                       </span>
-                      {plan.popular ? (
-                        <span className="flex h-7 items-center rounded-full border border-k-deep-blue bg-[linear-gradient(180deg,var(--k-aqua-top)_0%,var(--k-aqua-2)_18%,var(--k-aqua-mid)_50%,var(--k-aqua-4)_80%,var(--k-aqua-bot)_100%)] px-3 text-[13px] leading-none font-medium tracking-[-0.32px] whitespace-nowrap text-k-ink">
-                          popular
-                        </span>
-                      ) : null}
-                    </div>
-                    <div className="flex items-end gap-1.5">
+                    ) : null}
+                    {plan.locked ? (
+                      <span className="flex h-7 items-center rounded-full border border-k-highlight bg-k-surface px-3 text-[13px] leading-none font-medium tracking-[-0.32px] whitespace-nowrap text-k-ink">
+                        coming later
+                      </span>
+                    ) : null}
+                  </div>
+                  <div
+                    className={`flex flex-1 flex-col gap-[11px] ${
+                      plan.locked
+                        ? "pointer-events-none blur-[6px] select-none"
+                        : ""
+                    }`}
+                    aria-hidden={plan.locked || undefined}
+                  >
+                    <div className="flex flex-wrap items-end gap-1.5">
                       <span className="text-[32px] leading-[1.1] font-medium tracking-[-0.03em] text-k-ink">
                         {plan.price}
                       </span>
@@ -203,11 +242,19 @@ export function PricingSection() {
                         {plan.period}
                       </span>
                     </div>
+                    {plan.note ? (
+                      <p className="font-mono text-[11px] leading-[1.3] text-k-ink/50">
+                        {plan.note}
+                      </p>
+                    ) : null}
                     <p className="text-[13px] leading-[1.2] text-k-ink/60">
                       {plan.desc}
                     </p>
                     <span className={`block h-px w-full ${plan.rule}`} />
                     <ul className="flex flex-col gap-2 pt-1">
+                      <li className="font-mono text-[10px] leading-none text-k-ink/45">
+                        {plan.featuresPrefix}
+                      </li>
                       {plan.features.map((feature) => (
                         <li
                           key={feature}
@@ -222,40 +269,27 @@ export function PricingSection() {
                       ))}
                     </ul>
                   </div>
-                  <Link
-                    href={plan.href}
-                    className={`relative mt-6 flex h-10 w-full items-center justify-center overflow-hidden rounded-full border px-5 text-center text-base font-medium tracking-[-0.03em] transition-transform hover:scale-[1.02] active:scale-95 ${
-                      plan.name === "pro" ? "font-mono" : ""
-                    } ${plan.ctaClass}`}
-                  >
-                    {plan.popular ? <Shine /> : null}
-                    {plan.cta}
-                  </Link>
+                  {plan.locked ? (
+                    <span
+                      className={`relative mt-6 flex h-10 w-full items-center justify-center overflow-hidden rounded-full border px-5 text-center text-base font-medium tracking-[-0.03em] ${plan.ctaClass}`}
+                    >
+                      coming later
+                    </span>
+                  ) : (
+                    <Link
+                      href={isSignedIn ? plan.signedInHref : plan.href}
+                      className={`relative mt-6 flex h-10 w-full items-center justify-center overflow-hidden rounded-full border px-5 text-center text-base font-medium tracking-[-0.03em] transition-transform hover:scale-[1.02] active:scale-95 ${
+                        plan.popular ? "font-mono" : ""
+                      } ${plan.ctaClass}`}
+                    >
+                      {plan.popular ? <Shine /> : null}
+                      {isSignedIn ? plan.signedInCta : plan.cta}
+                    </Link>
+                  )}
                 </motion.article>
               </StaggerItem>
             ))}
           </StaggerGroup>
-
-          <Reveal delay={0.15}>
-            <div className="mt-6 flex flex-col items-start justify-between gap-5 rounded-2xl border border-[var(--k-aqua-mid)] bg-[linear-gradient(180deg,var(--k-aqua-top)_0%,var(--k-indigo-soft)_55%,var(--k-highlight-tint)_100%)] p-6 shadow-[0_4px_12px_#00000014] md:flex-row md:items-center md:gap-6 md:px-8">
-              <div className="flex flex-col gap-1.5">
-                <h3 className="text-[20px] leading-none font-medium tracking-[-0.03em] text-k-deep-blue">
-                  &lt; need something custom? &gt;
-                </h3>
-                <p className="max-w-[760px] text-[13px] leading-[1.2] text-k-ink/60">
-                  need a bigger desktop, a private network, or help running
-                  kompyutah on your own machines? reach out and we&apos;ll talk
-                  it through.
-                </p>
-              </div>
-              <Link
-                href="/links"
-                className="flex h-10 shrink-0 items-center justify-center rounded-full border border-k-highlight bg-k-highlight px-5 text-base font-medium tracking-[-0.03em] whitespace-nowrap text-black shadow-[0_2px_2px_#0000001F] transition-transform hover:scale-[1.03] active:scale-95"
-              >
-                reach out to us →
-              </Link>
-            </div>
-          </Reveal>
 
           <div
             aria-hidden

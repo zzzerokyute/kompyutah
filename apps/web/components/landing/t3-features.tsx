@@ -36,7 +36,7 @@ const FEATURES = [
     icon: HardDrive,
     title: "persistent home & profile",
     desc: "after an idle pause the desktop wakes with every file and login exactly where the agent left them.",
-    meta: "disk · snapshot · 20gb",
+    meta: "disk · snapshot · 8gb",
     card: "bg-[var(--k-aqua-top)] border-k-deep-blue",
     barClass:
       "bg-[var(--k-indigo-soft)] border-[var(--k-aqua-mid)] text-k-deep-blue",
@@ -59,7 +59,7 @@ const FEATURES = [
     icon: MonitorSmartphone,
     title: "live view, right in the browser",
     desc: "watch the agent work through a real browser, or take the wheel and finish the job yourself.",
-    meta: "vnc · 60fps · shared cursor",
+    meta: "vnc · live view · shared cursor",
     card: "bg-k-success-tint border-k-success",
     barClass: "bg-k-success-tint border-k-success text-k-success",
     iconTile: "bg-k-surface border-k-success text-k-success",
@@ -224,7 +224,7 @@ export function FeaturesSection() {
                   </span>
                 </span>
                 <span className="hidden items-center gap-2.5 font-mono text-[10px] leading-none text-k-ink/40 sm:flex">
-                  1920 x 1080 · 60fps
+                  1920 x 1080 · live view
                   <Maximize2 className="size-2.5" aria-hidden />
                 </span>
               </div>
@@ -253,7 +253,7 @@ export function FeaturesSection() {
                   </div>
                   <div className="flex flex-col gap-1.5">
                     <span className="font-mono text-[8px] leading-none text-k-ink/40">
-                      DISK 6.2 / 20 GB
+                      DISK 6.2 / 8 GB
                     </span>
                     <span className="block h-1.5 w-full overflow-hidden rounded-full bg-k-ink/12">
                       <span className="block h-full w-[42%] rounded-full bg-k-blue" />
@@ -264,7 +264,7 @@ export function FeaturesSection() {
                 <div className="relative flex-1">
                   <span className="absolute top-3.5 right-4 flex h-[22px] items-center gap-[5px] rounded-full border border-k-border bg-k-surface px-[9px] font-mono text-[8px] leading-none text-k-ink/60">
                     <span className="block size-[5px] animate-pulse rounded-full bg-k-success" />
-                    2 cpu · 1.5 gb · 14d uptime ♪
+                    2 cpu · 1.5 gb · 8 gb disk ♪
                   </span>
 
                   <motion.div

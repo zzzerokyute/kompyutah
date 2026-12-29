@@ -96,11 +96,11 @@ export function CtaSection({ prompt }: { prompt: string }) {
                     READY WHEN YOU ARE
                   </span>
                   <h2 className="text-[clamp(1.9rem,3.3vw,2.5rem)] leading-[1.1] font-medium tracking-[-0.03em] text-white">
-                    shut the laptop. the desktop stays awake.
+                    shut the laptop. the files stay on the desktop.
                   </h2>
                   <p className="max-w-[480px] text-[15px] leading-[1.5] text-white md:text-base">
-                    open a cloud desktop in about four seconds, hand your agent
-                    the keys, and come back to exactly where you left it.
+                    open a cloud desktop, hand your agent the keys, and come
+                    back to the files and logins you left there.
                   </p>
 
                   <div className="mt-2 flex flex-wrap items-center gap-3">

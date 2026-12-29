@@ -47,7 +47,6 @@ const COLUMNS: {
     color: "text-k-orange",
     links: [
       { label: "about", href: "/#how-it-works" },
-      { label: "blog", href: "/#blog" },
       { label: "press kit", href: "/links" },
       { label: "security", href: SECURITY_POLICY_URL, external: true },
       { label: "contact", href: `mailto:${CONTACT_EMAIL}` },

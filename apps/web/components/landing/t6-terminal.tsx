@@ -79,7 +79,7 @@ export function TerminalSection() {
             ariaHidden
             className="absolute top-[110px] right-[3%] z-30 hidden h-6 -rotate-2 items-center rounded-full border border-k-success bg-k-success-tint px-2.5 font-mono text-[10px] leading-none whitespace-nowrap text-k-success shadow-[0_2px_2px_#0000001F] lg:flex"
           >
-            ♪ live run · 60fps
+            ♪ live run · live view
           </Draggable>
           <Draggable
             ariaHidden
@@ -247,7 +247,7 @@ export function TerminalSection() {
                       ))}
                     </div>
                     <span className="font-mono text-[8px] leading-normal text-white/60">
-                      32% · uptime 14d
+                      32% · 2 cpu · 1.5gb
                     </span>
                   </div>
                 </div>
