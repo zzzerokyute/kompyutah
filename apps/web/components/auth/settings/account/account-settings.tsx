@@ -4,6 +4,8 @@ import { useAuth } from "@better-auth-ui/react"
 import type { ComponentProps } from "react"
 
 import { cn } from "cn"
+import { ChangeEmailOtp } from "@/components/auth/email-otp/change-email-otp"
+
 import { UserProfile } from "./user-profile"
 
 export type AccountSettingsProps = {
@@ -22,6 +24,7 @@ export function AccountSettings({
       {...props}
     >
       <UserProfile />
+      <ChangeEmailOtp />
       {plugins.flatMap(
         (plugin) =>
           plugin.accountCards?.map((Card, index) => (

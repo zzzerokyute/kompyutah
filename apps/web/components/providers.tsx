@@ -9,6 +9,7 @@ import type { ReactNode } from "react"
 import { AuthProvider } from "@/components/auth/auth-provider"
 import { PostHogUser } from "@/components/posthog-user"
 import { billingPlugin } from "@/lib/auth/billing-plugin"
+import { emailOtpPlugin } from "@/lib/auth/email-otp-plugin"
 import { oauthProviderPlugin } from "@/lib/auth/oauth-provider-plugin"
 import { organizationPlugin } from "@/lib/auth/organization-plugin"
 import { themePlugin } from "@/lib/auth/theme-plugin"
@@ -31,6 +32,7 @@ export function Providers({ children }: { children: ReactNode }) {
           organizationPlugin({ teams: true }),
           vaultPlugin(),
           billingPlugin(),
+          emailOtpPlugin({ signIn: false, changeEmail: true }),
         ]}
         socialProviders={["twitter"]}
         multipleAccountsPerProvider={false}

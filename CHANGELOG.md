@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Card checkout email gate**:
   - **Reason**: Card checkout needs a verified email that can receive receipts. Placeholder `.invalid` mailboxes from social sign-in cannot.
-  - **Progress**: Done. `POST /api/billing/checkout/card` answers `403 EMAIL_REQUIRED` until the account has a verified non-placeholder email. Billing settings send the user to account settings.
+  - **Progress**: Done. `POST /api/billing/checkout/card` answers `403 EMAIL_REQUIRED` until the account has a verified non-placeholder email. Billing settings send the user to account settings. Account settings can change email with a code sent to the new address, including from a placeholder mailbox.
 
 - **Card billing portal**:
   - **Reason**: Users cancel a card subscription themselves, and cancellation takes effect at the end of the paid period. Failed payments also need a way to update the card.
