@@ -221,6 +221,34 @@ test("a $KOMP rail that is off parses without its contract or price", async () =
   assert.equal(offers.card.plans.personal.priceCents, 1900)
 })
 
+test("a closed checkout keeps the payment service status and code", async () => {
+  const { fetchStub } = stubService(
+    () =>
+      new Response(
+        JSON.stringify({
+          code: "CHECKOUT_CLOSED",
+          message: "card checkout is closed while paid access is active",
+        }),
+        { status: 409, headers: { "content-type": "application/json" } }
+      )
+  )
+  const { service } = client(fetchStub, { now: 0 })
+  await assert.rejects(
+    () =>
+      service.checkoutCard({
+        referenceId: USER,
+        plan: "personal",
+        customer: { email: "ada@example.com", name: "Ada" },
+      }),
+    (error: unknown) => {
+      assert.ok(error instanceof PaymentServiceError)
+      assert.equal(error.status, 409)
+      assert.equal(error.code, "CHECKOUT_CLOSED")
+      return true
+    }
+  )
+})
+
 test("a $KOMP rail that is on must carry its contract and price", async () => {
   const { fetchStub } = stubService(() =>
     Response.json({

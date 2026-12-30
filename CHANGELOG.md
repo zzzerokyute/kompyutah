@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Card checkout guard**:
+  - **Reason**: One account may have only one active payment. Checkout must close while paid access or an unfinished card subscription remains, including a subscription waiting for period-end cancellation.
+  - **Progress**: Done. Billing settings hide card and $KOMP checkout while a plan is active. The web checkout routes pass through `409 CHECKOUT_CLOSED` from the payment service.
+
 - **Personal-only card checkout**:
   - **Reason**: Team stays closed when the card rail is on. Organization billing and any Team card checkout must be rejected on the server, not only hidden in the UI.
   - **Progress**: Done. Billing settings keep Team on the coming-soon state even when card checkout is enabled. `POST /api/billing/checkout/card` answers `403 TEAM_CLOSED` for an organization or Team scope and only starts a Personal checkout. Pay with Card is Personal only.
