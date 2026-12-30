@@ -17,8 +17,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import { Field, FieldLabel } from "@/components/ui/field"
-import { Input } from "@/components/ui/input"
 import { Progress } from "@/components/ui/progress"
 import { Spinner } from "@/components/ui/spinner"
 import { readApiError } from "@/lib/billing/api-error"
@@ -225,28 +223,20 @@ function Waiting({
 
 function PayWithCard({
   organizationId,
-  summary,
   offers,
   busy,
   onPaid,
 }: {
   organizationId: string | undefined
-  summary: Summary
   offers: Offers
   busy: boolean
   onPaid: () => void
 }) {
-  const isTeam = summary.plan === "team"
-  const memberCount = summary.organization?.memberCount ?? 1
-  const [seats, setSeats] = useState(Math.max(1, memberCount))
-  const priceCents = isTeam
-    ? offers.card.plans.team.priceCents
-    : offers.card.plans.personal.priceCents
+  const priceCents = offers.card.plans.personal.priceCents
   const checkout = useMutation({
     mutationFn: async () => {
       const res = await api.billing.checkout.card.post({
         ...(organizationId ? { organizationId } : {}),
-        ...(isTeam ? { seats } : {}),
       })
       if (res.error || !res.data) {
         throw new Error(readApiError(res.error, "Card checkout failed."))
@@ -266,36 +256,15 @@ function PayWithCard({
           <CreditCard className="size-4 text-muted-foreground" />
           Pay with Card
         </CardTitle>
-        <CardDescription>
-          {isTeam ? "Team" : "Personal"}, billed monthly.
-        </CardDescription>
+        <CardDescription>Personal, billed monthly. Tax is added at checkout.</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-1 flex-col gap-4">
         <div>
           <span className="text-2xl font-semibold tracking-tight tabular-nums">
             {formatUsd(priceCents)}
           </span>
-          <span className="ml-1 text-xs text-muted-foreground">
-            {isTeam ? "per seat / month" : "/ month"}
-          </span>
+          <span className="ml-1 text-xs text-muted-foreground">/ month</span>
         </div>
-        {isTeam && (
-          <Field className="max-w-40">
-            <FieldLabel htmlFor="billing-seats">Seats</FieldLabel>
-            <Input
-              id="billing-seats"
-              type="number"
-              min={memberCount}
-              max={100}
-              value={seats}
-              onChange={(event) => {
-                setSeats(
-                  Math.max(memberCount, event.target.valueAsNumber || 1)
-                )
-              }}
-            />
-          </Field>
-        )}
         {checkout.error && (
           <p className="text-sm text-destructive">{checkout.error.message}</p>
         )}
@@ -345,7 +314,7 @@ function PayWithKomp({
         <p className="text-sm text-muted-foreground">
           {summary.plan === "personal"
             ? "$KOMP payments are unavailable right now."
-            : "$KOMP pays for Personal only. Team is paid by card."}
+            : "$KOMP pays for Personal only. Team plans are coming later."}
         </p>
       </CardContent>
     </Card>
@@ -357,8 +326,7 @@ function TeamComingSoon() {
     <Alert data-testid="billing-team-coming-soon">
       <AlertTitle>Team plans are coming soon</AlertTitle>
       <AlertDescription>
-        Team is billed by card. Card billing is coming later. Personal is
-        available now with $KOMP.
+        Team plans are coming later. Personal is available now.
       </AlertDescription>
     </Alert>
   )
@@ -427,7 +395,6 @@ function Checkout({
         {rails.showCard ? (
           <PayWithCard
             organizationId={organizationId}
-            summary={summary}
             offers={summary.offers}
             busy={busy}
             onPaid={() => {

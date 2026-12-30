@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Personal-only card checkout**:
+  - **Reason**: Team stays closed when the card rail is on. Organization billing and any Team card checkout must be rejected on the server, not only hidden in the UI.
+  - **Progress**: Done. Billing settings keep Team on the coming-soon state even when card checkout is enabled. `POST /api/billing/checkout/card` answers `403 TEAM_CLOSED` for an organization or Team scope and only starts a Personal checkout. Pay with Card is Personal only.
+
 - **Scenic crew landing page**:
   - **Reason**: The public site needed a full landing rebuild with a shared marketing shell, scale variants, and the scenic crew visual system.
   - **Progress**: Done. Rebuilt `/` as the scenic crew landing, kept `/v1`, `/v2`, and `/v3` as scale variants, and updated the shared marketing shell so `/docs`, legal pages, and `/links` use the same navbar, footer, doodle pad, and ink toggle. Added landing assets under `public/assets/hero` and `public/assets/landing`. The demo reel plays the existing `/demo.mp4`.

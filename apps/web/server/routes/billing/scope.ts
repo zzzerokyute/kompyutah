@@ -1,5 +1,4 @@
 import type { CardCheckoutRequest, PaidPlan } from "@kompyutah/billing/service"
-import { TEAM_MAX_MEMBERS } from "@kompyutah/plans"
 
 export type BillingScope =
   | {
@@ -44,24 +43,35 @@ export function resolveBillingScope(
   }
 }
 
+export const TEAM_CARD_CLOSED = {
+  code: "TEAM_CLOSED",
+  message: "Team card checkout is closed.",
+} as const
+
+/** Team checkout is closed on every card route, including organization billing. */
+export function teamCardCheckoutClosed(scope: {
+  kind: "user" | "organization"
+  plan: PaidPlan
+}): boolean {
+  return scope.kind === "organization" || scope.plan === "team"
+}
+
 /**
  * The card checkout the service receives, built only from server state. A
  * user who signed in by email may have no name, and the service needs one.
+ * Team checkout is closed, so this only builds a Personal request.
  */
 export function cardCheckoutRequest(
   user: { email: string; name: string },
-  scope: { referenceId: string; plan: PaidPlan },
-  requestedSeats: number | undefined,
-  memberCount: number
+  scope: { referenceId: string; plan: PaidPlan }
 ): CardCheckoutRequest {
-  const name = (user.name.trim() || user.email).slice(0, 200)
-  const customer = { email: user.email, name }
-  if (scope.plan === "personal") {
-    return { referenceId: scope.referenceId, plan: "personal", customer }
+  if (scope.plan !== "personal") {
+    throw new Error("Team card checkout is closed")
   }
-  const seats = Math.min(
-    TEAM_MAX_MEMBERS,
-    Math.max(1, memberCount, Math.floor(requestedSeats ?? 0))
-  )
-  return { referenceId: scope.referenceId, plan: "team", seats, customer }
+  const name = (user.name.trim() || user.email).slice(0, 200)
+  return {
+    referenceId: scope.referenceId,
+    plan: "personal",
+    customer: { email: user.email, name },
+  }
 }

@@ -17,7 +17,12 @@ import { noteBillingFailure } from "@/server/lib/observe"
 import { requireAuth } from "@/server/lib/require-auth"
 import { DesktopModels } from "@/server/routes/desktop/model"
 
-import { cardCheckoutRequest, resolveBillingScope } from "./scope"
+import {
+  TEAM_CARD_CLOSED,
+  cardCheckoutRequest,
+  resolveBillingScope,
+  teamCardCheckoutClosed,
+} from "./scope"
 
 const Plan = t.Union([t.Literal("personal"), t.Literal("team")])
 const Rail = t.Union([t.Literal("dodo"), t.Literal("komp")])
@@ -230,20 +235,10 @@ export const billingRoutes = new Elysia({ prefix: "/billing" })
       if (!service) return status(503, notConfigured)
       const scope = await scopeFor(user.id, body.organizationId)
       if (!scope.ok || !scope.canManage) return status(403, forbidden)
-      const memberCount =
-        scope.kind === "organization"
-          ? Number(
-              (
-                await db
-                  .select({ total: count() })
-                  .from(member)
-                  .where(eq(member.organizationId, scope.referenceId))
-              )[0]?.total ?? 0
-            )
-          : 0
+      if (teamCardCheckoutClosed(scope)) return status(403, TEAM_CARD_CLOSED)
       try {
         const checkoutUrl = await service.checkoutCard(
-          cardCheckoutRequest(user, scope, body.seats, memberCount)
+          cardCheckoutRequest(user, scope)
         )
         return { checkoutUrl }
       } catch (error) {
