@@ -60,10 +60,16 @@ export type KompQuote = {
 
 export class PaymentServiceError extends Error {
   readonly status: number | null
-  constructor(message: string, status: number | null = null) {
+  readonly code: string | null
+  constructor(
+    message: string,
+    status: number | null = null,
+    code: string | null = null
+  ) {
     super(message)
     this.name = "PaymentServiceError"
     this.status = status
+    this.code = code
   }
 }
 
@@ -71,6 +77,28 @@ type Json = Record<string, unknown>
 
 function bad(what: string): never {
   throw new PaymentServiceError(`payment service sent a malformed ${what}`)
+}
+
+async function paymentServiceFailure(
+  res: Response,
+  path: string
+): Promise<PaymentServiceError> {
+  const fallback = `payment service answered ${res.status} on ${path.split("?")[0]}`
+  try {
+    const body: unknown = await res.json()
+    if (typeof body === "object" && body !== null && !Array.isArray(body)) {
+      const record = body as { code?: unknown; message?: unknown }
+      const code = typeof record.code === "string" ? record.code : null
+      const message =
+        typeof record.message === "string" && record.message !== ""
+          ? record.message
+          : fallback
+      return new PaymentServiceError(message, res.status, code)
+    }
+  } catch {
+    // Keep the status fallback when the body is not JSON.
+  }
+  return new PaymentServiceError(fallback, res.status)
 }
 
 function obj(value: unknown, what: string): Json {
@@ -274,10 +302,7 @@ export function createPaymentClient(options: PaymentClientOptions) {
       )
     }
     if (!res.ok) {
-      throw new PaymentServiceError(
-        `payment service answered ${res.status} on ${path.split("?")[0]}`,
-        res.status
-      )
+      throw await paymentServiceFailure(res, path)
     }
     return res.json()
   }

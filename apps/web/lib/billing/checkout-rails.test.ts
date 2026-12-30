@@ -123,3 +123,9 @@ test("Team checkout shows the coming-soon state", () => {
   assert.match(billingSettings, /billing-team-coming-soon/)
   assert.match(billingSettings, /Team plans are coming later/)
 })
+
+test("paid access closes checkout on the billing page", () => {
+  assert.match(billingSettings, /billing-checkout-closed/)
+  assert.match(billingSettings, /if \(summary\.current\)/)
+  assert.doesNotMatch(billingSettings, /Extend your plan/)
+})

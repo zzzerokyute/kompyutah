@@ -2,6 +2,7 @@ import { and, count, eq } from "drizzle-orm"
 import { Elysia, t, type UnwrapModels } from "elysia"
 
 import {
+  liveGrants,
   paymentService,
   PaymentServiceError,
   type Grant,
@@ -114,6 +115,25 @@ async function readOffers(): Promise<Offers | null> {
 
 function serviceFailure(error: unknown) {
   if (!(error instanceof PaymentServiceError)) throw error
+  if (error.status === 409 || error.code === "CHECKOUT_CLOSED") {
+    return {
+      status: 409,
+      body: {
+        code: "CHECKOUT_CLOSED",
+        message:
+          "Checkout is closed while paid access or a card subscription is still open.",
+      },
+    } as const
+  }
+  if (error.status === 403 || error.code === "TEAM_CLOSED") {
+    return {
+      status: 403,
+      body: {
+        code: "TEAM_CLOSED",
+        message: "Team card checkout is closed.",
+      },
+    } as const
+  }
   console.warn(`[kompyutah:billing] checkout failed: ${error.message}`)
   noteBillingFailure(error.message)
   return error.status === 503
@@ -131,6 +151,17 @@ function serviceFailure(error: unknown) {
           message: "Checkout is unavailable right now. Try again in a minute.",
         },
       } as const)
+}
+
+const checkoutClosed = {
+  code: "CHECKOUT_CLOSED",
+  message:
+    "Checkout is closed while paid access or a card subscription is still open.",
+}
+
+async function paidAccessOpen(referenceId: string): Promise<boolean> {
+  const grants = await liveGrants([referenceId], { fresh: true })
+  return grants.length > 0
 }
 
 const notConfigured = {
@@ -226,6 +257,7 @@ export const billingRoutes = new Elysia({ prefix: "/billing" })
         200: t.Object({ checkoutUrl: t.String() }),
         401: ErrorResponse,
         403: ErrorResponse,
+        409: ErrorResponse,
         502: ErrorResponse,
         503: ErrorResponse,
       },
@@ -236,6 +268,9 @@ export const billingRoutes = new Elysia({ prefix: "/billing" })
       const scope = await scopeFor(user.id, body.organizationId)
       if (!scope.ok || !scope.canManage) return status(403, forbidden)
       if (teamCardCheckoutClosed(scope)) return status(403, TEAM_CARD_CLOSED)
+      if (await paidAccessOpen(scope.referenceId)) {
+        return status(409, checkoutClosed)
+      }
       try {
         const checkoutUrl = await service.checkoutCard(
           cardCheckoutRequest(user, scope)
@@ -265,6 +300,8 @@ export const billingRoutes = new Elysia({ prefix: "/billing" })
           totalAmount: t.String(),
         }),
         401: ErrorResponse,
+        403: ErrorResponse,
+        409: ErrorResponse,
         502: ErrorResponse,
         503: ErrorResponse,
       },
@@ -272,6 +309,9 @@ export const billingRoutes = new Elysia({ prefix: "/billing" })
     async ({ user, body, status }) => {
       const service = paymentService()
       if (!service) return status(503, notConfigured)
+      if (await paidAccessOpen(user.id)) {
+        return status(409, checkoutClosed)
+      }
       try {
         return await service.checkoutKomp({
           referenceId: user.id,

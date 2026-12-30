@@ -332,6 +332,21 @@ function TeamComingSoon() {
   )
 }
 
+function CheckoutClosed({ summary }: { summary: Summary }) {
+  const current = summary.current
+  const until = current ? formatDate(current.endsAt) : null
+  return (
+    <Alert data-testid="billing-checkout-closed">
+      <AlertTitle>Checkout is closed</AlertTitle>
+      <AlertDescription>
+        {current?.rail === "komp"
+          ? `Wait until your $KOMP access ends${until ? ` on ${until}` : ""} before paying by card or starting another $KOMP payment.`
+          : `Checkout stays closed while this card plan is active${until ? ` through ${until}` : ""}. Cancel from billing settings. Access lasts until the end of the period you already paid for. To pay with $KOMP, cancel the card subscription and wait until card access ends.`}
+      </AlertDescription>
+    </Alert>
+  )
+}
+
 function Checkout({
   organizationId,
   summary,
@@ -371,6 +386,9 @@ function Checkout({
       </Alert>
     )
   }
+  if (summary.current) {
+    return <CheckoutClosed summary={summary} />
+  }
   const rails = checkoutRails({
     plan: summary.plan,
     cardEnabled: summary.offers.card.enabled,
@@ -383,7 +401,7 @@ function Checkout({
       aria-labelledby="billing-pay-heading"
     >
       <h3 id="billing-pay-heading" className="text-sm font-semibold">
-        {summary.current ? "Extend your plan" : "Upgrade"}
+        Upgrade
       </h3>
       <div
         className={
