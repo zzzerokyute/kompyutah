@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Card billing portal**:
+  - **Reason**: Users cancel a card subscription themselves, and cancellation takes effect at the end of the paid period. Failed payments also need a way to update the card.
+  - **Progress**: Done. Personal billing settings show Manage card billing, which opens `POST /v1/billing/portal`. Access stays until the paid period ends.
+
 - **Card checkout guard**:
   - **Reason**: One account may have only one active payment. Checkout must close while paid access or an unfinished card subscription remains, including a subscription waiting for period-end cancellation.
   - **Progress**: Done. Billing settings hide card and $KOMP checkout while a plan is active. The web checkout routes pass through `409 CHECKOUT_CLOSED` from the payment service.

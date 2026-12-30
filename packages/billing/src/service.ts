@@ -224,6 +224,14 @@ export function parseCheckoutUrl(body: unknown): string {
   return url
 }
 
+export function parsePortalUrl(body: unknown): string {
+  const url = str(obj(body, "billing portal").portalUrl, "portalUrl")
+  if (!url.startsWith("https://") && !url.startsWith("http://")) {
+    bad("portalUrl")
+  }
+  return url
+}
+
 export function parseKompQuote(body: unknown): KompQuote {
   const root = obj(body, "komp checkout")
   return {
@@ -401,6 +409,9 @@ export function createPaymentClient(options: PaymentClientOptions) {
     },
     async checkoutKomp(body: KompCheckoutRequest): Promise<KompQuote> {
       return parseKompQuote(await post("/v1/checkout/komp", body))
+    },
+    async createPortal(referenceId: string): Promise<string> {
+      return parsePortalUrl(await post("/v1/billing/portal", { referenceId }))
     },
   }
 }

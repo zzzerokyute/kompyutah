@@ -324,3 +324,44 @@ export const billingRoutes = new Elysia({ prefix: "/billing" })
       }
     }
   )
+  .post(
+    "/portal",
+    {
+      auth: true,
+      response: {
+        200: t.Object({ portalUrl: t.String() }),
+        401: ErrorResponse,
+        404: ErrorResponse,
+        502: ErrorResponse,
+        503: ErrorResponse,
+      },
+    },
+    async ({ user, status }) => {
+      const service = paymentService()
+      if (!service) return status(503, notConfigured)
+      try {
+        const portalUrl = await service.createPortal(user.id)
+        return { portalUrl }
+      } catch (error) {
+        if (!(error instanceof PaymentServiceError)) throw error
+        if (error.status === 404 || error.code === "NO_CUSTOMER") {
+          return status(404, {
+            code: "NO_CUSTOMER",
+            message: "No card billing is on this account yet.",
+          })
+        }
+        if (error.status === 503 || error.code === "RAIL_DISABLED") {
+          return status(503, {
+            code: "RAIL_DISABLED",
+            message: "This payment option is unavailable right now.",
+          })
+        }
+        noteBillingFailure(error.message)
+        return status(502, {
+          code: "PAYMENT_SERVICE_ERROR",
+          message:
+            "The billing portal is unavailable right now. Try again in a minute.",
+        })
+      }
+    }
+  )
