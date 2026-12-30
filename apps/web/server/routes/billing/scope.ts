@@ -48,6 +48,25 @@ export const TEAM_CARD_CLOSED = {
   message: "Team card checkout is closed.",
 } as const
 
+export const CARD_EMAIL_REQUIRED = {
+  code: "EMAIL_REQUIRED",
+  message:
+    "Add and verify a real email in account settings before paying by card.",
+} as const
+
+/** Placeholder mailboxes such as X sign-in addresses cannot receive card receipts. */
+export function isPlaceholderEmail(email: string): boolean {
+  return email.trim().toLowerCase().endsWith(".invalid")
+}
+
+/** Card checkout needs a verified mailbox that is not a placeholder. */
+export function cardCheckoutEmailReady(user: {
+  email: string
+  emailVerified: boolean
+}): boolean {
+  return user.emailVerified && !isPlaceholderEmail(user.email)
+}
+
 /** Team checkout is closed on every card route, including organization billing. */
 export function teamCardCheckoutClosed(scope: {
   kind: "user" | "organization"
