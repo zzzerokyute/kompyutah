@@ -15,6 +15,10 @@ function noteBillingFailure(detail: string): void {
   billingFailureHandler?.(detail)
 }
 
+export function reportBillingFailure(detail: string): void {
+  noteBillingFailure(detail)
+}
+
 /** The payment service client, or null when billing is not configured. */
 export function paymentService(): PaymentClient | null {
   if (client !== undefined) return client

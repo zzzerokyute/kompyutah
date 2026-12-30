@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Account deletion cancels card billing first**:
+  - **Reason**: Deleting an account must stop the card subscription immediately. If that cancel fails, deletion has to wait and admin needs an alert.
+  - **Progress**: Done. Account deletion is enabled. `beforeDelete` calls `POST /v1/accounts/cancel-card`. A failed cancel keeps the account and alerts admin. The delete dialog says unused time is not refunded unless a first card payment still qualifies.
+
 - **Card checkout email gate**:
   - **Reason**: Card checkout needs a verified email that can receive receipts. Placeholder `.invalid` mailboxes from social sign-in cannot.
   - **Progress**: Done. `POST /api/billing/checkout/card` answers `403 EMAIL_REQUIRED` until the account has a verified non-placeholder email. Billing settings send the user to account settings. Account settings can change email with a code sent to the new address, including from a placeholder mailbox.

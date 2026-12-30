@@ -302,7 +302,9 @@ export function createPaymentClient(options: PaymentClientOptions) {
           accept: "application/json",
           ...(init?.body ? { "content-type": "application/json" } : {}),
         },
-        signal: AbortSignal.timeout(5000),
+        signal: AbortSignal.timeout(
+          path === "/v1/accounts/cancel-card" ? 15_000 : 5000
+        ),
       })
     } catch (error) {
       throw new PaymentServiceError(
@@ -413,7 +415,15 @@ export function createPaymentClient(options: PaymentClientOptions) {
     async createPortal(referenceId: string): Promise<string> {
       return parsePortalUrl(await post("/v1/billing/portal", { referenceId }))
     },
+    async cancelCard(referenceId: string): Promise<void> {
+      parseCancelCard(await post("/v1/accounts/cancel-card", { referenceId }))
+    },
   }
+}
+
+export function parseCancelCard(body: unknown): void {
+  const root = obj(body, "card cancel")
+  if (root.cancelled !== true) bad("card cancel")
 }
 
 export type PaymentClient = ReturnType<typeof createPaymentClient>
