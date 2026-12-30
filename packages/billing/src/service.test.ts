@@ -221,6 +221,16 @@ test("a $KOMP rail that is off parses without its contract or price", async () =
   assert.equal(offers.card.plans.personal.priceCents, 1900)
 })
 
+test("the portal route returns the hosted billing URL", async () => {
+  const { requests, fetchStub } = stubService(() =>
+    Response.json({ portalUrl: "https://portal.example/session" })
+  )
+  const { service } = client(fetchStub, { now: 0 })
+  const url = await service.createPortal(USER)
+  assert.equal(url, "https://portal.example/session")
+  assert.equal(requests[0]?.url, "https://pay.internal/v1/billing/portal")
+})
+
 test("a closed checkout keeps the payment service status and code", async () => {
   const { fetchStub } = stubService(
     () =>

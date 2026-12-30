@@ -124,6 +124,12 @@ test("Team checkout shows the coming-soon state", () => {
   assert.match(billingSettings, /Team plans are coming later/)
 })
 
+test("billing settings offer the card portal for period-end cancel", () => {
+  assert.match(billingSettings, /billing-card-portal/)
+  assert.match(billingSettings, /Manage card billing/)
+  assert.match(billingSettings, /api\.billing\.portal\.post/)
+})
+
 test("paid access closes checkout on the billing page", () => {
   assert.match(billingSettings, /billing-checkout-closed/)
   assert.match(billingSettings, /if \(summary\.current\)/)

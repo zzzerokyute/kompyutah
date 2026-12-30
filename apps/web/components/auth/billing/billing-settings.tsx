@@ -332,6 +332,50 @@ function TeamComingSoon() {
   )
 }
 
+function CardPortal() {
+  const portal = useMutation({
+    mutationFn: async () => {
+      const res = await api.billing.portal.post()
+      if (res.error || !res.data) {
+        throw new Error(
+          readApiError(res.error, "The billing portal could not be opened.")
+        )
+      }
+      return (res.data as { portalUrl: string }).portalUrl
+    },
+    onSuccess: (portalUrl) => {
+      window.location.assign(portalUrl)
+    },
+  })
+  return (
+    <Card data-testid="billing-card-portal">
+      <CardHeader>
+        <CardTitle>Card billing</CardTitle>
+        <CardDescription>
+          Cancel at the end of the period you already paid for, or update the
+          card on file. Access lasts until that period ends. Cancellation does
+          not refund unused time.
+        </CardDescription>
+      </CardHeader>
+      <CardFooter className="flex flex-col items-stretch gap-2">
+        {portal.error && (
+          <p className="text-sm text-destructive">{portal.error.message}</p>
+        )}
+        <Button
+          className="btn-paper w-full"
+          disabled={portal.isPending}
+          onClick={() => {
+            portal.mutate()
+          }}
+        >
+          {portal.isPending ? <Spinner /> : <ExternalLink />}
+          Manage card billing
+        </Button>
+      </CardFooter>
+    </Card>
+  )
+}
+
 function CheckoutClosed({ summary }: { summary: Summary }) {
   const current = summary.current
   const until = current ? formatDate(current.endsAt) : null
@@ -512,6 +556,9 @@ export function BillingSettings({
             />
           )}
           <CurrentPlan summary={summary.data} />
+          {!organizationId && summary.data.billingConfigured ? (
+            <CardPortal />
+          ) : null}
           <Checkout
             organizationId={organizationId}
             summary={summary.data}
