@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Card refunds page and public billing copy**:
+  - **Reason**: Public pages still said card checkout was coming later, and refunds needed a vendor-neutral page with the support email.
+  - **Progress**: Done. `/legal/refunds` describes period-end cancel and the first-payment refund. Pricing, FAQ, terms, privacy, and `PRODUCT.md` say Personal is available by card or $KOMP, with tax at card checkout. Support stays `contact@kompyutah.com`.
+
 - **Account deletion cancels card billing first**:
   - **Reason**: Deleting an account must stop the card subscription immediately. If that cancel fails, deletion has to wait and admin needs an alert.
   - **Progress**: Done. Account deletion is enabled. `beforeDelete` calls `POST /v1/accounts/cancel-card`. A failed cancel keeps the account and alerts admin. The delete dialog says unused time is not refunded unless a first card payment still qualifies.

@@ -61,8 +61,8 @@ const PLANS: readonly Plan[] = [
     name: "personal",
     price: "74,000",
     cadence: "$KOMP per month",
-    note: "15% off the $19/mo card rate. card checkout coming soon.",
-    blurb: "for daily agent work. live now with $KOMP.",
+    note: "15% off the $19/mo card rate. tax is added at card checkout.",
+    blurb: "for daily agent work. pay by card or with $KOMP.",
     featuresPrefix: "everything in free, plus",
     features: [
       "1 cloud desktop with 2 cpu, 1.5 gb ram, and 8 gb disk",
@@ -116,8 +116,8 @@ export function Pricing() {
               start free
             </h2>
             <p className="mt-2.5 text-base text-white/90">
-              free is open now. personal is live with $KOMP. team is coming
-              later.
+              free is open now. personal is $19 a month by card, plus tax, or
+              74,000 $KOMP. team is coming later.
             </p>
           </Reveal>
 
