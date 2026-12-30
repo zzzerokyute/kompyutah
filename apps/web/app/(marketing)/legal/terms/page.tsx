@@ -72,8 +72,16 @@ export default function TermsPage() {
         <p>
           Kompyutah currently offers a free plan with 1000 MCP tool calls per
           day. The desktop pauses after 20 minutes idle. Personal is available
-          now and is paid with $KOMP. Card billing and Team plans are coming
-          later.
+          now by card at $19 a month, plus tax at checkout, or with $KOMP. Card
+          subscriptions renew every calendar month until you cancel from billing
+          settings. Cancellation and refunds are described at{" "}
+          <a
+            href="/legal/refunds"
+            className="text-[var(--accent-cobalt)] underline underline-offset-4"
+          >
+            /legal/refunds
+          </a>
+          . Team plans are coming later.
         </p>
       </section>
 
@@ -82,8 +90,15 @@ export default function TermsPage() {
         <p>
           We may suspend or terminate accounts that violate these terms, exceed
           abusive resource patterns, or create security risks for the platform.
-          You may stop using the service and request account deletion at any
-          time.
+          You may stop using the service and delete your account at any time
+          from security settings, or by emailing{" "}
+          <a
+            href="mailto:contact@kompyutah.com"
+            className="text-[var(--accent-cobalt)] underline underline-offset-4"
+          >
+            contact@kompyutah.com
+          </a>
+          . Account deletion cancels any card subscription first.
         </p>
       </section>
 

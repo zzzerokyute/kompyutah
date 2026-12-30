@@ -21,6 +21,7 @@ export const PUBLIC_PATHS = [
   "/links",
   "/legal/privacy",
   "/legal/terms",
+  "/legal/refunds",
   "/legal/disclaimer",
 ] as const
 

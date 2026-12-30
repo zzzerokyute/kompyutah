@@ -75,8 +75,8 @@ const PLANS: readonly Plan[] = [
     name: "personal",
     price: "74,000",
     period: "$KOMP per month",
-    note: "15% off the $19/mo card rate. card checkout coming soon.",
-    desc: "for daily agent work. live now with $KOMP.",
+    note: "15% off the $19/mo card rate. tax is added at card checkout.",
+    desc: "for daily agent work. pay by card or with $KOMP.",
     featuresPrefix: "everything in free, plus",
     features: [
       "1 cloud desktop with 2 cpu, 1.5 gb ram, and 8 gb disk",
@@ -145,7 +145,7 @@ export function PricingSection() {
           pill="♡ PRICING ♡"
           pillClass="border-k-orange bg-k-orange text-white"
           title="start free"
-          sub="free is open now. personal is live with $KOMP. team is coming later."
+          sub="free is open now. personal is $19 a month by card, plus tax, or 74,000 $KOMP. team is coming later."
           subExtra="personal is 74,000 $KOMP per month · 15% off the $19/mo card rate ♪"
           metaA="free forever · no card needed (^_^)"
         />
