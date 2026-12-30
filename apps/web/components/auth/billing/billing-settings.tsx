@@ -3,6 +3,7 @@
 import { useMutation, useQuery } from "@tanstack/react-query"
 import { CreditCard, ExternalLink } from "lucide-react"
 import dynamic from "next/dynamic"
+import Link from "next/link"
 import { useEffect, useState } from "react"
 import { toast } from "sonner"
 
@@ -321,6 +322,22 @@ function PayWithKomp({
   )
 }
 
+function CardEmailRequired() {
+  return (
+    <Alert data-testid="billing-card-email-required">
+      <AlertTitle>Add a real email before paying by card</AlertTitle>
+      <AlertDescription>
+        Card checkout needs a verified email that can receive receipts. Add and
+        verify one in{" "}
+        <Link href="/settings/account" className="underline underline-offset-4">
+          account settings
+        </Link>
+        .
+      </AlertDescription>
+    </Alert>
+  )
+}
+
 function TeamComingSoon() {
   return (
     <Alert data-testid="billing-team-coming-soon">
@@ -454,7 +471,10 @@ function Checkout({
         data-testid="billing-checkout-rails"
         data-columns={rails.columns}
       >
-        {rails.showCard ? (
+        {rails.showCard && !summary.cardEmailReady ? (
+          <CardEmailRequired />
+        ) : null}
+        {rails.showCard && summary.cardEmailReady ? (
           <PayWithCard
             organizationId={organizationId}
             offers={summary.offers}

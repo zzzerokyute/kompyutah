@@ -152,6 +152,7 @@ export function createAuth(
         expiresIn: OTP_SECONDS,
         allowedAttempts: OTP_ATTEMPTS,
         storeOTP: "hashed",
+        changeEmail: { enabled: true, verifyCurrentEmail: false },
         rateLimit: { window: 60, max: 3 },
         async sendVerificationOTP({ email, otp, type }) {
           await sendAuthMail({

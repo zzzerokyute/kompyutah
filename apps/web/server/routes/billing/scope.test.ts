@@ -2,7 +2,9 @@ import assert from "node:assert/strict"
 import test from "node:test"
 
 import {
+  cardCheckoutEmailReady,
   cardCheckoutRequest,
+  isPlaceholderEmail,
   resolveBillingScope,
   teamCardCheckoutClosed,
 } from "./scope"
@@ -81,4 +83,31 @@ test("Personal card checkout stays open for the signed-in user", () => {
   const scope = resolveBillingScope(USER, undefined, null)
   assert.ok(scope.ok)
   assert.equal(teamCardCheckoutClosed(scope), false)
+})
+
+test("placeholder and unverified emails cannot start card checkout", () => {
+  assert.equal(isPlaceholderEmail("user@x.invalid"), true)
+  assert.equal(isPlaceholderEmail("Ada@Example.INVALID"), true)
+  assert.equal(isPlaceholderEmail("ada@example.com"), false)
+  assert.equal(
+    cardCheckoutEmailReady({
+      email: "ada@example.com",
+      emailVerified: true,
+    }),
+    true
+  )
+  assert.equal(
+    cardCheckoutEmailReady({
+      email: "ada@example.com",
+      emailVerified: false,
+    }),
+    false
+  )
+  assert.equal(
+    cardCheckoutEmailReady({
+      email: "user@x.invalid",
+      emailVerified: true,
+    }),
+    false
+  )
 })

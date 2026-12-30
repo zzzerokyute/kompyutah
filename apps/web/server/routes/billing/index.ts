@@ -19,7 +19,9 @@ import { requireAuth } from "@/server/lib/require-auth"
 import { DesktopModels } from "@/server/routes/desktop/model"
 
 import {
+  CARD_EMAIL_REQUIRED,
   TEAM_CARD_CLOSED,
+  cardCheckoutEmailReady,
   cardCheckoutRequest,
   resolveBillingScope,
   teamCardCheckoutClosed,
@@ -68,6 +70,7 @@ const SummarySchema = t.Object({
   offers: t.Union([OffersSchema, t.Null()]),
   entitlement: DesktopModels.Entitlement,
   organization: t.Union([DesktopModels.OrgEntitlement, t.Null()]),
+  cardEmailReady: t.Boolean(),
 })
 
 export type BillingSummaryResponse = UnwrapModels<{
@@ -242,6 +245,7 @@ export const billingRoutes = new Elysia({ prefix: "/billing" })
         offers,
         entitlement,
         organization,
+        cardEmailReady: cardCheckoutEmailReady(user),
       }
     }
   )
@@ -268,6 +272,7 @@ export const billingRoutes = new Elysia({ prefix: "/billing" })
       const scope = await scopeFor(user.id, body.organizationId)
       if (!scope.ok || !scope.canManage) return status(403, forbidden)
       if (teamCardCheckoutClosed(scope)) return status(403, TEAM_CARD_CLOSED)
+      if (!cardCheckoutEmailReady(user)) return status(403, CARD_EMAIL_REQUIRED)
       if (await paidAccessOpen(scope.referenceId)) {
         return status(409, checkoutClosed)
       }

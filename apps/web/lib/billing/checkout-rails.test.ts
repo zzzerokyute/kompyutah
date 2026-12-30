@@ -107,7 +107,7 @@ test("$KOMP pays Personal only when that plan is in the offer", () => {
 })
 
 test("billing settings render Pay with Card only when the card rail is on", () => {
-  assert.match(billingSettings, /rails\.showCard \? \(/)
+  assert.match(billingSettings, /rails\.showCard && summary\.cardEmailReady/)
   assert.match(billingSettings, /<PayWithCard/)
   assert.doesNotMatch(
     billingSettings,
@@ -122,6 +122,11 @@ test("billing settings render Pay with Card only when the card rail is on", () =
 test("Team checkout shows the coming-soon state", () => {
   assert.match(billingSettings, /billing-team-coming-soon/)
   assert.match(billingSettings, /Team plans are coming later/)
+})
+
+test("card checkout asks for a verified real email", () => {
+  assert.match(billingSettings, /billing-card-email-required/)
+  assert.match(billingSettings, /summary\.cardEmailReady/)
 })
 
 test("billing settings offer the card portal for period-end cancel", () => {
