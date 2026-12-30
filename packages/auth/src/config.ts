@@ -8,6 +8,8 @@ import type { NodePgDatabase } from "drizzle-orm/node-postgres"
 import { emailOTP, jwt, magicLink, organization } from "better-auth/plugins"
 
 import { liveGrants } from "@kompyutah/billing"
+
+import { cancelCardForDeletion } from "./cancel-card-for-deletion"
 import { PLAN_CATALOG, TEAM_MAX_MEMBERS } from "@kompyutah/plans"
 import * as schema from "@kompyutah/db/schema"
 
@@ -62,6 +64,23 @@ export function createAuth(
       enabled: true,
       disableSignUp: true,
       requireEmailVerification: false,
+    },
+    user: {
+      deleteUser: {
+        enabled: true,
+        async beforeDelete(user) {
+          try {
+            await cancelCardForDeletion(user.id)
+          } catch (error) {
+            throw new APIError("BAD_REQUEST", {
+              message:
+                error instanceof Error
+                  ? error.message
+                  : "Account deletion is waiting because the card subscription could not be cancelled.",
+            })
+          }
+        },
+      },
     },
     account: {
       accountLinking: {
