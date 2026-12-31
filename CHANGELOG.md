@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Billing portal HTML errors**:
+  - **Reason**: When the payment service answers 502, the public URL can keep that status and replace the JSON body with an HTML error page. The web app must not crash or show that page.
+  - **Progress**: Done. Payment-service replies are parsed as text first. A non-JSON or 5xx portal failure shows "We couldn't open the billing portal right now. Please try again in a minute or contact contact@kompyutah.com." JSON error codes still map when the body is JSON. Logs keep the status only.
+
 ### Added
 
 - **Card refunds page and public billing copy**:

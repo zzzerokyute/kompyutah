@@ -25,11 +25,11 @@ export async function cancelCardForDeletion(userId: string): Promise<void> {
       const grants = await liveGrants([userId], { fresh: true })
       if (!grants.some((grant) => grant.rail === "dodo")) return
     }
-    const detail =
-      error instanceof Error
-        ? error.message
-        : "card cancel failed before account deletion"
-    reportBillingFailure(`deletion cancel failed for ${userId}: ${detail}`)
+    const status =
+      error instanceof PaymentServiceError && error.status !== null
+        ? String(error.status)
+        : "unreachable"
+    reportBillingFailure(`deletion cancel failed for ${userId}: ${status}`)
     throw new Error(DELETION_CANCEL_WAIT)
   }
 }

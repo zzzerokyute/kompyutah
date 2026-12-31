@@ -14,6 +14,8 @@ import {
   resolveOrgEntitlement,
   resolveUserEntitlements,
 } from "@kompyutah/desktop/server"
+import { CHECKOUT_UNAVAILABLE } from "@/lib/billing/api-error"
+import { portalFailureResponse } from "@/lib/billing/portal-failure"
 import { noteBillingFailure } from "@/server/lib/observe"
 import { requireAuth } from "@/server/lib/require-auth"
 import { DesktopModels } from "@/server/routes/desktop/model"
@@ -109,16 +111,27 @@ async function readOffers(): Promise<Offers | null> {
   try {
     return await service.offers()
   } catch (error) {
-    const detail = error instanceof Error ? error.message : String(error)
-    console.warn(`[kompyutah:billing] offers unavailable: ${detail}`)
-    noteBillingFailure(detail)
+    const status =
+      error instanceof PaymentServiceError && error.status !== null
+        ? String(error.status)
+        : "unreachable"
+    console.warn(`[kompyutah:billing] offers unavailable: ${status}`)
+    noteBillingFailure(`offers unavailable: ${status}`)
     return null
   }
 }
 
+function paymentStatus(error: unknown): string {
+  if (error instanceof PaymentServiceError && error.status !== null) {
+    return String(error.status)
+  }
+  return "unreachable"
+}
+
 function serviceFailure(error: unknown) {
-  if (!(error instanceof PaymentServiceError)) throw error
-  if (error.status === 409 || error.code === "CHECKOUT_CLOSED") {
+  const status = error instanceof PaymentServiceError ? error.status : null
+  const code = error instanceof PaymentServiceError ? error.code : null
+  if (status === 409 || code === "CHECKOUT_CLOSED") {
     return {
       status: 409,
       body: {
@@ -128,7 +141,7 @@ function serviceFailure(error: unknown) {
       },
     } as const
   }
-  if (error.status === 403 || error.code === "TEAM_CLOSED") {
+  if (status === 403 || code === "TEAM_CLOSED") {
     return {
       status: 403,
       body: {
@@ -137,9 +150,10 @@ function serviceFailure(error: unknown) {
       },
     } as const
   }
-  console.warn(`[kompyutah:billing] checkout failed: ${error.message}`)
-  noteBillingFailure(error.message)
-  return error.status === 503
+  const logged = paymentStatus(error)
+  console.warn(`[kompyutah:billing] checkout failed: ${logged}`)
+  noteBillingFailure(`checkout failed: ${logged}`)
+  return status === 503 || code === "RAIL_DISABLED"
     ? ({
         status: 503,
         body: {
@@ -151,7 +165,7 @@ function serviceFailure(error: unknown) {
         status: 502,
         body: {
           code: "PAYMENT_SERVICE_ERROR",
-          message: "Checkout is unavailable right now. Try again in a minute.",
+          message: CHECKOUT_UNAVAILABLE,
         },
       } as const)
 }
@@ -348,25 +362,14 @@ export const billingRoutes = new Elysia({ prefix: "/billing" })
         const portalUrl = await service.createPortal(user.id)
         return { portalUrl }
       } catch (error) {
-        if (!(error instanceof PaymentServiceError)) throw error
-        if (error.status === 404 || error.code === "NO_CUSTOMER") {
-          return status(404, {
-            code: "NO_CUSTOMER",
-            message: "No card billing is on this account yet.",
-          })
+        const failure = portalFailureResponse(error)
+        if (failure.status === 502) {
+          console.warn(
+            `[kompyutah:billing] portal failed: ${failure.logStatus}`
+          )
+          noteBillingFailure(`portal failed: ${failure.logStatus}`)
         }
-        if (error.status === 503 || error.code === "RAIL_DISABLED") {
-          return status(503, {
-            code: "RAIL_DISABLED",
-            message: "This payment option is unavailable right now.",
-          })
-        }
-        noteBillingFailure(error.message)
-        return status(502, {
-          code: "PAYMENT_SERVICE_ERROR",
-          message:
-            "The billing portal is unavailable right now. Try again in a minute.",
-        })
+        return status(failure.status, failure.body)
       }
     }
   )
