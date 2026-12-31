@@ -164,6 +164,11 @@
   margin-top: 10px;
 }
 
+.heroContract {
+  margin-top: 14px;
+  max-width: 100%;
+}
+
 .textAction,
 .inlineLink {
   display: inline-flex;

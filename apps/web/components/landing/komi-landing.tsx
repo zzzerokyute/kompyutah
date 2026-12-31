@@ -581,6 +581,9 @@ export function KomiLanding({
                 read the docs <ArrowUpRight size={13} aria-hidden="true" />
               </Link>
             </div>
+            <div className={styles.heroContract}>
+              <ContractAddressChip />
+            </div>
           </div>
           <HeroArt />
         </section>
