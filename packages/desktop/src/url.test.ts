@@ -118,3 +118,47 @@ test("asset paths stay inside the noVNC tree", () => {
   )
   assert.equal(parseVncHttpPath("/api/desktop/vnc/desk_1/websockify"), null)
 })
+
+test("a public page ignores a loopback realtime origin", () => {
+  const href = toBrowserVncUrl({
+    storedUrl: "http://127.0.0.1:20021/vnc.html?autoconnect=true&resize=scale",
+    desktopId,
+    origin,
+    viewOnly: true,
+    socketOrigin: "http://127.0.0.1:3001",
+  })
+  const url = new URL(href ?? "")
+  assert.equal(url.searchParams.get("host"), null)
+  assert.equal(url.searchParams.get("port"), null)
+  assert.equal(
+    url.searchParams.get("path"),
+    `/api/desktop/vnc/${desktopId}/websockify`
+  )
+  assert.equal(url.searchParams.get("encrypt"), "1")
+  const ws = novnc16WebSocketUrl(href ?? "")
+  assert.equal(
+    ws.href,
+    `wss://kompyutah.example/api/desktop/vnc/${desktopId}/websockify`
+  )
+})
+
+test("an https viewer page asks noVNC for an encrypted websocket", () => {
+  const href = toBrowserVncUrl({
+    storedUrl: "http://127.0.0.1:20021/vnc.html?autoconnect=true&resize=scale",
+    desktopId,
+    origin,
+    viewOnly: false,
+    socketOrigin: origin,
+  })
+  assert.equal(new URL(href ?? "").searchParams.get("encrypt"), "1")
+})
+
+test("an http viewer page does not force encryption", () => {
+  const href = toBrowserVncUrl({
+    storedUrl: "http://127.0.0.1:20021/vnc.html?autoconnect=true&resize=scale",
+    desktopId,
+    origin: "http://localhost:3000",
+    viewOnly: false,
+  })
+  assert.equal(new URL(href ?? "").searchParams.get("encrypt"), null)
+})
