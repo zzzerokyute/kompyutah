@@ -51,6 +51,7 @@ const COLUMNS: {
     color: "text-[var(--accent-pen)]",
     links: [
       { label: "official links", href: "/links" },
+      { label: "contact", href: `mailto:${CONTACT_EMAIL}` },
       ...CONNECT_LINKS.map((item) => ({
         label: item.label,
         href: item.href,
