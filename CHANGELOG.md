@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Card cancel-at-period-end notice**:
+  - **Reason**: After a user cancels in the billing portal, the card plan stays active until the paid period ends. Billing settings still looked like a renewing plan, so the cancel was easy to miss.
+  - **Progress**: Done. `GET /api/billing/summary` passes through `cancelAtNextBillingDate` and `cancelEndsAt` from the payment service. The current-plan card and the checkout-closed notice show "Cancels on <date>. It won't renew." Checkout stays closed until access ends. Manage card billing stays available. The billing summary refreshes on return from the portal, on focus or visibility, and when the return URL has a query.
+
 ### Fixed
 
 - **Billing portal HTML errors**:

@@ -20,6 +20,7 @@ import { noteBillingFailure } from "@/server/lib/observe"
 import { requireAuth } from "@/server/lib/require-auth"
 import { DesktopModels } from "@/server/routes/desktop/model"
 
+import { billingCurrent } from "./current"
 import {
   CARD_EMAIL_REQUIRED,
   TEAM_CARD_CLOSED,
@@ -66,6 +67,8 @@ const SummarySchema = t.Object({
       rail: Rail,
       seats: t.Union([t.Number(), t.Null()]),
       endsAt: t.String(),
+      cancelAtNextBillingDate: t.Optional(t.Literal(true)),
+      cancelEndsAt: t.Optional(t.String()),
     }),
     t.Null(),
   ]),
@@ -248,14 +251,7 @@ export const billingRoutes = new Elysia({ prefix: "/billing" })
         scope: scope.kind,
         plan: scope.plan,
         canManage: scope.canManage,
-        current: current
-          ? {
-              plan: current.plan,
-              rail: current.rail,
-              seats: current.seats,
-              endsAt: current.endsAt,
-            }
-          : null,
+        current: current ? billingCurrent(current) : null,
         offers,
         entitlement,
         organization,

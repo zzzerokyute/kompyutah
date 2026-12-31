@@ -158,6 +158,33 @@ test("a fresh read skips the cache", async () => {
   assert.equal(requests.length, 2)
 })
 
+test("a pending card cancel keeps cancelAtNextBillingDate and cancelEndsAt", async () => {
+  const { fetchStub } = stubService(() =>
+    Response.json({
+      entitlements: [
+        {
+          ...grant(USER, "personal"),
+          rail: "dodo",
+          cancelAtNextBillingDate: true,
+          cancelEndsAt: "2027-01-01T00:00:00.000Z",
+        },
+      ],
+    })
+  )
+  const { service } = client(fetchStub, { now: 0 })
+  const [row] = await service.entitlements([USER])
+  assert.equal(row?.cancelAtNextBillingDate, true)
+  assert.equal(row?.cancelEndsAt, "2027-01-01T00:00:00.000Z")
+})
+
+test("a live grant without a pending cancel omits the cancel fields", async () => {
+  const { fetchStub } = stubService(ok([grant(USER, "personal")]))
+  const { service } = client(fetchStub, { now: 0 })
+  const [row] = await service.entitlements([USER])
+  assert.equal(row?.cancelAtNextBillingDate, undefined)
+  assert.equal(row?.cancelEndsAt, undefined)
+})
+
 test("grants for references that were not asked for are ignored", async () => {
   const { fetchStub } = stubService(ok([grant("someone-else", "team")]))
   const { service } = client(fetchStub, { now: 0 })

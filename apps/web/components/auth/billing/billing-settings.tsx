@@ -1,10 +1,10 @@
 "use client"
 
-import { useMutation, useQuery } from "@tanstack/react-query"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { CreditCard, ExternalLink } from "lucide-react"
 import dynamic from "next/dynamic"
 import Link from "next/link"
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
@@ -25,6 +25,10 @@ import {
   PORTAL_OPEN_FAILED,
   readApiError,
 } from "@/lib/billing/api-error"
+import {
+  billingSummaryNeedsFresh,
+  cancelNotice,
+} from "@/lib/billing/cancel-notice"
 import { checkoutRails, kompPaysPersonal } from "@/lib/billing/checkout-rails"
 import { kompTxUrl } from "@/lib/billing/chains"
 import {
@@ -36,6 +40,10 @@ import {
   savePending,
   type PendingCheckout,
 } from "@/lib/billing/pending"
+import {
+  consumePortalReturn,
+  markPortalReturn,
+} from "@/lib/billing/portal-return"
 import { formatUsd } from "@/lib/billing/price"
 import { api } from "@/lib/eden"
 import type { BillingSummaryResponse } from "@/server/routes/billing"
@@ -98,6 +106,7 @@ function formatDate(iso: string): string {
 
 function CurrentPlan({ summary }: { summary: Summary }) {
   const current = summary.current
+  const notice = cancelNotice(current)
   const planName = current
     ? current.plan === "team"
       ? "Team"
@@ -139,6 +148,11 @@ function CurrentPlan({ summary }: { summary: Summary }) {
                 ? `${planName}, paid through ${formatDate(current.endsAt)}.`
                 : "Free."}
             </CardDescription>
+            {notice ? (
+              <CardDescription data-testid="billing-cancel-notice">
+                {notice}
+              </CardDescription>
+            ) : null}
           </div>
           {current && (
             <Badge variant="secondary" data-testid="billing-current-rail">
@@ -379,6 +393,7 @@ function CardPortal() {
       }
     },
     onSuccess: (portalUrl) => {
+      markPortalReturn()
       window.location.assign(portalUrl)
     },
   })
@@ -414,10 +429,14 @@ function CardPortal() {
 function CheckoutClosed({ summary }: { summary: Summary }) {
   const current = summary.current
   const until = current ? formatDate(current.endsAt) : null
+  const notice = cancelNotice(current)
   return (
     <Alert data-testid="billing-checkout-closed">
       <AlertTitle>Checkout is closed</AlertTitle>
       <AlertDescription>
+        {notice ? (
+          <span data-testid="billing-cancel-notice-closed">{notice}</span>
+        ) : null}
         {current?.rail === "komp"
           ? `Wait until your $KOMP access ends${until ? ` on ${until}` : ""} before paying by card or starting another $KOMP payment.`
           : `Checkout stays closed while this card plan is active${until ? ` through ${until}` : ""}. Cancel from billing settings. Access lasts until the end of the period you already paid for. To pay with $KOMP, cancel the card subscription and wait until card access ends.`}
@@ -524,7 +543,10 @@ export function BillingSettings({
   organizationId?: string
 }) {
   const scope = organizationId ? `organization:${organizationId}` : "user"
+  const queryClient = useQueryClient()
   const [pending, setPending] = useState<PendingCheckout | null>(null)
+  const freshRef = useRef(false)
+  const portalReturnRef = useRef<boolean | null>(null)
 
   useEffect(() => {
     setPending(readPending(scope))
@@ -533,9 +555,49 @@ export function BillingSettings({
   const polling = pending !== null
   const summary = useQuery({
     queryKey: ["billing-summary", scope],
-    queryFn: () => fetchSummary(organizationId, polling),
+    queryFn: () => {
+      if (portalReturnRef.current === null) {
+        portalReturnRef.current = consumePortalReturn()
+      }
+      const fresh = billingSummaryNeedsFresh({
+        polling: freshRef.current || polling,
+        returnedFromPortal: portalReturnRef.current,
+        search: typeof window === "undefined" ? "" : window.location.search,
+      })
+      freshRef.current = false
+      portalReturnRef.current = false
+      return fetchSummary(organizationId, fresh)
+    },
     refetchInterval: polling ? POLL_MS : false,
+    refetchOnWindowFocus: true,
   })
+
+  useEffect(() => {
+    const refresh = () => {
+      freshRef.current = true
+      void queryClient.invalidateQueries({ queryKey: ["billing-summary", scope] })
+    }
+    const onVisible = () => {
+      if (document.visibilityState === "visible") refresh()
+    }
+    window.addEventListener("focus", refresh)
+    window.addEventListener("pageshow", refresh)
+    document.addEventListener("visibilitychange", onVisible)
+    if (
+      billingSummaryNeedsFresh({
+        polling: false,
+        returnedFromPortal: false,
+        search: window.location.search,
+      })
+    ) {
+      refresh()
+    }
+    return () => {
+      window.removeEventListener("focus", refresh)
+      window.removeEventListener("pageshow", refresh)
+      document.removeEventListener("visibilitychange", onVisible)
+    }
+  }, [queryClient, scope])
 
   useEffect(() => {
     if (!pending || !summary.data) return
