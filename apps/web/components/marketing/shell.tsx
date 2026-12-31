@@ -35,8 +35,8 @@ const NAV_LINKS = [
   { label: "faq", href: "/#faq" },
 ]
 
-const CTA_CLASS =
-  "flex h-9 items-center justify-center rounded-full bg-[linear-gradient(180deg,#EDF4FF_0%,#D6E7FF_18%,#A2C7FF_50%,#99CBF8_80%,#A2D2F7_100%)] px-4 text-[13px] font-medium tracking-[-0.48px] whitespace-nowrap text-black shadow-[0_10px_24px_#0000001F,inset_0_1px_1px_#FFFFFFCC] outline-1 -outline-offset-[0.5px] outline-k-deep-blue transition-shadow hover:shadow-[0_14px_30px_#00000029,inset_0_1px_1px_#FFFFFFCC] sm:h-10 sm:px-5 sm:text-base"
+export const CTA_CLASS =
+  "flex h-9 items-center justify-center gap-1.5 rounded-full bg-[linear-gradient(180deg,#EDF4FF_0%,#D6E7FF_18%,#A2C7FF_50%,#99CBF8_80%,#A2D2F7_100%)] px-4 text-[13px] font-medium tracking-[-0.48px] whitespace-nowrap text-black shadow-[0_10px_24px_#0000001F,inset_0_1px_1px_#FFFFFFCC] outline-1 -outline-offset-[0.5px] outline-k-deep-blue transition-shadow hover:shadow-[0_14px_30px_#00000029,inset_0_1px_1px_#FFFFFFCC] sm:h-10 sm:px-5 sm:text-base"
 
 const ToastContext = createContext<(title: string, message: string) => void>(
   () => {}

@@ -23,7 +23,7 @@ export const SPRING_BOUNCY: Transition = {
   mass: 0.75,
 }
 
-export const VIEWPORT_ONCE = {
+const VIEWPORT_ONCE = {
   once: true,
   amount: 0.16,
 } as const
@@ -110,44 +110,6 @@ export function StaggerItem({
 }) {
   return (
     <motion.div variants={staggerItemVariants} className={className}>
-      {children}
-    </motion.div>
-  )
-}
-
-export function SpringHover({
-  children,
-  className,
-}: {
-  children: React.ReactNode
-  className?: string
-}) {
-  return (
-    <motion.div
-      whileHover={{ y: -4, scale: 1.01 }}
-      whileTap={{ scale: 0.99 }}
-      transition={SPRING_SNAPPY}
-      className={className}
-    >
-      {children}
-    </motion.div>
-  )
-}
-
-export function SpringTap({
-  children,
-  className,
-}: {
-  children: React.ReactNode
-  className?: string
-}) {
-  return (
-    <motion.div
-      whileHover={{ y: -1.5, scale: 1.02 }}
-      whileTap={{ scale: 0.96, y: 1 }}
-      transition={SPRING_SNAPPY}
-      className={className}
-    >
       {children}
     </motion.div>
   )

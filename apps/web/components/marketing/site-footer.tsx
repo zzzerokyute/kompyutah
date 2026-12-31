@@ -24,44 +24,26 @@ const COLUMNS: {
     color: "text-[var(--accent-pen)]",
     links: [
       { label: "how it works", href: "/#how-it-works" },
-      { label: "cloud desktop", href: "/#features" },
-      { label: "live view", href: "/#features" },
-      { label: "mcp server", href: "/docs" },
+      { label: "sandbox", href: "/#sandbox" },
+      { label: "live view", href: "/#live-view" },
       { label: "pricing", href: "/#pricing" },
-      { label: "changelog", href: "/docs" },
+      { label: "faq", href: "/#faq" },
     ],
   },
   {
     title: "DOCS",
     color: "text-k-success",
-    links: [
-      { label: "quickstart", href: "/docs" },
-      { label: "agents", href: "/docs" },
-      { label: "sandbox", href: "/#sandbox" },
-      { label: "faq", href: "/#faq" },
-      { label: "status", href: "/links" },
-    ],
+    links: [{ label: "docs", href: "/docs" }],
   },
   {
-    title: "COMPANY",
+    title: "LEGAL",
     color: "text-k-orange",
-    links: [
-      { label: "about", href: "/#how-it-works" },
-      { label: "press kit", href: "/links" },
-      { label: "security", href: SECURITY_POLICY_URL, external: true },
-      { label: "contact", href: `mailto:${CONTACT_EMAIL}` },
-    ],
-  },
-  {
-    title: "RESOURCES",
-    color: "text-[var(--accent-cobalt)]",
     links: [
       { label: "privacy", href: "/legal/privacy" },
       { label: "terms", href: "/legal/terms" },
       { label: "refunds", href: "/legal/refunds" },
       { label: "disclaimer", href: "/legal/disclaimer" },
       { label: "security", href: SECURITY_POLICY_URL, external: true },
-      { label: "support", href: `mailto:${CONTACT_EMAIL}` },
     ],
   },
   {
@@ -69,6 +51,7 @@ const COLUMNS: {
     color: "text-[var(--accent-pen)]",
     links: [
       { label: "official links", href: "/links" },
+      { label: "contact", href: `mailto:${CONTACT_EMAIL}` },
       ...CONNECT_LINKS.map((item) => ({
         label: item.label,
         href: item.href,
@@ -87,12 +70,6 @@ export function SiteFooter({ inkMode = false }: { inkMode?: boolean }) {
       <div
         aria-hidden
         className="pointer-events-none absolute inset-0 bg-[linear-gradient(135deg,#EDF4FF8C_0%,transparent_38%,#FEEA3D26_62%,#A2C7FF26_100%)] opacity-70"
-      />
-      <img
-        aria-hidden
-        src="/assets/landing/silhouette.jpeg"
-        alt=""
-        className="pointer-events-none absolute top-24 left-1/2 hidden h-[266px] w-[300px] -translate-x-1/2 rotate-[-3deg] object-cover opacity-[0.12] mix-blend-multiply lg:block"
       />
 
       <div className="relative mx-auto w-full max-w-7xl px-4 md:px-8">
@@ -114,7 +91,7 @@ export function SiteFooter({ inkMode = false }: { inkMode?: boolean }) {
 
           <StaggerGroup
             stagger={0.06}
-            className="grid grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-3 lg:grid-cols-5 lg:gap-10"
+            className="grid grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-4 lg:gap-10"
           >
             {COLUMNS.map((column) => (
               <StaggerItem key={column.title}>
@@ -193,7 +170,7 @@ export function SiteFooter({ inkMode = false }: { inkMode?: boolean }) {
               href="/links"
               className="transition-colors hover:text-[var(--fg-ink)]"
             >
-              status
+              official links
             </Link>
             <a
               href={`mailto:${CONTACT_EMAIL}`}

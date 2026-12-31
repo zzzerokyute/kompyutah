@@ -1,6 +1,7 @@
 import { LandingPage } from "@/components/landing/landing-page"
 import { agentConnectPrompt } from "@/lib/agent-prompt"
 import {
+  mcpUrl,
   pageMetadata,
   siteOrigin,
   SITE_DESCRIPTION,
@@ -14,5 +15,7 @@ export const metadata = pageMetadata({
 })
 
 export default function Page() {
-  return <LandingPage variant="v1" prompt={agentConnectPrompt(siteOrigin())} />
+  return (
+    <LandingPage prompt={agentConnectPrompt(siteOrigin())} mcpUrl={mcpUrl()} />
+  )
 }

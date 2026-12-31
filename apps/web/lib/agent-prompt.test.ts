@@ -74,21 +74,14 @@ test("a clipboard failure shows copy failed and does not claim the text was copi
   assert.equal(copyPromptLabel("failed"), "copy failed")
 })
 
-test("the copy button stacks every label in one grid cell", () => {
-  const hero = readFileSync(
-    new URL("../components/marketing/hero.tsx", import.meta.url),
+test("the landing copy button shows the current copy phase", () => {
+  const landing = readFileSync(
+    new URL("../components/landing/komi-landing.tsx", import.meta.url),
     "utf8"
   )
-  const button = hero.slice(
-    hero.indexOf('aria-live="polite"'),
-    hero.indexOf("read the docs")
-  )
-  assert.match(button, /inline-grid/)
-  assert.match(button, /col-start-1 row-start-1/)
-  assert.match(button, /invisible/)
-  assert.match(button, /copyPromptLabel\(phase\)/)
+  assert.match(landing, /copyPromptLabel\(phase\)/)
+  assert.match(landing, /aria-live="polite"/)
   for (const phase of ["idle", "copied", "failed"] as const) {
-    assert.match(button, new RegExp(`"${phase}"`))
     assert.equal(typeof copyPromptLabel(phase), "string")
   }
 })
