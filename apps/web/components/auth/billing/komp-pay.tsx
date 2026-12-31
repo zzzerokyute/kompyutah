@@ -34,7 +34,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Spinner } from "@/components/ui/spinner"
-import { readApiError } from "@/lib/billing/api-error"
+import { billingUiError, readApiError } from "@/lib/billing/api-error"
 import {
   kompCanPay,
   kompPayBusy,
@@ -188,7 +188,12 @@ function KompCard({ komp, cardCents, busy, onSent }: KompCheckoutProps) {
     if (working) return
     dispatch({ type: "start" })
     try {
-      const res = await api.billing.checkout.komp.post({ months })
+      let res
+      try {
+        res = await api.billing.checkout.komp.post({ months })
+      } catch (error) {
+        throw billingUiError(error, "$KOMP checkout failed.")
+      }
       if (res.error || !res.data) {
         throw new Error(readApiError(res.error, "$KOMP checkout failed."))
       }

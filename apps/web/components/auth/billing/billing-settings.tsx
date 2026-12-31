@@ -20,7 +20,11 @@ import {
 } from "@/components/ui/card"
 import { Progress } from "@/components/ui/progress"
 import { Spinner } from "@/components/ui/spinner"
-import { readApiError } from "@/lib/billing/api-error"
+import {
+  billingUiError,
+  PORTAL_OPEN_FAILED,
+  readApiError,
+} from "@/lib/billing/api-error"
 import { checkoutRails, kompPaysPersonal } from "@/lib/billing/checkout-rails"
 import { kompTxUrl } from "@/lib/billing/chains"
 import {
@@ -69,17 +73,21 @@ async function fetchSummary(
   organizationId: string | undefined,
   fresh: boolean
 ): Promise<Summary> {
-  const res = await api.billing.summary.get({
-    query: {
-      ...(organizationId ? { organizationId } : {}),
-      ...(fresh ? { fresh: "1" as const } : {}),
-    },
-  })
-  if (res.error || !res.data) {
-    throw new Error(readApiError(res.error, "Billing could not be loaded."))
+  try {
+    const res = await api.billing.summary.get({
+      query: {
+        ...(organizationId ? { organizationId } : {}),
+        ...(fresh ? { fresh: "1" as const } : {}),
+      },
+    })
+    if (res.error || !res.data) {
+      throw new Error(readApiError(res.error, "Billing could not be loaded."))
+    }
+    // Eden types this route's data as {}; the response schema is SummarySchema.
+    return res.data as Summary
+  } catch (error) {
+    throw billingUiError(error, "Billing could not be loaded.")
   }
-  // Eden types this route's data as {}; the response schema is SummarySchema.
-  return res.data as Summary
 }
 
 function formatDate(iso: string): string {
@@ -236,13 +244,17 @@ function PayWithCard({
   const priceCents = offers.card.plans.personal.priceCents
   const checkout = useMutation({
     mutationFn: async () => {
-      const res = await api.billing.checkout.card.post({
-        ...(organizationId ? { organizationId } : {}),
-      })
-      if (res.error || !res.data) {
-        throw new Error(readApiError(res.error, "Card checkout failed."))
+      try {
+        const res = await api.billing.checkout.card.post({
+          ...(organizationId ? { organizationId } : {}),
+        })
+        if (res.error || !res.data) {
+          throw new Error(readApiError(res.error, "Card checkout failed."))
+        }
+        return (res.data as { checkoutUrl: string }).checkoutUrl
+      } catch (error) {
+        throw billingUiError(error, "Card checkout failed.")
       }
-      return (res.data as { checkoutUrl: string }).checkoutUrl
     },
     onSuccess: (checkoutUrl) => {
       onPaid()
@@ -352,13 +364,19 @@ function TeamComingSoon() {
 function CardPortal() {
   const portal = useMutation({
     mutationFn: async () => {
-      const res = await api.billing.portal.post()
-      if (res.error || !res.data) {
-        throw new Error(
-          readApiError(res.error, "The billing portal could not be opened.")
-        )
+      try {
+        const res = await api.billing.portal.post()
+        if (res.error || !res.data) {
+          throw new Error(readApiError(res.error, PORTAL_OPEN_FAILED))
+        }
+        const portalUrl = (res.data as { portalUrl?: unknown }).portalUrl
+        if (typeof portalUrl !== "string" || portalUrl === "") {
+          throw new Error(PORTAL_OPEN_FAILED)
+        }
+        return portalUrl
+      } catch (error) {
+        throw billingUiError(error, PORTAL_OPEN_FAILED)
       }
-      return (res.data as { portalUrl: string }).portalUrl
     },
     onSuccess: (portalUrl) => {
       window.location.assign(portalUrl)

@@ -240,6 +240,28 @@ test("the portal route returns the hosted billing URL", async () => {
   assert.equal(requests[0]?.url, "https://pay.internal/v1/billing/portal")
 })
 
+test("an HTML 502 portal body is a status error without the page text", async () => {
+  const { fetchStub } = stubService(
+    () =>
+      new Response("<!DOCTYPE html><html><body>Bad Gateway</body></html>", {
+        status: 502,
+        headers: { "content-type": "text/html" },
+      })
+  )
+  const { service } = client(fetchStub, { now: 0 })
+  await assert.rejects(
+    () => service.createPortal(USER),
+    (error: unknown) => {
+      assert.ok(error instanceof PaymentServiceError)
+      assert.equal(error.status, 502)
+      assert.equal(error.code, null)
+      assert.doesNotMatch(error.message, /html/i)
+      assert.doesNotMatch(error.message, /Bad Gateway/)
+      return true
+    }
+  )
+})
+
 test("a closed checkout keeps the payment service status and code", async () => {
   const { fetchStub } = stubService(
     () =>

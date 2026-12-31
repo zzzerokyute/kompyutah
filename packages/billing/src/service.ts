@@ -79,24 +79,42 @@ function bad(what: string): never {
   throw new PaymentServiceError(`payment service sent a malformed ${what}`)
 }
 
-async function paymentServiceFailure(
-  res: Response,
-  path: string
-): Promise<PaymentServiceError> {
-  const fallback = `payment service answered ${res.status} on ${path.split("?")[0]}`
+async function readPaymentBody(
+  res: Response
+): Promise<{ json: unknown; parsed: boolean }> {
+  let text: string
   try {
-    const body: unknown = await res.json()
-    if (typeof body === "object" && body !== null && !Array.isArray(body)) {
-      const record = body as { code?: unknown; message?: unknown }
-      const code = typeof record.code === "string" ? record.code : null
-      const message =
-        typeof record.message === "string" && record.message !== ""
-          ? record.message
-          : fallback
-      return new PaymentServiceError(message, res.status, code)
-    }
+    text = await res.text()
   } catch {
-    // Keep the status fallback when the body is not JSON.
+    return { json: undefined, parsed: false }
+  }
+  if (text.trim() === "") return { json: undefined, parsed: false }
+  try {
+    return { json: JSON.parse(text) as unknown, parsed: true }
+  } catch {
+    return { json: undefined, parsed: false }
+  }
+}
+
+function paymentServiceFailure(
+  res: Response,
+  path: string,
+  body: { json: unknown; parsed: boolean }
+): PaymentServiceError {
+  const fallback = `payment service answered ${res.status} on ${path.split("?")[0]}`
+  if (
+    body.parsed &&
+    typeof body.json === "object" &&
+    body.json !== null &&
+    !Array.isArray(body.json)
+  ) {
+    const record = body.json as { code?: unknown; message?: unknown }
+    const code = typeof record.code === "string" ? record.code : null
+    const message =
+      typeof record.message === "string" && record.message !== ""
+        ? record.message
+        : fallback
+    return new PaymentServiceError(message, res.status, code)
   }
   return new PaymentServiceError(fallback, res.status)
 }
@@ -306,15 +324,20 @@ export function createPaymentClient(options: PaymentClientOptions) {
           path === "/v1/accounts/cancel-card" ? 15_000 : 5000
         ),
       })
-    } catch (error) {
+    } catch {
+      throw new PaymentServiceError("payment service unreachable")
+    }
+    const body = await readPaymentBody(res)
+    if (!res.ok) {
+      throw paymentServiceFailure(res, path, body)
+    }
+    if (!body.parsed) {
       throw new PaymentServiceError(
-        `payment service unreachable: ${error instanceof Error ? error.message : String(error)}`
+        `payment service answered ${res.status} on ${path.split("?")[0]}`,
+        res.status
       )
     }
-    if (!res.ok) {
-      throw await paymentServiceFailure(res, path)
-    }
-    return res.json()
+    return body.json
   }
 
   function post(path: string, body: unknown): Promise<unknown> {
@@ -357,8 +380,12 @@ export function createPaymentClient(options: PaymentClientOptions) {
       } catch (error) {
         if (!failing) {
           failing = true
+          const status =
+            error instanceof PaymentServiceError && error.status !== null
+              ? String(error.status)
+              : "unreachable"
           warn(
-            `[kompyutah:billing] entitlements unavailable, serving ${hit ? "last known grants" : "Free"}: ${error instanceof Error ? error.message : String(error)}`
+            `[kompyutah:billing] entitlements unavailable, serving ${hit ? "last known grants" : "Free"}: ${status}`
           )
         }
         return hit?.grants ?? []
@@ -387,8 +414,12 @@ export function createPaymentClient(options: PaymentClientOptions) {
         return parsed
       } catch (error) {
         if (offersCache) {
+          const status =
+            error instanceof PaymentServiceError && error.status !== null
+              ? String(error.status)
+              : "unreachable"
           warn(
-            `[kompyutah:billing] offers unavailable, serving last known offers: ${error instanceof Error ? error.message : String(error)}`
+            `[kompyutah:billing] offers unavailable, serving last known offers: ${status}`
           )
           return offersCache.offers
         }
