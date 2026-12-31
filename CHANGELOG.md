@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Checkout-closed notice after a scheduled card cancel**:
+  - **Reason**: The period-end cancel line ran into the next sentence, and the closed checkout still told the user to cancel from billing settings after a cancel was already scheduled.
+  - **Progress**: Done. The cancel notice and the checkout-closed copy are on separate lines. When a cancel is already scheduled, billing settings say access lasts until that date and checkout reopens after that.
+
 ### Added
 
 - **Card cancel-at-period-end notice**:

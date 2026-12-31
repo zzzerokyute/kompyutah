@@ -28,6 +28,7 @@ import {
 import {
   billingSummaryNeedsFresh,
   cancelNotice,
+  checkoutClosedCardCopy,
 } from "@/lib/billing/cancel-notice"
 import { checkoutRails, kompPaysPersonal } from "@/lib/billing/checkout-rails"
 import { kompTxUrl } from "@/lib/billing/chains"
@@ -433,13 +434,15 @@ function CheckoutClosed({ summary }: { summary: Summary }) {
   return (
     <Alert data-testid="billing-checkout-closed">
       <AlertTitle>Checkout is closed</AlertTitle>
-      <AlertDescription>
+      <AlertDescription className="flex flex-col gap-1">
         {notice ? (
           <span data-testid="billing-cancel-notice-closed">{notice}</span>
         ) : null}
-        {current?.rail === "komp"
-          ? `Wait until your $KOMP access ends${until ? ` on ${until}` : ""} before paying by card or starting another $KOMP payment.`
-          : `Checkout stays closed while this card plan is active${until ? ` through ${until}` : ""}. Cancel from billing settings. Access lasts until the end of the period you already paid for. To pay with $KOMP, cancel the card subscription and wait until card access ends.`}
+        <span>
+          {current?.rail === "komp"
+            ? `Wait until your $KOMP access ends${until ? ` on ${until}` : ""} before paying by card or starting another $KOMP payment.`
+            : checkoutClosedCardCopy(current, until)}
+        </span>
       </AlertDescription>
     </Alert>
   )
