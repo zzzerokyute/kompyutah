@@ -11,6 +11,9 @@ export type Grant = {
   rail: Rail
   startsAt: string
   endsAt: string
+  /** Present only while a live card subscription is set to cancel at period end. */
+  cancelAtNextBillingDate?: true
+  cancelEndsAt?: string
 }
 
 export type Offers = {
@@ -171,18 +174,45 @@ function rail(value: unknown, what: string): Rail {
   return bad(what)
 }
 
+function pendingCancel(
+  row: Json,
+  endsAt: string
+): Pick<Grant, "cancelAtNextBillingDate" | "cancelEndsAt"> {
+  if (
+    row.cancelAtNextBillingDate === undefined &&
+    row.cancelEndsAt === undefined
+  ) {
+    return {}
+  }
+  if (row.cancelAtNextBillingDate !== true) {
+    if (row.cancelEndsAt !== undefined) {
+      bad("entitlement cancelAtNextBillingDate")
+    }
+    return {}
+  }
+  return {
+    cancelAtNextBillingDate: true,
+    cancelEndsAt:
+      row.cancelEndsAt === undefined
+        ? endsAt
+        : time(row.cancelEndsAt, "entitlement cancelEndsAt"),
+  }
+}
+
 export function parseGrants(body: unknown): Grant[] {
   const list = obj(body, "entitlements response").entitlements
   if (!Array.isArray(list)) bad("entitlements list")
   return list.map((entry): Grant => {
     const row = obj(entry, "entitlement")
+    const endsAt = time(row.endsAt, "entitlement endsAt")
     return {
       referenceId: str(row.referenceId, "entitlement referenceId"),
       plan: plan(row.plan, "entitlement plan"),
       seats: row.seats === null ? null : int(row.seats, "entitlement seats"),
       rail: rail(row.rail, "entitlement rail"),
       startsAt: time(row.startsAt, "entitlement startsAt"),
-      endsAt: time(row.endsAt, "entitlement endsAt"),
+      endsAt,
+      ...pendingCancel(row, endsAt),
     }
   })
 }
