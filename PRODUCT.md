@@ -95,7 +95,7 @@ Aligned with the current repository structure:
 
 - **Web App & Marketing (`apps/web/app/`, `apps/web/components/`)**
   - Next.js 16 (App Router, React 19), Tailwind CSS v4, and shadcn/ui.
-  - Marketing landing page at `apps/web/app/(marketing)/` featuring the interactive hero collage and simulated VNC sandbox preview (`apps/web/components/marketing/`).
+  - Marketing landing page at `apps/web/app/(marketing)/` featuring the Komi landing (`apps/web/components/landing/komi-landing.tsx`).
   - Auth routes under `apps/web/app/auth/[path]/` and account settings under `apps/web/app/settings/[path]/`.
 - **API & Auth (`apps/web/server/`)**
   - Elysia v2 mounted at `/api` (`apps/web/server/index.ts`), forwarding `/api/auth/*` to Better Auth.

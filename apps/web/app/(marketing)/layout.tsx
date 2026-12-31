@@ -5,7 +5,6 @@ import { MarketingShell } from "@/components/marketing/shell"
 import { announcementBootScript } from "@/lib/announcement"
 
 import "./marketing.css"
-import "./landing-variants.css"
 
 const caveat = Caveat({
   subsets: ["latin"],
