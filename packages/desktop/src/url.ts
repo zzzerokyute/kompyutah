@@ -48,7 +48,7 @@ export function toBrowserVncUrl(input: {
   )
   page.searchParams.set("autoconnect", "true")
   page.searchParams.set("resize", "scale")
-  const socket = input.socketOrigin ? new URL(input.socketOrigin) : null
+  const socket = browserSocketOrigin(input.socketOrigin, page)
   const crossSocket = socket !== null && socket.host !== page.host
   page.searchParams.set(
     "path",
@@ -60,8 +60,25 @@ export function toBrowserVncUrl(input: {
     page.searchParams.set("host", socket.hostname)
     if (socket.port) page.searchParams.set("port", socket.port)
   }
+  if (page.protocol === "https:") page.searchParams.set("encrypt", "1")
   if (input.viewOnly) page.searchParams.set("view_only", "true")
   return page.toString()
+}
+
+// A loopback realtime origin is only reachable from the machine running it.
+// When the page itself is public, the browser reaches realtime through the
+// page's own origin, so a loopback socket origin must not become the host
+// noVNC dials. Local development keeps its separate realtime port.
+function browserSocketOrigin(
+  socketOrigin: string | undefined,
+  page: URL
+): URL | null {
+  if (!socketOrigin) return null
+  const socket = new URL(socketOrigin)
+  if (isLoopbackHost(socket.hostname) && !isLoopbackHost(page.hostname)) {
+    return null
+  }
+  return socket
 }
 
 export function safeVncAssetPath(raw: string | undefined): string | null {
