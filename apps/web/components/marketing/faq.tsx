@@ -55,7 +55,7 @@ const FAQ_ITEMS: readonly FaqItem[] = [
   {
     question: "are paid plans available?",
     answer:
-      "yes. personal is live now and is paid with $KOMP: 74,000 $KOMP a month, 15% off the $19/mo card rate. card payments and team plans are coming later. free stays open with no card.",
+      "yes. personal is $19 a month by card, plus tax at checkout, or 74,000 $KOMP a month. team plans are coming later. free stays open with no card. cancel a card plan from billing settings; access lasts until the period you already paid for ends. refunds are on /legal/refunds.",
   },
 ] as const
 

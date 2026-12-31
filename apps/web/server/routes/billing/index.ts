@@ -2,6 +2,7 @@ import { and, count, eq } from "drizzle-orm"
 import { Elysia, t, type UnwrapModels } from "elysia"
 
 import {
+  liveGrants,
   paymentService,
   PaymentServiceError,
   type Grant,
@@ -13,11 +14,21 @@ import {
   resolveOrgEntitlement,
   resolveUserEntitlements,
 } from "@kompyutah/desktop/server"
+import { CHECKOUT_UNAVAILABLE } from "@/lib/billing/api-error"
+import { portalFailureResponse } from "@/lib/billing/portal-failure"
 import { noteBillingFailure } from "@/server/lib/observe"
 import { requireAuth } from "@/server/lib/require-auth"
 import { DesktopModels } from "@/server/routes/desktop/model"
 
-import { cardCheckoutRequest, resolveBillingScope } from "./scope"
+import { billingCurrent } from "./current"
+import {
+  CARD_EMAIL_REQUIRED,
+  TEAM_CARD_CLOSED,
+  cardCheckoutEmailReady,
+  cardCheckoutRequest,
+  resolveBillingScope,
+  teamCardCheckoutClosed,
+} from "./scope"
 
 const Plan = t.Union([t.Literal("personal"), t.Literal("team")])
 const Rail = t.Union([t.Literal("dodo"), t.Literal("komp")])
@@ -56,12 +67,15 @@ const SummarySchema = t.Object({
       rail: Rail,
       seats: t.Union([t.Number(), t.Null()]),
       endsAt: t.String(),
+      cancelAtNextBillingDate: t.Optional(t.Literal(true)),
+      cancelEndsAt: t.Optional(t.String()),
     }),
     t.Null(),
   ]),
   offers: t.Union([OffersSchema, t.Null()]),
   entitlement: DesktopModels.Entitlement,
   organization: t.Union([DesktopModels.OrgEntitlement, t.Null()]),
+  cardEmailReady: t.Boolean(),
 })
 
 export type BillingSummaryResponse = UnwrapModels<{
@@ -100,18 +114,49 @@ async function readOffers(): Promise<Offers | null> {
   try {
     return await service.offers()
   } catch (error) {
-    const detail = error instanceof Error ? error.message : String(error)
-    console.warn(`[kompyutah:billing] offers unavailable: ${detail}`)
-    noteBillingFailure(detail)
+    const status =
+      error instanceof PaymentServiceError && error.status !== null
+        ? String(error.status)
+        : "unreachable"
+    console.warn(`[kompyutah:billing] offers unavailable: ${status}`)
+    noteBillingFailure(`offers unavailable: ${status}`)
     return null
   }
 }
 
+function paymentStatus(error: unknown): string {
+  if (error instanceof PaymentServiceError && error.status !== null) {
+    return String(error.status)
+  }
+  return "unreachable"
+}
+
 function serviceFailure(error: unknown) {
-  if (!(error instanceof PaymentServiceError)) throw error
-  console.warn(`[kompyutah:billing] checkout failed: ${error.message}`)
-  noteBillingFailure(error.message)
-  return error.status === 503
+  const status = error instanceof PaymentServiceError ? error.status : null
+  const code = error instanceof PaymentServiceError ? error.code : null
+  if (status === 409 || code === "CHECKOUT_CLOSED") {
+    return {
+      status: 409,
+      body: {
+        code: "CHECKOUT_CLOSED",
+        message:
+          "Checkout is closed while paid access or a card subscription is still open.",
+      },
+    } as const
+  }
+  if (status === 403 || code === "TEAM_CLOSED") {
+    return {
+      status: 403,
+      body: {
+        code: "TEAM_CLOSED",
+        message: "Team card checkout is closed.",
+      },
+    } as const
+  }
+  const logged = paymentStatus(error)
+  console.warn(`[kompyutah:billing] checkout failed: ${logged}`)
+  noteBillingFailure(`checkout failed: ${logged}`)
+  return status === 503 || code === "RAIL_DISABLED"
     ? ({
         status: 503,
         body: {
@@ -123,9 +168,20 @@ function serviceFailure(error: unknown) {
         status: 502,
         body: {
           code: "PAYMENT_SERVICE_ERROR",
-          message: "Checkout is unavailable right now. Try again in a minute.",
+          message: CHECKOUT_UNAVAILABLE,
         },
       } as const)
+}
+
+const checkoutClosed = {
+  code: "CHECKOUT_CLOSED",
+  message:
+    "Checkout is closed while paid access or a card subscription is still open.",
+}
+
+async function paidAccessOpen(referenceId: string): Promise<boolean> {
+  const grants = await liveGrants([referenceId], { fresh: true })
+  return grants.length > 0
 }
 
 const notConfigured = {
@@ -195,17 +251,11 @@ export const billingRoutes = new Elysia({ prefix: "/billing" })
         scope: scope.kind,
         plan: scope.plan,
         canManage: scope.canManage,
-        current: current
-          ? {
-              plan: current.plan,
-              rail: current.rail,
-              seats: current.seats,
-              endsAt: current.endsAt,
-            }
-          : null,
+        current: current ? billingCurrent(current) : null,
         offers,
         entitlement,
         organization,
+        cardEmailReady: cardCheckoutEmailReady(user),
       }
     }
   )
@@ -221,6 +271,7 @@ export const billingRoutes = new Elysia({ prefix: "/billing" })
         200: t.Object({ checkoutUrl: t.String() }),
         401: ErrorResponse,
         403: ErrorResponse,
+        409: ErrorResponse,
         502: ErrorResponse,
         503: ErrorResponse,
       },
@@ -230,20 +281,14 @@ export const billingRoutes = new Elysia({ prefix: "/billing" })
       if (!service) return status(503, notConfigured)
       const scope = await scopeFor(user.id, body.organizationId)
       if (!scope.ok || !scope.canManage) return status(403, forbidden)
-      const memberCount =
-        scope.kind === "organization"
-          ? Number(
-              (
-                await db
-                  .select({ total: count() })
-                  .from(member)
-                  .where(eq(member.organizationId, scope.referenceId))
-              )[0]?.total ?? 0
-            )
-          : 0
+      if (teamCardCheckoutClosed(scope)) return status(403, TEAM_CARD_CLOSED)
+      if (!cardCheckoutEmailReady(user)) return status(403, CARD_EMAIL_REQUIRED)
+      if (await paidAccessOpen(scope.referenceId)) {
+        return status(409, checkoutClosed)
+      }
       try {
         const checkoutUrl = await service.checkoutCard(
-          cardCheckoutRequest(user, scope, body.seats, memberCount)
+          cardCheckoutRequest(user, scope)
         )
         return { checkoutUrl }
       } catch (error) {
@@ -270,6 +315,8 @@ export const billingRoutes = new Elysia({ prefix: "/billing" })
           totalAmount: t.String(),
         }),
         401: ErrorResponse,
+        403: ErrorResponse,
+        409: ErrorResponse,
         502: ErrorResponse,
         503: ErrorResponse,
       },
@@ -277,6 +324,9 @@ export const billingRoutes = new Elysia({ prefix: "/billing" })
     async ({ user, body, status }) => {
       const service = paymentService()
       if (!service) return status(503, notConfigured)
+      if (await paidAccessOpen(user.id)) {
+        return status(409, checkoutClosed)
+      }
       try {
         return await service.checkoutKomp({
           referenceId: user.id,
@@ -285,6 +335,36 @@ export const billingRoutes = new Elysia({ prefix: "/billing" })
         })
       } catch (error) {
         const failure = serviceFailure(error)
+        return status(failure.status, failure.body)
+      }
+    }
+  )
+  .post(
+    "/portal",
+    {
+      auth: true,
+      response: {
+        200: t.Object({ portalUrl: t.String() }),
+        401: ErrorResponse,
+        404: ErrorResponse,
+        502: ErrorResponse,
+        503: ErrorResponse,
+      },
+    },
+    async ({ user, status }) => {
+      const service = paymentService()
+      if (!service) return status(503, notConfigured)
+      try {
+        const portalUrl = await service.createPortal(user.id)
+        return { portalUrl }
+      } catch (error) {
+        const failure = portalFailureResponse(error)
+        if (failure.status === 502) {
+          console.warn(
+            `[kompyutah:billing] portal failed: ${failure.logStatus}`
+          )
+          noteBillingFailure(`portal failed: ${failure.logStatus}`)
+        }
         return status(failure.status, failure.body)
       }
     }

@@ -7,7 +7,49 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Checkout-closed notice after a scheduled card cancel**:
+  - **Reason**: The period-end cancel line ran into the next sentence, and the closed checkout still told the user to cancel from billing settings after a cancel was already scheduled.
+  - **Progress**: Done. The cancel notice and the checkout-closed copy are on separate lines. When a cancel is already scheduled, billing settings say access lasts until that date and checkout reopens after that.
+
 ### Added
+
+- **Card cancel-at-period-end notice**:
+  - **Reason**: After a user cancels in the billing portal, the card plan stays active until the paid period ends. Billing settings still looked like a renewing plan, so the cancel was easy to miss.
+  - **Progress**: Done. `GET /api/billing/summary` passes through `cancelAtNextBillingDate` and `cancelEndsAt` from the payment service. The current-plan card and the checkout-closed notice show "Cancels on <date>. It won't renew." Checkout stays closed until access ends. Manage card billing stays available. The billing summary refreshes on return from the portal, on focus or visibility, and when the return URL has a query.
+
+### Fixed
+
+- **Billing portal HTML errors**:
+  - **Reason**: When the payment service answers 502, the public URL can keep that status and replace the JSON body with an HTML error page. The web app must not crash or show that page.
+  - **Progress**: Done. Payment-service replies are parsed as text first. A non-JSON or 5xx portal failure shows "We couldn't open the billing portal right now. Please try again in a minute or contact contact@kompyutah.com." JSON error codes still map when the body is JSON. Logs keep the status only.
+
+### Added
+
+- **Card refunds page and public billing copy**:
+  - **Reason**: Public pages still said card checkout was coming later, and refunds needed a vendor-neutral page with the support email.
+  - **Progress**: Done. `/legal/refunds` describes period-end cancel and the first-payment refund. Pricing, FAQ, terms, privacy, and `PRODUCT.md` say Personal is available by card or $KOMP, with tax at card checkout. Support stays `contact@kompyutah.com`.
+
+- **Account deletion cancels card billing first**:
+  - **Reason**: Deleting an account must stop the card subscription immediately. If that cancel fails, deletion has to wait and admin needs an alert.
+  - **Progress**: Done. Account deletion is enabled. `beforeDelete` calls `POST /v1/accounts/cancel-card`. A failed cancel keeps the account and alerts admin. The delete dialog says unused time is not refunded unless a first card payment still qualifies.
+
+- **Card checkout email gate**:
+  - **Reason**: Card checkout needs a verified email that can receive receipts. Placeholder `.invalid` mailboxes from social sign-in cannot.
+  - **Progress**: Done. `POST /api/billing/checkout/card` answers `403 EMAIL_REQUIRED` until the account has a verified non-placeholder email. Billing settings send the user to account settings. Account settings can change email with a code sent to the new address, including from a placeholder mailbox.
+
+- **Card billing portal**:
+  - **Reason**: Users cancel a card subscription themselves, and cancellation takes effect at the end of the paid period. Failed payments also need a way to update the card.
+  - **Progress**: Done. Personal billing settings show Manage card billing, which opens `POST /v1/billing/portal`. Access stays until the paid period ends.
+
+- **Card checkout guard**:
+  - **Reason**: One account may have only one active payment. Checkout must close while paid access or an unfinished card subscription remains, including a subscription waiting for period-end cancellation.
+  - **Progress**: Done. Billing settings hide card and $KOMP checkout while a plan is active. The web checkout routes pass through `409 CHECKOUT_CLOSED` from the payment service.
+
+- **Personal-only card checkout**:
+  - **Reason**: Team stays closed when the card rail is on. Organization billing and any Team card checkout must be rejected on the server, not only hidden in the UI.
+  - **Progress**: Done. Billing settings keep Team on the coming-soon state even when card checkout is enabled. `POST /api/billing/checkout/card` answers `403 TEAM_CLOSED` for an organization or Team scope and only starts a Personal checkout. Pay with Card is Personal only.
 
 - **Scenic crew landing page**:
   - **Reason**: The public site needed a full landing rebuild with a shared marketing shell, scale variants, and the scenic crew visual system.

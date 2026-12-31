@@ -1,9 +1,10 @@
 "use client"
 
-import { useMutation, useQuery } from "@tanstack/react-query"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { CreditCard, ExternalLink } from "lucide-react"
 import dynamic from "next/dynamic"
-import { useEffect, useState } from "react"
+import Link from "next/link"
+import { useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
@@ -17,11 +18,18 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import { Field, FieldLabel } from "@/components/ui/field"
-import { Input } from "@/components/ui/input"
 import { Progress } from "@/components/ui/progress"
 import { Spinner } from "@/components/ui/spinner"
-import { readApiError } from "@/lib/billing/api-error"
+import {
+  billingUiError,
+  PORTAL_OPEN_FAILED,
+  readApiError,
+} from "@/lib/billing/api-error"
+import {
+  billingSummaryNeedsFresh,
+  cancelNotice,
+  checkoutClosedCardCopy,
+} from "@/lib/billing/cancel-notice"
 import { checkoutRails, kompPaysPersonal } from "@/lib/billing/checkout-rails"
 import { kompTxUrl } from "@/lib/billing/chains"
 import {
@@ -33,6 +41,10 @@ import {
   savePending,
   type PendingCheckout,
 } from "@/lib/billing/pending"
+import {
+  consumePortalReturn,
+  markPortalReturn,
+} from "@/lib/billing/portal-return"
 import { formatUsd } from "@/lib/billing/price"
 import { api } from "@/lib/eden"
 import type { BillingSummaryResponse } from "@/server/routes/billing"
@@ -70,17 +82,21 @@ async function fetchSummary(
   organizationId: string | undefined,
   fresh: boolean
 ): Promise<Summary> {
-  const res = await api.billing.summary.get({
-    query: {
-      ...(organizationId ? { organizationId } : {}),
-      ...(fresh ? { fresh: "1" as const } : {}),
-    },
-  })
-  if (res.error || !res.data) {
-    throw new Error(readApiError(res.error, "Billing could not be loaded."))
+  try {
+    const res = await api.billing.summary.get({
+      query: {
+        ...(organizationId ? { organizationId } : {}),
+        ...(fresh ? { fresh: "1" as const } : {}),
+      },
+    })
+    if (res.error || !res.data) {
+      throw new Error(readApiError(res.error, "Billing could not be loaded."))
+    }
+    // Eden types this route's data as {}; the response schema is SummarySchema.
+    return res.data as Summary
+  } catch (error) {
+    throw billingUiError(error, "Billing could not be loaded.")
   }
-  // Eden types this route's data as {}; the response schema is SummarySchema.
-  return res.data as Summary
 }
 
 function formatDate(iso: string): string {
@@ -91,6 +107,7 @@ function formatDate(iso: string): string {
 
 function CurrentPlan({ summary }: { summary: Summary }) {
   const current = summary.current
+  const notice = cancelNotice(current)
   const planName = current
     ? current.plan === "team"
       ? "Team"
@@ -132,6 +149,11 @@ function CurrentPlan({ summary }: { summary: Summary }) {
                 ? `${planName}, paid through ${formatDate(current.endsAt)}.`
                 : "Free."}
             </CardDescription>
+            {notice ? (
+              <CardDescription data-testid="billing-cancel-notice">
+                {notice}
+              </CardDescription>
+            ) : null}
           </div>
           {current && (
             <Badge variant="secondary" data-testid="billing-current-rail">
@@ -225,33 +247,29 @@ function Waiting({
 
 function PayWithCard({
   organizationId,
-  summary,
   offers,
   busy,
   onPaid,
 }: {
   organizationId: string | undefined
-  summary: Summary
   offers: Offers
   busy: boolean
   onPaid: () => void
 }) {
-  const isTeam = summary.plan === "team"
-  const memberCount = summary.organization?.memberCount ?? 1
-  const [seats, setSeats] = useState(Math.max(1, memberCount))
-  const priceCents = isTeam
-    ? offers.card.plans.team.priceCents
-    : offers.card.plans.personal.priceCents
+  const priceCents = offers.card.plans.personal.priceCents
   const checkout = useMutation({
     mutationFn: async () => {
-      const res = await api.billing.checkout.card.post({
-        ...(organizationId ? { organizationId } : {}),
-        ...(isTeam ? { seats } : {}),
-      })
-      if (res.error || !res.data) {
-        throw new Error(readApiError(res.error, "Card checkout failed."))
+      try {
+        const res = await api.billing.checkout.card.post({
+          ...(organizationId ? { organizationId } : {}),
+        })
+        if (res.error || !res.data) {
+          throw new Error(readApiError(res.error, "Card checkout failed."))
+        }
+        return (res.data as { checkoutUrl: string }).checkoutUrl
+      } catch (error) {
+        throw billingUiError(error, "Card checkout failed.")
       }
-      return (res.data as { checkoutUrl: string }).checkoutUrl
     },
     onSuccess: (checkoutUrl) => {
       onPaid()
@@ -266,36 +284,15 @@ function PayWithCard({
           <CreditCard className="size-4 text-muted-foreground" />
           Pay with Card
         </CardTitle>
-        <CardDescription>
-          {isTeam ? "Team" : "Personal"}, billed monthly.
-        </CardDescription>
+        <CardDescription>Personal, billed monthly. Tax is added at checkout.</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-1 flex-col gap-4">
         <div>
           <span className="text-2xl font-semibold tracking-tight tabular-nums">
             {formatUsd(priceCents)}
           </span>
-          <span className="ml-1 text-xs text-muted-foreground">
-            {isTeam ? "per seat / month" : "/ month"}
-          </span>
+          <span className="ml-1 text-xs text-muted-foreground">/ month</span>
         </div>
-        {isTeam && (
-          <Field className="max-w-40">
-            <FieldLabel htmlFor="billing-seats">Seats</FieldLabel>
-            <Input
-              id="billing-seats"
-              type="number"
-              min={memberCount}
-              max={100}
-              value={seats}
-              onChange={(event) => {
-                setSeats(
-                  Math.max(memberCount, event.target.valueAsNumber || 1)
-                )
-              }}
-            />
-          </Field>
-        )}
         {checkout.error && (
           <p className="text-sm text-destructive">{checkout.error.message}</p>
         )}
@@ -345,10 +342,26 @@ function PayWithKomp({
         <p className="text-sm text-muted-foreground">
           {summary.plan === "personal"
             ? "$KOMP payments are unavailable right now."
-            : "$KOMP pays for Personal only. Team is paid by card."}
+            : "$KOMP pays for Personal only. Team plans are coming later."}
         </p>
       </CardContent>
     </Card>
+  )
+}
+
+function CardEmailRequired() {
+  return (
+    <Alert data-testid="billing-card-email-required">
+      <AlertTitle>Add a real email before paying by card</AlertTitle>
+      <AlertDescription>
+        Card checkout needs a verified email that can receive receipts. Add and
+        verify one in{" "}
+        <Link href="/settings/account" className="underline underline-offset-4">
+          account settings
+        </Link>
+        .
+      </AlertDescription>
+    </Alert>
   )
 }
 
@@ -357,8 +370,79 @@ function TeamComingSoon() {
     <Alert data-testid="billing-team-coming-soon">
       <AlertTitle>Team plans are coming soon</AlertTitle>
       <AlertDescription>
-        Team is billed by card. Card billing is coming later. Personal is
-        available now with $KOMP.
+        Team plans are coming later. Personal is available now.
+      </AlertDescription>
+    </Alert>
+  )
+}
+
+function CardPortal() {
+  const portal = useMutation({
+    mutationFn: async () => {
+      try {
+        const res = await api.billing.portal.post()
+        if (res.error || !res.data) {
+          throw new Error(readApiError(res.error, PORTAL_OPEN_FAILED))
+        }
+        const portalUrl = (res.data as { portalUrl?: unknown }).portalUrl
+        if (typeof portalUrl !== "string" || portalUrl === "") {
+          throw new Error(PORTAL_OPEN_FAILED)
+        }
+        return portalUrl
+      } catch (error) {
+        throw billingUiError(error, PORTAL_OPEN_FAILED)
+      }
+    },
+    onSuccess: (portalUrl) => {
+      markPortalReturn()
+      window.location.assign(portalUrl)
+    },
+  })
+  return (
+    <Card data-testid="billing-card-portal">
+      <CardHeader>
+        <CardTitle>Card billing</CardTitle>
+        <CardDescription>
+          Cancel at the end of the period you already paid for, or update the
+          card on file. Access lasts until that period ends. Cancellation does
+          not refund unused time.
+        </CardDescription>
+      </CardHeader>
+      <CardFooter className="flex flex-col items-stretch gap-2">
+        {portal.error && (
+          <p className="text-sm text-destructive">{portal.error.message}</p>
+        )}
+        <Button
+          className="btn-paper w-full"
+          disabled={portal.isPending}
+          onClick={() => {
+            portal.mutate()
+          }}
+        >
+          {portal.isPending ? <Spinner /> : <ExternalLink />}
+          Manage card billing
+        </Button>
+      </CardFooter>
+    </Card>
+  )
+}
+
+function CheckoutClosed({ summary }: { summary: Summary }) {
+  const current = summary.current
+  const until = current ? formatDate(current.endsAt) : null
+  const notice = cancelNotice(current)
+  return (
+    <Alert data-testid="billing-checkout-closed">
+      <AlertTitle>Checkout is closed</AlertTitle>
+      <AlertDescription className="flex flex-col gap-1">
+        {notice ? (
+          <span data-testid="billing-cancel-notice-closed">{notice}</span>
+        ) : null}
+        <span>
+          {current?.rail === "komp"
+            ? `Wait until your $KOMP access ends${until ? ` on ${until}` : ""} before paying by card or starting another $KOMP payment.`
+            : checkoutClosedCardCopy(current, until)}
+        </span>
       </AlertDescription>
     </Alert>
   )
@@ -403,6 +487,9 @@ function Checkout({
       </Alert>
     )
   }
+  if (summary.current) {
+    return <CheckoutClosed summary={summary} />
+  }
   const rails = checkoutRails({
     plan: summary.plan,
     cardEnabled: summary.offers.card.enabled,
@@ -415,7 +502,7 @@ function Checkout({
       aria-labelledby="billing-pay-heading"
     >
       <h3 id="billing-pay-heading" className="text-sm font-semibold">
-        {summary.current ? "Extend your plan" : "Upgrade"}
+        Upgrade
       </h3>
       <div
         className={
@@ -424,10 +511,12 @@ function Checkout({
         data-testid="billing-checkout-rails"
         data-columns={rails.columns}
       >
-        {rails.showCard ? (
+        {rails.showCard && !summary.cardEmailReady ? (
+          <CardEmailRequired />
+        ) : null}
+        {rails.showCard && summary.cardEmailReady ? (
           <PayWithCard
             organizationId={organizationId}
-            summary={summary}
             offers={summary.offers}
             busy={busy}
             onPaid={() => {
@@ -457,7 +546,10 @@ export function BillingSettings({
   organizationId?: string
 }) {
   const scope = organizationId ? `organization:${organizationId}` : "user"
+  const queryClient = useQueryClient()
   const [pending, setPending] = useState<PendingCheckout | null>(null)
+  const freshRef = useRef(false)
+  const portalReturnRef = useRef<boolean | null>(null)
 
   useEffect(() => {
     setPending(readPending(scope))
@@ -466,9 +558,49 @@ export function BillingSettings({
   const polling = pending !== null
   const summary = useQuery({
     queryKey: ["billing-summary", scope],
-    queryFn: () => fetchSummary(organizationId, polling),
+    queryFn: () => {
+      if (portalReturnRef.current === null) {
+        portalReturnRef.current = consumePortalReturn()
+      }
+      const fresh = billingSummaryNeedsFresh({
+        polling: freshRef.current || polling,
+        returnedFromPortal: portalReturnRef.current,
+        search: typeof window === "undefined" ? "" : window.location.search,
+      })
+      freshRef.current = false
+      portalReturnRef.current = false
+      return fetchSummary(organizationId, fresh)
+    },
     refetchInterval: polling ? POLL_MS : false,
+    refetchOnWindowFocus: true,
   })
+
+  useEffect(() => {
+    const refresh = () => {
+      freshRef.current = true
+      void queryClient.invalidateQueries({ queryKey: ["billing-summary", scope] })
+    }
+    const onVisible = () => {
+      if (document.visibilityState === "visible") refresh()
+    }
+    window.addEventListener("focus", refresh)
+    window.addEventListener("pageshow", refresh)
+    document.addEventListener("visibilitychange", onVisible)
+    if (
+      billingSummaryNeedsFresh({
+        polling: false,
+        returnedFromPortal: false,
+        search: window.location.search,
+      })
+    ) {
+      refresh()
+    }
+    return () => {
+      window.removeEventListener("focus", refresh)
+      window.removeEventListener("pageshow", refresh)
+      document.removeEventListener("visibilitychange", onVisible)
+    }
+  }, [queryClient, scope])
 
   useEffect(() => {
     if (!pending || !summary.data) return
@@ -527,6 +659,9 @@ export function BillingSettings({
             />
           )}
           <CurrentPlan summary={summary.data} />
+          {!organizationId && summary.data.billingConfigured ? (
+            <CardPortal />
+          ) : null}
           <Checkout
             organizationId={organizationId}
             summary={summary.data}

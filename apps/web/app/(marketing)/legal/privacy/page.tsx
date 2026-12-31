@@ -32,11 +32,10 @@ export default function PrivacyPage() {
           </li>
           <li>
             <strong>Billing metadata:</strong> plan tier, seat count, how a plan
-            was paid (card or $KOMP), and the date it is paid through. Personal
-            is paid with $KOMP today. Those payments are public transactions on
-            Robinhood Chain. Card billing is coming later. When it is available,
-            full payment card numbers are handled by our card payment provider
-            and are never stored on Kompyutah servers.
+            was paid (card or $KOMP), and the date it is paid through. $KOMP
+            payments are public transactions on Robinhood Chain. Full payment
+            card numbers are handled by our card payment provider and are never
+            stored on Kompyutah servers.
           </li>
           <li>
             <strong>Workspace &amp; operational telemetry:</strong> desktop
@@ -90,10 +89,9 @@ export default function PrivacyPage() {
         <p>
           We rely on vetted infrastructure and service providers strictly to
           deliver the product, including on-chain $KOMP payments for Personal
-          billing, cloud/virtualization infrastructure for hosting isolated
-          desktops, and any OAuth provider you explicitly authorize (such as X /
-          Twitter). Card billing is coming later and will use a card payment
-          provider.
+          billing, a card payment provider for Personal card billing,
+          cloud/virtualization infrastructure for hosting isolated desktops, and
+          any OAuth provider you explicitly authorize (such as X / Twitter).
         </p>
       </section>
 
@@ -101,8 +99,9 @@ export default function PrivacyPage() {
         <h2>5. deletion, export &amp; your rights</h2>
         <p>
           You can pause your desktop and delete desktop snapshots from your
-          desktop page. To request full account deletion or a copy of your
-          personal data, email{" "}
+          desktop page. You can delete your account from security settings.
+          Deletion cancels any card subscription first. To request a copy of
+          your personal data, or if deletion cannot finish, email{" "}
           <a
             href="mailto:contact@kompyutah.com"
             className="text-[var(--accent-cobalt)] underline underline-offset-4"

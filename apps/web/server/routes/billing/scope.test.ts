@@ -1,7 +1,13 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 
-import { cardCheckoutRequest, resolveBillingScope } from "./scope"
+import {
+  cardCheckoutEmailReady,
+  cardCheckoutRequest,
+  isPlaceholderEmail,
+  resolveBillingScope,
+  teamCardCheckoutClosed,
+} from "./scope"
 
 const USER = "user-1"
 const ORG = "org-1"
@@ -46,7 +52,7 @@ test("someone outside the organization is refused", () => {
 test("the card checkout carries the session's email and the scope's reference", () => {
   const scope = resolveBillingScope(USER, undefined, null)
   assert.ok(scope.ok)
-  assert.deepEqual(cardCheckoutRequest(person, scope, 40, 0), {
+  assert.deepEqual(cardCheckoutRequest(person, scope), {
     referenceId: USER,
     plan: "personal",
     customer: person,
@@ -57,21 +63,51 @@ test("a user with no name checks out under their email", () => {
   const scope = resolveBillingScope(USER, undefined, null)
   assert.ok(scope.ok)
   const nameless = { email: "ada@example.com", name: " " }
-  assert.deepEqual(
-    cardCheckoutRequest(nameless, scope, undefined, 0).customer,
-    {
-      email: "ada@example.com",
-      name: "ada@example.com",
-    }
+  assert.deepEqual(cardCheckoutRequest(nameless, scope).customer, {
+    email: "ada@example.com",
+    name: "ada@example.com",
+  })
+})
+
+test("Team card checkout is closed for an organization scope", () => {
+  const scope = resolveBillingScope(USER, ORG, "owner")
+  assert.ok(scope.ok)
+  assert.equal(teamCardCheckoutClosed(scope), true)
+  assert.throws(
+    () => cardCheckoutRequest(person, scope),
+    /Team card checkout is closed/
   )
 })
 
-test("a Team checkout buys at least one seat per member and at most 100", () => {
-  const scope = resolveBillingScope(USER, ORG, "owner")
+test("Personal card checkout stays open for the signed-in user", () => {
+  const scope = resolveBillingScope(USER, undefined, null)
   assert.ok(scope.ok)
-  assert.equal(cardCheckoutRequest(person, scope, 2, 7).seats, 7)
-  assert.equal(cardCheckoutRequest(person, scope, 12, 7).seats, 12)
-  assert.equal(cardCheckoutRequest(person, scope, 500, 7).seats, 100)
-  assert.equal(cardCheckoutRequest(person, scope, undefined, 0).seats, 1)
-  assert.equal(cardCheckoutRequest(person, scope, 3, 1).referenceId, ORG)
+  assert.equal(teamCardCheckoutClosed(scope), false)
+})
+
+test("placeholder and unverified emails cannot start card checkout", () => {
+  assert.equal(isPlaceholderEmail("user@x.invalid"), true)
+  assert.equal(isPlaceholderEmail("Ada@Example.INVALID"), true)
+  assert.equal(isPlaceholderEmail("ada@example.com"), false)
+  assert.equal(
+    cardCheckoutEmailReady({
+      email: "ada@example.com",
+      emailVerified: true,
+    }),
+    true
+  )
+  assert.equal(
+    cardCheckoutEmailReady({
+      email: "ada@example.com",
+      emailVerified: false,
+    }),
+    false
+  )
+  assert.equal(
+    cardCheckoutEmailReady({
+      email: "user@x.invalid",
+      emailVerified: true,
+    }),
+    false
+  )
 })

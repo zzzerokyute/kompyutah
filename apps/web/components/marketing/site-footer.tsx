@@ -58,6 +58,7 @@ const COLUMNS: {
     links: [
       { label: "privacy", href: "/legal/privacy" },
       { label: "terms", href: "/legal/terms" },
+      { label: "refunds", href: "/legal/refunds" },
       { label: "disclaimer", href: "/legal/disclaimer" },
       { label: "security", href: SECURITY_POLICY_URL, external: true },
       { label: "support", href: `mailto:${CONTACT_EMAIL}` },
@@ -181,6 +182,12 @@ export function SiteFooter({ inkMode = false }: { inkMode?: boolean }) {
               className="transition-colors hover:text-[var(--fg-ink)]"
             >
               privacy
+            </Link>
+            <Link
+              href="/legal/refunds"
+              className="transition-colors hover:text-[var(--fg-ink)]"
+            >
+              refunds
             </Link>
             <Link
               href="/links"

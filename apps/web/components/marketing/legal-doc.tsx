@@ -1,11 +1,12 @@
 import { ArrowLeft } from "lucide-react"
 import Link from "next/link"
 
-export type LegalTab = "privacy" | "terms" | "disclaimer"
+export type LegalTab = "privacy" | "terms" | "refunds" | "disclaimer"
 
 const TABS: readonly { id: LegalTab; label: string; href: string }[] = [
   { id: "privacy", label: "privacy", href: "/legal/privacy" },
   { id: "terms", label: "terms", href: "/legal/terms" },
+  { id: "refunds", label: "refunds", href: "/legal/refunds" },
   { id: "disclaimer", label: "disclaimer", href: "/legal/disclaimer" },
 ]
 

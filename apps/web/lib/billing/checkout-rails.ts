@@ -16,13 +16,15 @@ export type CheckoutRails = {
 
 /**
  * Which checkout panels the billing page shows.
- * A disabled card rail is omitted, not greyed out. Team with card off is a
- * coming-soon state. Two columns stay when both rails are on the page.
+ * A disabled card rail is omitted, not greyed out. Team stays closed even
+ * when the card rail is on. Two columns stay when both Personal rails are
+ * on the page.
  */
 export function checkoutRails(input: CheckoutRailsInput): CheckoutRails {
-  const showCard = input.cardEnabled
-  const showTeamComingSoon = input.plan === "team" && !input.cardEnabled
-  const showKomp = !showTeamComingSoon
+  const teamClosed = input.plan === "team"
+  const showCard = input.cardEnabled && !teamClosed
+  const showTeamComingSoon = teamClosed
+  const showKomp = !teamClosed
   const panels =
     Number(showCard) + Number(showKomp) + Number(showTeamComingSoon)
   return {

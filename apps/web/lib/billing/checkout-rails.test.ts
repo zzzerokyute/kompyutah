@@ -49,7 +49,7 @@ test("Personal with both rails on keeps the two-column grid", () => {
   )
 })
 
-test("Team with card off shows coming soon and hides both payment panels", () => {
+test("Team stays closed when the card rail is off", () => {
   assert.deepEqual(
     checkoutRails({
       plan: "team",
@@ -66,7 +66,7 @@ test("Team with card off shows coming soon and hides both payment panels", () =>
   )
 })
 
-test("Team with card on still shows card beside the $KOMP Personal-only panel", () => {
+test("Team stays closed when the card rail is on", () => {
   assert.deepEqual(
     checkoutRails({
       plan: "team",
@@ -75,10 +75,10 @@ test("Team with card on still shows card beside the $KOMP Personal-only panel", 
       kompPaysPersonal: true,
     }),
     {
-      showCard: true,
-      showKomp: true,
-      showTeamComingSoon: false,
-      columns: 2,
+      showCard: false,
+      showKomp: false,
+      showTeamComingSoon: true,
+      columns: 1,
     }
   )
 })
@@ -107,7 +107,7 @@ test("$KOMP pays Personal only when that plan is in the offer", () => {
 })
 
 test("billing settings render Pay with Card only when the card rail is on", () => {
-  assert.match(billingSettings, /rails\.showCard \? \(/)
+  assert.match(billingSettings, /rails\.showCard && summary\.cardEmailReady/)
   assert.match(billingSettings, /<PayWithCard/)
   assert.doesNotMatch(
     billingSettings,
@@ -119,10 +119,24 @@ test("billing settings render Pay with Card only when the card rail is on", () =
   )
 })
 
-test("KOMP-only Team checkout shows the coming-soon state", () => {
+test("Team checkout shows the coming-soon state", () => {
   assert.match(billingSettings, /billing-team-coming-soon/)
-  assert.match(
-    billingSettings,
-    /Team is billed by card\. Card billing is coming later\. Personal is/
-  )
+  assert.match(billingSettings, /Team plans are coming later/)
+})
+
+test("card checkout asks for a verified real email", () => {
+  assert.match(billingSettings, /billing-card-email-required/)
+  assert.match(billingSettings, /summary\.cardEmailReady/)
+})
+
+test("billing settings offer the card portal for period-end cancel", () => {
+  assert.match(billingSettings, /billing-card-portal/)
+  assert.match(billingSettings, /Manage card billing/)
+  assert.match(billingSettings, /api\.billing\.portal\.post/)
+})
+
+test("paid access closes checkout on the billing page", () => {
+  assert.match(billingSettings, /billing-checkout-closed/)
+  assert.match(billingSettings, /if \(summary\.current\)/)
+  assert.doesNotMatch(billingSettings, /Extend your plan/)
 })

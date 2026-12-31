@@ -158,6 +158,33 @@ test("a fresh read skips the cache", async () => {
   assert.equal(requests.length, 2)
 })
 
+test("a pending card cancel keeps cancelAtNextBillingDate and cancelEndsAt", async () => {
+  const { fetchStub } = stubService(() =>
+    Response.json({
+      entitlements: [
+        {
+          ...grant(USER, "personal"),
+          rail: "dodo",
+          cancelAtNextBillingDate: true,
+          cancelEndsAt: "2027-01-01T00:00:00.000Z",
+        },
+      ],
+    })
+  )
+  const { service } = client(fetchStub, { now: 0 })
+  const [row] = await service.entitlements([USER])
+  assert.equal(row?.cancelAtNextBillingDate, true)
+  assert.equal(row?.cancelEndsAt, "2027-01-01T00:00:00.000Z")
+})
+
+test("a live grant without a pending cancel omits the cancel fields", async () => {
+  const { fetchStub } = stubService(ok([grant(USER, "personal")]))
+  const { service } = client(fetchStub, { now: 0 })
+  const [row] = await service.entitlements([USER])
+  assert.equal(row?.cancelAtNextBillingDate, undefined)
+  assert.equal(row?.cancelEndsAt, undefined)
+})
+
 test("grants for references that were not asked for are ignored", async () => {
   const { fetchStub } = stubService(ok([grant("someone-else", "team")]))
   const { service } = client(fetchStub, { now: 0 })
@@ -219,6 +246,75 @@ test("a $KOMP rail that is off parses without its contract or price", async () =
   const offers = await service.offers()
   assert.deepEqual(offers.komp, { enabled: false })
   assert.equal(offers.card.plans.personal.priceCents, 1900)
+})
+
+test("deletion cancel confirms every open card subscription", async () => {
+  const { requests, fetchStub } = stubService(() =>
+    Response.json({ cancelled: true, subscriptions: ["sub_1"] })
+  )
+  const { service } = client(fetchStub, { now: 0 })
+  await service.cancelCard(USER)
+  assert.equal(requests[0]?.url, "https://pay.internal/v1/accounts/cancel-card")
+})
+
+test("the portal route returns the hosted billing URL", async () => {
+  const { requests, fetchStub } = stubService(() =>
+    Response.json({ portalUrl: "https://portal.example/session" })
+  )
+  const { service } = client(fetchStub, { now: 0 })
+  const url = await service.createPortal(USER)
+  assert.equal(url, "https://portal.example/session")
+  assert.equal(requests[0]?.url, "https://pay.internal/v1/billing/portal")
+})
+
+test("an HTML 502 portal body is a status error without the page text", async () => {
+  const { fetchStub } = stubService(
+    () =>
+      new Response("<!DOCTYPE html><html><body>Bad Gateway</body></html>", {
+        status: 502,
+        headers: { "content-type": "text/html" },
+      })
+  )
+  const { service } = client(fetchStub, { now: 0 })
+  await assert.rejects(
+    () => service.createPortal(USER),
+    (error: unknown) => {
+      assert.ok(error instanceof PaymentServiceError)
+      assert.equal(error.status, 502)
+      assert.equal(error.code, null)
+      assert.doesNotMatch(error.message, /html/i)
+      assert.doesNotMatch(error.message, /Bad Gateway/)
+      return true
+    }
+  )
+})
+
+test("a closed checkout keeps the payment service status and code", async () => {
+  const { fetchStub } = stubService(
+    () =>
+      new Response(
+        JSON.stringify({
+          code: "CHECKOUT_CLOSED",
+          message: "card checkout is closed while paid access is active",
+        }),
+        { status: 409, headers: { "content-type": "application/json" } }
+      )
+  )
+  const { service } = client(fetchStub, { now: 0 })
+  await assert.rejects(
+    () =>
+      service.checkoutCard({
+        referenceId: USER,
+        plan: "personal",
+        customer: { email: "ada@example.com", name: "Ada" },
+      }),
+    (error: unknown) => {
+      assert.ok(error instanceof PaymentServiceError)
+      assert.equal(error.status, 409)
+      assert.equal(error.code, "CHECKOUT_CLOSED")
+      return true
+    }
+  )
 })
 
 test("a $KOMP rail that is on must carry its contract and price", async () => {

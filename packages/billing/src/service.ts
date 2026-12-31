@@ -11,6 +11,9 @@ export type Grant = {
   rail: Rail
   startsAt: string
   endsAt: string
+  /** Present only while a live card subscription is set to cancel at period end. */
+  cancelAtNextBillingDate?: true
+  cancelEndsAt?: string
 }
 
 export type Offers = {
@@ -60,10 +63,16 @@ export type KompQuote = {
 
 export class PaymentServiceError extends Error {
   readonly status: number | null
-  constructor(message: string, status: number | null = null) {
+  readonly code: string | null
+  constructor(
+    message: string,
+    status: number | null = null,
+    code: string | null = null
+  ) {
     super(message)
     this.name = "PaymentServiceError"
     this.status = status
+    this.code = code
   }
 }
 
@@ -71,6 +80,46 @@ type Json = Record<string, unknown>
 
 function bad(what: string): never {
   throw new PaymentServiceError(`payment service sent a malformed ${what}`)
+}
+
+async function readPaymentBody(
+  res: Response
+): Promise<{ json: unknown; parsed: boolean }> {
+  let text: string
+  try {
+    text = await res.text()
+  } catch {
+    return { json: undefined, parsed: false }
+  }
+  if (text.trim() === "") return { json: undefined, parsed: false }
+  try {
+    return { json: JSON.parse(text) as unknown, parsed: true }
+  } catch {
+    return { json: undefined, parsed: false }
+  }
+}
+
+function paymentServiceFailure(
+  res: Response,
+  path: string,
+  body: { json: unknown; parsed: boolean }
+): PaymentServiceError {
+  const fallback = `payment service answered ${res.status} on ${path.split("?")[0]}`
+  if (
+    body.parsed &&
+    typeof body.json === "object" &&
+    body.json !== null &&
+    !Array.isArray(body.json)
+  ) {
+    const record = body.json as { code?: unknown; message?: unknown }
+    const code = typeof record.code === "string" ? record.code : null
+    const message =
+      typeof record.message === "string" && record.message !== ""
+        ? record.message
+        : fallback
+    return new PaymentServiceError(message, res.status, code)
+  }
+  return new PaymentServiceError(fallback, res.status)
 }
 
 function obj(value: unknown, what: string): Json {
@@ -125,18 +174,45 @@ function rail(value: unknown, what: string): Rail {
   return bad(what)
 }
 
+function pendingCancel(
+  row: Json,
+  endsAt: string
+): Pick<Grant, "cancelAtNextBillingDate" | "cancelEndsAt"> {
+  if (
+    row.cancelAtNextBillingDate === undefined &&
+    row.cancelEndsAt === undefined
+  ) {
+    return {}
+  }
+  if (row.cancelAtNextBillingDate !== true) {
+    if (row.cancelEndsAt !== undefined) {
+      bad("entitlement cancelAtNextBillingDate")
+    }
+    return {}
+  }
+  return {
+    cancelAtNextBillingDate: true,
+    cancelEndsAt:
+      row.cancelEndsAt === undefined
+        ? endsAt
+        : time(row.cancelEndsAt, "entitlement cancelEndsAt"),
+  }
+}
+
 export function parseGrants(body: unknown): Grant[] {
   const list = obj(body, "entitlements response").entitlements
   if (!Array.isArray(list)) bad("entitlements list")
   return list.map((entry): Grant => {
     const row = obj(entry, "entitlement")
+    const endsAt = time(row.endsAt, "entitlement endsAt")
     return {
       referenceId: str(row.referenceId, "entitlement referenceId"),
       plan: plan(row.plan, "entitlement plan"),
       seats: row.seats === null ? null : int(row.seats, "entitlement seats"),
       rail: rail(row.rail, "entitlement rail"),
       startsAt: time(row.startsAt, "entitlement startsAt"),
-      endsAt: time(row.endsAt, "entitlement endsAt"),
+      endsAt,
+      ...pendingCancel(row, endsAt),
     }
   })
 }
@@ -192,6 +268,14 @@ export function parseCheckoutUrl(body: unknown): string {
   const url = str(obj(body, "card checkout").checkoutUrl, "checkoutUrl")
   if (!url.startsWith("https://") && !url.startsWith("http://")) {
     bad("checkoutUrl")
+  }
+  return url
+}
+
+export function parsePortalUrl(body: unknown): string {
+  const url = str(obj(body, "billing portal").portalUrl, "portalUrl")
+  if (!url.startsWith("https://") && !url.startsWith("http://")) {
+    bad("portalUrl")
   }
   return url
 }
@@ -266,20 +350,24 @@ export function createPaymentClient(options: PaymentClientOptions) {
           accept: "application/json",
           ...(init?.body ? { "content-type": "application/json" } : {}),
         },
-        signal: AbortSignal.timeout(5000),
+        signal: AbortSignal.timeout(
+          path === "/v1/accounts/cancel-card" ? 15_000 : 5000
+        ),
       })
-    } catch (error) {
-      throw new PaymentServiceError(
-        `payment service unreachable: ${error instanceof Error ? error.message : String(error)}`
-      )
+    } catch {
+      throw new PaymentServiceError("payment service unreachable")
     }
+    const body = await readPaymentBody(res)
     if (!res.ok) {
+      throw paymentServiceFailure(res, path, body)
+    }
+    if (!body.parsed) {
       throw new PaymentServiceError(
         `payment service answered ${res.status} on ${path.split("?")[0]}`,
         res.status
       )
     }
-    return res.json()
+    return body.json
   }
 
   function post(path: string, body: unknown): Promise<unknown> {
@@ -322,8 +410,12 @@ export function createPaymentClient(options: PaymentClientOptions) {
       } catch (error) {
         if (!failing) {
           failing = true
+          const status =
+            error instanceof PaymentServiceError && error.status !== null
+              ? String(error.status)
+              : "unreachable"
           warn(
-            `[kompyutah:billing] entitlements unavailable, serving ${hit ? "last known grants" : "Free"}: ${error instanceof Error ? error.message : String(error)}`
+            `[kompyutah:billing] entitlements unavailable, serving ${hit ? "last known grants" : "Free"}: ${status}`
           )
         }
         return hit?.grants ?? []
@@ -352,8 +444,12 @@ export function createPaymentClient(options: PaymentClientOptions) {
         return parsed
       } catch (error) {
         if (offersCache) {
+          const status =
+            error instanceof PaymentServiceError && error.status !== null
+              ? String(error.status)
+              : "unreachable"
           warn(
-            `[kompyutah:billing] offers unavailable, serving last known offers: ${error instanceof Error ? error.message : String(error)}`
+            `[kompyutah:billing] offers unavailable, serving last known offers: ${status}`
           )
           return offersCache.offers
         }
@@ -377,7 +473,18 @@ export function createPaymentClient(options: PaymentClientOptions) {
     async checkoutKomp(body: KompCheckoutRequest): Promise<KompQuote> {
       return parseKompQuote(await post("/v1/checkout/komp", body))
     },
+    async createPortal(referenceId: string): Promise<string> {
+      return parsePortalUrl(await post("/v1/billing/portal", { referenceId }))
+    },
+    async cancelCard(referenceId: string): Promise<void> {
+      parseCancelCard(await post("/v1/accounts/cancel-card", { referenceId }))
+    },
   }
+}
+
+export function parseCancelCard(body: unknown): void {
+  const root = obj(body, "card cancel")
+  if (root.cancelled !== true) bad("card cancel")
 }
 
 export type PaymentClient = ReturnType<typeof createPaymentClient>
