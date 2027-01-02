@@ -6010,8 +6010,8 @@ packages:
     resolution: {integrity: sha512-NHFiWnAbMJxNNpBwiO7jJVGDuqMxT9/oV8v57RR+fgBQShkJil5inGD8/xWy0hjLyHQyX1tu27QANhlz3KBqCg==}
     engines: {node: '>=6'}
 
-  tar@8.1.3:
-    resolution: {integrity: sha512-fHIMw03Uyq1N9ZKZhNjz3lEgr/vvZ8FtkVMxkXVSNFnNGZiSeEelLsP3RkVEq8kZbyT7u8schJSKAuMZpyOIEg==}
+  tar@8.2.3:
+    resolution: {integrity: sha512-we+Kl9CewW7UKfWyucbG0RaTM19pAroyV7nb1+/nW39rv04rj3Re08IAdsSACxGDbQLWbwTDuToWT0nWVJHBeQ==}
     engines: {node: '>=22'}
 
   text-hex@1.0.0:
@@ -10559,7 +10559,7 @@ snapshots:
       glob: 14.0.6
       openapi-fetch: 0.17.0
       platform: 1.3.6
-      tar: 8.1.3
+      tar: 8.2.3
       undici: 8.14.0
 
   eciesjs@0.4.18:
@@ -12433,7 +12433,7 @@ snapshots:
 
   tapable@2.3.4: {}
 
-  tar@8.1.3: {}
+  tar@8.2.3: {}
 
   text-hex@1.0.0: {}
 
